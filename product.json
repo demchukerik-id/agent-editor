@@ -1,0 +1,14 @@
+{
+  "nameShort": "Agent Editor",
+  "nameLong": "Agent Editor",
+  "applicationName": "agent-editor",
+  "dataFolderName": ".agent-editor",
+  "win32MutexName": "agenteditor",
+  "win32AppUserModelId": "Erik.AgentEditor",
+  "win32DirName": "Agent Editor",
+  "win32NameVersion": "Agent Editor",
+  "win32RegValueName": "AgentEditor",
+  "urlProtocol": "agent-editor",
+  "tunnelApplicationName": "agent-editor-tunnel",
+  "builtInExtensions": []
+}
