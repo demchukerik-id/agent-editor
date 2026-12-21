@@ -1,0 +1,7 @@
+{
+  "id": "P-261221-e8e0",
+  "name": "Agent Files indexer: python_writes did not read an edit helper that unpacks each pair with a starred rest (for a,b,*n in pairs), so files changed by such an inline script were not recorded",
+  "opened": "2026-12-21",
+  "status": "open",
+  "domain": "agent-files"
+}

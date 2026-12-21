@@ -3,7 +3,7 @@
  "tool": "agent-audit 0.1.0",
  "agent": "Juniper v1.0",
  "task": "/home/demch/agent-editor/tools/claude-code/agent-shortcuts",
- "audited_at": 1797841217,
+ "audited_at": 1797855627,
  "quick": true,
  "full_at": 1797818123,
  "new_asks": 0,
@@ -18,7 +18,7 @@
   5,
   6
  ],
- "last_code_write": 1797817077,
+ "last_code_write": 1797817061,
  "transcripts": [
   "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/d934c6c1-70e4-49e9-a7ac-51b4ec89be60.jsonl",
   "/home/demch/.claude/projects/-home-demch-agent-editor-tools-claude-code-agent-shortcuts/0bfc955a-fa99-4286-8c1f-4884328bf29e.jsonl"
@@ -77,7 +77,7 @@
    "pass": 2,
    "name": "uncommitted files",
    "verdict": "info",
-   "why": "14 of the agent's files uncommitted or never added"
+   "why": "13 of the agent's files uncommitted or never added"
   },
   {
    "pass": 4,
@@ -95,7 +95,7 @@
    "pass": 6,
    "name": "restart check after last fix",
    "verdict": "pass",
-   "why": "WSL booted 12-21 01:05, after the last code write 12-20 18:37"
+   "why": "WSL booted 12-21 01:25, after the last code write 12-20 18:37"
   },
   {
    "pass": 7,
@@ -116,6 +116,6 @@
  "complete_proven": null,
  "complete_proven_at": null,
  "clean_proven": 83,
- "clean_proven_at": 1797841217,
+ "clean_proven_at": 1797855628,
  "nudged_for": null
 }

@@ -15,7 +15,7 @@ const done = () => { try { return JSON.parse(fs.readFileSync(DONE, 'utf8')); } c
 const SIGN_IN = [
   ['claude', 'Claude Code', 'Your agents answer only after this one.', 'claude'],
   ['codex', 'Codex', 'Only if you use Codex agents.', 'codex login --device-auth'],
-  ['gh', 'GitHub', 'Lets agents read and push your repositories.', 'gh auth login'],
+  ['gh', 'GitHub', 'Lets agents read and push your repositories.', 'gh auth login -h github.com -p https -w'],
 ];
 const CHECK = 'claude auth status >/dev/null 2>&1 && echo claude; codex login status >/dev/null 2>&1 && echo codex; gh auth status >/dev/null 2>&1 && echo gh; true';
 const box = (script, timeout = 40000) => run('wsl.exe', ['-d', BOX.distro, '--', 'bash', '-lc', script], { timeout });
@@ -34,6 +34,7 @@ function html() {
     .ok .st { color: var(--vscode-testing-iconPassed, #3fb950); } .failed .st, .restart .st { color: var(--vscode-errorForeground); } .running .st { color: var(--vscode-foreground); }
     button { padding: 5px 14px; font: inherit; color: var(--vscode-button-foreground); background: var(--vscode-button-background); border: none; cursor: pointer; } button[disabled] { opacity: .45; cursor: default; }
     .row button { padding: 2px 12px; } .ok button { visibility: hidden; } #go, #open { margin: 20px 10px 0 0; } [hidden] { display: none !important; }
+    @media (max-width: 640px) { .row { grid-template-columns: 1fr auto; } .tx { grid-column: 1 / -1; } }
     details { margin-top: 20px; color: var(--vscode-descriptionForeground); } #log { white-space: pre-wrap; font: 11px/1.5 var(--vscode-editor-font-family); max-height: 220px; overflow: auto; }
   </style></head><body>
     <h1>Set up Agent Editor</h1>
@@ -85,7 +86,7 @@ function open(ext, auto) {
     if (m.type === 'ready') { if (auto) setup(ext); else if (done()) { post({ type: 'end', ok: true }); signed(); } }
     if (m.type === 'login') {
       const [, title, , command] = SIGN_IN.find(([id]) => id === m.id);
-      const t = vscode.window.createTerminal({ name: `Sign in: ${title}`, location: { viewColumn: vscode.ViewColumn.Beside }, shellPath: 'wsl.exe', shellArgs: ['-d', BOX.distro, '--cd', '~', '-e', 'bash', '-lic', command] });
+      const t = vscode.window.createTerminal({ name: `Sign in: ${title}`, location: { viewColumn: vscode.ViewColumn.Active }, isTransient: true, shellPath: 'wsl.exe', shellArgs: ['-d', BOX.distro, '--cd', '~', '-e', 'bash', '-lic', command] });
       t.show();
     }
     // The tabs of a window are remembered per folder, so the window opens on the Desktop folder.

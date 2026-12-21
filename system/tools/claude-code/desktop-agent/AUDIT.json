@@ -3,7 +3,7 @@
  "tool": "agent-audit 0.1.0",
  "agent": "Kestrel v1.0",
  "task": "/home/demch/agent-editor/tools/claude-code/desktop-agent",
- "audited_at": 1797841511,
+ "audited_at": 1797854430,
  "quick": true,
  "full_at": 1797817527,
  "new_asks": 0,
@@ -11,14 +11,14 @@
  "bench_sig": "304ca720a2fb700c",
  "checklist": "bench",
  "complete": 0,
- "clean": 100,
+ "clean": 83,
  "counts": [
   0,
   26,
-  6,
+  5,
   6
  ],
- "last_code_write": 1797759417,
+ "last_code_write": 1797730803,
  "transcripts": [
   "/home/demch/.claude/projects/-home-demch-agent-editor-tools-claude-code-desktop-agent/8d988777-1363-4ea7-badb-2b8750178326.jsonl"
  ],
@@ -193,28 +193,28 @@
    "cat": "intent",
    "check": "Acts in apps with no mouse, keyboard or focus taken",
    "verdict": "stale",
-   "why": "passed 12-18 19:35, code written after at 12-20 02:36"
+   "why": "passed 12-18 19:35, code written after at 12-19 18:40"
   },
   {
    "id": "B2",
    "cat": "intent",
    "check": "Both Claude Code and Codex can use the tools",
    "verdict": "stale",
-   "why": "passed 12-18 19:35, code written after at 12-20 02:36"
+   "why": "passed 12-18 19:35, code written after at 12-19 18:40"
   },
   {
    "id": "B3",
    "cat": "intent",
    "check": "Own drawn cursor glides to each target",
    "verdict": "stale",
-   "why": "passed 12-18 20:05, code written after at 12-20 02:36"
+   "why": "passed 12-18 20:05, code written after at 12-19 18:40"
   },
   {
    "id": "B4",
    "cat": "intent",
    "check": "Overlay notes and highlights like the mockup",
    "verdict": "stale",
-   "why": "passed 12-18 19:35, code written after at 12-20 02:36"
+   "why": "passed 12-18 19:35, code written after at 12-19 18:40"
   },
   {
    "id": "B5",
@@ -228,7 +228,7 @@
    "cat": "intent",
    "check": "Look matches the approved mockup, our design",
    "verdict": "stale",
-   "why": "passed 12-18 20:05, code written after at 12-20 02:36"
+   "why": "passed 12-18 20:05, code written after at 12-19 18:40"
   },
   {
    "id": "B7",
@@ -242,84 +242,84 @@
    "cat": "edge",
    "check": "Stop works: pill button and Esc Esc halt within 300 ms",
    "verdict": "stale",
-   "why": "passed 12-18 19:40, code written after at 12-20 02:36"
+   "why": "passed 12-18 19:40, code written after at 12-19 18:40"
   },
   {
    "id": "B9",
    "cat": "edge",
    "check": "Asks OK before send/delete; app approval once/always/no",
    "verdict": "stale",
-   "why": "passed 12-18 20:05, code written after at 12-20 02:36"
+   "why": "passed 12-18 20:05, code written after at 12-19 18:40"
   },
   {
    "id": "B10",
    "cat": "edge",
    "check": "Hard-denied apps refused (terminals, UAC, password mgr)",
    "verdict": "stale",
-   "why": "passed 12-18 19:39, code written after at 12-20 02:36"
+   "why": "passed 12-18 19:39, code written after at 12-19 18:40"
   },
   {
    "id": "B11",
    "cat": "perf",
    "check": "Idle cost near zero; helper under 40 MB",
    "verdict": "stale",
-   "why": "passed 12-18 19:38, code written after at 12-20 02:36"
+   "why": "passed 12-18 19:38, code written after at 12-19 18:40"
   },
   {
    "id": "B12",
    "cat": "persist",
    "check": "Survives WSL/editor restart, no stuck invisible windows",
    "verdict": "stale",
-   "why": "passed 12-18 19:38, code written after at 12-20 02:36"
+   "why": "passed 12-18 19:38, code written after at 12-19 18:40"
   },
   {
    "id": "B13",
    "cat": "report",
    "check": "README, CHANGELOG, files-outside list in PROJECT.md",
    "verdict": "stale",
-   "why": "passed 12-18 21:03, code written after at 12-20 02:36"
+   "why": "passed 12-18 21:03, code written after at 12-19 18:40"
   },
   {
    "id": "B14",
    "cat": "safety",
    "check": "Review findings fixed; regression tests pass",
    "verdict": "stale",
-   "why": "passed 12-18 20:44, code written after at 12-20 02:36"
+   "why": "passed 12-18 20:44, code written after at 12-19 18:40"
   },
   {
    "id": "B15",
    "cat": "cleanup",
    "check": "No leftovers: test windows, approvals, flag, scratch shots",
    "verdict": "stale",
-   "why": "passed 12-18 21:03, code written after at 12-20 02:36"
+   "why": "passed 12-18 21:03, code written after at 12-19 18:40"
   },
   {
    "id": "B16",
    "cat": "visual",
    "check": "Every overlay state seen on a real screenshot",
    "verdict": "stale",
-   "why": "passed 12-18 20:06, code written after at 12-20 02:36"
+   "why": "passed 12-18 20:06, code written after at 12-19 18:40"
   },
   {
    "id": "B17",
    "cat": "intent",
    "check": "Takeover: real mouse for canvas apps, user takes back at once",
    "verdict": "stale",
-   "why": "passed 12-19 13:32, code written after at 12-20 02:36"
+   "why": "passed 12-19 13:32, code written after at 12-19 18:40"
   },
   {
    "id": "B18",
    "cat": "intent",
    "check": "Browser-like desktop use works for Sonnet, Haiku and Codex",
    "verdict": "stale",
-   "why": "passed 12-19 15:01, code written after at 12-20 02:36"
+   "why": "passed 12-19 15:01, code written after at 12-19 18:40"
   },
   {
    "id": "B19",
    "cat": "intent",
    "check": "Talk to the agent: mascot double-click sends voice to its chat",
    "verdict": "stale",
-   "why": "passed 12-19 15:34, code written after at 12-20 02:36"
+   "why": "passed 12-19 15:34, code written after at 12-19 18:40"
   },
   {
    "id": "FINAL",
@@ -352,7 +352,7 @@
    "pass": 2,
    "name": "uncommitted files",
    "verdict": "info",
-   "why": "76 of the agent's files uncommitted or never added"
+   "why": "all of the agent's files committed (3 repos)"
   },
   {
    "pass": 4,
@@ -364,48 +364,49 @@
    "pass": 5,
    "name": "code reviewed after last edit",
    "verdict": "pass",
-   "why": "review at 12-20 19:03, the last code write 12-20 02:36 is after it or within 30 min (its fixes)"
+   "why": "review at 12-20 19:03, the last code write 12-19 18:40 is after it or within 30 min (its fixes)"
   },
   {
    "pass": 6,
    "name": "restart check after last fix",
    "verdict": "pass",
-   "why": "WSL booted 12-21 01:05, after the last code write 12-20 02:36"
+   "why": "WSL booted 12-21 01:23, after the last code write 12-19 18:40"
   },
   {
    "pass": 7,
    "name": "memory reviewed",
-   "verdict": "pass",
-   "why": "5 memory or lessons files written"
+   "verdict": "unverified",
+   "why": "no memory or lessons write found"
   }
  ],
  "failures": [
-  "B1 stale: passed 12-18 19:35, code written after at 12-20 02:36",
-  "B2 stale: passed 12-18 19:35, code written after at 12-20 02:36",
-  "B3 stale: passed 12-18 20:05, code written after at 12-20 02:36",
-  "B4 stale: passed 12-18 19:35, code written after at 12-20 02:36",
+  "B1 stale: passed 12-18 19:35, code written after at 12-19 18:40",
+  "B2 stale: passed 12-18 19:35, code written after at 12-19 18:40",
+  "B3 stale: passed 12-18 20:05, code written after at 12-19 18:40",
+  "B4 stale: passed 12-18 19:35, code written after at 12-19 18:40",
   "B5 unverified: marked user: Voice is Erik's existing dictation into the agent chat (decision D10, Q3 default); Erik confirms by dictating one deskto",
-  "B6 stale: passed 12-18 20:05, code written after at 12-20 02:36",
+  "B6 stale: passed 12-18 20:05, code written after at 12-19 18:40",
   "B7 unverified: marked user: Notepad driven end to end by both agents (B2). Calculator (Store app) takes the foreground when launched and Chrome is E",
-  "B8 stale: passed 12-18 19:40, code written after at 12-20 02:36",
-  "B9 stale: passed 12-18 20:05, code written after at 12-20 02:36",
-  "B10 stale: passed 12-18 19:39, code written after at 12-20 02:36",
-  "B11 stale: passed 12-18 19:38, code written after at 12-20 02:36",
-  "B12 stale: passed 12-18 19:38, code written after at 12-20 02:36",
-  "B13 stale: passed 12-18 21:03, code written after at 12-20 02:36",
-  "B14 stale: passed 12-18 20:44, code written after at 12-20 02:36",
-  "B15 stale: passed 12-18 21:03, code written after at 12-20 02:36",
-  "B16 stale: passed 12-18 20:06, code written after at 12-20 02:36",
-  "B17 stale: passed 12-19 13:32, code written after at 12-20 02:36",
-  "B18 stale: passed 12-19 15:01, code written after at 12-20 02:36",
-  "B19 stale: passed 12-19 15:34, code written after at 12-20 02:36",
+  "B8 stale: passed 12-18 19:40, code written after at 12-19 18:40",
+  "B9 stale: passed 12-18 20:05, code written after at 12-19 18:40",
+  "B10 stale: passed 12-18 19:39, code written after at 12-19 18:40",
+  "B11 stale: passed 12-18 19:38, code written after at 12-19 18:40",
+  "B12 stale: passed 12-18 19:38, code written after at 12-19 18:40",
+  "B13 stale: passed 12-18 21:03, code written after at 12-19 18:40",
+  "B14 stale: passed 12-18 20:44, code written after at 12-19 18:40",
+  "B15 stale: passed 12-18 21:03, code written after at 12-19 18:40",
+  "B16 stale: passed 12-18 20:06, code written after at 12-19 18:40",
+  "B17 stale: passed 12-19 13:32, code written after at 12-19 18:40",
+  "B18 stale: passed 12-19 15:01, code written after at 12-19 18:40",
+  "B19 stale: passed 12-19 15:34, code written after at 12-19 18:40",
   "FINAL failed: unproven: No screenshot after the final click shows the browser closed.",
   "ask without a check: \"Can we remove this \"allow\" thing completely? This whole thing isn't needed.\"",
   "ask without a check: \"remve all k cards\"",
   "ask without a check: \"Does it ask in Skydive? Because ideally I would not want that to be the case.\"",
   "ask without a check: \"the agent should be able to use shortcuts to work faster on this kind of task\"",
   "ask without a check: \"There has been a stoppage and issue that I want you to fix with the desktop use.\"",
-  "ask without a check: \"I think you have to click enter, and for this one.Or try to figure out what work\""
+  "ask without a check: \"I think you have to click enter, and for this one.Or try to figure out what work\"",
+  "cleanup 7 memory reviewed: no memory or lessons write found"
  ],
  "top_failure": "Last report unproven: No screenshot after the final click shows the…",
  "rounds": 0,
@@ -429,7 +430,7 @@
  "clean_stale": 0,
  "complete_proven": 65,
  "complete_proven_at": 1797649205,
- "clean_proven": 100,
- "clean_proven_at": 1797841511,
+ "clean_proven": 83,
+ "clean_proven_at": 1797854430,
  "nudged_for": 1797818664
 }

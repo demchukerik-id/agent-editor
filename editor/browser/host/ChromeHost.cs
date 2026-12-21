@@ -47,6 +47,7 @@ static class Native {
 
 	[DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
 	[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+	[DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
 	[DllImport("user32.dll")] public static extern int GetWindowTextLength(IntPtr h);
 	[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
 	[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
@@ -206,10 +207,12 @@ static class Rules {
 		return width < 60 || height < 60;
 	}
 
-	/// <summary>The browser's zoom bubble by its place and size: a flat box (seen: 295 x 45) right under the toolbar, in the
-	/// window's right half. `box` is x, y, width, height from the window's corner.</summary>
-	public static bool IsZoomBubble(int[] box, int windowWidth) {
-		return box[2] >= 180 && box[2] <= 470 && box[3] >= 30 && box[3] <= 115 && box[1] >= 40 && box[1] <= 150 && box[0] + box[2] / 2 > windowWidth / 2;
+	/// <summary>The browser's zoom box by its size and place (measured 2026-12-21: 312 x 65, 65 px below the window's top; it
+	/// hangs under the zoom icon, so in a narrow window it is left of the middle). It can take the keyboard; the address
+	/// bar's suggestions and tooltips cannot. `box` is x, y, width, height from the window's corner, in real pixels.</summary>
+	public static bool IsZoomBubble(int[] box, double scale, bool activatable) {
+		double w = box[2] / scale, h = box[3] / scale, y = box[1] / scale;
+		return activatable && w >= 280 && w <= 350 && h >= 52 && h <= 80 && y >= 40 && y <= 110;
 	}
 
 	/// <summary>A window big enough to be a browser window rather than a popup (sign-in, extension, small window.open).</summary>
@@ -555,7 +558,7 @@ class Program {
 		Win w = Find(Native.GetWindow(h, 4 /* GW_OWNER */));
 		Native.RECT b, o;
 		if (w == null || !Native.GetWindowRect(h, out b) || !Native.GetWindowRect(w.h, out o)) return false;
-		return Rules.IsZoomBubble(new int[] { b.L - o.L, b.T - o.T, b.R - b.L, b.B - b.T }, o.R - o.L);
+		return Rules.IsZoomBubble(new int[] { b.L - o.L, b.T - o.T, b.R - b.L, b.B - b.T }, Math.Max(96, Native.GetDpiForWindow(w.h)) / 96.0, (Native.GetWindowLongPtr(h, -20 /* GWL_EXSTYLE */).ToInt64() & 0x08000000 /* WS_EX_NOACTIVATE */) == 0);
 	}
 
 	/// <summary>Canvas: the windows in the cards' order, given bottom to top. Each goes directly behind the one above it;
@@ -1200,7 +1203,7 @@ class Program {
 		check("a column outside the window shows nothing", Rules.Intersect(new int[] { 2000, 30, 2300, 730 }, new int[] { 0, 0, 1920, 1080 }) == null);
 		check("a window that fits needs no clip", Rules.ClipRect(new int[] { 10, 10, 300, 200 }, new int[] { 10, 10, 310, 210 }) == null);
 		check("a sliver of a page area counts as out of sight", Rules.IsCollapsed(14, 7) && Rules.IsCollapsed(1800, 20) && !Rules.IsCollapsed(800, 600));
-		check("zoom bubble is known by place and size", Rules.IsZoomBubble(new int[] { 480, 78, 295, 45 }, 1010) && !Rules.IsZoomBubble(new int[] { 480, 78, 340, 520 }, 1010) && !Rules.IsZoomBubble(new int[] { 0, 690, 300, 40 }, 1010) && !Rules.IsZoomBubble(new int[] { 60, 70, 900, 300 }, 1010));
+		check("zoom box is known by size, place and kind", Rules.IsZoomBubble(new int[] { 133, 65, 312, 65 }, 1, true) && Rules.IsZoomBubble(new int[] { 700, 98, 468, 98 }, 1.5, true) && !Rules.IsZoomBubble(new int[] { 100, 65, 312, 65 }, 1, false) && !Rules.IsZoomBubble(new int[] { 340, 65, 340, 520 }, 1, true) && !Rules.IsZoomBubble(new int[] { 0, 690, 312, 65 }, 1, true));
 		check("browser window size joins, popup does not", Rules.IsBrowserWindowSize(1200, 800) && !Rules.IsBrowserWindowSize(500, 650) && !Rules.IsBrowserWindowSize(1200, 400));
 		check("canvas hole sits in the card's top-right corner", Rules.Same(Rules.HoleRect(new int[] { 7, 0, 7, 7 }, 800, 22, 22), new int[] { 785, 0, 807, 22 }));
 		check("no hole without a size or in a card narrower than it", Rules.HoleRect(new int[] { 0, 0, 0, 0 }, 800, 0, 22) == null && Rules.HoleRect(new int[] { 0, 0, 0, 0 }, 10, 22, 22) == null);

@@ -69,6 +69,7 @@ def payload(a):
     s = json.loads((out / 'system/windows/settings.json').read_text())
     s.pop('agentRecorder.microphone', None)   # this PC's microphone
     s.update({'agentEditor.wslDistro': distro, 'security.workspace.trust.enabled': False})
+    if a.test: s['agentEditor.browser.controlPort'] = 9413   # the real editor holds 9412
     s['terminal.integrated.profiles.windows']['Agent picker']['args'][-1] = '@APPDIR2@\\resources\\app\\agent-shell\\new-window.ps1'
     (out / 'system/windows/settings.json').write_text(json.dumps(s, indent=4))
     (out / 'VERSION').write_text(a.version + '\n')
@@ -123,17 +124,26 @@ def app(a):
     wb = ap / 'out/vs/workbench/workbench.desktop.main.js'; js = wb.read_text(encoding='utf-8')
     if js.count('".claude","agent-files"') != 3: sys.exit('workbench: the agent-files folder is named in another number of places')
     wb.write_text(js.replace('".claude","agent-files"', f'"{state}","agent-files"'), encoding='utf-8')
+    # The window script agent-tabs checks at start must be the copy its extension holds, or it patches the app again.
+    page = ap / 'out/vs/code/electron-browser/workbench'; code = (ap / 'extensions/local.agent-tabs/borders.js').read_bytes(); (page / 'agent-borders.js').write_bytes(code)
+    h, n = re.subn(r'agent-borders\.js\?v=[0-9a-f]+', f'agent-borders.js?v={hashlib.sha256(code).hexdigest()[:12]}', (page / 'workbench.html').read_text()); assert n == 1; (page / 'workbench.html').write_text(h)
     shutil.copytree(Path(a.repo) / 'editor/shell', ap / 'agent-shell'); swap_tree(ap / 'agent-shell', distro, state); wsl_calls(ap / 'agent-shell', distro)
     shutil.copytree(HERE / 'agent-setup', ap / 'extensions/local.agent-setup')
     left = [str(p.relative_to(ap)) for d in [*(ap / 'extensions').glob('local.*'), ap / 'agent-shell'] for p in d.rglob('*') if p.is_file() and p.suffix != '.md' and re.search(rb'demch|@(?:WINHOME|DESKTOP|PICTURES|WINPROFILE2?|WINPROFILEFWD)@', p.read_bytes())]
     if left: sys.exit(f'extensions still hold this PC\'s names or unfilled marks: {left}')
     pd = ap / 'agent-payload'; pd.mkdir()
     shutil.copy2(WORK / f'payload{"-test" if a.test else ""}.tgz', pd / 'payload.tgz')
-    for f in ('install.py', 'root.sh', 'windows.ps1'): shutil.copy2(HERE / 'box' / f, pd / f)
+    for f in ('install.py', 'root.sh', 'windows.ps1', 'dictation-requirements.txt'): shutil.copy2(HERE / 'box' / f, pd / f)
     (pd / 'box.json').write_text(json.dumps({'distro': distro, 'state': state, 'user': USER, 'version': a.version, 'test': a.test}))
     ext = local.parents[1] / '.agent-editor/extensions'   # themes and icons he uses; Claude Code's own extension is not ours to ship
-    for d in ext.iterdir():
-        if d.is_dir() and not d.name.startswith('anthropic.'): shutil.copytree(d, pd / 'themes' / d.name)
+    cache = WORK / 'themes'; cache.mkdir(exist_ok=True)   # thousands of small files: read from Windows once per version
+    names_ = [d.name for d in ext.iterdir() if (d / 'package.json').exists() and not d.name.startswith('anthropic.')]
+    for d in cache.iterdir():
+        if d.name not in names_: shutil.rmtree(d)
+    for n in names_:
+        if not (cache / n).exists(): shutil.copytree(ext / n, cache / (n + '.new')); (cache / (n + '.new')).rename(cache / n)
+    for d in cache.iterdir():   # part of the app, so they are there at the first start
+        m = json.loads((d / 'package.json').read_text(encoding='utf-8-sig')); shutil.copytree(d, ap / 'extensions' / f"{m['publisher']}.{m['name']}", ignore=shutil.ignore_patterns('.vsixmanifest'))
     product = json.loads((ap / 'product.json').read_text()); flav = json.loads((REL / 'config.json').read_text())['flavors']['test' if a.test else 'beta']['product']
     product.update(flav)
     if not a.test: product['win32DirName'] = 'AgentEditor'   # the folder the tools expect
@@ -143,8 +153,9 @@ def app(a):
     (st / 'tools').mkdir(exist_ok=True); shutil.copy2(REL / '.cache/inno_updater.exe', st / 'tools'); shutil.copy2(VS / 'build/win32/vcruntime140.dll', st / 'tools')
     win = lambda p: subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
     out.mkdir(parents=True, exist_ok=True)
-    rc = subprocess.run(['robocopy.exe', win(st), win(dst), '/MIR', '/MT:16', '/NFL', '/NDL', '/NJH', '/NJS', '/NP'], cwd='/mnt/c').returncode
+    rc = subprocess.run(['robocopy.exe', win(st), win(dst), '/MIR', '/MT:16', '/NFL', '/NDL', '/NJH', '/NJS', '/NP'], cwd='/mnt/c', stdout=subprocess.DEVNULL).returncode
     if rc >= 8: sys.exit(f'robocopy {rc}')
+    if a.no_pack: print('app folder ready:', dst); return
     (out / 'product.json').write_text(json.dumps({**product, 'target': 'user'}))
     pkg = json.loads((ap / 'package.json').read_text()); exe = 'AgentEditor'; name = 'AgentEditorSetup' + ('-test' if a.test else '')
     defs = dict(NameLong=product['nameLong'], NameShort=product['nameShort'], DirName=product['win32DirName'], Version=pkg['version'], RawVersion=pkg['version'].split('-')[0],
@@ -153,8 +164,11 @@ def app(a):
         ApplicationName=product['applicationName'], Arch='x64', AppId=product['win32x64UserAppId'], IncompatibleTargetAppId='', AppUserId=product['win32AppUserModelId'], ArchitecturesAllowed='x64',
         ArchitecturesInstallIn64BitMode='x64', SourceDir=win(dst), RepoDir=win(VS), OutputDir=win(out), InstallTarget='user', ProductJsonRelativePath=r'resources\app\product.json',
         ProductJsonPath=win(out / 'product.json'), VersionedResourcesFolder='', Quality=product.get('quality', 'stable'))
+    iss = (VS / 'build/win32/code.iss').read_text(encoding='utf-8-sig'); icon = 'GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked\n'
+    assert icon in iss.replace('\r', '')
+    (out / 'setup.iss').write_text(iss.replace('\r', '').replace(icon, icon.replace('; Flags: unchecked', ''), 1), encoding='utf-8-sig')   # desktop icon on by default
     iscc = root.parent / 'innosetup/ISCC.exe'
-    p = subprocess.Popen(['nice', str(iscc), '/Qp', f'/F{name}'] + [f'/D{k}={v}' for k, v in defs.items()] + [win(VS / 'build/win32/code.iss')], cwd='/mnt/c')
+    p = subprocess.Popen(['nice', str(iscc), '/Qp', f'/F{name}'] + [f'/D{k}={v}' for k, v in defs.items()] + [win(out / 'setup.iss')], cwd='/mnt/c')
     subprocess.call(['powershell.exe', '-NoProfile', '-Command', "Start-Sleep 1; Get-Process ISCC -EA 0 | % { $_.PriorityClass = 'BelowNormal' }"], cwd='/mnt/c')
     if p.wait(): sys.exit(f'ISCC failed: {p.returncode}')
     f = out / f'{name}.exe'; print(f, f.stat().st_size >> 20, 'MB', hashlib.sha256(f.read_bytes()).hexdigest())
@@ -162,5 +176,5 @@ def app(a):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('what', choices=['payload', 'app']); ap.add_argument('--repo', required=True); ap.add_argument('--version', required=True)
-    ap.add_argument('--test', action='store_true'); ap.add_argument('--stage', default=str(Path.home() / 'agent-editor/build/stage-source'))
+    ap.add_argument('--test', action='store_true'); ap.add_argument('--no-pack', action='store_true', help='stop at the app folder, no installer'); ap.add_argument('--stage', default=str(Path.home() / 'agent-editor/build/stage-source'))
     a = ap.parse_args(); WORK.mkdir(parents=True, exist_ok=True); {'payload': payload, 'app': app}[a.what](a)

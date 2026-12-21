@@ -3,7 +3,7 @@
  "tool": "agent-audit 0.1.0",
  "agent": "Axel v1.0",
  "task": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/redesign/mockups/browser-slots",
- "audited_at": 1797853811,
+ "audited_at": 1797855625,
  "quick": true,
  "full_at": 1797852927,
  "new_asks": 0,
@@ -212,8 +212,8 @@
   {
    "pass": 2,
    "name": "no leftovers",
-   "verdict": "pass",
-   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+   "verdict": "fail",
+   "why": "50 leftovers (002e218c-e051-46dc-acee-214ee123291c.tmp, 0c0575c9-fb5e-41e9-b4bd-442b6cdb67f4.tmp, 0c6637ac-8b52-487b-a841-cf18f0b26165.tmp), 0 dead-pane state files"
   },
   {
    "pass": 2,
@@ -224,8 +224,8 @@
   {
    "pass": 4,
    "name": "docs current",
-   "verdict": "fail",
-   "why": "docs older than the last code change"
+   "verdict": "pass",
+   "why": "PROJECT.md written after the last code change"
   },
   {
    "pass": 5,
@@ -237,7 +237,7 @@
    "pass": 6,
    "name": "restart check after last fix",
    "verdict": "pass",
-   "why": "the changed part was restarted or reloaded at 12-21 04:42, after the last code write"
+   "why": "the changed part was restarted or reloaded at 12-21 04:56, after the last code write"
   },
   {
    "pass": 7,
@@ -261,7 +261,7 @@
   "B12 stale: passed 12-20 22:28, code written after at 12-21 04:36",
   "ask without a check: \"the plus button still doesn't work. A new window, like, I'm trying to click it\"",
   "cleanup 1 test sessions removed: 1 test folders still exist, 0 session files left",
-  "cleanup 4 docs current: docs older than the last code change",
+  "cleanup 2 no leftovers: 50 leftovers (002e218c-e051-46dc-acee-214ee123291c.tmp, 0c0575c9-fb5e-41e9-b4bd-442b6cdb67f4.tmp, 0c6637ac-8b52-487b-a841-cf18f0b26165.tmp), 0 dead-pane state files",
   "cleanup 5 code reviewed after last edit: no review subagent or double-check after the last code write",
   "cleanup 7 memory reviewed: no memory or lessons write found"
  ],
@@ -282,10 +282,10 @@
  },
  "path": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/redesign/mockups/browser-slots/AUDIT.json",
  "stale": 11,
- "clean_stale": 2,
+ "clean_stale": 1,
  "complete_proven": 86,
  "complete_proven_at": 1797839712,
- "clean_proven": 71,
+ "clean_proven": 57,
  "clean_proven_at": 1797839712,
  "nudged_for": 1797852996
 }

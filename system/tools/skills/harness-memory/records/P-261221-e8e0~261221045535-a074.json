@@ -1,0 +1,29 @@
+{
+  "aid": "261221045535-a074",
+  "at": "2026-12-21",
+  "by": "Velvet v1.0 (Sonnet helper)",
+  "model": "",
+  "domain": "agent-files",
+  "what": "python_writes accepts (old, new, *count) pairs in a helper's loop; one new test case",
+  "why": "the portable jarvis-agent.sh, edited that way, was missing from the index",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/notes/fixes.md"
+  ],
+  "predicted": [
+    "agent-files check no longer lists jarvis-agent.sh, all indexer tests pass, no new false claims"
+  ],
+  "observed": {
+    "at": "2026-12-21",
+    "fixed": [
+      "244/244 tests; who lists the file; after the helper finished, rebuild ran and the item was marked resolved by hand"
+    ],
+    "missed": [
+      "not seen yet: the next file edited by such a script being highlighted without a manual resolve, and no new false claims"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "3234bb83-48d0-4baa-b8f4-3a0d6f40f59e"
+}
