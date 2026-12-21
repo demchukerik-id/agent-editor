@@ -15,6 +15,8 @@ Dictation is best with an NVIDIA card; without one it uses a smaller model on th
 
 Everything runs in its own Linux box named `AgentEditor`. An Ubuntu or VS Code that is already on the PC stays as it is.
 
+**Not on the PC it is built on:** there it would replace the editor in daily use, because both live in the same folder.
+
 **Update:** download the newer file and run it over the old one. Setup brings the Linux side along and keeps files that were changed on that PC.
 **Repair:** Ctrl+Shift+P, "Agent Editor: Setup / Repair".
 
