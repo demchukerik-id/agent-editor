@@ -6,7 +6,7 @@
 # Files nothing.
 set -o pipefail
 B="$1"; ACC=erik@mymagichealer.com
-J="${JEV_HOME:-/home/demch/agent-editor/tools/claude-code/jev-browser}"
+J="${JEV_HOME:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}"
 [ -n "$B" ] || { echo "usage: $0 <out_dir>"; exit 2; }
 mkdir -p "$B"; cd "$J"
 

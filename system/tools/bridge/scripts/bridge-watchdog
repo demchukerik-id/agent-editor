@@ -71,10 +71,10 @@ if fwd_up; then
 else
   # python.exe, not pythonw.exe: the firewall allows inbound WSL traffic for
   # python.exe only, and a pythonw forwarder listens but WSL cannot reach it.
-  . "$REPO/scripts/_winenv.sh"
+  . "$REPO/scripts/_winenv.sh"; bridge_programs 2>/dev/null
   fwd="${WIN_LOCALAPPDATA}\\chrome-debug-forwarder.py"
   (cd /mnt/c && powershell.exe -NoProfile -Command \
-    "Start-Process -WindowStyle Hidden -FilePath python -ArgumentList '\"$fwd\"'" >/dev/null 2>&1)
+    "Start-Process -WindowStyle Hidden -FilePath '$WIN_PYTHON' -ArgumentList '\"$fwd\"'" >/dev/null 2>&1)
   for _ in $(seq 1 10); do sleep 0.5; fwd_up && break; done
   log "restart forwarder reason=\"$WSL_PORT closed\" result=$(fwd_up && echo up || echo FAILED)"
 fi

@@ -26,7 +26,7 @@ SERVER="http://127.0.0.1:7777"
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/_winenv.sh"
 PROFILE_WIN="${WIN_LOCALAPPDATA}\\chrome-debug"
 FORWARDER_WIN="${WIN_LOCALAPPDATA}\\chrome-debug-forwarder.py"
-CHROME_WIN='C:\Program Files\Google\Chrome\Application\chrome.exe'
+bridge_programs || exit 1; CHROME_WIN="$WIN_CHROME"
 
 GW=$(ip route show default 2>/dev/null | awk '{print $3}')
 [ -n "$GW" ] || { echo "FAIL: no WSL default gateway"; exit 1; }
@@ -63,7 +63,7 @@ if ss -ltn 2>/dev/null | grep -q ":$WSL_PORT " || \
   ok "forwarder listening on $WSL_PORT"
 else
   info "starting Windows forwarder"
-  ( setsid cmd.exe /c start "" /B python "$FORWARDER_WIN" >/dev/null 2>&1 & )
+  ( setsid cmd.exe /c start "" /B "$WIN_PYTHON" "$FORWARDER_WIN" >/dev/null 2>&1 & )
   sleep 3
   ok "forwarder launch issued"
 fi

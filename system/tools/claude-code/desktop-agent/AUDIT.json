@@ -3,7 +3,7 @@
  "tool": "agent-audit 0.1.0",
  "agent": "Kestrel v1.0",
  "task": "/home/demch/agent-editor/tools/claude-code/desktop-agent",
- "audited_at": 1797854430,
+ "audited_at": 1797864316,
  "quick": true,
  "full_at": 1797817527,
  "new_asks": 0,
@@ -370,7 +370,7 @@
    "pass": 6,
    "name": "restart check after last fix",
    "verdict": "pass",
-   "why": "WSL booted 12-21 01:23, after the last code write 12-19 18:40"
+   "why": "WSL booted 12-21 01:26, after the last code write 12-19 18:40"
   },
   {
    "pass": 7,
@@ -431,6 +431,6 @@
  "complete_proven": 65,
  "complete_proven_at": 1797649205,
  "clean_proven": 83,
- "clean_proven_at": 1797854430,
- "nudged_for": 1797818664
+ "clean_proven_at": 1797864316,
+ "nudged_for": 1797840907
 }

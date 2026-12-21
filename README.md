@@ -6,14 +6,15 @@ Agent Sessions, dictation, recording, voices, skills and the desktop agent. Buil
 ## Install on a PC
 
 1. Sign in to GitHub in the browser, open [the newest release](https://github.com/demchukerik-id/agent-editor/releases/latest) and download **AgentEditorSetup.exe**.
-2. Run it. Windows may say "Windows protected your PC", because the file has no paid signature: choose **More info**, then **Run anyway**.
-3. The editor opens on a setup screen. Press **Start setup**. If the PC never had WSL, Windows asks for permission and wants one restart; setup goes on by itself after it.
-4. Sign in to Claude Code on the same screen, then press **Open Agent Editor**.
+2. Run it. Windows may say "Windows protected your PC", because the file has no paid signature: choose **More info**, then **Run anyway**. If Windows blocks it with no such choice, Smart App Control is on: Windows Security > App & browser control > Smart App Control settings > Off, then run it again.
+3. The editor opens on a setup screen. Press **Start setup**. It downloads about 4 GB and takes 20 to 60 minutes, longer on a slow connection. If the PC never had WSL, Windows asks for permission and may want one restart: press **Restart Windows now**, then open Agent Editor again and setup goes on by itself.
+4. Sign in to Claude Code on the same screen, then press **Start your first agent** and press Enter in the menu that opens: Claude is already selected.
 
 Needs Windows 10 22H2 or Windows 11 (64-bit Intel or AMD), about 15 GB of free disk space, and virtualization switched on.
 Dictation is best with an NVIDIA card; without one it uses a smaller model on the processor.
 
-Everything runs in its own Linux box named `AgentEditor`. An Ubuntu or VS Code that is already on the PC stays as it is.
+Everything runs in its own Linux box named `AgentEditor`. An Ubuntu or VS Code that is already on the PC stays as it is,
+except for the agents' browser connection: only one Linux box can run it, so it moves to `AgentEditor`.
 
 **Not on the PC it is built on:** there it would replace the editor in daily use, because both live in the same folder.
 
@@ -23,7 +24,15 @@ Everything runs in its own Linux box named `AgentEditor`. An Ubuntu or VS Code t
 ## Not in here, on purpose
 
 Passwords, keys and sign-ins (Claude, Codex, GitHub, browser accounts, the ElevenLabs key), chat history, dictations and recordings.
-Voices stay silent until `~/.config/api-keys/elevenlabs.env` with `ELEVENLABS_API_KEY=...` exists in the box.
+Setup copies the keys from an older Linux setup on the same PC when there is one. Otherwise add them on the setup screen under **Keys**.
+
+| To use | It needs |
+| --- | --- |
+| Agent voices | the ElevenLabs key |
+| Jev | the TypeSafe key, Google Chrome, and one run of `bridge-ready` in a terminal. In the Chrome window it opens: sign in to your account, add Claude for Chrome and 1Password, and unlock 1Password. |
+| The browser bridge | in that same Chrome: `chrome://extensions` > Developer mode > Load unpacked > `\\wsl.localhost\AgentEditor\home\agent\agent-editor\tools\bridge\ui\extension`, then paste the text of `~/.config/claude-web-bridge/token` into its popup. Not needed again when the older setup on that PC already had it. |
+| Jarvis | Claude signed in, the editor open, then `jarvis on` in a terminal |
+| Slack, Supabase, Composio, Higgsfield | `/mcp` in a Claude chat, then sign in to each |
 
 ## What is in this repository
 

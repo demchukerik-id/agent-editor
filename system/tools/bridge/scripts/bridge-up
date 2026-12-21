@@ -22,12 +22,12 @@
 set -uo pipefail
 
 # ---- config ----------------------------------------------------------------
-BRIDGE_DIR="${BRIDGE_DIR:-$HOME/browser-claude-bridge}"
+BRIDGE_DIR="${BRIDGE_DIR:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
 BRIDGE_URL="${BRIDGE_URL:-http://127.0.0.1:7777}"
 TOKEN_FILE="$HOME/.config/claude-web-bridge/token"
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/_winenv.sh"
 FORWARDER_WIN="${WIN_LOCALAPPDATA}\\chrome-debug-forwarder.py"
-CHROME_WIN='C:\Program Files\Google\Chrome\Application\chrome.exe'
+bridge_programs || exit 1; CHROME_WIN="$WIN_CHROME"
 CHROME_PROFILE_WIN="${WIN_LOCALAPPDATA}\\chrome-debug"
 CHROME_PORT=9333        # Chrome's own loopback debug port (Windows side)
 
@@ -56,7 +56,7 @@ daemon_ok() { pgrep -f "cdp_daemon.py" >/dev/null 2>&1; }
 ensure_forwarder() {
   if cdp_ok; then log "${G}forwarder+Chrome OK${X} (CDP reachable at ${CDP_HOST}:${CDP_PORT})"; return; fi
   log "starting Windows CDP forwarder (0.0.0.0:9334 -> 127.0.0.1:${CHROME_PORT})..."
-  cmd.exe /c start "" /B python "$FORWARDER_WIN" >/dev/null 2>&1 &
+  cmd.exe /c start "" /B "$WIN_PYTHON" "$FORWARDER_WIN" >/dev/null 2>&1 &
   disown 2>/dev/null || true
   sleep 3
 }
@@ -78,7 +78,7 @@ ensure_chrome() {
   disown 2>/dev/null || true
   # Chrome ignores 0.0.0.0 and binds loopback only, so re-assert the forwarder.
   sleep 4
-  cmd.exe /c start "" /B python "$FORWARDER_WIN" >/dev/null 2>&1 &
+  cmd.exe /c start "" /B "$WIN_PYTHON" "$FORWARDER_WIN" >/dev/null 2>&1 &
   disown 2>/dev/null || true
   for _ in $(seq 1 10); do cdp_ok && break; sleep 2; done
   if cdp_ok; then log "${G}bridge Chrome reachable${X} at ${CDP_HOST}:${CDP_PORT}";

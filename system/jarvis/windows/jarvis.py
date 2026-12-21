@@ -9,7 +9,7 @@ the "Hey Jarvis" that opened the conversation. Claude also skips what is not mea
            jarvis.py            listen
            jarvis.py --wav FILE   test: read a 16 kHz mono file instead of the microphone, print, run nothing
 """
-import collections, datetime, json, os, queue, re, subprocess, sys, threading, time, urllib.request, wave
+import collections, contextlib, datetime, json, os, queue, re, subprocess, sys, threading, time, urllib.request, wave
 import numpy as np
 from openwakeword.model import Model
 import bar, pcsound, where
@@ -17,6 +17,7 @@ import bar, pcsound, where
 HERE = os.path.dirname(os.path.abspath(__file__))
 DICTATION = os.path.join(os.environ["LOCALAPPDATA"], "agent-dictation")
 FRAME, RATE = 1280, 16000          # 80 ms, what the wake model wants
+REMOTE = os.environ.get("JARVIS_REMOTE_MIC", "parsec")   # part of the name of the microphone that comes over the network
 WAKE, SURE = 0.4, 0.9              # score of the wake model: check the words for "Jarvis" too; clear enough without
 SILENCE, NO_SPEECH, LONGEST = 1.3, 2.0, 25.0   # s: end of a sentence, wait after the wake words, cap
 QUIET_END = 30.0                   # s without speech (or since the last task ended) that close a conversation
@@ -351,6 +352,51 @@ def user(f, speech):
     return f.loud > max(speech, pcsound.echo(f.pc))
 
 
+def parsec():
+    """The microphone of a PC connected over Parsec is there: Windows shows it only while its driver has one."""
+    import winreg
+    top = r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Capture"
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, top) as k:
+            for i in range(winreg.QueryInfoKey(k)[0]):
+                with winreg.OpenKey(k, winreg.EnumKey(k, i)) as d, winreg.OpenKey(d, "Properties") as p:
+                    names = [str(v[1]) for v in (winreg.EnumValue(p, j) for j in range(winreg.QueryInfoKey(p)[1]))]
+                    if winreg.QueryValueEx(d, "DeviceState")[0] == 1 and any(REMOTE in n.lower() for n in names if len(n) < 80):
+                        return True
+    except OSError:
+        pass
+    return False
+
+
+class Remote:
+    """Sound from the Parsec microphone. While it brings any, it replaces the microphone on this PC; a muted or
+    disconnected one is pure zeros, and after 5 s of those this PC's own microphone counts again."""
+    def __init__(self):
+        self.heard, self.on = 0.0, False
+
+    def feed(self, a, frames):
+        if a.any():
+            self.heard = time.time()
+            if not self.on:
+                log("listening to the Parsec microphone")
+            self.on = True
+        elif self.on and time.time() - self.heard > 5:
+            self.on = False
+            log("the Parsec microphone is silent: back to this PC's own")
+        if self.on:
+            frames.put(tag(a))           # what this PC plays comes back through the other PC's speakers, so it is still filtered
+
+
+def hotkey(press):
+    """Right Shift+. anywhere in Windows, also when typed over Parsec: see keys.py."""
+    while True:
+        k = subprocess.Popen([sys.executable, os.path.join(HERE, "keys.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, creationflags=0x08000000)
+        for line in k.stdout:
+            press() if line.strip() == "press" else log("Right Shift+. is " + line.strip())
+        log("Right Shift+. stopped, starting it again")
+        time.sleep(5)
+
+
 def microphone(frames):
     # MME, as dictd does; it cuts names at 31 characters. Start this from WSL (the jarvis command): started through
     # wscript it sees fewer devices and not the user's microphone (2026-12-21).
@@ -364,10 +410,18 @@ def microphone(frames):
                         and apis[d["hostapi"]] == "MME"), None)
             if want and dev is None:
                 raise RuntimeError("%s is not connected" % want)
-            with sd.InputStream(RATE, FRAME, dev, 1, "int16", callback=lambda d, *_: frames.put(tag(d[:, 0].copy()))) as s:
+            far, there = Remote(), parsec()
+            num = next((i for i, d in enumerate(sd.query_devices()) if there and d["max_input_channels"] and REMOTE in d["name"].lower()
+                        and apis[d["hostapi"]] == "MME"), None)
+            other = sd.InputStream(RATE, FRAME, num, 1, "int16", callback=lambda d, *_: far.feed(d[:, 0].copy(), frames)) if num is not None else None
+            with sd.InputStream(RATE, FRAME, dev, 1, "int16", callback=lambda d, *_: far.on or frames.put(tag(d[:, 0].copy()))) as s, other or contextlib.nullcontext():
                 log("listening on %s" % (want or "the default microphone"))
-                while s.active:
+                while s.active and parsec() == there:
                     time.sleep(1)
+                if s.active:
+                    log("the Parsec microphone %s" % ("went away" if there else "is there"))
+                    sd._terminate(), sd._initialize()       # else the list of microphones stays the old one
+                    continue
         except Exception as e:  # noqa: BLE001 - unplugged microphone: try again
             log("microphone: %r, again in 10 s" % e)
         time.sleep(10)
@@ -527,6 +581,17 @@ def main():
     quiet = collections.deque([200.0] * 25, maxlen=75)              # loudness of the last 6 s, for the noise floor
     threading.Thread(target=wav, args=(frames, sys.argv[-1]), daemon=True).start() if test else \
         threading.Thread(target=microphone, args=(frames,), daemon=True).start()
+    key, at = threading.Event(), [0.0]
+
+    def again():                            # a second press within 3 s is the same press; later it stops him
+        if not talk.open:
+            at[0] = time.time()
+            key.set()
+        elif time.time() - at[0] > 3:
+            log("Right Shift+. pressed: stop")
+            pressed()
+    if not test:
+        threading.Thread(target=hotkey, args=(again,), daemon=True).start()
     voice, run, heard_s = 1000.0, 0, 0.0                            # loudness of the wake words; loud frames in a row
     while True:
         f = frames.get()
@@ -539,6 +604,15 @@ def main():
         speech = max(250.0, floor * 3)
         score = float(max(model.predict(f).values()))
         abort.clear()
+        if key.is_set():                    # Right Shift+.: the same as "Hey Jarvis"; pressed again: the same as Stop on the bar
+            key.clear()
+            log("Right Shift+. pressed")
+            beep(1175)
+            talk.start()
+            bar.show("listening", "just talk")
+            voice, run = 300.0, 0
+            model.reset(), ring.clear()
+            continue
         if talk.open and not test and not agent.busy and (talk.left() or 1) <= 0:
             talk.end("%d s without speech" % QUIET_END)
             continue

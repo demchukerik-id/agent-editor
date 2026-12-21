@@ -60,7 +60,7 @@ if [ -z "$CDP_HOST" ]; then CDP_HOST=127.0.0.1; fi
 
 start_forwarder() {
   echo "ensuring Windows CDP forwarder (0.0.0.0:${WSL_PORT} -> 127.0.0.1:${CHROME_PORT})..."
-  cmd.exe /c start "" /B python "$FORWARDER_WIN" >/dev/null 2>&1 || true
+  cmd.exe /c start "" /B "$WIN_PYTHON" "$FORWARDER_WIN" >/dev/null 2>&1 || true
   sleep 2
 }
 
@@ -71,7 +71,7 @@ if curl -s -m 2 "http://$CDP_HOST:$WSL_PORT/json/version" >/dev/null 2>&1; then
   exit 0
 fi
 
-CHROME="C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+bridge_programs || exit 1; CHROME="$WIN_CHROME"
 if [ "$MODE" = picker ]; then
   echo "Launching Chrome with the profile picker on :${CHROME_PORT}."
   echo "Close ALL other Chrome windows first, or the debug flag is silently dropped."
@@ -82,8 +82,7 @@ if [ "$MODE" = picker ]; then
     --no-first-run \
     --no-default-browser-check
 else
-  WIN_USER=$(cmd.exe /c "echo %USERNAME%" 2>/dev/null | tr -d '\r\n')
-  DBG_DIR="C:\\Users\\${WIN_USER}\\AppData\\Local\\chrome-debug"
+  DBG_DIR="${WIN_LOCALAPPDATA}\\chrome-debug"
   echo "Launching Chrome with isolated debug profile at $DBG_DIR on :${CHROME_PORT}"
   cmd.exe /c start "" /B "$CHROME" \
     --user-data-dir="$DBG_DIR" \

@@ -1,0 +1,29 @@
+{
+  "aid": "261221103405-0b32",
+  "at": "2026-12-21",
+  "by": "Amber v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "",
+  "what": "agent_files.py: ReplaceTexts unwraps a BoolOp around a replace pair; shell_targets credits csc /out: files; one test case each",
+  "why": "check listed 2 files this session wrote as missed (setup.js, DeskRun.exe)",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/notes/fixes.md"
+  ],
+  "predicted": [
+    "agent-files check lists no missed files for these two write forms"
+  ],
+  "observed": {
+    "at": "2026-12-21",
+    "fixed": [
+      "helpers report 247/247 tests pass and 0 missed files"
+    ],
+    "missed": [
+      "time cap items remain; not re-run by the main session"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "5eadb684-c41d-46db-92c0-1a590dce4a5e"
+}

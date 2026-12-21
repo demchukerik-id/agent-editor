@@ -39,7 +39,7 @@ C = HOME / '.claude'
 for p in ('CLAUDE.md', 'global-rules.md', 'about-erik.md', 'hooks', 'scripts', 'orient'):
     ITEMS.append((C / p, f'system/claude/{p}'))
 for p in ('.bashrc', '.profile', '.bash_profile', '.smux', '.config/starship.toml', '.local/share/tmax', '.local/share/agent-mascots',
-          '.local/bin/sim', '.config/agent-voice/voices.json'):
+          '.local/bin/sim', '.config/agent-voice/voices.json', '.config/api-keys/load.sh'):
     ITEMS.append((HOME / p, f'system/home/{p}'))
 ITEMS += [(HOME / 'agent-editor/tmux.conf', 'system/home/.tmux.conf'),
           (WIN / 'AppData/Roaming/Agent Editor/User/settings.json', 'system/windows/settings.json'),
@@ -92,8 +92,9 @@ def main():
     links = []
     for folder in ('.local/bin', '.claude/skills', '.claude/commands', '.agents/skills'):
         for l in sorted((HOME / folder).iterdir()):
-            if l.is_symlink():
+            if l.is_symlink() and l.exists():
                 target = str(l.resolve())
+                if target.startswith((str(TOOLS / 'pc-link/pc-link'), str(TOOLS / 'asset-studio'))): continue   # not shipped
                 if target.startswith(str(HOME / 'agent-editor')) or target.startswith(str(EDITOR)): links.append(f'{folder}/{l.name}\t{target}')
     (dest / 'system').mkdir(exist_ok=True)
     (dest / 'system/links.tsv').write_text('\n'.join(links) + '\n')
@@ -102,10 +103,10 @@ def main():
     s.pop('autoMode', None)
     (dest / 'system/claude/settings.json').write_text(json.dumps(s, indent=2) + '\n')
     (dest / 'system/codex').mkdir(exist_ok=True)
-    for f in ('hooks.json', 'AGENTS.md'):
+    for f in ('hooks.json', 'AGENTS.md', 'rules/default.rules'):
         if (HOME / '.codex' / f).exists(): copy(HOME / '.codex' / f, dest / 'system/codex' / f)
     cfg = (HOME / '.codex/config.toml').read_text()
-    keep = [b for b in re.split(r'(?m)^(?=\[)', cfg) if not re.match(r'\[\[?"?(projects|hooks\.state|tui|notice|marketplaces|desktop)\b', b)]
+    keep = [b for b in re.split(r'(?m)^(?=\[)', cfg) if not re.match(r'\[\[?"?(projects|tui|notice|marketplaces|desktop)\b|\["/home', b)]
     (dest / 'system/codex/config.toml').write_text(''.join(keep))
     print(f'{count} files, {total >> 20} MB, {len(links)} links')
     for why, p in sorted(skipped): print(f'  left out ({why}): {p}')

@@ -37,6 +37,8 @@ def swap(text, distro, state):
                   lambda m: m.group(1) + state + m.group(2) + m.group(3), text)
     text = re.sub(r"(win_home\(\), ')\.claude/" + STATE_NAMES, lambda m: f'{m.group(1)}{state}/{m.group(2)}', text)
     text = re.sub(r"(USERPROFILE \(?['\"])\.claude\\" + STATE_NAMES, lambda m: f'{m.group(1)}{state}\\{m.group(2)}', text)
+    text = re.sub(r"""((?:win_home\(\)|WIN or HOME|split\("/AppData/"\)\[0\]|SpecialFolder\.UserProfile\)), )(['"])\.claude\2(, ['"])""" + STATE_NAMES,
+                  lambda m: m.group(1) + m.group(2) + state + m.group(2) + m.group(3) + m.group(4), text)
     text = text.replace('${dir%/.claude/agent-tabs}', '${dir%/' + state + '/agent-tabs}')
     text = text.replace('C:\\\\Users\\\\demch', '@WINPROFILE2@').replace(WINME, '@WINPROFILE@').replace('C:/Users/demch', '@WINPROFILEFWD@')
     text = text.replace('/mnt/c/Users/demch', '@WINHOME@').replace('/home/demch', f'/home/{USER}').replace('Ubuntu-24.04', distro)
@@ -76,6 +78,11 @@ def payload(a):
     (out / 'BOX').write_text(f'{distro}\n{state}\n')
     left = [str(p.relative_to(out)) for p in out.rglob('*') if p.is_file() and p.suffix.lower() in TEXT and p.suffix != '.md' and 'test' not in str(p)
             and re.search(rb'(?:home|Users)[/\\]+demch', p.read_bytes())]
+    # A reader or writer that still names this PC's state folder works alone and finds nothing: stop the build instead.
+    old = re.compile(r"""(?:USERPROFILE|UserProfile|win_home|WIN or HOME|AppData|WINHOME)[^\n]{0,40}\.claude['"/\\, ]+""" + STATE_NAMES)
+    lost = [f'{p.relative_to(out)}:{i}' for p in out.rglob('*') if p.is_file() and p.suffix.lower() in TEXT and p.suffix != '.md' and not re.search('test|install.sh|patches|source-build/tools', str(p.relative_to(out)))
+            for i, l in enumerate(p.read_bytes().decode('utf-8', 'replace').splitlines(), 1) if old.search(l) and not l.lstrip().startswith(('#', '//', "'"))]
+    if lost: sys.exit('still names the old state folder: ' + ', '.join(lost))
     tgz = WORK / f'payload{"-test" if a.test else ""}.tgz'
     with tarfile.open(tgz, 'w:gz', compresslevel=6) as t: t.add(out, arcname='.')
     print(f'payload {a.version}: {sum(1 for p in out.rglob("*") if p.is_file())} files, {n} with swapped paths, {tgz.stat().st_size >> 20} MB'); [print('  still names this PC:', x) for x in left]
@@ -114,10 +121,14 @@ def app(a):
         rh = d / 'roster.html'
         if rh.exists(): rh.write_text(rh.read_text().replace("'demch'", f"'{USER}'"))
         ds = d / 'server/dictation_server.py'
-        if ds.exists():   # no NVIDIA card: a smaller model on the processor instead of no dictation
+        if ds.exists():   # no NVIDIA card: "small" on the processor (it knows other languages too) instead of no dictation
             s = ds.read_text(); old = 'self.model = WhisperModel(self.name, device="cuda", compute_type="float16",\n                                          download_root=os.path.join(BASE, "models"))'
             assert s.count(old) == 1, 'dictation_server.py changed'
-            s = s.replace(old, 'import ctranslate2\n                gpu = ctranslate2.get_cuda_device_count() > 0\n                self.model = WhisperModel(self.name if gpu else "base.en", device="cuda" if gpu else "cpu", compute_type="float16" if gpu else "int8",\n                                          download_root=os.path.join(BASE, "models"))'); ds.write_text(s)
+            s = s.replace(old, 'import ctranslate2\n                gpu = ctranslate2.get_cuda_device_count() > 0\n                self.model = WhisperModel(self.name if gpu or self.name.startswith("base") else "small", device="cuda" if gpu else "cpu", compute_type="float16" if gpu else "int8",\n                                          download_root=os.path.join(BASE, "models"))'); ds.write_text(s)
+        if (d / 'dictd.cs').exists():   # its state folder is compiled in
+            w = lambda p: subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
+            subprocess.check_call(['/mnt/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe', '/nologo', '/target:winexe', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/out:' + w(d / 'dictd.exe'), w(d / 'dictd.cs')], cwd='/mnt/c')
+            assert f'{state}'.encode('utf-16-le') in (d / 'dictd.exe').read_bytes()
         wsl_calls(d, distro)
         m = json.loads((d / 'package.json').read_text()); m.setdefault('capabilities', {})['untrustedWorkspaces'] = {'supported': True}
         (d / 'package.json').write_text(json.dumps(m, indent=2) + '\n')

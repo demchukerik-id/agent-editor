@@ -1,0 +1,7 @@
+{
+  "id": "P-261221-0b0d",
+  "name": "Jev and bridge scripts name folders and programs that exist on one PC only (old jev-browser and agent-skills folders, python and Chrome at one fixed place), so they fail on a freshly installed PC",
+  "opened": "2026-12-21",
+  "status": "open",
+  "domain": "skills"
+}

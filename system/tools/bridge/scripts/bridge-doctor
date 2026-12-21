@@ -36,8 +36,8 @@ fix_forwarder() {
     "Get-NetTCPConnection -LocalPort 9334 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id \$_ -Force -ErrorAction SilentlyContinue }" \
     >/dev/null 2>&1
   sleep 1
-  . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/_winenv.sh"
-  cmd.exe /c start "" /B python "${WIN_LOCALAPPDATA}\\chrome-debug-forwarder.py" >/dev/null 2>&1 &
+  . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/_winenv.sh"; bridge_programs 2>/dev/null
+  cmd.exe /c start "" /B "$WIN_PYTHON" "${WIN_LOCALAPPDATA}\\chrome-debug-forwarder.py" >/dev/null 2>&1 &
   sleep 3
 }
 fix_daemon() {

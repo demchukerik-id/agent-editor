@@ -364,6 +364,9 @@ def shell_targets(command, cwd, mkdirs=None):
                 creating = bool(bundle) and any(re.match(r'^-?[A-Za-z]*c[A-Za-z]*$', w) or w == '--create' for w in cw[1:bundle[0] + 1])
                 if creating and bundle[0] + 1 < len(cw):
                     found.append(cw[bundle[0] + 1])
+            elif cmd.lower() in ('csc', 'csc.exe'):
+                # csc /out:FILE (or -out:FILE) writes the compiled program FILE.
+                found += [w.split(':', 1)[1] for w in cw[1:] if re.match(r'^[/-]out:.+', w)]
             elif cmd == 'openssl':
                 # openssl genrsa -out FILE / req -out FILE / rsa -out FILE writes FILE.
                 found += [cw[i + 2] for i, w in enumerate(cw[1:]) if w in ('-out', '-keyout') and i + 2 < len(cw)]
@@ -866,6 +869,9 @@ class ReplaceTexts(ast.NodeVisitor):
         if fname in self.pair_helpers and len(node.args) > self.pair_helpers[fname]:
             first = node.args[0]
             for row in getattr(node.args[self.pair_helpers[fname]], 'elts', []):
+                # ["" or (old, new)] / [x and (old, new)]: the pair is the last operand.
+                while isinstance(row, ast.BoolOp) and row.values:
+                    row = row.values[-1]
                 if isinstance(row, (ast.Tuple, ast.List)) and len(row.elts) >= 2:
                     text = self.text_of(row.elts[1])
                     if isinstance(text, str) and text.strip():
@@ -1764,6 +1770,13 @@ def argv_writes(command, cwd):
             for dirvar in re.findall(r'(?m)^[ \t]*(\w+)[ \t]*=[ \t]*os\.path\.dirname\(\s*os\.path\.(?:abspath|realpath)\(\s*__file__\s*\)\s*\)[ \t]*(?:;|$)', source):
                 for fname in re.findall(r'\bopen\(\s*' + dirvar + r'\s*\+\s*[\'"]/([^\'"]+)[\'"]\s*,\s*[\'"][wa]b?[\'"]', source):
                     out.append(os.path.join(os.path.dirname(script), fname))
+        # def edit(p, reps): ... open(p, 'wb').write(...) and then edit('box/x.py', [...]): the helper
+        # writes its first argument, so each literal first argument of a call is written.
+        if runner == 'python':
+            for helper in re.findall(r'(?m)^def (\w+)\(\s*(\w+)[^)]*\):[^\n]*\n((?:[ \t]+[^\n]*\n?|\n)*)', source):
+                name, arg, body = helper
+                if re.search(r'\bopen\(\s*' + arg + r'\s*,\s*[\'"][wa]b?[\'"]', body) or re.search(r'\b' + arg + r'\.write_(?:text|bytes)\(', body):
+                    out += [resolve(f, here) for f in re.findall(r'(?m)^[ \t]*' + name + r'\(\s*[\'"]([^\'"$]+)[\'"]', source)]
         for n in found:
             i = int(n) + (runner == 'python')
             if i < len(words) and not words[i].startswith('-'):

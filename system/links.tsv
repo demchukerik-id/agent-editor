@@ -46,13 +46,12 @@
 .local/bin/heavy-run	/home/demch/agent-editor/tools/claude-code/mem-guard/bin/heavy-run
 .local/bin/jev-notify	/home/demch/agent-editor/tools/skills/jev-suite/jev-engine/scripts/jev-notify
 .local/bin/mem-guard	/home/demch/agent-editor/tools/claude-code/mem-guard/bin/mem-guard
-.local/bin/pc-link	/home/demch/agent-editor/tools/pc-link/pc-link
+.local/bin/op-unlocked	/home/demch/agent-editor/tools/skills/jev-suite/jev-engine/scripts/op-unlocked
 .local/bin/pinned-buddy-note	/home/demch/agent-editor/tools/claude-code/pinned-buddy/plugin/bin/pinned-buddy-note
 .local/bin/pinned-buddy-pin	/home/demch/agent-editor/tools/claude-code/pinned-buddy/plugin/bin/pinned-buddy-pin
 .local/bin/rec	/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/recording/pipeline/rec.py
 .local/bin/setup-restore	/home/demch/agent-editor/tools/claude-code/cld-commands/setup-restore/setup.py
 .local/bin/speed	/home/demch/agent-editor/claude/scripts/speed
-.local/bin/studio	/home/demch/agent-editor/tools/asset-studio/cli/bin/studio
 .local/bin/tmux-browser-bridge	/home/demch/agent-editor/tools/bridge/scripts/tmux-browser-bridge
 .local/bin/tmux-browser-bridge-kill-agents	/home/demch/agent-editor/tools/bridge/scripts/tmux-browser-bridge-kill-agents
 .local/bin/tmux-browser-bridge-kill-all	/home/demch/agent-editor/tools/bridge/scripts/tmux-browser-bridge-kill-all
@@ -116,8 +115,6 @@
 .agents/skills/agent-tab-layout	/home/demch/agent-editor/tools/skills/agent-tab-layout
 .agents/skills/agent-trio	/home/demch/agent-editor/tools/skills/agent-trio
 .agents/skills/annotated-diagrams	/home/demch/agent-editor/tools/skills/annotated-diagrams
-.agents/skills/archify	/home/demch/agent-editor/tools/skills/archify
-.agents/skills/boxed-md-style	/home/demch/agent-editor/tools/skills/boxed-md-style
 .agents/skills/bridge-fix	/home/demch/agent-editor/tools/skills/browser-agent/bridge-fix
 .agents/skills/bridge-image	/home/demch/agent-editor/tools/skills/browser-agent/bridge-image
 .agents/skills/browser-claude-bridge	/home/demch/agent-editor/tools/bridge/skills/browser-claude-bridge

@@ -12,7 +12,7 @@ SKU="$1"
 B="${2:-${JEV_TRACES:-/home/demch/agent-editor/tools/claude-code/jev-traces}/$(date +%F)-inventory-$1}"
 LOC="${3:-MMH Mayfair}"
 ACC=erik@mymagichealer.com
-J="${JEV_HOME:-/home/demch/agent-editor/tools/claude-code/jev-browser}"
+J="${JEV_HOME:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}"
 DL="${JEV_DOWNLOADS:-/mnt/c/Users/demch/Downloads}"
 
 [ -n "$SKU" ] || { echo "usage: $0 <SKU> [out_dir] [location]"; exit 2; }

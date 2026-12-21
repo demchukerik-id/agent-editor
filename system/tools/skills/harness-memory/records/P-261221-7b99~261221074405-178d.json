@@ -1,0 +1,29 @@
+{
+  "aid": "261221074405-178d",
+  "at": "2026-12-21",
+  "by": "demch (session 5eadb684)",
+  "model": "",
+  "domain": "",
+  "what": "argv_writes credits each literal first argument of NAME(...) calls when NAME opens or write_text/write_bytes its first parameter; one test case added",
+  "why": "the edit2.py run in session 5eadb684 changed box/install.py and was flagged as missing",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/notes/fixes.md"
+  ],
+  "predicted": [
+    "files changed by such a helper script are credited to the session; no false claims for helpers that only read"
+  ],
+  "observed": {
+    "at": "2026-12-21",
+    "fixed": [
+      "245/245 indexer tests pass including the new case (rerun by Amber); helper agent reports box/install.py is no longer flagged"
+    ],
+    "missed": [
+      "not seen yet: false claims from helpers that only read; the next agent-files check on a session with such a script will show it"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "5eadb684-c41d-46db-92c0-1a590dce4a5e"
+}

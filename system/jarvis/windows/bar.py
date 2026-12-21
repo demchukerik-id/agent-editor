@@ -80,6 +80,19 @@ def _frames(root):
     step()
 
 
+def parsec_on():
+    """Somebody looks at this PC over Parsec now: its log gets a picture-rate line every second or two then."""
+    try:
+        f = os.path.join(os.environ["APPDATA"], "Parsec", "log.txt")
+        if time.time() - os.path.getmtime(f) > 8:
+            return False
+        with open(f, "rb") as h:
+            h.seek(max(0, os.path.getsize(f) - 1500))
+            return b"] FPS:" in h.read()
+    except OSError:
+        return False
+
+
 def _style(win, through):
     u = ctypes.windll.user32
     u.GetParent.restype = ctypes.c_void_p
@@ -129,7 +142,7 @@ def run():
     paint_pc()
     root.update_idletasks()
     handles = [_style(bar, True), _style(stop, False), _style(pc, False)]
-    st = {"state": "hide", "text": "", "until": None, "shown": [False, False, False], "at": 0.0}
+    st = {"state": "hide", "text": "", "until": None, "shown": [False, False, False], "at": 0.0, "far": False, "look": 0.0}
     put = lambda i, on: (ctypes.windll.user32.ShowWindow(handles[i], 4 if on else 0), st["shown"].__setitem__(i, on))  # noqa: E731
     for w in wins:                                         # known to Tk as shown, kept hidden by Windows until needed
         w.geometry("+-4000+0"), w.deiconify(), w.update_idletasks()
@@ -179,6 +192,12 @@ def run():
         if st["until"] and time.time() > st["until"]:
             st["state"], st["text"], st["until"] = ("listening", "just talk", None) if talking() else ("hide", "", None)
             st["at"] = 0
+        if time.time() - st["look"] > 2:                    # Parsec shows a capture of the screen: left out of pictures, the bar would be left out there too
+            st["look"], far = time.time(), parsec_on()
+            if far != st["far"]:
+                st["far"] = far
+                for h in handles:
+                    ctypes.windll.user32.SetWindowDisplayAffinity(h, 0 if far else 0x11)
         on = st["state"] != "hide"
         buttons = on and st["state"] in ("working", "thinking", "listening", "hearing")
         want = [on, buttons, buttons]

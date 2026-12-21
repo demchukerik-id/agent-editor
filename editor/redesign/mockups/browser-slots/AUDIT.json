@@ -3,7 +3,7 @@
  "tool": "agent-audit 0.1.0",
  "agent": "Axel v1.0",
  "task": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/redesign/mockups/browser-slots",
- "audited_at": 1797855625,
+ "audited_at": 1797874813,
  "quick": true,
  "full_at": 1797852927,
  "new_asks": 0,
@@ -207,13 +207,13 @@
    "pass": 1,
    "name": "test sessions removed",
    "verdict": "fail",
-   "why": "1 test folders still exist, 0 session files left"
+   "why": "6 test folders still exist, 0 session files left"
   },
   {
    "pass": 2,
    "name": "no leftovers",
    "verdict": "fail",
-   "why": "50 leftovers (002e218c-e051-46dc-acee-214ee123291c.tmp, 0c0575c9-fb5e-41e9-b4bd-442b6cdb67f4.tmp, 0c6637ac-8b52-487b-a841-cf18f0b26165.tmp), 0 dead-pane state files"
+   "why": "50 leftovers (099b022a-5a93-44b8-8a1d-a99f9833bc4d.tmp, 0c0575c9-fb5e-41e9-b4bd-442b6cdb67f4.tmp, 0c6637ac-8b52-487b-a841-cf18f0b26165.tmp), 0 dead-pane state files"
   },
   {
    "pass": 2,
@@ -260,8 +260,8 @@
   "B11 stale: passed 12-20 22:10, code written after at 12-21 04:36",
   "B12 stale: passed 12-20 22:28, code written after at 12-21 04:36",
   "ask without a check: \"the plus button still doesn't work. A new window, like, I'm trying to click it\"",
-  "cleanup 1 test sessions removed: 1 test folders still exist, 0 session files left",
-  "cleanup 2 no leftovers: 50 leftovers (002e218c-e051-46dc-acee-214ee123291c.tmp, 0c0575c9-fb5e-41e9-b4bd-442b6cdb67f4.tmp, 0c6637ac-8b52-487b-a841-cf18f0b26165.tmp), 0 dead-pane state files",
+  "cleanup 1 test sessions removed: 6 test folders still exist, 0 session files left",
+  "cleanup 2 no leftovers: 50 leftovers (099b022a-5a93-44b8-8a1d-a99f9833bc4d.tmp, 0c0575c9-fb5e-41e9-b4bd-442b6cdb67f4.tmp, 0c6637ac-8b52-487b-a841-cf18f0b26165.tmp), 0 dead-pane state files",
   "cleanup 5 code reviewed after last edit: no review subagent or double-check after the last code write",
   "cleanup 7 memory reviewed: no memory or lessons write found"
  ],
@@ -284,8 +284,8 @@
  "stale": 11,
  "clean_stale": 1,
  "complete_proven": 86,
- "complete_proven_at": 1797839712,
+ "complete_proven_at": 1797874504,
  "clean_proven": 57,
- "clean_proven_at": 1797839712,
+ "clean_proven_at": 1797874504,
  "nudged_for": 1797852996
 }

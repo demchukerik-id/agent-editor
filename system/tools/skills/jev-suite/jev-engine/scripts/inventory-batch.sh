@@ -15,7 +15,7 @@
 # line in the summary at the end.
 set -o pipefail
 ACC=erik@mymagichealer.com
-J="${JEV_HOME:-/home/demch/agent-editor/tools/claude-code/jev-browser}"
+J="${JEV_HOME:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}"
 DL="${JEV_DOWNLOADS:-/mnt/c/Users/demch/Downloads}"
 LOC="${LOC:-MMH Mayfair}"
 ROOT="${ROOT:-${JEV_TRACES:-/home/demch/agent-editor/tools/claude-code/jev-traces}/$(date +%F)-inventory-batch}"

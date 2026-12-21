@@ -33,4 +33,20 @@ if [ -z "$WIN_LOCALAPPDATA" ] || [ "${WIN_LOCALAPPDATA#%}" != "$WIN_LOCALAPPDATA
   echo "[bridge] set BRIDGE_WIN_LOCALAPPDATA='C:\\Users\\<you>\\AppData\\Local' and retry." >&2
 fi
 
+# bridge_programs sets WIN_PYTHON and WIN_CHROME (asked for only by scripts that start them: it costs a cmd.exe call).
+# Windows' own "python" can be a stub that opens the Microsoft Store, so it counts only when it runs; else dictation's.
+bridge_programs() {
+  local lad f; lad="$(wslpath -u "$WIN_LOCALAPPDATA" 2>/dev/null)"
+  WIN_PYTHON=python
+  if ! (cd /mnt/c && timeout 15 cmd.exe /c "python -c pass" </dev/null >/dev/null 2>&1) && [ -f "$lad/agent-dictation/venv/Scripts/python.exe" ]; then
+    WIN_PYTHON="${WIN_LOCALAPPDATA}\\agent-dictation\\venv\\Scripts\\python.exe"
+  fi
+  WIN_CHROME='C:\Program Files\Google\Chrome\Application\chrome.exe'
+  for f in "/mnt/c/Program Files" "/mnt/c/Program Files (x86)" "$lad"; do
+    [ -f "$f/Google/Chrome/Application/chrome.exe" ] && { WIN_CHROME="$(wslpath -w "$f/Google/Chrome/Application/chrome.exe")"; return 0; }
+  done
+  echo "[bridge] Google Chrome is not installed on this PC: get it at google.com/chrome, then run this again." >&2
+  return 1
+}
+
 AGENT_TABS_DIR="${AGENT_TABS_DIR:-$WSL_USERPROFILE/.claude/agent-tabs}"

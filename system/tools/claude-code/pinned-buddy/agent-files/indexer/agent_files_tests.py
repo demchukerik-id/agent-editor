@@ -55,6 +55,8 @@ with open(os.path.join(tmp, 'cutout.py'), 'w') as f:
     f.write("import sys\nfrom PIL import Image\nsrc, dst = sys.argv[1], sys.argv[2]\nim = Image.open(src)\nim.save(dst)\n")
 with open(os.path.join(tmp, 'slice.py'), 'w') as f:
     f.write("import sys\next, data, cfg, out, theme = sys.argv[1:6]\nopen(data).read()\nopen(out, 'w').write(ext)\n")
+with open(os.path.join(tmp, 'edit2.py'), 'w') as f:
+    f.write("def edit(p, reps):\n    b = open(p, 'rb').read()\n    open(p, 'wb').write(b)\nedit('box/install.py', [('a', 'b')])\nedit('box/root.sh', [])\n")
 
 
 def highlight(t, text, age=0, mtime=None):
@@ -460,6 +462,8 @@ CASES = [
      f'S={T}; python3 -I $S/slice.py e d c /mnt/x/mock.html t', ['/mnt/x/mock.html']),
     ('uv run -q --with pillow python3 FILE in out.png writes out.png (PIL .save(dst), dst = sys.argv[2])', af.argv_writes,
      f'cd {T} && ~/.local/bin/uv run -q --with pillow --with numpy python3 cutout.py in.jpg out/cut.png --shadow 4,7', [f'{T}/out/cut.png']),
+    ('python3 FILE calls a helper that opens its first argument for writing: each literal path it gets is written', af.argv_writes,
+     f'cd {T} && python3 -I {T}/edit2.py', [f'{T}/box/install.py', f'{T}/box/root.sh']),
 ]
 
 
@@ -858,6 +862,8 @@ CASES += [
 ]
 
 CASES += [
+    ('csc /out:FILE after cd claims the compiled exe', af.shell_targets,
+     f'mkdir -p {T}/box; cd {T}/box; /mnt/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe /nologo /target:exe /out:Run.exe Run.cs', [f'{T}/box', f'{T}/box/Run.exe']),
     ('openssl genrsa -out FILE claims the key file (not the -pubout pipe)', af.shell_targets,
      f'mkdir -p {T}/keys && openssl genrsa -out {T}/keys/k.pem 2048 2>/dev/null && openssl rsa -in {T}/keys/k.pem -pubout -outform DER | base64 -w0', [f'{T}/keys', f'{T}/keys/k.pem']),
 ]
@@ -1293,6 +1299,11 @@ CASES += [
     ('shell function that runs mv with a flag (mv -n "$1" "$2") moves like mv, with loop and path variables', af.shell_targets,
      f"cd {T} && m(){{ mv -n \"$1\" \"$2\"; echo done; }}\nfor f in A B; do m old/$f.cs new/$f.cs; done\nD=docs; m $D/a.md $D/sub/a.md",
      [f'{T}/new/A.cs', f'{T}/new/B.cs', f'{T}/docs/sub/a.md']),
+]
+CASES += [
+    ('pair helper called with ["" or (old, new)] records the new text', af.python_writes,
+     "python3 - <<'E'\nimport pathlib\ndef sub(p,pairs):\n    f=pathlib.Path(p);s=f.read_text()\n    for a,b in pairs:\n        s=s.replace(a,b)\n    f.write_text(s)\nsub('a.js',[\"\" or (\"  { id: 'jarvis', title\",\"  { id: 'admin', title: 'x' },\\n  { id: 'jarvis', title\")])\nE",
+     [(f'{T}/a.js', "  { id: 'admin', title: 'x' },\n  { id: 'jarvis', title")]),
 ]
 
 # mentioned_files skips /tmp/, where the test files live.

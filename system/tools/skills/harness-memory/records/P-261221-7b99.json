@@ -1,0 +1,7 @@
+{
+  "id": "P-261221-7b99",
+  "name": "Agent Files indexer: argv_writes did not read a python helper that opens its first parameter for writing (def edit(p, ...)), so files such a script changed through literal paths were not recorded",
+  "opened": "2026-12-21",
+  "status": "open",
+  "domain": ""
+}

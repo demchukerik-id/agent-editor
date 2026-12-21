@@ -12,7 +12,7 @@ Nothing is registered in Windows.
 import importlib.util, subprocess, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
-ENGINE = Path.home() / "agent-skills/jev-suite/jev-engine"
+ENGINE = Path(__file__).resolve().parents[1]
 OP_EXTENSION = "aeblfdkhhhdcdjpifhhbdiojplfjncoa"   # 1Password in the chrome-debug profiles
 LOG = Path.home() / ".cache/jev/jev-action.log"
 UNLOCK_WAIT = 180   # seconds the hidden tab stays open for Erik to type the password

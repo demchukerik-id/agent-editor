@@ -1,13 +1,18 @@
 # The Windows side of Agent Editor's setup. Each part can run again. Prints "STEP <name> ok" or "STEP <name> FAILED: why".
-#   windows.ps1 -Part base|browser|dictation|jarvis -Distro <box> -User <linux user> -App <app dir> -Settings <editor User folder> [-Test]
+#   windows.ps1 -Part base|browser|dictation|jarvis|admin -Distro <box> -User <linux user> -App <app dir> -Settings <editor User folder> [-Test]
 param([string]$Part, [string]$Distro, [string]$User, [string]$App, [string]$Settings, [switch]$Test)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $lad = if ($Test) { Join-Path $env:LOCALAPPDATA 'AgentEditorTest2' } else { $env:LOCALAPPDATA }
 $box = "\\wsl.localhost\$Distro\home\$User"
 function Step($n, $note) { Write-Output ("STEP $n ok" + $(if ($note) { " ($note)" })) }
-function Put($from, $to) { New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; if (Test-Path -LiteralPath $to) { try { Copy-Item -LiteralPath $from $to -Force } catch { Write-Output "  in use, kept: $to" } } else { Copy-Item -LiteralPath $from $to } }
-function Get-File($url, $to) { & curl.exe -fsSL --retry 3 --connect-timeout 20 -o $to $url; if ($LASTEXITCODE) { throw "download failed: $url" } }
+function Put($from, $to) {
+  New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; Remove-Item -LiteralPath "$to.old" -Force -ErrorAction SilentlyContinue
+  try { Copy-Item -LiteralPath $from $to -Force } catch {   # running: Windows lets it be renamed, and the next start uses the new one
+    try { Move-Item -LiteralPath $to "$to.old" -Force; Copy-Item -LiteralPath $from $to } catch { Write-Output "  in use, kept: $to" }
+  }
+}
+function Get-File($url, $to) { & curl.exe -fsSL --retry 3 --connect-timeout 20 --speed-limit 1000 --speed-time 60 -o $to $url; if ($LASTEXITCODE) { throw "download failed: $url" } }
 try {
   if ($Part -eq 'base') {
     $w = "$box\.local\state\agent-editor\windows"
@@ -35,11 +40,23 @@ try {
       # Its own script name: a PC that already keeps another Linux box running (WslKeepAlive) goes on doing that.
       (Get-Content "$box\agent-editor\tools\bridge\windows\install-wsl-keepalive.ps1" -Raw).Replace('wsl-keepalive.vbs', 'agent-editor-keepalive.vbs') | Set-Content -Encoding UTF8 "$env:TEMP\ae-keepalive.ps1"
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\ae-keepalive.ps1" -Distro $Distro -TaskName "AgentEditorKeepAlive" | Out-Null
-      if ($LASTEXITCODE) { Write-Output '  agents stop when the editor closes: Windows refused the background task' }
+      $task = if ($LASTEXITCODE) { 'installed, but agents stop when the editor closes: Windows refused the background task' }
+      # Keeps the browser bridge running. All Linux boxes share port 7777 and a reply goes to the box whose server answers,
+      # so this box takes the bridge over from an older one. Its old start script stays beside the new one as watchdog-before.vbs.
+      $vbs = "$env:LOCALAPPDATA\bridge\watchdog.vbs"
+      if ((Test-Path $vbs) -and -not (Test-Path "$env:LOCALAPPDATA\bridge\watchdog-before.vbs") -and (Get-Content $vbs -Raw) -notmatch "-d $Distro ") { Copy-Item $vbs "$env:LOCALAPPDATA\bridge\watchdog-before.vbs" }
+      Copy-Item "$box\agent-editor\tools\bridge\windows\install-watchdog.ps1" "$env:TEMP\ae-watchdog.ps1" -Force
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\ae-watchdog.ps1" -Distro $Distro | Out-Null
+      $env:WSL_UTF8 = '1'
+      foreach ($d in (& wsl.exe -l -q --running)) { $d = $d.Trim(); if ($d -and $d -ne $Distro -and $d -notlike 'docker-*') { & wsl.exe -d $d -e pkill -f '^python3 (server/server|daemon/cdp_daemon)\.py' 2>&1 | Out-Null } }
+      $global:LASTEXITCODE = 0
       $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Agent voice stop.lnk")
       $s.TargetPath = "$env:WINDIR\System32\cmd.exe"; $s.Arguments = '/c type nul > "%TEMP%\agent-voice\stop"'; $s.WindowStyle = 7; $s.Hotkey = 'CTRL+ALT+M'; $s.Save()
     }
-    Step 'background task'
+    Step 'background task' $task
+    $cli = Get-ChildItem "$App\bin\*.cmd" | Where-Object Name -notlike '*tunnel*' | Select-Object -First 1; $ErrorActionPreference = 'Continue'   # from Open VSX, as on the first PC
+    & cmd.exe /c "`"$($cli.FullName)`" --install-extension anthropic.claude-code" 2>&1 | Out-String | Write-Output; $bad = $LASTEXITCODE; $ErrorActionPreference = 'Stop'
+    Step 'Claude Code extension' $(if ($bad) { 'not installed: the extension store did not answer. Repair tries again' })
   }
   if ($Part -eq 'browser') {
     $root = "$lad\AgentBrowser\chromium"
@@ -62,16 +79,37 @@ try {
     $gpu = [bool](Get-CimInstance Win32_VideoController | Where-Object Name -match 'NVIDIA')
     if (-not (Test-Path "$d\venv\ready")) {
       $uv = "$d\uv\uv.exe"
-      if (-not (Test-Path $uv)) { Get-File 'https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip' "$d\uv.zip"; New-Item -ItemType Directory -Force "$d\uv" | Out-Null; & tar.exe -xf "$d\uv.zip" -C "$d\uv"; Remove-Item "$d\uv.zip" }
-      $env:UV_PYTHON_INSTALL_DIR = "$d\python"; $ErrorActionPreference = 'Continue'
+      if (-not (Test-Path $uv)) { Get-File 'https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip' "$d\uv.zip"; New-Item -ItemType Directory -Force "$d\uv" | Out-Null; & tar.exe -xf "$d\uv.zip" -C "$d\uv"; if ($LASTEXITCODE) { Remove-Item -Recurse -Force "$d\uv"; throw 'the Python installer could not be unpacked' }; Remove-Item "$d\uv.zip" }
+      $env:UV_PYTHON_INSTALL_DIR = "$d\python"; $env:UV_PYTHON_PREFERENCE = 'only-managed'; $ErrorActionPreference = 'Continue'
       & $uv venv --quiet --clear --python 3.12 "$d\venv" 2>&1 | Out-String | Write-Output; if ($LASTEXITCODE) { throw 'Python could not be installed' }
       $req = "$d\requirements.txt"   # the versions the first PC runs; the NVIDIA ones only with an NVIDIA card
       Get-Content (Join-Path $PSScriptRoot 'dictation-requirements.txt') | Where-Object { $gpu -or $_ -notlike 'nvidia*' } | Set-Content -Encoding ASCII $req
       & $uv pip install --quiet --python $py -r $req 2>&1 | Out-String | Write-Output; if ($LASTEXITCODE) { throw 'the speech packages could not be installed' }
       $ErrorActionPreference = 'Stop'; New-Item "$d\venv\ready" -ItemType File | Out-Null
     }
+    # Fetch the speech models now (one for the text, two small ones for the live preview) and run one once, so the first
+    # dictation neither waits for them nor finds out it cannot work.
+    $model = if ($gpu) { 'large-v3-turbo' } else { 'small' }; $okFile = "$d\models\$model.checked"
+    if (-not (Test-Path $okFile)) {
+      $try = if ($gpu) { 'base.en' } else { $model }; $ErrorActionPreference = 'Continue'
+      foreach ($n in 1..4) {   # the lookup of a server's name can fail for a moment; what was fetched stays
+        if ($n -gt 1) { Start-Sleep 20 }
+        & $py -c "import sys, numpy; from faster_whisper import WhisperModel, download_model; root = sys.argv[1]; [download_model(n, cache_dir=root) for n in sys.argv[3:]]; m = WhisperModel(sys.argv[2], device='cpu', compute_type='int8', download_root=root); list(m.transcribe(numpy.zeros(16000, dtype=numpy.float32), language='en', beam_size=1)[0])" "$d\models" $try $model base.en base 2>&1 | Out-String | Write-Output; $bad = $LASTEXITCODE; if (-not $bad) { break }
+      }
+      $ErrorActionPreference = 'Stop'; if ($bad) { throw 'the speech models could not be downloaded or started' }
+      New-Item $okFile -ItemType File | Out-Null
+    }
     if (-not (Test-Path "$d\snap-off")) { New-Item "$d\snap-off" -ItemType File | Out-Null }   # a finger snap does not start dictation, as on the first PC
     Step 'dictation' $(if ($gpu) { 'NVIDIA card' } else { 'no NVIDIA card: a smaller model on the processor' })
+  }
+  if ($Part -eq 'admin') {
+    $s = "$box\agent-editor\tools\claude-code\desktop-agent\scripts\install-elevated.ps1"; $mark = "$env:LOCALAPPDATA\AgentEditor\desktop-agent\elevated-installed.txt"
+    if ($Test) { Step 'administrator windows' 'not in a test' } elseif (Test-Path $mark) { Step 'administrator windows' 'installed' }
+    else {
+      New-Item -ItemType Directory -Force (Split-Path $mark) | Out-Null; $t = "$env:TEMP\ae-elevated.ps1"; Copy-Item $s $t -Force
+      try { $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$t`"" } catch { throw 'Windows permission was not given. Press Repair and choose Yes if agents should work in administrator windows' }
+      if ($p.ExitCode -or -not (Test-Path $mark)) { throw 'Windows refused it' }; Step 'administrator windows'
+    }
   }
   if ($Part -eq 'jarvis') {
     $s = "$box\agent-editor\jarvis\setup.ps1"
