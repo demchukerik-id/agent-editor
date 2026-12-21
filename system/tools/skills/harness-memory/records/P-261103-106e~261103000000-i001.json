@@ -1,0 +1,27 @@
+{
+  "at": "2026-11-03",
+  "by": "Twin v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "when a tool commits its own folder on a timer, build changes to it in a separate worktree or branch and copy them in when finished, or pause the timer.",
+  "why": "pc-link's cron sync runs `git add -A` in its own repo, so it committed and pushed pc-link code in the middle of an edit. It passed its tests by luck.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "rule still at lessons.md:76; no unfinished code was auto-committed since: last pc-link sync commit 2026-11-30, the 12-05 edit to pc-link sits uncommitted"
+    ],
+    "missed": [
+      "not exercised: no pc-link cron, watcher or Windows task runs now; cmd_sync still does git add -A (pc-link:953) with no worktree/pause guard, so the rule is untested"
+    ],
+    "note": ""
+  },
+  "backfilled": true,
+  "aid": "261103000000-i001",
+  "notes": [
+    "2026-11-29 unknown from here. pc-link sync still runs git add -A with no worktree/pause guard; no pc-link edits since 11-03 and its cron is gone since 11-18, so never exercised. Would tell: next pc-link code edit while sync runs. checked 2026-11-29: ~/pc-link/pc-link:949; crontab -l"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "P-261029-a448",
+  "name": "single visual tweaks",
+  "opened": "2026-10-29",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-10-29",
+      "by": "Oliver v4.1",
+      "model": "",
+      "domain": "project process",
+      "what": "for visual choices, show several variants side by side in one HTML page and let the user pick.",
+      "why": "About 40 rounds of \"a bit darker\", \"a bit wider\" on colors and pixels.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

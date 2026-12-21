@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# topaz-upscale — upscale videos and images with the installed Topaz Video engine (tvai_up).
+#
+# Usage: topaz-upscale [-m MODEL] [-o OUTPUT] [--pad] [--qp N] INPUT [INPUT...]
+#   -m MODEL   Topaz model (default prob-4 = Proteus, the app's default). Others that are
+#              downloaded show up in C:\ProgramData\Topaz Labs LLC\Topaz Video\models
+#              (e.g. ahq-12 Artemis, rhea-1, iris-3 for faces). A model that is not
+#              downloaded yet is fetched by Topaz on first use.
+#   -o OUTPUT  output file (single input only). Default, next to the input:
+#              <name>_<4k|WxH>[_Nfps]_<model>.mp4, images <name>_<WxH>_<model>.png.
+#   --pad      fill the full 3840x2160 frame with black bars, like the Topaz app does.
+#              Default keeps the aspect ratio and fits inside 3840x2160
+#              (16:9 -> 3840x2160, 4:3 -> 2880x2160, 9:16 -> 1216x2160).
+#   --qp N     NVENC quality, lower is better and bigger (default 18, same as the app).
+#   --width N  target width instead of the 4K box, height follows the aspect ratio
+#              (e.g. --width 6144 for 6K). Above 4096 px the encoder switches to H.265,
+#              because the GPU's H.264 encoder stops at 4096.
+#   --fps N    change the frame rate with Topaz frame interpolation (apo-8 Apollo),
+#              e.g. --fps 30 on a 24 fps clip. Duration stays the same.
+#
+# Images (png jpg jpeg webp tif tiff bmp) are upscaled 2x by default (or to --width) and
+# saved as PNG. --fps and --pad do not apply to images.
+#
+# Inputs and outputs can be WSL or Windows paths. Audio is copied when present.
+#
+# Why Task Scheduler: Topaz's ffmpeg.exe dies with 0xC000007B (aiengine.dll rejected)
+# when started from the WSL process tree, but runs normally when Windows starts it.
+# Each job is a one-off scheduled task; logs go to %LOCALAPPDATA%\topaz-upscale\.
+set -uo pipefail
+
+MODEL=prob-4 OUT="" PAD=0 QP=18 WIDTH="" FPS="" INPUTS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -m) MODEL="$2"; shift 2 ;;
+    -o) OUT="$2"; shift 2 ;;
+    --pad) PAD=1; shift ;;
+    --qp) QP="$2"; shift 2 ;;
+    --width) WIDTH="$2"; shift 2 ;;
+    --fps) FPS="$2"; shift 2 ;;
+    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) INPUTS+=("$1"); shift ;;
+  esac
+done
+[ ${#INPUTS[@]} -gt 0 ] || { echo "topaz-upscale: need an input video (see --help)" >&2; exit 1; }
+[ -n "$OUT" ] && [ ${#INPUTS[@]} -gt 1 ] && { echo "topaz-upscale: -o works with one input only" >&2; exit 1; }
+
+TOPAZ='C:\Program Files\Topaz Labs LLC\Topaz Video'
+MODELS='C:\ProgramData\Topaz Labs LLC\Topaz Video\models'
+WORK_WIN=$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')'\topaz-upscale'
+WORK=$(wslpath -u "$WORK_WIN"); mkdir -p "$WORK"
+nap() { python3 -c "import time; time.sleep($1)"; }
+is_image() { [[ "${1,,}" =~ \.(png|jpe?g|webp|tiff?|bmp)$ ]]; }
+to_unix() { case "$1" in [A-Za-z]:\\*|[A-Za-z]:/*) wslpath -u "$1" ;; *) readlink -f "$1" ;; esac; }
+
+# Progress line on the tmux pane border of the agent that started the job (upscale-bar).
+PANE=${TMUX_PANE:-}
+bar() { [ -n "$PANE" ] && upscale-bar "$1" "$PANE" "${@:2}" >/dev/null 2>&1; return 0; }
+JOB_IDS=()
+trap 'for j in "${JOB_IDS[@]}"; do bar remove "$j"; done; rmdir "$WORK" 2>/dev/null' EXIT
+
+# Run one Topaz ffmpeg pass as a scheduled task and wait for it.
+# Progress on the pane line is weighted: the optional interpolation pass is 0-20%,
+# the upscale pass 20-100% (it is much slower).
+run_pass() {  # id job-suffix in_w out_w vf venc amap frames weight-from weight-span [image]
+  local id=$1 jid="$1$2" in_w=$3 out_w=$4 vf=$5 venc=$6 amap=$7 frames=$8 w0=$9 ws=${10} f last="" rc ff
+  if [ "${11:-}" = image ]; then
+    # tvai_up buffers frames and crashes on fewer than 4 (tested 1-3): feed the image 4 times, keep the last.
+    ff="ffmpeg.exe -hide_banner -nostdin -y -loop 1 -framerate 1 -t $frames -i \"$in_w\" -vf \"$vf\" -update 1"
+  else
+    ff="ffmpeg.exe -hide_banner -nostdin -y -hwaccel cuda -hwaccel_output_format cuda -i \"$in_w\" -sws_flags spline+accurate_rnd+full_chroma_int -vf \"$vf\" -map 0:v:0 $amap -c:v $venc -pix_fmt yuv420p -preset p7 -tune hq -rc constqp -qp $QP -rc-lookahead 20 -spatial_aq 1 -aq-strength 15 -b:v 0 -movflags +faststart -metadata \"videoai=Enhanced using $MODEL\""
+  fi
+  cat > "$WORK/$jid.cmd" <<EOF
+@echo off
+set TVAI_MODEL_DIR=$MODELS
+set TVAI_MODEL_DATA_DIR=$MODELS
+cd /d "$TOPAZ"
+$ff -progress "$WORK_WIN\\$jid.progress" "$out_w" > "$WORK_WIN\\$jid.log" 2>&1
+echo %errorlevel% > "$WORK_WIN\\$jid.done"
+EOF
+  sed -i 's/$/\r/' "$WORK/$jid.cmd"
+  (cd /mnt/c && schtasks.exe /Create /F /TN "$jid" /SC ONCE /ST 23:59 /TR "$WORK_WIN\\$jid.cmd" >/dev/null \
+    && schtasks.exe /Run /TN "$jid" >/dev/null) || { echo "  could not start the scheduled task"; return 1; }
+  [ "$w0" = 0 ] && bar update "$id" 0 0   # mark running at once
+  until [ -f "$WORK/$jid.done" ]; do
+    if [ "${11:-}" = image ]; then
+      # Topaz reports an image's frames only when all are done, so show the real stage from its log:
+      # licence line = model loading, swscaler/Output line = model loaded and upscaling, frame = saving.
+      f=$(grep -a '^frame=' "$WORK/$jid.progress" 2>/dev/null | tail -1 | cut -d= -f2)
+      if [ "${f:-0}" -gt 0 ]; then bar stage "$id" saving 4 4
+      elif grep -aqE 'swscaler|Output #0' "$WORK/$jid.log" 2>/dev/null; then bar stage "$id" upscaling 3 4
+      elif grep -aq 'License issued' "$WORK/$jid.log" 2>/dev/null; then bar stage "$id" "loading model" 2 4
+      else bar stage "$id" starting 1 4; fi
+      nap 1; continue
+    fi
+    f=$(grep -a '^frame=' "$WORK/$jid.progress" 2>/dev/null | tail -1 | cut -d= -f2); f=${f:-0}
+    if [[ "$frames" =~ ^[0-9]+$ ]] && [ "$frames" -gt 0 ]; then
+      [ "$f" -gt 0 ] && bar update "$id" $(( frames * w0 + f * ws )) $(( frames * 100 ))
+      [ "$f" != "$last" ] && [ "$f" -gt 0 ] && echo "  frame $f/$frames ($((100*f/frames))%)"
+    else
+      [ "$f" -gt 0 ] && bar update "$id" 0 0 && [ "$f" != "$last" ] && echo "  frame $f"
+    fi
+    last=$f; nap 5
+  done
+  (cd /mnt/c && schtasks.exe /Delete /F /TN "$jid" >/dev/null 2>&1)
+  rc=$(tr -dc '0-9-' < "$WORK/$jid.done")
+  if [ "$rc" = 0 ]; then rm -f "$WORK/$jid".*; return 0; fi
+  echo "  ffmpeg exit $rc. Last log lines:"; tail -5 "$WORK/$jid.log" | sed 's/^/    /'
+  echo "  full log: $WORK_WIN\\$jid.log"; return 1
+}
+
+# Image: 2x (or --width), PNG out. Uses upscale_one's locals.
+upscale_image() {
+  read -r tw th < <(python3 -c "
+w,h,W=$w,$h,'$WIDTH'; s=int(W)/w if W else 2; print(round(w*s),round(h*s))")
+  if [ -n "$OUT" ]; then out_u=$(to_unix "$OUT"); else out_u="${in_u%.*}_${tw}x${th}_${MODEL}.png"; fi
+  mkdir -p "$(dirname "$out_u")"; out_w=$(wslpath -w "$(dirname "$out_u")")\\$(basename "$out_u")
+  echo "upscaling image $(basename "$in_u") ${w}x${h} -> ${tw}x${th} with $MODEL"
+  vf="format=rgb48le,tvai_up=model=${MODEL}:scale=0:w=${tw}:h=${th}:preblur=0:noise=0:details=0:halo=0:blur=0:compression=0:estimate=8:prenoise=0.01:blend=0.8:device=0:vram=1:instances=1,scale=w=${tw}:h=${th}:flags=lanczos,format=rgb24"
+  run_pass "$id" "" "$in_w" "$out_w" "$vf" "" "" 4 0 100 image && [ -s "$out_u" ] \
+    && { echo "DONE $(wslpath -w "$out_u")  (${tw}x${th}, $(du -h "$out_u" | cut -f1))"; return 0; }
+  echo "FAIL $(basename "$in_u")"; return 1
+}
+
+upscale_one() {  # input job-id
+  local id=$2 in_u in_w out_u out_w w h fr frames tw th vf amap src_w src_frames w0=0
+  in_u=$(to_unix "$1"); [ -f "$in_u" ] || { echo "FAIL $1: file not found"; return 1; }
+  in_w=$(wslpath -w "$in_u")
+  IFS=, read -r w h fr frames < <(ffprobe -v error -select_streams v:0 \
+    -show_entries stream=width,height,r_frame_rate,nb_frames -of csv=p=0 "$in_u")
+  [ -n "${w:-}" ] || { echo "FAIL $1: no video stream"; return 1; }
+  if is_image "$in_u"; then upscale_image; return; fi
+  # Fit inside 3840x2160 (or to --width), keep aspect, even sizes.
+  read -r tw th < <(python3 -c "
+w,h,W=$w,$h,'$WIDTH'; s=int(W)/w if W else min(3840/w,2160/h); tw=int(w*s)//2*2; th=int(h*s)//2*2; print(tw,th)")
+  local label="4k"; [ -n "$WIDTH" ] && label="${tw}x${th}"; [ -n "$FPS" ] && label="${label}_${FPS}fps"
+  if [ -n "$OUT" ]; then out_u=$(to_unix "$OUT"); else out_u="${in_u%.*}_${label}_${MODEL}.mp4"; fi
+  mkdir -p "$(dirname "$out_u")"; out_w=$(wslpath -w "$(dirname "$out_u")")\\$(basename "$out_u")
+  local venc="h264_nvenc -profile:v high"; { [ "$tw" -gt 4096 ] || [ "$th" -gt 4096 ]; } && venc="hevc_nvenc -profile:v main -tag:v hvc1"
+  ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "$in_u" | grep -q . \
+    && amap='-map 0:a:0 -c:a copy' || amap=''
+  echo "upscaling $(basename "$in_u") ${w}x${h} -> ${tw}x${th}$([ $PAD = 1 ] && echo ' padded to 3840x2160') with $MODEL$([ -n "$FPS" ] && echo ", ${fr} -> ${FPS} fps (apo-8)"), $(cut -d' ' -f1 <<<"$venc")"
+
+  src_w=$in_w
+  if [ -n "$FPS" ]; then
+    # Interpolate first at the original size. Running apo-8 and the upscale model in one
+    # pass stalled on the 6 GB RTX 2060 (2026-10-04).
+    [[ "${frames:-}" =~ ^[0-9]+$ ]] && frames=$(python3 -c "print(round($frames*$FPS/($fr)))")
+    src_w="$WORK_WIN\\$id-${FPS}fps.mp4"
+    echo " pass 1/2: frame interpolation"
+    QP=12 run_pass "$id" -fi "$in_w" "$src_w" \
+      "hwdownload,format=nv12,format=rgb48le,tvai_fi=model=apo-8:slowmo=1:rdt=0.01:fps=${FPS}:device=0:vram=1:instances=1" \
+      "h264_nvenc -profile:v high" "$amap" "${frames:-0}" 0 20 || { echo "FAIL $(basename "$in_u")"; return 1; }
+    w0=20; echo " pass 2/2: upscale"
+  fi
+  vf="hwdownload,format=nv12,format=rgb48le,tvai_up=model=${MODEL}:scale=0:w=${tw}:h=${th}:preblur=0:noise=0:details=0:halo=0:blur=0:compression=0:estimate=8:prenoise=0.01:blend=0.8:device=0:vram=1:instances=1"
+  # tvai_up upscales by the model's own factor (2x/4x); finish at the exact size, as the app does.
+  if [ $PAD = 1 ]; then
+    vf="$vf,scale=w=3840:h=2160:flags=lanczos:force_original_aspect_ratio=decrease,pad=3840:2160:-1:-1:color=black"
+  else
+    vf="$vf,scale=w=${tw}:h=${th}:flags=lanczos"
+  fi
+  local ok=0
+  run_pass "$id" "" "$src_w" "$out_w" "$vf" "$venc" "$amap" "${frames:-0}" $w0 $((100 - w0)) || ok=1
+  [ -n "$FPS" ] && rm -f "$(wslpath -u "$src_w")"
+  if [ $ok = 0 ] && [ -s "$out_u" ]; then
+    echo "DONE $(wslpath -w "$out_u")  ($(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of csv=s=x:p=0 "$out_u"), $(du -h "$out_u" | cut -f1))"
+  else
+    echo "FAIL $(basename "$in_u")"; return 1
+  fi
+}
+
+status=0
+for i in "${INPUTS[@]}"; do
+  id="tu-$(date +%s%N)"; JOB_IDS+=("$id"); n=$(basename "$i"); kind=video; is_image "$i" && kind=image; bar add "$id" $kind "${n%.*}"
+done
+for k in "${!INPUTS[@]}"; do upscale_one "${INPUTS[$k]}" "${JOB_IDS[$k]}" || status=1; bar remove "${JOB_IDS[$k]}"; done
+exit $status

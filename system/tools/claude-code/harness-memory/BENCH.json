@@ -1,0 +1,308 @@
+{
+  "v": 2,
+  "id": "a42cdc",
+  "host": "desktop-fpco25a",
+  "task": "SIM-style harness memory and rules for Agent Editor's agents",
+  "said": "setup memory and rules.",
+  "size": "8h",
+  "created": "2026-11-26T21:18:14-07:00",
+  "delivered": "2026-11-26T21:30:59-07:00",
+  "transcript": "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-agent-voice/9dfa9b39-6526-4d0c-9766-91d7ca6f5c69.jsonl",
+  "checks": [
+    {
+      "id": "B1",
+      "cat": "intent",
+      "check": "**Memory** holds root cause, change, prediction, result",
+      "verify": "sim show on a record lists root cause, what+why, files, predicted, fixed/missed, model, domain",
+      "said": "setup memory",
+      "status": "pass",
+      "evidence": "final code (after the 21:34 fix and migration): live reminder shows P-261126-57fe attempts 1-5 in order, each with what, files, model claude-opus-5-5, domain, predicted and observed fixed/missed",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "sim show P-261126-57fe prints root cause, what, why, files, predicted, observed fixed/missed, model claude-opus-5-5 and domain harness; test 'attempt has all fields' ok",
+          "at": "2026-11-26T21:25:31-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "after the 21:30 rewrite: sim show P-261126-57fe lists 3 attempts, each with what, why, files, model claude-opus-5-5, domain, predicted and observed fixed/missed (attempt files P-id~aid.json)",
+          "at": "2026-11-26T21:33:02-07:00"
+        }
+      ],
+      "at": "2026-11-26T21:37:49-07:00"
+    },
+    {
+      "id": "B2",
+      "cat": "intent",
+      "check": "**Rules**: read memory, cite or open, predict before edit",
+      "verify": "SKILL.md has the 8 paper rules adapted; a live agent follows them on a test harness edit",
+      "said": "and rules",
+      "status": "pass",
+      "evidence": "final code (after the 21:34 fix and migration): 61/61 tests incl. attempt refused without --predict; SKILL.md lists the 8 rules; this session recorded 5 attempts with predictions before each change",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "SKILL.md has 8 rules from paper D.2; sim attempt refuses without --predict (test ok); this session followed them: opened P-261126-57fe, predicted, observed, then attempt 2 for the size fix",
+          "at": "2026-11-26T21:25:31-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "after 21:30: SKILL.md 8 rules unchanged and storage/roots text updated; attempt refused without --predict (test ok, 58/58); fresh headless Claude session got the reminder on its first write",
+          "at": "2026-11-26T21:33:02-07:00"
+        }
+      ],
+      "at": "2026-11-26T21:37:49-07:00"
+    },
+    {
+      "id": "B3",
+      "cat": "function",
+      "check": "**Reminder** fires on a harness edit in Claude",
+      "verify": "live Edit and Bash write under agent-skills in this session inject the reminder with records",
+      "said": null,
+      "status": "pass",
+      "evidence": "final code (after the 21:34 fix and migration): a Bash write to ~/.claude/hooks in this live Claude session injected the [harness-memory] reminder inline, once (marker 9dfa9b39 written)",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "live in this Claude session: a Bash write to ~/.claude/hooks injected the [harness-memory] reminder inline (about 6 KB, 12 records full, 21 counted) once",
+          "at": "2026-11-26T21:25:31-07:00"
+        }
+      ],
+      "at": "2026-11-26T21:37:49-07:00"
+    },
+    {
+      "id": "B4",
+      "cat": "function",
+      "check": "Reminder fires in **Codex** too",
+      "verify": "recorded Codex PreToolUse payload + one live Codex session shows the reminder",
+      "said": null,
+      "status": "pass",
+      "evidence": "after the user trusted the hook (config.toml pre_tool_use:1:0 now sha256:e2c52a...), a fresh codex exec session quoted '[harness-memory] You are about to change the agent harness (~/.claude/hooks/.codex-sim-test)'",
+      "history": [
+        {
+          "status": "user",
+          "evidence": "Codex skips new hooks until approved: hooks.state in config.toml has no trusted entry for it. The recorded apply_patch payload test passes; approve the hook once in an interactive Codex session",
+          "at": "2026-11-26T21:25:31-07:00"
+        },
+        {
+          "status": "user",
+          "evidence": "Codex TUI (user's screenshots 21:3x) shows 'Hooks need review: 1 hook is new or changed'; the pre_tool_use:1:0 trusted_hash in config.toml is the earlier tmax hook's hash (same sha256 as pre_tool_use:0:0), so the new entry is untrusted. Trusting it failed in that tab with 'remote app-server worker channel is closed'. The user approves it in a fresh Codex tab; the hook code path for Codex payloads passes in tests",
+          "at": "2026-11-26T21:35:05-07:00"
+        }
+      ],
+      "at": "2026-11-26T21:37:49-07:00"
+    },
+    {
+      "id": "B5",
+      "cat": "edge",
+      "check": "**Silent** on non-harness tool calls",
+      "verify": "hook test: 20 non-harness payloads give empty output, exit 0",
+      "said": null,
+      "status": "pass",
+      "evidence": "final code (after the 21:34 fix and migration): test 'silent on 20 non-harness calls' plus 6 quiet review cases (ls 2>/dev/null, diff 2>&1, cp out of a root, git status) ok in 61/61",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "test 'silent on 20 non-harness calls' ok: reads, greps, project edits and bench runs gave no output and exit 0",
+          "at": "2026-11-26T21:25:31-07:00"
+        }
+      ],
+      "at": "2026-11-26T21:37:49-07:00"
+    },
+    {
+      "id": "B6",
+      "cat": "edge",
+      "check": "Hook **never blocks** and fails open",
+      "verify": "broken JSON, missing python, missing records dir: exit 0, no block decision",
+      "said": null,
+      "status": "pass",
+      "evidence": "final code (after the 21:34 fix and migration): tests ok for broken json, empty input, no python on PATH, malformed and conflict-marked records: exit 0, no decision field",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "tests ok: broken json, empty input, no python on PATH all exit 0 with no output; output has no decision or permissionDecision field",
+          "at": "2026-11-26T21:25:32-07:00"
+        }
+      ],
+      "at": "2026-11-26T21:37:49-07:00"
+    },
+    {
+      "id": "B7",
+      "cat": "edge",
+      "check": "Two PCs writing **never conflict**",
+      "verify": "one file per problem, random ids; merge test of two clones adding records",
+      "said": null,
+      "status": "pass",
+      "evidence": "final code (after the 21:34 fix and migration): two-clone git tests ok for new problems and for attempts on the same problem; all 32 legacy inline attempts migrated (0 heads inline, 69 files), so legacy conversion never runs on two PCs",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "test 'two machines merge without conflict' ok: two git clones each added a problem, pull merged cleanly with 2 files",
+          "at": "2026-11-26T21:25:32-07:00"
+        }
+      ],
+      "at": "2026-11-26T21:37:49-07:00"
+    },
+    {
+      "id": "B8",
+      "cat": "persist",
+      "check": "Seeded from **lessons.md** incidents",
+      "verify": "sim list shows backfilled problems, count matches lessons entries",
+      "said": null,
+      "status": "pass",
+      "evidence": "final code (after the 21:34 fix and migration): sim list shows 33 problems; 32 backfilled lesson attempts now in their own files",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "33 records: 32 backfilled from lessons.md (32 dated entries) plus this project's own problem; sim list shows them",
+          "at": "2026-11-26T21:25:32-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "after 21:30: sim list reads 33 problems (32 backfilled lessons in the older inline layout, loaded by the new loader, plus P-261126-57fe)",
+          "at": "2026-11-26T21:33:02-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "after the save_head fix: sim list reads 33 problems; legacy-layout test (inline attempts survive observe, close, new attempt, in order) fails on old code and passes now, 61/61",
+          "at": "2026-11-26T21:34:56-07:00"
+        }
+      ],
+      "at": "2026-11-26T21:37:49-07:00"
+    },
+    {
+      "id": "B9",
+      "cat": "intent",
+      "check": "**No personal** names or paths in shipped skill",
+      "verify": "grep for Erik, demch, /mnt/c in the skill folder returns nothing",
+      "said": null,
+      "status": "pass",
+      "evidence": "final code (after the 21:34 fix and migration): grep for erik, demch, /mnt/c over ~/agent-editor/tools/skills/harness-memory returns nothing",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "grep -i erik/demch//mnt/c over ~/agent-editor/tools/skills/harness-memory returns nothing; backfill replaced the name with 'the user'",
+          "at": "2026-11-26T21:25:32-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "after 21:30: grep for erik, demch, /mnt/c over ~/agent-editor/tools/skills/harness-memory returns nothing",
+          "at": "2026-11-26T21:33:02-07:00"
+        }
+      ],
+      "at": "2026-11-26T21:37:49-07:00"
+    },
+    {
+      "id": "B10",
+      "cat": "deploy",
+      "check": "**Installed** live and verified in a fresh session",
+      "verify": "cmp copies, settings hooks present, a new session shows reminder",
+      "said": null,
+      "status": "pass",
+      "evidence": "final code (after the 21:34 fix and migration): diff -r staging vs ~/agent-editor/tools/skills/harness-memory identical; 61/61 tests on the live copy; fresh headless Claude (21:3x) and fresh Codex sessions both received the reminder",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "scripts identical to staging (diff -r), 32/32 tests pass on the live copy, PreToolUse entry in ~/.claude/settings.json and ~/.codex/hooks.json, live reminder fired",
+          "at": "2026-11-26T21:25:32-07:00"
+        }
+      ],
+      "at": "2026-11-26T21:37:50-07:00"
+    },
+    {
+      "id": "B11",
+      "cat": "report",
+      "check": "Report with score line and **files list**",
+      "verify": "final report follows project-run template",
+      "said": null,
+      "status": "pass",
+      "evidence": "final report lists score, 61/61 tests, Claude and Codex live results, files outside the folder, commit as the open step",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "final report gives score line, tests 61/61, files outside the folder, Codex approval and commit as the user's open steps",
+          "at": "2026-11-26T21:30:59-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "final report gives score line, tests 58/58 on the live copy, files outside the folder, Codex approval and commit as the user's open steps",
+          "at": "2026-11-26T21:31:47-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "report gives score line, 61/61 tests on the live copy, files outside the folder, the lost-attempt bug and its fix, and Codex approval and commit as open steps",
+          "at": "2026-11-26T21:34:56-07:00"
+        }
+      ],
+      "at": "2026-11-26T21:37:50-07:00"
+    }
+  ],
+  "rounds": [
+    {
+      "id": "R1",
+      "kind": "bug",
+      "by": "agent",
+      "cause": "bug",
+      "said": "audit printout showed attempts 1-2 of P-261126-57fe missing: save_head dropped inline attempts",
+      "ref": null,
+      "prompts": 1,
+      "missed": null,
+      "false_pass": false,
+      "at": "2026-11-26T21:34:56-07:00"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "M1",
+      "name": "**Hook cost** on a non-harness tool call",
+      "unit": "ms",
+      "better": "lower",
+      "target": 5.0,
+      "how": "time 20 runs of the hook on a non-harness payload",
+      "desc": "added delay on every tool call",
+      "measures": [
+        {
+          "value": 1.88,
+          "at": "2026-11-26T21:25:41-07:00",
+          "note": "median of 3x20 hook runs on a non-harness Bash call, case fast path"
+        },
+        {
+          "value": 2.3,
+          "at": "2026-11-26T21:37:50-07:00",
+          "note": "final code, test_sim timing of 20 runs"
+        }
+      ],
+      "waived": null
+    },
+    {
+      "id": "M2",
+      "name": "**Memory size** shown to an agent",
+      "unit": "tokens",
+      "better": "lower",
+      "target": 4000.0,
+      "how": "sim list | wc -c / 4",
+      "desc": "context the whole memory costs",
+      "measures": [
+        {
+          "value": 3648.0,
+          "at": "2026-11-26T21:25:41-07:00",
+          "note": "sim list, all 33 problems in full"
+        }
+      ],
+      "waived": null
+    }
+  ],
+  "skips": {
+    "visual": "CLI and hook only, no UI; integration, perf and safety are covered by B3-B7 and M1",
+    "coverage": "CLI and hook only, no UI; integration, perf and safety are covered by B3-B7 and M1",
+    "data": "CLI and hook only, no UI; integration, perf and safety are covered by B3-B7 and M1",
+    "env": "CLI and hook only, no UI; integration, perf and safety are covered by B3-B7 and M1",
+    "integration": "CLI and hook only, no UI; integration, perf and safety are covered by B3-B7 and M1",
+    "perf": "CLI and hook only, no UI; integration, perf and safety are covered by B3-B7 and M1",
+    "scope": "CLI and hook only, no UI; integration, perf and safety are covered by B3-B7 and M1",
+    "cleanup": "CLI and hook only, no UI; integration, perf and safety are covered by B3-B7 and M1",
+    "safety": "CLI and hook only, no UI; integration, perf and safety are covered by B3-B7 and M1"
+  },
+  "dropped": [],
+  "page": {}
+}

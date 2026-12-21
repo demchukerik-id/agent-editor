@@ -1,0 +1,29 @@
+{
+  "at": "2026-11-26",
+  "by": "Sable v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "harness",
+  "what": "review fixes: one file per attempt; tolerant record loading, marker after output; relative paths from cwd; parse write targets instead of any path; Move to; O_EXCL marker; budget counts intro; CLAUDE.md/AGENTS.md/config.toml roots",
+  "why": "independent review F1-F11: same-problem attempts from two PCs conflicted in git and the record vanished; a bad record silenced the hook; relative and self edits were missed; reads triggered the one reminder",
+  "files": [
+    "~/agent-editor/tools/skills/harness-memory/scripts/sim.py",
+    "~/agent-editor/tools/skills/harness-memory/scripts/hook.sh"
+  ],
+  "predicted": [
+    "two clones adding attempts to the same problem merge with no conflict",
+    "reads like ls/diff/cp-from-root stay silent; relative sed -i in a root reminds",
+    "a malformed record does not stop the reminder"
+  ],
+  "observed": {
+    "at": "2026-11-26",
+    "fixed": [
+      "two clones adding attempts to the same problem merge cleanly (test F1)",
+      "ls/diff/cp-from-root reads quiet; relative sed -i, cd then write, relative apply_patch remind",
+      "malformed and conflict-marked records skipped, hook still reminds"
+    ],
+    "missed": [],
+    "note": "58/58 tests; hook 2.1 ms on non-harness calls"
+  },
+  "backfilled": false,
+  "aid": "261126213058-fa8b"
+}

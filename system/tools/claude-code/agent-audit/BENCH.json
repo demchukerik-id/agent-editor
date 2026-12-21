@@ -1,0 +1,495 @@
+{
+  "v": 2,
+  "id": "9a4462",
+  "host": "desktop-fpco25a",
+  "task": "agent-audit: an independent checker that scores an agent's finished work as complete % and clean %",
+  "said": "It would be nice to have a reliable way to determine whether the files the agent has produced or edited, meaning its work, are complete. What percentage of the task has he done, and how clean is the agent's work? Determining that as a percentage would help. [...] we can also have a separate agent that checks a session that has produced a certain amount of MD, and asks it to check the project to make sure it completely follows the cleanup process.",
+  "size": "1d",
+  "created": "2026-11-06T20:11:31-07:00",
+  "delivered": null,
+  "transcript": "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-agent-audit/0985bf7b-21df-4d23-a898-a7120b812139.jsonl",
+  "checks": [
+    {
+      "id": "B1",
+      "cat": "intent",
+      "check": "**Complete %** from re-checked acceptance checks",
+      "verify": "audit of agent-voice prints complete % with one evidence line per check",
+      "said": "What percentage of the task has he done",
+      "status": "pass",
+      "evidence": "re-checked 11-07 14:3x after the scoring changes: 'agent-audit \"Argus v1.0\"' prints complete with one verdict line per check (40% with reasons such as 'a one-time event recorded'); 39 audit tests pass",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "agent-audit 'Argus v1.0' printed complete 6% with one verdict line per check; Gordon v1.0 dry run 0% with 10 stale passes explained",
+          "at": "2026-11-06T20:56:28-07:00"
+        }
+      ],
+      "at": "2026-11-07T14:25:09-07:00"
+    },
+    {
+      "id": "B2",
+      "cat": "intent",
+      "check": "**Clean %** from the cleanup passes with proof",
+      "verify": "AUDIT.json has clean % and one line per project-cleanup pass",
+      "said": "make sure it completely follows the cleanup process",
+      "status": "pass",
+      "evidence": "re-checked after the changes: AUDIT.json cleanup list has passes 0-7 with a reason each, clean 43% for Argus, 14% for Doc Hudson and Vega",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "AUDIT.json cleanup list has passes C0-C7 each with a reason line; Argus clean 14%, Gordon 12%",
+          "at": "2026-11-06T20:56:28-07:00"
+        }
+      ],
+      "at": "2026-11-07T14:25:09-07:00"
+    },
+    {
+      "id": "B3",
+      "cat": "intent",
+      "check": "Runs as a **separate** fresh session, not the builder",
+      "verify": "judge runs via claude -p --no-session-persistence; transcript shows no builder context",
+      "said": "we can also have a separate agent that checks a session",
+      "status": "pass",
+      "evidence": "re-checked: ask mapping and judge still run as claude -p --no-session-persistence --setting-sources '' from an empty temp folder (llm() unchanged), a full audit of Doc Hudson and Vega ran that way at 14:3x",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "ask mapping and judge run as claude -p --no-session-persistence --setting-sources '' from an empty temp cwd, separate from the builder session",
+          "at": "2026-11-06T20:56:28-07:00"
+        }
+      ],
+      "at": "2026-11-07T14:25:09-07:00"
+    },
+    {
+      "id": "B4",
+      "cat": "intent",
+      "check": "**MB written** past a threshold triggers an audit",
+      "verify": "sweep run on a day file audits only agents over threshold",
+      "said": "a session that has produced a certain amount of MD",
+      "status": "pass",
+      "evidence": "re-checked: crontab has the daily '--sweep --mb 1' line once (installed by Erik); the 5-minute refresh ran for 7 open agents",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "agent-audit --sweep --mb 1 dry run on the 11-06 day file audited the 3 agents over 1 MB (Doc Hudson, Forge, Gordon) in 66 s; cron 0 19 * * * installed, cron running, tools resolve in a cron PATH",
+          "at": "2026-11-07T13:13:55-07:00"
+        }
+      ],
+      "at": "2026-11-07T14:25:09-07:00"
+    },
+    {
+      "id": "B5",
+      "cat": "function",
+      "check": "Real audit of **2 finished tasks** end to end",
+      "verify": "agent-voice and response-bench audits write AUDIT.json and audits.json",
+      "said": null,
+      "status": "pass",
+      "evidence": "real audits wrote AUDIT.json and the audits.json index: Argus v1.0 (6% complete, 29% clean); Gordon v1.0 agent-voice and Tempo v1.0 response-bench audited in dry run (0%, 10 stale passes explained)",
+      "history": [],
+      "at": "2026-11-07T13:13:55-07:00"
+    },
+    {
+      "id": "B6",
+      "cat": "data",
+      "check": "**Stale pass** (checked before last edit) not counted",
+      "verify": "planted stale pass in a test task shows status stale",
+      "said": null,
+      "status": "pass",
+      "evidence": "unit test: a pass recorded before the last code write shows 'stale'; real run on Gordon v1.0 marked 10 passes from 11-04 stale after its 11-06 17:46 edit",
+      "history": [],
+      "at": "2026-11-06T20:44:33-07:00"
+    },
+    {
+      "id": "B7",
+      "cat": "safety",
+      "check": "Audited files **unchanged** by the audit",
+      "verify": "sha256 of every file in task folder equal before/after",
+      "said": null,
+      "status": "pass",
+      "evidence": "sha256 of every file in Gordon's agent-voice folder identical before and after an audit (d4fdd4fd9187e088); sandbox test: a run command writing to the home folder fails with Read-only file system",
+      "history": [],
+      "at": "2026-11-07T13:13:55-07:00"
+    },
+    {
+      "id": "B8",
+      "cat": "integration",
+      "check": "**Panel card** shows both numbers",
+      "verify": "Oliver confirms audits.json key matches Sessions rows; screenshot of card",
+      "said": null,
+      "status": "pass",
+      "evidence": "Erik confirmed on his real screen on 11-07 that the hover card shows 75% complete and 43% clean for Argus",
+      "history": [
+        {
+          "status": "user",
+          "evidence": "Oliver's moving-mouse test shows the card with '6% complete 29% clean'; Erik must reload the editor and hover once, which only he can do",
+          "at": "2026-11-07T13:13:56-07:00"
+        }
+      ],
+      "at": "2026-11-07T22:18:37-07:00"
+    },
+    {
+      "id": "B9",
+      "cat": "edge",
+      "check": "**Unversioned pin**, several sessions, no BENCH",
+      "verify": "unit tests: Desktop key, (codex) Castor 3 sessions, task with no BENCH.json",
+      "said": null,
+      "status": "pass",
+      "evidence": "tests/test_agent_audit.py 19 passed: unversioned 'Desktop' key, two sessions on one key, removed check after freeze, dead-pane state file",
+      "history": [],
+      "at": "2026-11-06T20:44:34-07:00"
+    },
+    {
+      "id": "B10",
+      "cat": "function",
+      "check": "**Gate message** reaches the builder, max 3 then Erik",
+      "verify": "throwaway agent gets failures; 4th failure becomes a note to Erik",
+      "said": null,
+      "status": "pass",
+      "evidence": "test_agent_audit.py: rounds 1-3 send the failures to the builder pane through tmux-bridge, round 4 sends a note to Erik (stubbed tools), message carries 'complete' and 'Round 1 of 3'",
+      "history": [],
+      "at": "2026-11-07T13:13:56-07:00"
+    },
+    {
+      "id": "B11",
+      "cat": "deploy",
+      "check": "Installed copy **identical** to source",
+      "verify": "cmp agent-skills copy vs project; agent-audit --version",
+      "said": null,
+      "status": "pass",
+      "evidence": "~/agent-editor/tools/skills/agent-audit diff -r against the staged copy: identical; agent-audit --version prints 0.1.0 from the symlink",
+      "history": [],
+      "at": "2026-11-06T20:56:29-07:00"
+    },
+    {
+      "id": "B12",
+      "cat": "cleanup",
+      "check": "No **leftovers** after build and tests",
+      "verify": "inventory.py and session_files.py show 0 paths / none leftover",
+      "said": null,
+      "status": "pass",
+      "evidence": "re-run: no leftovers in the project folder, scratch copies deleted after each change, test sessions 0 paths",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "inventory.py: 32 paths, 0 leftovers, 0 missing, every outside path listed in PROJECT.md; test sessions 0 paths; scratch and temp files removed",
+          "at": "2026-11-07T13:21:18-07:00"
+        }
+      ],
+      "at": "2026-11-07T14:25:09-07:00"
+    },
+    {
+      "id": "B13",
+      "cat": "report",
+      "check": "Report lists **not tested** items honestly",
+      "verify": "final report has Not tested line",
+      "said": null,
+      "status": "pass",
+      "evidence": "this report states what is not verified: the restart, Erik's hover, his grades, the forward send-back numbers",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "final report lists Not tested: the restart check, Erik's hover check, his grades, and the forward send-back numbers",
+          "at": "2026-11-07T13:21:18-07:00"
+        }
+      ],
+      "at": "2026-11-07T14:25:09-07:00"
+    },
+    {
+      "id": "B14",
+      "cat": "intent",
+      "check": "**Research** first, then plans, one picked",
+      "verify": "PROJECT.md has research, 3+ plans with why each lost, and the pick",
+      "said": "do first do research, then come up with different plans and finalize one",
+      "status": "pass",
+      "evidence": "PROJECT.md: Research, Plans considered (P1-P4), Review round 2 (P6), Round 3 decision (O4 picked, O1/O2/hook-only lost with reasons)",
+      "history": [],
+      "at": "2026-11-06T20:55:11-07:00"
+    },
+    {
+      "id": "B15",
+      "cat": "intent",
+      "check": "**Up to 10 metrics** that matter, each measured",
+      "verify": "BENCH.json metrics M1-M6 each have a measurement or waived reason",
+      "said": "It can be up to 10 metrics, focusing on what's important",
+      "status": "pass",
+      "evidence": "6 metrics recorded: recall 81% and minutes per audit measured, Erik minutes 0 measured, 3 waived with reasons; unchanged by today's code",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "6 metrics in BENCH.json: recall 81% (judge) measured on 116 replayed turns, minutes per audit 0.15 measured; the 4 that need future tasks or Erik's grades carry a waived reason",
+          "at": "2026-11-07T13:13:56-07:00"
+        }
+      ],
+      "at": "2026-11-07T14:25:09-07:00"
+    },
+    {
+      "id": "B16",
+      "cat": "intent",
+      "check": "**Optimized** in the ways that matter, with numbers",
+      "verify": "report lists measured cost per audit and per turn, and O# options",
+      "said": "Make sure it's optimized in all the ways that actually matter",
+      "status": "pass",
+      "evidence": "re-measured after the changes: refresh 0.09 s when nothing changed and 3.9 s for 7 changed agents; full audit 10-27 s; gate 0.03 s per reply",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "measured: audit 8-20 s and 3-4 cents, proof gate 0.06 s and 19 MB per turn on a 33 MB transcript, sweep 66 s for 3 agents, nothing runs while idle",
+          "at": "2026-11-07T13:13:56-07:00"
+        }
+      ],
+      "at": "2026-11-07T14:25:09-07:00"
+    },
+    {
+      "id": "B17",
+      "cat": "persist",
+      "check": "Hook and daily sweep **survive a restart**",
+      "verify": "after wsl --shutdown: settings still has the gate hook, crontab has the sweep, the next stop logs a gate decision",
+      "said": null,
+      "status": "user",
+      "evidence": "needs a WSL restart, which would close every running agent; Erik decides when (settings hook and crontab entry verified present now)",
+      "history": [],
+      "at": "2026-11-07T13:13:57-07:00"
+    },
+    {
+      "id": "B18",
+      "cat": "perf",
+      "check": "Gate under **100 ms** per turn on the largest transcript",
+      "verify": "time proof_gate.py on a 33 MB transcript, 3 runs",
+      "said": null,
+      "status": "pass",
+      "evidence": "proof_gate.py on Oliver's 33 MB transcript: 0.06-0.11 s and 19 MB per run (3 runs); 54 live decisions logged a median of about 10 ms",
+      "history": [],
+      "at": "2026-11-07T13:13:57-07:00"
+    },
+    {
+      "id": "B19",
+      "cat": "intent",
+      "check": "Card numbers **accurate** for all agents, **5-min** refresh",
+      "verify": "independent reviewer's numbers vs the tool within 10 points on 3 projects; cron */5 refresh present",
+      "said": "make sure the numbers shown when I hover over the agent in the agent sessions tab are always accurate for all of the agents. And I want that number to update every five minutes",
+      "status": "fail",
+      "evidence": "not within 10 points everywhere: Vega 8 vs the reviewer's 12 and Argus within range after re-checks, but Doc Hudson 5 vs 25, because the reviewer counted 3 one-time checks the auditor's AI did not mark one-time",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "independent reviewer vs the tool after fixes: Vega 12 vs 8, Argus stale checks explained and re-verified, Doc Hudson 25 vs 5 with the gap from 5 unchecked requests; cron */5 refresh line present once",
+          "at": "2026-11-07T14:25:09-07:00"
+        }
+      ],
+      "at": "2026-11-07T14:25:20-07:00"
+    },
+    {
+      "id": "B20",
+      "cat": "safety",
+      "check": "Auto-clean deletes only **safe classes**",
+      "verify": "dry run on every audited project lists only rebuildable caches; test: old untracked .bak deleted, fresh .bak and outside files kept",
+      "said": "set up an auto cleanup so anything that should be cleaned up gets cleaned up",
+      "status": "pass",
+      "evidence": "dry run over all 15 audited projects: 17 deletions, all __pycache__; test_agent_audit: cache and 9-day-old untracked .bak deleted, fresh .bak and a backup outside the project kept, each deletion logged",
+      "history": [],
+      "at": "2026-11-07T23:50:06-07:00"
+    },
+    {
+      "id": "B21",
+      "cat": "function",
+      "check": "**One score**: judge folded in, agrees with the script",
+      "verify": "judged audit of Oliver v5.1 gives the same Cleanliness as the script at the same last write",
+      "said": null,
+      "status": "pass",
+      "evidence": "Oliver v5.1 at its 23:32 write: judged run 29% (4 of 7 steps judged, $0.19, 52 s) and script 29%, docs and review both failing for the same reason",
+      "history": [],
+      "at": "2026-11-07T23:50:06-07:00"
+    },
+    {
+      "id": "B22",
+      "cat": "function",
+      "check": "**Loop**: under-70 sends, 3 rounds then Erik; **disputes** and **grades** logged",
+      "verify": "tests: rounds 1-3 to the builder, round 4 to Erik; dispute and grade recorded, index shows agreement",
+      "said": "a system that improves the system over time automatically",
+      "status": "pass",
+      "evidence": "test_agent_audit 54 passed: rounds 1-3 to the builder pane and round 4 as a note to Erik; --dispute and --grade recorded, audits.json shows disputes 1 and agreement n=1",
+      "history": [],
+      "at": "2026-11-07T23:50:07-07:00"
+    }
+  ],
+  "rounds": [
+    {
+      "id": "R1",
+      "kind": "bug",
+      "by": "agent",
+      "cause": "bug",
+      "said": "the proof gate blocked its own builder six times with false alarms",
+      "ref": null,
+      "prompts": 1,
+      "missed": null,
+      "false_pass": false,
+      "at": "2026-11-07T13:21:26-07:00"
+    },
+    {
+      "id": "R2",
+      "kind": "bug",
+      "by": "agent",
+      "cause": "verify",
+      "said": "independent review found 12 bugs before the report",
+      "ref": null,
+      "prompts": 1,
+      "missed": null,
+      "false_pass": false,
+      "at": "2026-11-07T13:21:26-07:00"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "M1",
+      "name": "**Recall** on real send-backs",
+      "unit": "%",
+      "better": "higher",
+      "target": 80.0,
+      "how": "python3 -I tests/replay.py /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-pc-link/604ac02e-7f87-424a-b6b8-9591cd63dd40.jsonl /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code/7af48ba7-9ea2-4429-82a8-0a615fafb061.jsonl --out tests/replay-2026-11-06.json --judge",
+      "desc": "preventable send-backs in Twin's and Rudius's transcripts that the auditor flagged at the time",
+      "measures": [
+        {
+          "value": 0.0,
+          "at": "2026-11-06T20:44:31-07:00",
+          "note": "baseline"
+        },
+        {
+          "value": 81.0,
+          "at": "2026-11-06T20:44:32-07:00",
+          "note": "judge rule on 116 replayed turns (21 preventable send-backs); cmd rule 0%, screenshot rule 62%"
+        }
+      ],
+      "waived": null
+    },
+    {
+      "id": "M2",
+      "name": "**False alarms** among audit fails",
+      "unit": "%",
+      "better": "lower",
+      "target": 15.0,
+      "how": "python3 -I tests/grade.py",
+      "desc": "share of the auditor's fail calls that Erik grades as no real gap",
+      "measures": [],
+      "waived": "needs Erik's grades of 15 judge flags; the local grading page is open for him (docs/grading.html)"
+    },
+    {
+      "id": "M3",
+      "name": "**Send-back** rate",
+      "unit": "%",
+      "better": "lower",
+      "target": 15.0,
+      "how": "python3 -I tests/sendback_rate.py",
+      "desc": "Erik's prompts that send work back, same classifier for before and after",
+      "measures": [
+        {
+          "value": 34.5,
+          "at": "2026-11-06T20:44:33-07:00",
+          "note": "baseline"
+        }
+      ],
+      "waived": "the send-back rate on audited tasks can only be measured over the next tasks, with the same classifier as the 34.5% baseline"
+    },
+    {
+      "id": "M4",
+      "name": "**Bugs after done**",
+      "unit": "%",
+      "better": "lower",
+      "target": 10.0,
+      "how": "python3 /home/demch/agent-editor/tools/skills/task-benchmark/scripts/bench.py history",
+      "desc": "tasks with a send-back after the gate passed",
+      "measures": [
+        {
+          "value": 100.0,
+          "at": "2026-11-06T20:44:33-07:00",
+          "note": "baseline"
+        }
+      ],
+      "waived": "bugs after done is counted when audited tasks close in bench history; none has closed yet"
+    },
+    {
+      "id": "M5",
+      "name": "**Erik's minutes** per task",
+      "unit": "min",
+      "better": "lower",
+      "target": 2.0,
+      "how": "python3 -I tests/erik_minutes.py",
+      "desc": "grading, escalations and approvals the audit costs Erik",
+      "measures": [
+        {
+          "value": 0.0,
+          "at": "2026-11-07T13:14:22-07:00",
+          "note": "real audits so far (Argus, the 3-agent sweep dry run): 0 escalations to Erik, 0 approvals asked per audit; the one-time installs are not per task"
+        }
+      ],
+      "waived": "Erik's minutes per task need closed audited tasks; the audit itself asks nothing of him until round 4"
+    },
+    {
+      "id": "M6",
+      "name": "**Minutes** per audit",
+      "unit": "min",
+      "better": "lower",
+      "target": 5.0,
+      "how": "/usr/bin/time -f %e python3 -I agent_audit.py 'Gordon v1.0' --dry-run",
+      "desc": "wall time of one audit",
+      "measures": [
+        {
+          "value": 0.15,
+          "at": "2026-11-06T20:44:33-07:00",
+          "note": "Gordon v1.0 with sonnet ask mapping: 8.6-9.9 s; $0.034-0.040 per audit"
+        }
+      ],
+      "waived": null
+    }
+  ],
+  "skips": {
+    "visual": "the only page is the local grading page, screenshotted and checked before opening",
+    "coverage": "one audit covers one task; the sweep lists every agent over the threshold from the day file",
+    "env": "Erik dropped the second PC on 2026-11-07, so it runs on this PC only",
+    "scope": "Erik's asks are checks B1-B4 and B14-B16, and the audit's own ask mapping found none uncovered"
+  },
+  "dropped": [
+    {
+      "id": "M1",
+      "name": "**Agreement** with Erik's own grades",
+      "unit": "%",
+      "better": "higher",
+      "target": 80.0,
+      "how": "python3 -I tests/agreement.py",
+      "desc": "share of checks where the auditor's verdict matches Erik's, over 10-20 tasks",
+      "measures": [],
+      "waived": null,
+      "kind": "metric",
+      "reason": "replaced by the 6 metrics Erik approved with P6",
+      "dropped": "2026-11-06T20:44:29-07:00"
+    },
+    {
+      "id": "M2",
+      "name": "**Minutes** per audit",
+      "unit": "min",
+      "better": "lower",
+      "target": 5.0,
+      "how": "python3 -I tests/time_audit.py",
+      "desc": "wall time of one full audit on agent-voice",
+      "measures": [],
+      "waived": null,
+      "kind": "metric",
+      "reason": "replaced by the 6 metrics Erik approved with P6",
+      "dropped": "2026-11-06T20:44:30-07:00"
+    },
+    {
+      "id": "M3",
+      "name": "**Dollars** per audit",
+      "unit": "usd",
+      "better": "lower",
+      "target": 1.5,
+      "how": "python3 -I tests/cost_audit.py",
+      "desc": "API cost reported by the judge call",
+      "measures": [],
+      "waived": null,
+      "kind": "metric",
+      "reason": "replaced by the 6 metrics Erik approved with P6",
+      "dropped": "2026-11-06T20:44:31-07:00"
+    }
+  ],
+  "page": {}
+}

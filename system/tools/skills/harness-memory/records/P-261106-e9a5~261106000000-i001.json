@@ -1,0 +1,24 @@
+{
+  "at": "2026-11-06",
+  "by": "Roster v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "in a throwaway editor never restart the extension host or reload the window after making tabs. Restart the whole throwaway with an empty queue instead. agent-tabs should not run setup-restore from a non-default queue folder (reported to Doc Hudson).",
+  "why": "In a throwaway Agent Editor (own profile, agent-tabs pointed at a temp queue), I ran \"Developer: Restart Extension Host\". The built-in agent-tabs started again and found its own closed-window record in the temp queue's `state/`, listing two plain test terminals. No live tmux session matched them, so it ran the real `all setup-restore`. That restored the layout in the user's live window: it reopened tabs, closed one and failed renames.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "agent-tabs runs setup-restore only when queue == DEFAULT_QUEUE; throwaway's 11-29 log shows no setup-restore, and the restart test brought both tabs back."
+    ],
+    "missed": [
+      "No unit test covers the non-default-queue branch; the dead-session case was not exercised."
+    ],
+    "note": "checked 2026-11-29: local.agent-tabs/core.js:337; fast-restart.json"
+  },
+  "backfilled": true,
+  "aid": "261106000000-i001"
+}

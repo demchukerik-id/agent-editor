@@ -1,0 +1,7 @@
+{
+  "id": "P-261202-4f2e",
+  "name": "agent-files flagged a file as written by an agent when a command only syntax-checked it (python -m py_compile), so a missing-file reminder fired for a file the command never wrote",
+  "opened": "2026-12-02",
+  "status": "open",
+  "domain": "agent-files"
+}

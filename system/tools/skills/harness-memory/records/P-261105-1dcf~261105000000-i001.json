@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-05",
+  "by": "Roster v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "in a throwaway editor, never give a terminal the name of a live tmux session, and start each run with an empty agent-tabs queue folder. Create a throwaway tmux session for the test, and close the throwaway editor by its `--user-data-dir` command line, never by process name.",
+  "why": "To test a click, I named a terminal in a throwaway Agent Editor after a live tmux session (`claude-pane-59`). On Reload Window, the throwaway's built-in agent-tabs saw a revived tab with a live session's name and re-attached it, so the test window became a second client of a real agent's tmux session. Pointing `agentTabs.queueDir` at a temp folder did not stop this. The next launch re-attached it again from agent-tabs' closed-window record in the temp queue's `state/` folder, even with a fresh `--user-data-dir`.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "fast throwaway.sh wipes and recreates fast-queue each start, uses a fake home with test session zz-tabtest-1, stops by CommandLine path. Today's log: 0 tabs back, only zz-tabtest-1/2 opened."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: source-build/tools/fast/throwaway.sh:15,26-27,44-45; fast-queue agent-tabs.log 2026-11-29"
+  },
+  "backfilled": true,
+  "aid": "261105000000-i001"
+}

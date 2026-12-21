@@ -1,0 +1,37 @@
+{
+  "name": "chatgpt-plugins-list",
+  "description": "Read-only. OpenAI Admin Console > Plugins > Public, filtered to Availability = Enabled (URL status=enabled). Loads the first {pages} pages (30 rows each, via the sr-only 'Next page' button) and writes each plugin's name and availability to out, plus whether more pages remain. Used in rounds by chatgpt-plugins-batch.py: the whole catalog (1500+) made the page too slow to read (CDP evaluate > 30 s at 1500 rows, 2026-10-09). Built 2026-10-09. Runs in its own background Chrome window (own_window), never brought to the front: attaching to the admin tab in Erik's work window made the runner call Page.bringToFront whenever he switched tabs (2026-10-09).",
+  "start_url": "https://admin.openai.com/workspace/4499c307-0bba-4b92-b088-973307267b15/plugins?scope=GLOBAL&status=enabled&workspace=mymagichealer",
+  "params": [
+    "out",
+    "pages"
+  ],
+  "private": true,
+  "popups": false,
+  "steps": [
+    {
+      "action": "goto",
+      "url": "https://admin.openai.com/workspace/4499c307-0bba-4b92-b088-973307267b15/plugins?scope=GLOBAL&status=enabled&workspace=mymagichealer",
+      "expect_after": "the Plugins page, Public tab, filtered to Enabled, is loading"
+    },
+    {
+      "action": "wait_until",
+      "js": "((() => { const t = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'Try again'); if (t && /Unable to load plugins/.test((document.querySelector('main') || document.body).innerText.slice(0, 3000))) { if (!window.__jevRetry || Date.now() - window.__jevRetry > 5000) { t.click(); window.__jevRetry = Date.now(); } return true; } return false; })()) ? false : (document.querySelectorAll('button[aria-label^=\"Manage availability for \"]').length > 0 || /No plugins|No results/i.test((document.querySelector('main') || document.body).innerText.slice(0, 3000)))",
+      "timeout": 90,
+      "expect_after": "the filtered table shows rows with availability buttons, or says there are no plugins. Presses 'Try again' on 'Unable to load plugins' (happened once on 2026-10-09)"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { if ((() => { const t = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'Try again'); if (t && /Unable to load plugins/.test((document.querySelector('main') || document.body).innerText.slice(0, 3000))) { if (!window.__jevRetry || Date.now() - window.__jevRetry > 5000) { t.click(); window.__jevRetry = Date.now(); } return true; } return false; })()) return false; if ([...document.querySelectorAll('tbody tr')].slice(-3).some(r => /Loading plugins/.test(r.innerText))) return false; if (document.querySelectorAll('tbody tr').length >= 30 * {pages}) return true; const next = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'Next page' && b.getAttribute('aria-disabled') !== 'true'); if (!next) return true; if (!window.__jevNext || Date.now() - window.__jevNext > 1500) { next.click(); window.__jevNext = Date.now(); } return false; })()",
+      "timeout": 120,
+      "expect_after": "{pages} pages of enabled plugins are loaded, or the list ended"
+    },
+    {
+      "action": "extract",
+      "js_file": "chatgpt-plugins.extract.js",
+      "out": "{out}",
+      "expect_after": "not used"
+    }
+  ],
+  "own_window": true
+}

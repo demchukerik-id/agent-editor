@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""jev-action: helper actions for Jev notifications (1Password unlock prompt, open a log).
+
+jev-notify starts it in the background, e.g. `jev-action unlock-1password?account=erik@mymagichealer.com`.
+Nothing is registered in Windows.
+
+    unlock-1password   make the 1Password app show its "trying to unlock the browser
+                       extension" prompt for the given account's chrome-debug profile,
+                       without showing any Chrome tab.
+    open-log?path=...  open a log file in Notepad.
+"""
+import importlib.util, subprocess, sys, time, urllib.parse, urllib.request
+from pathlib import Path
+
+ENGINE = Path.home() / "agent-skills/jev-suite/jev-engine"
+OP_EXTENSION = "aeblfdkhhhdcdjpifhhbdiojplfjncoa"   # 1Password in the chrome-debug profiles
+LOG = Path.home() / ".cache/jev/jev-action.log"
+UNLOCK_WAIT = 180   # seconds the hidden tab stays open for Erik to type the password
+
+
+def log(msg):
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    with open(LOG, "a") as f:
+        f.write(msg + "\n")
+
+
+def unlock_1password(account):
+    """Make the 1Password app show only its "trying to unlock the browser extension"
+    prompt. The prompt appears when the extension's page loads while locked, so the
+    page is opened in a background tab of the account's profile (never shown), and
+    that tab is closed once 1Password is unlocked, or after UNLOCK_WAIT seconds."""
+    spec = importlib.util.spec_from_file_location("jev_run", ENGINE / "jev_run.py")
+    jr = importlib.util.module_from_spec(spec); spec.loader.exec_module(jr)
+    gw = subprocess.run(["ip", "route", "show", "default"], capture_output=True, text=True).stdout.split()[2]
+    ctxs, _ = jr.contexts_with_accounts(gw, 9334)
+    ctx = next((c for c, (_, a) in ctxs.items() if a and a.lower() == account.lower()), None)
+    if not ctx:
+        log(f"unlock-1password: no chrome-debug window for {account}"); return
+    b = jr.CDPClient(jr.browser_ws(gw, 9334)); b.connect()
+    try:
+        tid = b.send_command("Target.createTarget", {"url": f"chrome-extension://{OP_EXTENSION}/popup/index.html",
+                                                     "browserContextId": ctx, "background": True})["result"]["targetId"]
+        log(f"unlock-1password {account}: background tab {tid[:8]}, waiting for the unlock")
+        t0 = time.time()
+        while time.time() - t0 < UNLOCK_WAIT:
+            time.sleep(3)
+            if not locked(gw, tid):
+                log(f"unlock-1password: unlocked after {time.time() - t0:.0f} s"); break
+        b.send_command("Target.closeTarget", {"targetId": tid})
+    finally:
+        b.close()
+
+
+def locked(gw, tid):
+    """True while the extension page still shows its locked state (a password field)."""
+    import json
+    spec = importlib.util.spec_from_file_location("jev_agent", ENGINE / "jev_agent.py")
+    ja = importlib.util.module_from_spec(spec); spec.loader.exec_module(ja)
+    t = next((x for x in json.loads(urllib.request.urlopen(f"http://{gw}:9334/json/list", timeout=10).read())
+              if x["id"] == tid), None)
+    if not t:
+        return False
+    c = ja.CDPClient(t["webSocketDebuggerUrl"].replace("localhost", gw).replace("127.0.0.1", gw)); c.connect()
+    try:
+        return bool(ja.ev(c, "!!document.querySelector('input[type=password]') || /unlock|locked/i.test(document.body ? document.body.innerText : '')"))
+    finally:
+        c.close()
+
+
+def main():
+    raw = sys.argv[1] if len(sys.argv) > 1 else ""
+    raw = raw.split(":", 1)[1] if raw.startswith("jev:") else raw
+    action, _, query = raw.strip("/").partition("?")
+    q = dict(urllib.parse.parse_qsl(query))
+    log(f"action {action!r} {q}")
+    if action == "unlock-1password":
+        unlock_1password(q.get("account", "erik@mymagichealer.com"))
+    elif action == "open-log" and q.get("path"):
+        w = subprocess.run(["wslpath", "-w", q["path"]], capture_output=True, text=True).stdout.strip()
+        subprocess.Popen(["notepad.exe", w])
+    else:
+        log(f"unknown action {raw!r}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:
+        log(f"failed: {e!r}")
+        raise

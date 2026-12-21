@@ -1,0 +1,7 @@
+{
+  "id": "P-261126-57fe",
+  "name": "harness changes lose their reason, so later agents undo working gates or retry failed fixes",
+  "opened": "2026-11-26",
+  "status": "open",
+  "domain": "harness"
+}

@@ -1,0 +1,29 @@
+{
+  "aid": "261128074745-5df8",
+  "at": "2026-11-28",
+  "by": "handoff-subagent",
+  "model": "claude-opus-5-5",
+  "domain": "skills",
+  "what": "Write ~/agent-skills/handoff/SKILL.md: one handoff file from the current agent to a new agent taking over part of its work, with the 7 sections the commands name in order plus Report to, codes S#/R#/A#, a delivery step the commands skip, link to context-handoff for multi-session briefs; link ~/.claude/skills/handoff",
+  "why": "create-claude/create-codex extend mode says 'build the handoff exactly as the handoff skill specifies' but no skill exists; ~/.agents/skills/handoff is a dangling link, README already lists handoff",
+  "files": [
+    "~/agent-editor/tools/skills/handoff/SKILL.md",
+    "~/.claude/skills/handoff"
+  ],
+  "predicted": [
+    "check_skill.py prints PASS on the last line",
+    "~/.claude/skills/handoff/SKILL.md and ~/.agents/skills/handoff/SKILL.md both resolve",
+    "the skill's section list matches the 7 names in create-claude.md/create-codex.md word for word, in order, so no command edit is needed"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "check_skill.py PASS on ~/agent-skills/handoff (one pane-id WARN in the draft fixed before copy)",
+      "~/.claude/skills/handoff and ~/.agents/skills/handoff both resolve to SKILL.md",
+      "sections 1-7 match the create-claude/create-codex list word for word and in order; no command edit needed"
+    ],
+    "missed": [],
+    "note": "Report to added as section 8; the commands' inline list names only 7, so it is a superset, not a contradiction. Not yet tested by a real /create-claude extend run."
+  },
+  "backfilled": false
+}

@@ -1,0 +1,3548 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Agent Editor · Bracket</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Bracket: the design system. Tokens, frames and every control, with their motion.
+   Rule of thumb: anything used all day moves in under 220 ms; only first open and boot go longer. */
+:root {
+  --bg0: #11171b; --bg1: #172026; --bg2: #1d272e; --bg3: #24303a;
+  --ink: #dbe3e4; --ink2: #c3cdd0; --mute: #8e9ca2; --faint: #5c6a71; --ghost: #3a474e;
+  --mint: #bfe6cf; --mint-2: rgba(191, 230, 207, .62); --mint-3: rgba(191, 230, 207, .32); --mint-f: rgba(191, 230, 207, .07);
+  --line: rgba(205, 225, 230, .085); --line-2: rgba(205, 225, 230, .16); --line-3: rgba(205, 225, 230, .26);
+  --warn: #e3d39a; --high: #e7a995; --ok: var(--mint);
+  --sans: 'IBM Plex Sans', system-ui, sans-serif; --cond: 'IBM Plex Sans Condensed', 'IBM Plex Sans', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  /* motion */
+  --t-snap: 90ms; --t-fast: 140ms; --t-med: 200ms; --t-slow: 320ms;
+  --ease: cubic-bezier(.2, .8, .2, 1); --ease-in: cubic-bezier(.5, 0, .8, .4); --ease-lock: cubic-bezier(.3, 1.5, .5, 1);
+  --cn: 8px; /* corner bracket arm */
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg0); color: var(--ink); font: 13px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input { font: inherit; color: inherit; background: none; border: 0; outline: 0; min-width: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+h1, h2, h3, p, dl, dd { margin: 0; }
+[hidden] { display: none !important; }
+::selection { background: rgba(191, 230, 207, .25); }
+:focus-visible { outline: none; }
+
+/* ---------- Type ---------- */
+.lbl { font: 500 10.5px/1 var(--cond); letter-spacing: .16em; text-transform: uppercase; color: var(--mute); }
+.lbl.mint { color: var(--mint-2); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.h1 { font: 300 30px/1 var(--sans); letter-spacing: .005em; color: var(--ink); }
+.h2 { font: 300 22px/1.1 var(--sans); }
+
+/* ---------- Corner brackets ----------
+   .bk gets four <i class="c"> corners from JS (Bracket.frame). States:
+   rest: short dim arms. hover: arms grow. on/selected: arms lock in (snap from 4px outside). */
+.bk { position: relative; }
+.bk > .c { position: absolute; width: var(--cn); height: var(--cn); border: 0 solid var(--mint-3); pointer-events: none;
+  transition: width var(--t-fast) var(--ease), height var(--t-fast) var(--ease), border-color var(--t-fast), transform var(--t-med) var(--ease-lock), opacity var(--t-fast); }
+.bk > .c.tl { left: -1px; top: -1px; border-width: 1px 0 0 1px; }
+.bk > .c.tr { right: -1px; top: -1px; border-width: 1px 1px 0 0; }
+.bk > .c.bl { left: -1px; bottom: -1px; border-width: 0 0 1px 1px; }
+.bk > .c.br { right: -1px; bottom: -1px; border-width: 0 1px 1px 0; }
+.bk.dim > .c { border-color: var(--line-3); }
+.bk.hide-c > .c { opacity: 0; }
+.bk.hover-c:hover > .c, .bk.hot > .c { opacity: 1; border-color: var(--mint-2); width: 11px; height: 11px; }
+/* lock-on: corners start 4px outside and snap to the edge */
+.bk.lock > .c { opacity: 1; border-color: var(--mint); width: 10px; height: 10px; animation: lock var(--t-med) var(--ease-lock); }
+.bk.lock > .c.tl { --dx: -4px; --dy: -4px; } .bk.lock > .c.tr { --dx: 4px; --dy: -4px; }
+.bk.lock > .c.bl { --dx: -4px; --dy: 4px; } .bk.lock > .c.br { --dx: 4px; --dy: 4px; }
+@keyframes lock { 0% { transform: translate(var(--dx), var(--dy)); opacity: 0; } 45% { opacity: 1; } 65% { opacity: .4; } 100% { transform: none; opacity: 1; } }
+
+.c-ghost { animation: c-ghost 140ms steps(2) forwards; }
+@keyframes c-ghost { to { opacity: 0; } }
+
+/* ---------- Digit roll and error blink ---------- */
+.roll { display: inline-block; overflow: hidden; vertical-align: bottom; }
+.roll > span { display: inline-block; animation: roll 133ms var(--ease) backwards; }
+@keyframes roll { from { transform: translateY(-70%); opacity: 0; } }
+.blink3 { animation: blink3 480ms steps(1) 1; }
+@keyframes blink3 { 0%, 33.3%, 66.6% { opacity: 0; } 16.6%, 50%, 83.3% { opacity: 1; } }
+
+/* ---------- Tick rule (under titles) ---------- */
+.ticks { position: relative; height: 7px; }
+.ticks::before { content: ''; position: absolute; inset: auto 0 0 0; height: 1px; background: var(--line-2); transform-origin: left; }
+.ticks::after { content: ''; position: absolute; inset: auto 0 0 0; height: 4px;
+  background: repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 10px); transform-origin: left; }
+.ticks.major::after { height: 7px; background: repeating-linear-gradient(90deg, var(--mint-3) 0 1px, transparent 1px 100px), repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 10px) bottom / 100% 4px no-repeat; }
+.ticks .mark { position: absolute; bottom: 0; width: 1px; height: 9px; background: var(--mint); transition: left var(--t-slow) var(--ease); }
+.draw > .ticks::before, .draw > .ticks::after, .ticks.draw::before, .ticks.draw::after { animation: draw var(--t-slow) var(--ease) backwards; }
+@keyframes draw { from { transform: scaleX(0); } }
+
+/* ---------- Tick meter (context, levels) ---------- */
+.meter { display: flex; gap: 3px; height: 7px; align-items: stretch; flex: 1; }
+.meter i { flex: 1; width: 1px; background: rgba(205, 225, 230, .12); transition: background var(--t-fast); }
+.meter i.on { background: var(--mint); }
+.meter.warn i.on { background: var(--warn); } .meter.high i.on { background: var(--high); }
+.meter.high i.on.last { animation: tip 1.2s steps(2) infinite; }
+@keyframes tip { 50% { opacity: .35; } }
+.meter.fill i.on { animation: seg var(--t-fast) var(--ease) backwards; animation-delay: calc(var(--k) * 18ms); }
+@keyframes seg { from { background: rgba(205, 225, 230, .12); transform: scaleY(.4); } }
+
+/* ---------- Buttons ----------
+   hover: four tiny corners slide in from 3px out. press: 1px down + a mint flash. */
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 28px; padding: 0 14px;
+  font: 500 11px/1 var(--cond); letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
+  background: rgba(205, 225, 230, .035); box-shadow: inset 0 0 0 1px var(--line-2); white-space: nowrap;
+  transition: color var(--t-fast), background var(--t-fast), box-shadow var(--t-fast), transform var(--t-snap); }
+.btn::before { content: ''; position: absolute; inset: -4px; pointer-events: none; opacity: 0;
+  background:
+    linear-gradient(var(--mint), var(--mint)) 0 0 / 6px 1px, linear-gradient(var(--mint), var(--mint)) 0 0 / 1px 6px,
+    linear-gradient(var(--mint), var(--mint)) 100% 0 / 6px 1px, linear-gradient(var(--mint), var(--mint)) 100% 0 / 1px 6px,
+    linear-gradient(var(--mint), var(--mint)) 0 100% / 6px 1px, linear-gradient(var(--mint), var(--mint)) 0 100% / 1px 6px,
+    linear-gradient(var(--mint), var(--mint)) 100% 100% / 6px 1px, linear-gradient(var(--mint), var(--mint)) 100% 100% / 1px 6px;
+  background-repeat: no-repeat; transform: scale(1.06); transition: opacity var(--t-fast), transform var(--t-fast) var(--ease); }
+.btn:hover::before, .btn:focus-visible::before { opacity: .8; transform: scale(1); }
+.btn:hover { color: var(--mint); }
+.btn:active { transform: translateY(1px); }
+.btn.flash { animation: flash 220ms var(--ease); }
+@keyframes flash { 0% { background: rgba(191, 230, 207, .22); } }
+.btn.ghost { background: none; color: var(--mute); }
+.btn.ghost:hover { color: var(--mint); }
+.btn.primary { background: var(--mint); color: #102018; box-shadow: none; overflow: visible; }
+.btn.primary:hover { color: #102018; background: #d0efdc; }
+.btn.primary .sheen { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.btn.primary .sheen::after { content: ''; position: absolute; top: 0; bottom: 0; width: 30%; left: -40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); transform: skewX(-20deg); }
+.btn.primary:hover .sheen::after { animation: sheen 520ms var(--ease); }
+@keyframes sheen { to { left: 120%; } }
+.btn[disabled] { opacity: .3; pointer-events: none; }
+/* hold to confirm: a bar sweeps under the label while held */
+.btn.hold { overflow: hidden; }
+.btn.hold .holdbar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--high); transform: scaleX(0); transform-origin: left; }
+.btn.hold.holding .holdbar { transform: scaleX(1); transition: transform 700ms linear; }
+.btn.hold.done { color: var(--high); }
+
+/* ---------- Icon button ---------- */
+.ib { position: relative; width: 26px; height: 26px; display: inline-grid; place-items: center; color: var(--mute); flex: none; transition: color var(--t-fast), transform var(--t-snap); }
+.ib::after { content: ''; position: absolute; inset: 3px; box-shadow: inset 0 0 0 1px var(--mint-3); opacity: 0; transform: scale(.7); transition: opacity var(--t-fast), transform var(--t-fast) var(--ease); }
+.ib:hover { color: var(--mint); } .ib:hover::after { opacity: 1; transform: scale(1); }
+.ib:active { transform: scale(.92); }
+.ib.on { color: var(--mint); }
+.ib.on::before { content: ''; position: absolute; bottom: 1px; left: 50%; width: 3px; height: 3px; margin-left: -1.5px; background: var(--mint); }
+.ico { width: 16px; height: 16px; display: block; flex: none; }
+.ico.xs { width: 12px; height: 12px; }
+
+/* ---------- Chips, keys, live dots ---------- */
+.chip { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 9px; font: 10.5px var(--mono); color: var(--mute); box-shadow: inset 0 0 0 1px var(--line-2); white-space: nowrap; }
+.chip.warn { color: var(--high); }
+.sq { width: 5px; height: 5px; background: var(--mint); display: inline-block; flex: none; }
+.sq.live { animation: live 2.4s ease-in-out infinite; }
+@keyframes live { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.chip.warn .sq, .sq.err { background: var(--high); }
+kbd { display: inline-grid; place-items: center; min-width: 22px; height: 21px; padding: 0 7px; font: 10.5px var(--mono); color: var(--mint); box-shadow: inset 0 0 0 1px var(--mint-3); }
+kbd.pop { animation: kpop 180ms var(--ease-lock); }
+@keyframes kpop { from { transform: scale(.7); opacity: 0; } }
+
+/* ---------- Input ---------- */
+.field { position: relative; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 6px; color: var(--mute); }
+.field::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line-3); }
+.field::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--mint); transform: scaleX(0); transform-origin: left; transition: transform var(--t-med) var(--ease); z-index: 1; }
+.field:focus-within::before { transform: scaleX(1); }
+.field:focus-within { color: var(--mint); }
+.field input { flex: 1; font-size: 12px; color: var(--ink); caret-color: var(--mint); }
+.field input::placeholder { color: var(--faint); }
+.field .count { font: 10px var(--mono); color: var(--faint); }
+
+/* ---------- Switch & segments ---------- */
+.switch { position: relative; width: 34px; height: 16px; box-shadow: inset 0 0 0 1px var(--line-3); flex: none; transition: box-shadow var(--t-fast); }
+.switch i { position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; background: var(--mute); transition: transform var(--t-med) var(--ease-lock), background var(--t-fast); }
+.switch.on { box-shadow: inset 0 0 0 1px var(--mint-2); } .switch.on i { transform: translateX(18px); background: var(--mint); }
+.seg { position: relative; display: inline-flex; }
+.seg button { position: relative; z-index: 1; padding: 5px 10px; font: 500 10.5px/1 var(--cond); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); transition: color var(--t-fast); }
+.seg button.on { color: var(--mint); }
+.seg .ind { position: absolute; top: 0; bottom: 0; box-shadow: inset 0 0 0 1px var(--mint-2); transition: left var(--t-med) var(--ease), width var(--t-med) var(--ease); }
+
+/* ---------- Text decode ---------- */
+.dec { white-space: pre; }
+.dec .g { color: var(--mint-2); }
+
+/* ---------- Popover / dropdown / menu ---------- */
+.pop { position: absolute; z-index: 30; min-width: 200px; background: rgba(22, 30, 35, .97); backdrop-filter: blur(12px); box-shadow: 0 0 0 1px var(--line-2), 0 18px 50px rgba(0, 0, 0, .45); padding: 4px; }
+.pop.open-anim { animation: pop-in 150ms steps(3, jump-none) backwards; }
+@keyframes pop-in { 0% { clip-path: inset(0 0 calc(100% - 1px) 0); } 33% { clip-path: inset(0 0 calc(100% - 1px) 0); } 66% { clip-path: inset(0 0 50% 0); } 100% { clip-path: inset(0); } }
+.pop.close-anim { animation: pop-out 120ms var(--ease-in) both; }
+@keyframes pop-out { to { clip-path: inset(0 0 calc(100% - 1px) 0); opacity: 0; } }
+.mi { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; color: var(--ink2); font-size: 12.5px; text-align: left; position: relative; transition: color var(--t-snap), background var(--t-snap); }
+.mi:hover, .mi.kb { background: var(--mint-f); color: var(--mint); }
+.mi:hover::before, .mi.kb::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 2px; background: var(--mint); }
+.mi .k { margin-left: auto; font: 10.5px var(--mono); color: var(--faint); }
+.mi .tick { width: 12px; color: var(--mint); }
+.msep { height: 1px; margin: 4px 6px; background: var(--line); }
+.cascade > * { animation: cas var(--t-fast) var(--ease) backwards; animation-delay: calc(var(--i, 0) * 22ms + 60ms); }
+@keyframes cas { 0% { opacity: 0; transform: translateX(-2px); } 40% { opacity: 1; } 60% { opacity: .45; } 100% { opacity: 1; transform: none; } }
+
+/* ---------- Tooltip ---------- */
+.tip { position: fixed; z-index: 50; pointer-events: none; padding: 5px 8px; font: 11px var(--mono); color: var(--ink); background: rgba(18, 25, 29, .96); box-shadow: 0 0 0 1px var(--line-2); max-width: 260px; }
+.tip.in { animation: tip-in 120ms var(--ease) backwards; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(3px); } }
+
+/* ---------- Toast ---------- */
+.toasts { position: absolute; right: 16px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; z-index: 40; }
+.toast { position: relative; width: 300px; padding: 11px 14px 13px; background: rgba(22, 30, 35, .96); backdrop-filter: blur(10px); animation: toast-in var(--t-med) var(--ease) backwards; }
+.toast .tt { display: flex; gap: 8px; align-items: center; }
+.toast p { color: var(--mute); font-size: 12px; margin-top: 4px; }
+.toast .life { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--mint-2); transform-origin: left; animation: life linear both; }
+.toast.out { animation: toast-out 160ms var(--ease-in) both; }
+@keyframes toast-in { from { opacity: 0; transform: translateX(16px); clip-path: inset(0 0 0 100%); } }
+@keyframes toast-out { to { opacity: 0; transform: translateX(10px); } }
+@keyframes life { to { transform: scaleX(0); } }
+
+/* ---------- Dialog ----------
+   open: a mint line draws from the center, the panel unfolds from that line, rows cascade, corners lock last.
+   close: folds back to the line and fades, faster than it opened. */
+.scrim { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(8, 12, 15, .55); animation: fade var(--t-fast) backwards; }
+.scrim.closing { animation: fade 140ms reverse both; }
+@keyframes fade { from { opacity: 0; } }
+.dlg { position: relative; width: 600px; background: rgba(22, 30, 35, .95); backdrop-filter: blur(16px); box-shadow: 0 0 0 1px var(--line), 0 30px 80px rgba(0, 0, 0, .5); }
+.dlg .seam { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--mint); pointer-events: none; opacity: 0; }
+.dlg.opening { animation: unfold 260ms var(--ease) backwards; }
+.dlg.opening .seam { animation: seam 260ms var(--ease) backwards; }
+@keyframes unfold { 0% { clip-path: inset(50% 50% 50% 50%); } 35% { clip-path: inset(calc(50% - .5px) 0 calc(50% - .5px) 0); } 100% { clip-path: inset(0 0 0 0); } }
+@keyframes seam { 0% { opacity: 1; transform: scaleX(0); } 35% { opacity: 1; transform: scaleX(1); } 70% { opacity: 0; } }
+.dlg.opening .stag > * { animation: cas var(--t-med) var(--ease) backwards; animation-delay: calc(110ms + var(--i, 0) * 35ms); }
+.dlg.closing { animation: fold 150ms var(--ease-in) both; }
+@keyframes fold { 60% { clip-path: inset(calc(50% - .5px) 0 calc(50% - .5px) 0); opacity: 1; } 100% { clip-path: inset(calc(50% - .5px) 0 calc(50% - .5px) 0); opacity: 0; } }
+
+/* ---------- Scrollbar ---------- */
+.scroll { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
+.scroll::-webkit-scrollbar { width: 6px; } .scroll::-webkit-scrollbar-thumb { background: var(--line-3); }
+
+.paused .sq.live, .paused .wave i, .paused .meter.high i.on.last { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+.err { color: var(--high); font-size: 12px; }
+/* The editor window in the layout of the chosen screenshot: activity bar, Agent Sessions panel, page tabs, page. */
+body { min-height: 100vh; display: grid; place-items: center; padding: 28px; background: radial-gradient(80% 70% at 50% 0%, #182025, #0c1013 70%); }
+.win { position: relative; width: 1360px; height: 860px; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px rgba(205, 225, 230, .06), 0 40px 120px rgba(0, 0, 0, .55);
+  background:
+    radial-gradient(60% 50% at 72% 28%, rgba(150, 170, 180, .15), transparent 70%),
+    radial-gradient(50% 40% at 18% 82%, rgba(120, 140, 150, .1), transparent 70%),
+    linear-gradient(170deg, #25313a 0%, #1a2228 55%, #141a1f 100%); }
+/* faint scan grain over everything, very low */
+.win::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 60; opacity: .5;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px); }
+.app { display: grid; grid-template-columns: 48px 292px 1fr; height: 100%; }
+
+/* activity bar */
+.act { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; border-right: 1px solid var(--line); }
+.ab { position: relative; width: 34px; height: 34px; display: grid; place-items: center; color: var(--faint); transition: color var(--t-fast); }
+.ab .ico { width: 18px; height: 18px; }
+.ab:hover { color: var(--ink); }
+.ab.on { color: var(--mint); }
+.ab .bar { position: absolute; left: -7px; top: 9px; bottom: 9px; width: 2px; background: var(--mint); transform: scaleY(0); transition: transform var(--t-med) var(--ease-lock); }
+.ab.on .bar { transform: scaleY(1); }
+.act .sp { flex: 1; }
+
+/* side panel */
+.side { position: relative; display: flex; flex-direction: column; margin: 14px 4px 14px 14px; min-height: 0; }
+.side-h { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 14px 10px; }
+.side-h .lbl { color: var(--ink); letter-spacing: .24em; }
+.sec { padding: 8px 0 4px; }
+.sec-h { display: flex; align-items: center; gap: 6px; padding: 0 4px 6px 8px; cursor: pointer; user-select: none; }
+.sec-h .chev { color: var(--mint-2); transition: transform var(--t-med) var(--ease); }
+.sec.shut .sec-h .chev { transform: rotate(-90deg); }
+.sec-h .tools { margin-left: auto; display: flex; gap: 0; }
+.sec-h + .ticks { margin: 0 4px 0 8px; }
+.sec-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--t-med) var(--ease); }
+.sec.shut .sec-body { grid-template-rows: 0fr; }
+.sec-body > div { overflow: hidden; min-height: 0; }
+
+.groups { padding: 10px 0 8px; }
+.group { position: relative; display: flex; align-items: center; gap: 9px; padding: 5px 8px 5px 10px; color: var(--mute); font-size: 12.5px; cursor: pointer; transition: color var(--t-fast); }
+.group:hover { color: var(--ink); }
+.group .dia { width: 7px; height: 7px; box-shadow: inset 0 0 0 1px var(--faint); transform: rotate(45deg); transition: background var(--t-fast), box-shadow var(--t-fast), transform var(--t-med) var(--ease-lock); }
+.group.showing { color: var(--mint); }
+.group.showing .dia { background: var(--mint); box-shadow: none; transform: rotate(45deg) scale(1.1); }
+.group.switching .dia { animation: spin 420ms var(--ease) backwards; }
+@keyframes spin { from { transform: rotate(-135deg) scale(.4); } }
+.group .n { margin-left: auto; font: 11px var(--mono); color: var(--faint); }
+
+.sessions { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.sessions .sec-body { flex: 1; min-height: 0; }
+.sessions .sec-body > div { display: flex; flex-direction: column; }
+.stats { margin: 14px 8px 10px; padding: 12px 0 11px; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+.stat { display: flex; flex-direction: column; gap: 6px; }
+.stat b { font: 400 19px/1 var(--mono); color: var(--mint); white-space: nowrap; font-weight: 400; }
+.stat small { font: 500 9.5px/1 var(--cond); letter-spacing: .16em; text-transform: uppercase; color: var(--mute); }
+.day-pick { display: none; margin: -2px 8px 8px; font: 10.5px var(--mono); color: var(--mint-2); align-items: center; gap: 8px; }
+.day-pick.show { display: flex; }
+.day-pick button { color: var(--faint); font: 10px var(--cond); letter-spacing: .14em; text-transform: uppercase; }
+.day-pick button:hover { color: var(--mint); }
+
+.rows { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; padding: 2px 0; scrollbar-width: none; }
+.row { position: relative; display: grid; grid-template-columns: 58px 1fr; align-items: center; padding: 8px 8px 8px 0; cursor: pointer; }
+.row::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--mint-f), transparent 85%); transform: scaleX(0); transform-origin: left; transition: transform 130ms var(--ease-in), opacity 130ms; opacity: .6; }
+.row:hover::before { transform: scaleX(1); transition-duration: 70ms; } .row.sel::before { transform: scaleX(1); opacity: 1; }
+.row.closed { opacity: .45; } .row.closed:hover { opacity: .7; }
+.row .pic { position: relative; display: grid; place-items: center; height: 40px; }
+.row .pic .sq { position: absolute; left: 4px; top: 2px; }
+.row .body { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.row .l1 { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; min-width: 0; }
+.row .name { font: 500 13px var(--sans); }
+.row .ver, .row .proj, .row .vol, .row .pct { font: 10.5px var(--mono); color: var(--faint); }
+.row .crown { color: var(--warn); font-size: 11px; }
+.row .proj { margin-left: auto; overflow: hidden; text-overflow: ellipsis; transition: color var(--t-fast); }
+.row:hover .proj { color: var(--mute); }
+.row .l2 { display: flex; align-items: center; gap: 7px; }
+.row .pct { min-width: 28px; text-align: right; color: var(--mute); }
+.row .pips { display: flex; gap: 3px; }
+.row .pip { width: 6px; height: 6px; box-shadow: inset 0 0 0 1px var(--mute); transform: rotate(45deg) scale(.75); }
+.wave { display: inline-flex; align-items: center; gap: 2px; height: 14px; }
+.wave i { width: 2px; height: 100%; background: var(--mint); animation: wv 1s ease-in-out infinite; transform-origin: center; }
+.wave i:nth-child(2) { animation-delay: -.15s } .wave i:nth-child(3) { animation-delay: -.3s } .wave i:nth-child(4) { animation-delay: -.45s }
+.wave i:nth-child(5) { animation-delay: -.6s } .wave i:nth-child(6) { animation-delay: -.75s } .wave i:nth-child(7) { animation-delay: -.9s }
+.wave.paused i { animation-play-state: paused; opacity: .45; }
+@keyframes wv { 0%, 100% { transform: scaleY(.3) } 50% { transform: scaleY(1) } }
+.cursor > .c { border-color: var(--mint) !important; }
+
+.side-f { display: flex; justify-content: space-between; align-items: center; padding: 11px 6px 2px 8px; border-top: 1px solid var(--line); font: 500 9.5px/1 var(--cond); letter-spacing: .16em; text-transform: uppercase; color: var(--faint); }
+.side-f span { display: inline-flex; align-items: center; gap: 6px; }
+.side-f .sfx { color: var(--faint); cursor: pointer; } .side-f .sfx.on { color: var(--mint-2); }
+
+/* hover card */
+.hcard { position: absolute; z-index: 25; width: 270px; padding: 13px 15px; font-size: 12px; background: rgba(21, 29, 34, .97); backdrop-filter: blur(12px); box-shadow: 0 18px 50px rgba(0,0,0,.45); pointer-events: none; }
+.hcard.in { animation: hc-in 170ms var(--ease) backwards; }
+@keyframes hc-in { from { opacity: 0; transform: translateX(-6px); clip-path: inset(0 100% 0 0); } }
+.hcard .hh { display: flex; align-items: center; gap: 7px; padding-bottom: 11px; margin-bottom: 9px; border-bottom: 1px solid var(--line); }
+.hcard .hh b { font-weight: 600; }
+.hcard .hh .n { margin-left: auto; font: 10px var(--mono); color: var(--faint); }
+.hcard dl { display: grid; grid-template-columns: auto 1fr; row-gap: 7px; }
+.hcard dt { font: 500 9.5px/1.6 var(--cond); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
+.hcard dd { text-align: right; color: var(--ink2); }
+.hcard dd.num { font: 11.5px var(--mono); color: var(--mint); }
+.hcard .audit { display: flex; justify-content: space-between; margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--line); font: 500 9.5px/1 var(--cond); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
+.hcard .audit b { font: 500 12px var(--mono); color: var(--mint); margin-left: 4px; letter-spacing: 0; }
+
+/* editor area */
+.ed { position: relative; display: flex; flex-direction: column; padding: 14px 14px 0 10px; min-width: 0; }
+.tabs { position: relative; display: flex; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.tab { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 14px; font: 500 11px/1 var(--cond); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); transition: color var(--t-fast); }
+.tab:hover { color: var(--ink); } .tab.on { color: var(--mint); }
+.tab .x { opacity: 0; color: var(--faint); transition: opacity var(--t-fast), color var(--t-fast); display: grid; place-items: center; }
+.tab.on .x, .tab:hover .x { opacity: 1; } .tab .x:hover { color: var(--high); }
+.tabs .ind { position: absolute; top: 0; height: 24px; pointer-events: none; transition: left 200ms var(--ease), width 200ms var(--ease); }
+.tabs .ind::before, .tabs .ind::after { content: ''; position: absolute; top: 0; bottom: 0; width: 5px; border: 0 solid var(--mint-2); }
+.tabs .ind::before { left: 0; border-width: 1px 0 1px 1px; } .tabs .ind::after { right: 0; border-width: 1px 1px 1px 0; }
+.tabs .coords { margin-left: auto; align-self: center; font: 10px var(--mono); color: var(--faint); letter-spacing: .04em; }
+.pages { position: relative; flex: 1; min-height: 0; }
+.page { position: absolute; inset: 0; overflow-y: auto; padding: 26px 40px 60px; scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
+.page.enter > * { animation: pg var(--t-med) var(--ease) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+@keyframes pg { from { opacity: .25; transform: translateY(4px); } }
+.ph { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 20px; position: relative; }
+.ph-l { display: flex; flex-direction: column; gap: 10px; }
+.ph-r { display: flex; align-items: center; gap: 10px; }
+.ph + .ticks { margin-bottom: 18px; }
+.day-h { display: flex; align-items: baseline; gap: 10px; padding: 0 2px 10px; }
+.day-h .n { font: 10px var(--mono); color: var(--faint); }
+.day { margin-bottom: 20px; }
+.card { position: relative; background: rgba(15, 21, 25, .35); }
+.drow { position: relative; display: grid; grid-template-columns: 74px 1fr 96px; align-items: start; padding: 13px 14px; transition: background var(--t-fast); }
+.drow + .drow { border-top: 1px solid var(--line); }
+.drow:hover { background: var(--mint-f); }
+.drow .t { font: 11px/1.85 var(--mono); color: var(--mint-2); }
+.drow .tx { line-height: 1.6; color: var(--ink2); font-weight: 300; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.drow.long .tx { cursor: pointer; }
+.drow.open .tx { -webkit-line-clamp: unset; }
+.drow .more { grid-column: 2; justify-self: start; margin-top: 4px; font: 10px var(--mono); color: var(--faint); }
+.drow:not(.long) .more { display: none; }
+.drow .more:hover { color: var(--mint); }
+.drow .tx mark { background: rgba(191, 230, 207, .18); color: var(--mint); }
+.drow .acts { display: flex; justify-content: flex-end; gap: 2px; opacity: 0; transform: translateX(4px); transition: opacity var(--t-fast), transform var(--t-fast) var(--ease); }
+.drow:hover .acts, .drow.playing .acts { opacity: 1; transform: none; }
+.drow .prog { position: absolute; left: 14px; right: 14px; bottom: 4px; height: 4px; display: none; }
+.drow.playing .prog { display: block; }
+.drow .prog i { position: absolute; left: 0; bottom: 0; height: 1px; background: var(--mint); width: 0; }
+.drow .prog::before { content: ''; position: absolute; inset: auto 0 0 0; height: 4px; background: repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 8px); }
+.drow.hide { display: none; }
+.empty { padding: 28px 16px; text-align: center; color: var(--faint); font: 11px var(--mono); }
+
+/* voice library */
+.vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.vcard { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px; background: rgba(15, 21, 25, .35); cursor: ew-resize; user-select: none; transition: background var(--t-fast); }
+.vcard:hover { background: var(--mint-f); }
+.vplay { width: 32px; height: 32px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--mint-2); color: var(--mint); display: grid; place-items: center; flex: none; cursor: pointer; transition: transform var(--t-snap), background var(--t-fast); }
+.vplay:hover { background: rgba(191,230,207,.1); } .vplay:active { transform: scale(.9); }
+.vplay .ico { width: 11px; height: 11px; }
+.vbody { flex: 1; min-width: 0; }
+.vname { font-weight: 500; display: flex; gap: 8px; align-items: baseline; }
+.vname .lvl { font: 10px var(--mono); color: var(--mint-2); }
+.vtag { font-size: 12px; color: var(--mute); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vused { font: 10px var(--mono); color: var(--faint); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vtrack { position: relative; height: 1px; margin: 10px 0 5px; background: var(--line-3); display: none; }
+.vcard.adjust .vtrack { display: block; } .vcard.adjust .vtag { display: none; }
+.vtrack i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--mint); }
+.vtrack b { position: absolute; top: 50%; width: 9px; height: 9px; transform: translate(-50%, -50%) rotate(45deg); box-shadow: inset 0 0 0 1px var(--mint); background: var(--bg1); }
+.vcard .meter { position: absolute; left: 14px; right: 14px; bottom: 5px; height: 4px; display: none; }
+.vcard.playing .meter { display: flex; }
+
+/* agents */
+.acols { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+.acol { position: relative; padding: 14px 12px; }
+.acol-h { display: flex; justify-content: space-between; padding-bottom: 12px; }
+.acards { display: flex; flex-wrap: wrap; gap: 8px; }
+.acard { position: relative; width: 108px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px; cursor: pointer; transition: transform var(--t-fast) var(--ease), background var(--t-fast); }
+.acard:hover { transform: translateY(-2px); background: var(--mint-f); }
+.acard.closed { opacity: .45; }
+.acard b { font-weight: 500; font-size: 12px; } .acard small { font: 10px var(--mono); color: var(--faint); }
+.acard .sq { position: absolute; left: 8px; top: 8px; }
+.space { position: relative; height: 560px; }
+.blk { position: absolute; }
+.blk-h { height: 18px; font: 500 10px/18px var(--cond); letter-spacing: .14em; text-transform: uppercase; color: var(--mint-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 2px; }
+.tile { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px; overflow: hidden; background: color-mix(in srgb, var(--agent) 28%, #1a2329); transition: background var(--t-fast); }
+.tile:hover { background: color-mix(in srgb, var(--agent) 40%, #1a2329); }
+.tile b { font-weight: 500; } .tile small { font: 10px var(--mono); color: var(--ink2); opacity: .7; }
+
+/* dialog rows */
+.dlg .dh { display: flex; justify-content: space-between; align-items: flex-start; padding: 22px 26px 18px; }
+.dlg .dh .lbl { display: block; margin-bottom: 9px; }
+.dlg .dh + .ticks { margin: 0 26px; }
+.dlg .rows-d { padding: 4px 26px; }
+.srow { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 16px; padding: 16px 0; position: relative; }
+.srow + .srow { border-top: 1px solid var(--line); }
+.srow .sl { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.srow .sv { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.srow .hint { color: var(--mute); font-size: 12px; }
+.srow.capture .sv { color: var(--mint); }
+.srow.capture::before { content: ''; position: absolute; inset: 8px -10px; box-shadow: inset 0 0 0 1px var(--mint-3); animation: scan 1.4s ease-in-out infinite; pointer-events: none; }
+@keyframes scan { 50% { box-shadow: inset 0 0 0 1px rgba(191,230,207,.12); } }
+.srow .err { color: var(--high); font-size: 12px; }
+.opts { grid-column: 1 / -1; margin-top: 12px; position: relative; background: rgba(15, 21, 25, .55); padding: 4px 0; }
+.opts.open-anim { animation: pop-in 150ms steps(3, jump-none) backwards; }
+.opts .mi { padding-left: 32px; } .opts .mi .tick { position: absolute; left: 12px; }
+.opts .find { font: 500 10px var(--cond); letter-spacing: .16em; text-transform: uppercase; color: var(--mint-2); border-top: 1px solid var(--line); margin-top: 4px; padding-top: 11px; }
+.opts .find.busy { color: var(--mute); }
+.opts .find .scan { display: inline-block; width: 40px; height: 4px; margin-left: 10px; background: repeating-linear-gradient(90deg, var(--mint-2) 0 1px, transparent 1px 5px); animation: scanx .6s steps(5) infinite; }
+@keyframes scanx { to { background-position: 5px 0; } }
+.dlg .df { display: flex; justify-content: space-between; align-items: center; padding: 14px 26px 20px; }
+
+/* calendar popover */
+.cal { width: 236px; padding: 10px 10px 12px; }
+.cal .cm { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 10px; }
+.cal .cm b { font: 500 11px var(--cond); letter-spacing: .16em; text-transform: uppercase; color: var(--ink); }
+.cal .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.cal .wd { font: 500 9px var(--cond); letter-spacing: .12em; color: var(--faint); text-align: center; padding-bottom: 4px; }
+.cal .d { position: relative; height: 26px; font: 11.5px var(--mono); color: var(--ink2); display: grid; place-items: center; transition: color var(--t-snap), background var(--t-snap); }
+.cal .d:hover { background: var(--mint-f); color: var(--mint); }
+.cal .d.out { opacity: .35; } .cal .d.future { opacity: .25; pointer-events: none; }
+.cal .d.has::after { content: ''; position: absolute; bottom: 3px; width: 3px; height: 3px; background: var(--mint); }
+.cal .d.today { box-shadow: inset 0 0 0 1px var(--line-3); }
+.cal .d.sel { color: var(--mint); }
+
+/* status strip at the bottom of the editor */
+.status { display: flex; align-items: center; gap: 16px; height: 30px; border-top: 1px solid var(--line); font: 10px var(--mono); color: var(--faint); padding: 0 4px; }
+.status .sep { width: 1px; height: 10px; background: var(--line-2); }
+.status .r { margin-left: auto; display: flex; gap: 16px; align-items: center; }
+.status .ok { color: var(--mint-2); display: inline-flex; gap: 6px; align-items: center; }
+
+/* boot: corners first, then lines, then content */
+.booting .side, .booting .ed { opacity: 0; }
+.boot .side, .boot .ed { animation: fade 260ms var(--ease) backwards; }
+.boot .ed { animation-delay: 80ms; }
+.page.off { content-visibility: hidden; pointer-events: none; }
+
+</style>
+<div class="win booting" id="win"></div>
+<script>// Real snapshot of Agent Editor data, taken 2026-11-27T19:32:12. Built read-only; see README.md for sources.
+window.SNAPSHOT = {
+ "takenAt": "2026-11-27T19:32:12",
+ "day": "2026-11-27",
+ "sessions": [
+  {
+   "id": "abcfb4ab-10df-48bf-b8c3-2b642248b67d",
+   "ids": null,
+   "name": "Lark",
+   "ver": "v1.0",
+   "mascot": "morel",
+   "color": "#C98E3A",
+   "sprite": "morel #C98E3A",
+   "open": true,
+   "main": false,
+   "project": "",
+   "doing": "Agent voice: fix silent replies, then speaking animation",
+   "model": "Opus 5.5",
+   "modelId": "claude-opus-5-5",
+   "ctx": 0.3351,
+   "ctxLabel": "34%",
+   "ctxUsed": 335147,
+   "ctxWindow": 1000000,
+   "compactions": [
+    {
+     "at": 1795675963,
+     "atLabel": "Nov 25, 11:52 PM",
+     "from": 393737,
+     "fromLabel": "394k"
+    }
+   ],
+   "voiceName": "Clara - Calm, Distinctive, and Narrative",
+   "voiceClip": "https://storage.googleapis.com/eleven-public-prod/database/workspace/ba602b42ce4f4a60a2060776e2a9d819/voices/8LVfoRdkh4zgjr8v5ObE/wBO11GlYFzEnRUf9CH86.mp3",
+   "voice": 1,
+   "voiceQuietLabel": "",
+   "minutes": 35,
+   "worked": "35m",
+   "first": "17:53",
+   "last": "19:02",
+   "tokens": {
+    "input": 318,
+    "output": 106576,
+    "cacheRead": 34788194,
+    "cacheCreate": 335145,
+    "total": 35230233
+   },
+   "tokensOut": "107k",
+   "chatBytes": 22360731,
+   "chatSize": "22.4 MB",
+   "filesBytes": 0,
+   "filesWritten": "",
+   "chats": null,
+   "audit": {
+    "complete": null,
+    "completeOutdated": false,
+    "clean": 83,
+    "cleanOutdated": false,
+    "auditedAt": 1795833004,
+    "topFailure": "Open items not finished"
+   }
+  },
+  {
+   "id": "0c7c4021-587c-48f6-b056-8710267b9a83",
+   "ids": null,
+   "name": "Otter",
+   "ver": "v1.0",
+   "mascot": "inkcap",
+   "color": "#7A7F3A",
+   "sprite": "inkcap #7A7F3A",
+   "open": true,
+   "main": false,
+   "project": "",
+   "doing": "Agent editor redesign",
+   "model": "Opus 5.5",
+   "modelId": "claude-opus-5-5",
+   "ctx": 0.2738,
+   "ctxLabel": "27%",
+   "ctxUsed": 273787,
+   "ctxWindow": 1000000,
+   "compactions": [],
+   "voiceName": "Alice",
+   "voiceClip": "https://storage.googleapis.com/eleven-public-prod/premade/voices/Xb7hH8MSUJpSbSDYk0k2/d10f7534-11f6-41fe-a012-2de1e482d336.mp3",
+   "voice": 1,
+   "voiceQuietLabel": "",
+   "minutes": 26,
+   "worked": "26m",
+   "first": "19:02",
+   "last": "19:29",
+   "tokens": {
+    "input": 314,
+    "output": 123847,
+    "cacheRead": 18474057,
+    "cacheCreate": 683333,
+    "total": 19281551
+   },
+   "tokensOut": "124k",
+   "chatBytes": 24779521,
+   "chatSize": "24.8 MB",
+   "filesBytes": 3156725,
+   "filesWritten": "3.2 MB",
+   "chats": null,
+   "audit": {
+    "complete": null,
+    "completeOutdated": false,
+    "clean": 67,
+    "cleanOutdated": true,
+    "auditedAt": 1795832864,
+    "topFailure": "Open items not finished"
+   }
+  }
+ ],
+ "stats": {
+  "sessions": 2,
+  "minutes": 61,
+  "worked": "1h 1m",
+  "tokensOutput": 230423,
+  "tokens": "230k"
+ },
+ "calendar": {
+  "last7": [
+   {
+    "date": "2026-11-27",
+    "hasFile": true,
+    "sessions": 2,
+    "worked": "1h 1m",
+    "tokens": "230k",
+    "names": [
+     "Lark v1.0",
+     "Otter v1.0"
+    ]
+   },
+   {
+    "date": "2026-11-26",
+    "hasFile": true,
+    "sessions": 27,
+    "worked": "4h 53m",
+    "tokens": "1.8M",
+    "names": [
+     "Lark v1.0",
+     "Sable v1.0",
+     "Lark v2.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0",
+     " v1.0"
+    ]
+   },
+   {
+    "date": "2026-11-25",
+    "hasFile": true,
+    "sessions": 12,
+    "worked": "11h 11m",
+    "tokens": "1.8M",
+    "names": [
+     "Lark v1.0",
+     "Tallis v1 [Fable 5.2]",
+     "Kerr v1.0",
+     "Gordon v1.0",
+     "Quill v1.0",
+     "Forge v1.0",
+     "Forge v2.0",
+     "Snapper v1.0",
+     "Photon v1.0",
+     "Ferro v1 [Opus 5.5]",
+     "Ferro v2 [Fable 5.2]",
+     "Vane v1.0"
+    ]
+   },
+   {
+    "date": "2026-11-24",
+    "hasFile": true,
+    "sessions": 2,
+    "worked": "18m",
+    "tokens": "107k",
+    "names": [
+     "Tallis v1 [Fable 5.2]",
+     "Tempo v1.0"
+    ]
+   },
+   {
+    "date": "2026-11-23",
+    "hasFile": true,
+    "sessions": 7,
+    "worked": "2h 23m",
+    "tokens": "345k",
+    "names": [
+     "Forge v1.0",
+     "Tempo v1.0",
+     "Guts v2 [Opus 5.5]",
+     "Harbor v1.0",
+     "Quill v1.0",
+     "Lark v1.0",
+     "Tallis v1 [Fable 5.2]"
+    ]
+   },
+   {
+    "date": "2026-11-22",
+    "hasFile": true,
+    "sessions": 6,
+    "worked": "11h 3m",
+    "tokens": "225k",
+    "names": [
+     "Forge v1.0",
+     "Quill v1.0",
+     "Juniper v1.0",
+     "Harbor v1.0",
+     "Guts v2 [Opus 5.5]",
+     "Lark v1.0"
+    ]
+   },
+   {
+    "date": "2026-11-21",
+    "hasFile": true,
+    "sessions": 3,
+    "worked": "4h 30m",
+    "tokens": "507k",
+    "names": [
+     "Ledger v1.0",
+     "Quill v1.0",
+     "Forge v1.0"
+    ]
+   }
+  ],
+  "daysWithFile": [
+   "2026-10-28",
+   "2026-10-29",
+   "2026-10-30",
+   "2026-10-31",
+   "2026-11-01",
+   "2026-11-02",
+   "2026-11-03",
+   "2026-11-04",
+   "2026-11-05",
+   "2026-11-06",
+   "2026-11-07",
+   "2026-11-08",
+   "2026-11-09",
+   "2026-11-10",
+   "2026-11-11",
+   "2026-11-12",
+   "2026-11-13",
+   "2026-11-14",
+   "2026-11-15",
+   "2026-11-16",
+   "2026-11-17",
+   "2026-11-18",
+   "2026-11-19",
+   "2026-11-20",
+   "2026-11-21",
+   "2026-11-22",
+   "2026-11-23",
+   "2026-11-24",
+   "2026-11-25",
+   "2026-11-26",
+   "2026-11-27"
+  ],
+  "speaking": null,
+  "voicesPaused": false
+ },
+ "groups": [
+  {
+   "name": "group-01",
+   "showing": false,
+   "count": 1,
+   "savedTabs": 1,
+   "agents": [
+    "2"
+   ],
+   "columns": 1
+  },
+  {
+   "name": "group-02",
+   "showing": true,
+   "count": null,
+   "savedTabs": 0,
+   "agents": [],
+   "columns": 1
+  }
+ ],
+ "groupsCurrent": "group-02",
+ "hiddenSessions": [
+  "2"
+ ],
+ "dictations": [
+  {
+   "date": "2026-11-27",
+   "day": "Today's dictations",
+   "items": [
+    {
+     "id": "269aca63b4a1",
+     "iso": "2026-11-27T19:26:56",
+     "text": "This happens rarely, but I feel like I like all of them, and all of them have potential. Can we make sure that something... I like bracket. But can we go deeper? I want to do deeper research on this style, and then I want you to update the design. This image that you created, I want you to update it. I want you to put more thought into the different elements, making them super techy in terms of how satisfying they are to use. The features, the buttons to click, the way they open, how everything feels, should all be within the app. You can do deep, deep research on what this style is about. You can watch different videos on different presentations. I'm sure there are video games with this style. If they show how different things move, I want you to research that and actually see the movement. I want you to do really, really deep research on this style and see the movement. I want to make a component of elements and filter them nicely. Use sub-agents to do that, and then I want you to create one HTML file with this exact layout that we have, the one I took a screenshot of, along with the information that is currently within our own system. I want everything to be really polished. I want these features in, but I want them done in a minimal way, the way that makes sense for the user. You know what I mean? Let's do this huge piece of work. It might take an hour, or maybe less. I want you to collect the videos, analyze them, and filter them nicely so we have a lot of material to work with.",
+     "dur": 239960,
+     "audio": true,
+     "t": "7:26pm"
+    },
+    {
+     "id": "d7a3e8a54e95",
+     "iso": "2026-11-27T19:21:25",
+     "text": "Can you open it?",
+     "dur": 2520,
+     "audio": true,
+     "t": "7:21pm"
+    },
+    {
+     "id": "f94c35d9cafa",
+     "iso": "2026-11-27T19:01:22",
+     "text": "Like, every element needs to be custom designed. I'm still looking, and I'm taking the reference images, which I think will be helpful for you to understand. As I do this research, I'm also not 100% sure what design I want, or if I see the design, I'll be able to tell whether I like it. As of now, I'm struggling to imagine it, but that's fine. The more we work on it, the more we'll know which design we want to go for. Something like this is really nice. I'm going to take a screenshot, and I also saved the image in Downloads, so you'll find the higher resolution there. I kind of like this. I think it's slick, it's nice. We can experiment. By the way, before building it into our Agent Editor, we'll build it first as an HTML file, because that's simpler and easier, and it will show me the result we're going for. Let me look more. I want you to position different things. The way they're positioned, I think, is fine, but experiment more. I also want you to expand your taste. Can you go... this is actually true. Let's create a new Claude session, and let's tell it about the project we're going to do. Then let's send browser agents to go to Pinterest and save some references. I'm currently... okay. I'm going to send you a link. I'll attach a link here. This is to Pinterest. On this page I see a lot of different images that are tasteful. I want you to expand that taste. I want you to use two browser agents. That new session should use two browser agents to expand its taste. Once it's expanded, we'll do a design, and then we'll see what we get.",
+     "dur": 179980,
+     "audio": true,
+     "t": "7:01pm"
+    },
+    {
+     "id": "baf2fd7c5663",
+     "iso": "2026-11-27T18:57:58",
+     "text": "Okay, I see how you have done it. It's not, it's actually, actually this is something that I would like to work on. It's kind of redesigning, kind of, in, you see, I want to redesign this, this part, this part. Okay, I took a screenshot. I want to put my browser into one type of design: this tab, this tab for example, or this tab. So I want a design on that. Can we create HTML? Let's create, first, let's take a screenshot of these elements. Okay, I took one screenshot. Okay, let me take these elements and I want to see. Look, so I took screenshots of some elements, right? Let me go to Pinterest, and I think we should create a new Claude session for this project. I think a new Claude session should start doing this project. Something that I want to do is implement a new design that will fit the app better. I'm going to start by going to Pinterest and finding some references. Okay, finding some references to see where we can get to. I want a nice, soft design, but I need to find references. So far, I'm looking for the references right now, and it looks like it's a bit hard, a bit hard. Can you actually, I want to find something aesthetic, like something really nice, you know? Can you actually send a browser agent for him to find me? You see, I like these aesthetics. Actually, I'm going to save the images. I saved the images. But from these images, it might be hard for you to understand what I'm talking about, what kind of aesthetics. It might be hard to understand what I'm talking about exactly, but actually I want to try out this. I want you to kind of analyze these aesthetics and send a browser agent for him to go to Pinterest and find me UI designs that will fit this description. Okay, meanwhile I'm also looking. If there's anything I can find that looks interesting in terms of the design, it needs to be precise. There needs to be a taste in them.",
+     "dur": 300020,
+     "audio": true,
+     "t": "6:57pm"
+    },
+    {
+     "id": "8452d4676bbf",
+     "iso": "2026-11-27T18:52:24",
+     "text": "Hello, hello?",
+     "dur": 300008,
+     "audio": true,
+     "t": "6:52pm"
+    },
+    {
+     "id": "155b96eca727",
+     "iso": "2026-11-27T18:31:47",
+     "text": "Yes, it does show the microphone. Basically, I can show you how it looks. Whenever I click on the microphone, this is what appears, this section.\n\nOne thing: this would definitely need to be improved. I don't like the design of it. I think we should make it more like Wispr Flow. I'm going to look at how they've set it up for themselves and take screenshots. I'd want something like that. In terms of design, I just don't like how this one looks right now.\n\nAnother thing: whenever I click, I'm going to take a screenshot so you can see where the dictation text is. It's basically on the top, right? I want to be able to double-click this top and have it separate. That's one of the requests I made last time. It doesn't work yet, but that's fine, it's something to do.\n\nYes, so let's go to Wispr Flow and find the part to model it on. Okay, you see how they have this? I'm going to take another screenshot. This is kind of what they have, which is nice. We don't need a lot of the things they have. We should only get the settings button, right? And within the settings, because it's simply... I took another screenshot. All we need is shortcut, microphone, and language, and I think that's it. Yeah, that's it. But set it up nicely within the gear. Okay, so we'll do it within the settings. I think that's the better option. Yep, so let's do that. Hello",
+     "dur": 171700,
+     "audio": true,
+     "t": "6:31pm"
+    },
+    {
+     "id": "cab9daf83842",
+     "iso": "2026-11-27T18:03:24",
+     "text": "Yes, actually within the dictations page, so we have a dictations page, or actually we can do this within the settings, you know, I want somewhere within the settings to be able to pick up on the microphone, or like to click a button that will find a microphone, because again you have to think of this agents editor as this is something that would be used by other people. So I want them to be able to add those functions themselves to whatever microphone that they want. There should ideally be like a microphone picker, right? Make sure the design is the one that we have for this page. I'm going to take a screenshot so you can see what I'm referring to. This is the page that we have kind of well designed already. There might be different things that we can do still and we will do that. Actually one thing that is also well designed is whenever I go into a different canvas as well. That's really good. So basically here's what I want. We have a dictations page and within this page I obviously can see my dictations and also I can see, also I want to be able to see my dictations. to be able to set up different things like shortcuts maybe. Actually this original idea for this dictation came from Whisper Flow. So I have a separate app, it's called Whisper Flow. And this is where this idea came from. So I mean maybe you can look at how they laid out this feature or like where the function should be. I want you to just pick a nice place on where that setting should be placed at for people to look at, to fix, if needs to case. But this app will be flexible because it's almost going to be a liquid app where people can obviously change different layouts up to how they want them to be. I'm just implementing the features and that's it and I lay them down the way I would like it to be but that's it. Okay, so basically pick a nice place, make sure that the dictionary is fixed, like I think there's a bug right now when I just open dictations page there's nothing here, I'm going to take a screenshot. Okay, and then, but when I open then the voice library, here's what happens. Another thing that I kind of want to build, I think would be nice to have is, is, actually, let me finish about, yeah, basically, I'll explain you the bug. Another thing that I would like to have, I would like to be able to click, you see, I'm in dictionary. I want to be able to click, when I click voice library, I want this, page kind of to separate, you know, separate, which should be kind of on top of here, but they will be separate, so that's something I want to build as well. Another thing, if I haven't mentioned it yet, you see, whenever I opened up a new session, which we just did. You see ClaudePane1024 version 1. I want the name to be randomized. And then I want this name to be kind of the same. Like you see we have Lark, we have two Larks, we have Stable, we have different names that we give to our mascots. I want that to be a standard. it's just kind of like a just random name for the agent.",
+     "dur": 293260,
+     "audio": true,
+     "t": "6:03pm"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-25",
+   "day": "Wednesday, Nov 25",
+   "items": [
+    {
+     "id": "23a4d0fc45ef",
+     "iso": "2026-11-25T15:45:22",
+     "text": "Okay, nice. I like the RAM line. Can we make it smaller? I think that would be nicer. And can you remove the text? Also, can you make it random? I mean completely random. When a person picks a voice, we have a library from ElevenLabs, right? We have somewhere around 700 voices. I want them to be random every time, and don't add Indian voices. Make it always completely random in how it's laid out, so a person rarely picks the same one.",
+     "dur": 72220,
+     "audio": false,
+     "t": "3:45pm"
+    },
+    {
+     "id": "01168bf8526b",
+     "iso": "2026-11-25T15:43:35",
+     "text": "Can you remind me of the agent I worked with to clean up the view? I don't remember his name. It might be Pharaoh, I think. Basically, this agent helped me clean up the Codex window and some of your window. One thing I want him to do: you see this \"auto mode\" text? See this \"auto mode\" text? I want it removed, just visually. I think that's it.",
+     "dur": 39900,
+     "audio": false,
+     "t": "3:43pm"
+    },
+    {
+     "id": "15bb38730b2b",
+     "iso": "2026-11-25T15:42:18",
+     "text": "I don't like any of them. I'm going to take a screenshot, and this icon should be the one from before, so don't change it. I don't like any of these. They should be more minimal. Also, when the voice speaks, it should be shorter, like 2x shorter. Let's make three more variations of the fixes.\n\nThe black hole isn't related to this concept, but the design is what I was referring to, the design I like. It can be something different. Try to experiment.",
+     "dur": 64260,
+     "audio": false,
+     "t": "3:42pm"
+    },
+    {
+     "id": "cb4629080886",
+     "iso": "2026-11-25T15:37:44",
+     "text": "Okay, so we're going to have to do some rework on the voices. One of the things I don't like is the icon for the voice. I think it's boring. It's the standard one. It's just not innovative, and it's not creative. I want something that's the opposite. I want something creative, innovative, unique, and something that looks really, really good.\n\nOne thing I'll point out is that I really like the design style of ASCII art, the one we have for the black hole. I really like that. So that can be somewhat of a clue for you. You can experiment and be creative, but create three options, and I'll pick from them.\n\nAlso, one thing to add is that the voices are a bit different from the colors, because when I'm picking a voice, I should be able to hear it. That way, I'll be able to pick the voice I like.",
+     "dur": 66700,
+     "audio": false,
+     "t": "3:37pm"
+    },
+    {
+     "id": "7d97f5a2d6b3",
+     "iso": "2026-11-25T15:34:16",
+     "text": "Nice, the color picker is really good. Can we make the same thing for the voice? Let's do the same thing for the voices.",
+     "dur": 63220,
+     "audio": false,
+     "t": "3:34pm"
+    }
+   ]
+  }
+ ],
+ "settings": {
+  "shortcut": [
+   "Right Shift",
+   "/"
+  ],
+  "shortcutCodes": [
+   161,
+   191
+  ],
+  "shortcutIsDefault": true,
+  "mic": "Desktop Microphone (RØDE NT-USB Mini)",
+  "micShort": "RØDE NT-USB Mini",
+  "mics": [
+   "Desktop Microphone (RØDE NT-USB Mini)",
+   "Microphone (Realtek(R) Audio)",
+   "Headset (Smokin' Buds Hands-Free AG Audio)"
+  ],
+  "micState": "listening",
+  "language": "English",
+  "languageCode": "en",
+  "languageIsDefault": true
+ },
+ "voices": [
+  {
+   "id": "atEhNo1k29EZslpsboHA",
+   "name": "Julian Vale",
+   "tag": "Resonant and Optimistic",
+   "accent": "british",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/user/7ezHggPIvKdMbYtCRPBwDhTaMVn1/voices/atEhNo1k29EZslpsboHA/0cf7d278-6e10-4d38-bb53-f7573c28f25f.mp3",
+   "libraryNames": [
+    "Julian Vale"
+   ],
+   "agents": [
+    "Doc Hudson"
+   ],
+   "level": 1
+  },
+  {
+   "id": "vGQNBgLaiM3EdZtxIiuY",
+   "name": "Aerisita",
+   "tag": "Bubbly, Feminine and Outgoing",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/custom/voices/vGQNBgLaiM3EdZtxIiuY/3OOQbnMcstKkjITFIBqC.mp3",
+   "libraryNames": [
+    "Aerisita"
+   ],
+   "agents": [
+    "Tallis"
+   ],
+   "level": 1
+  },
+  {
+   "id": "8z82LG47qQ2qjeeQB8lk",
+   "name": "Kenneth",
+   "tag": "Storyteller",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/workspace/c2c551bea72d4afeb2cc09deb3acef5e/voices/8z82LG47qQ2qjeeQB8lk/8njBWGKktWGqpXfNwMak.mp3",
+   "libraryNames": [
+    "Kenneth"
+   ],
+   "agents": [
+    "Caesar",
+    "Keeper"
+   ],
+   "level": 1
+  },
+  {
+   "id": "6FiCmD8eY5VyjOdG5Zjk",
+   "name": "Adam",
+   "tag": "Deep English Story Voice",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/workspace/41e6e19dba0f443c9da914bdbaf41559/voices/6FiCmD8eY5VyjOdG5Zjk/ALUjOcvKvAtbiWxYDXTM.mp3",
+   "libraryNames": [
+    "Adam"
+   ],
+   "agents": [],
+   "level": 1
+  },
+  {
+   "id": "ryn3WBvkCsp4dPZksMIf",
+   "name": "Brian Overturf",
+   "tag": "",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/user/i6uevFK68WMPNgxaVXRoIW8rHJK2/voices/ryn3WBvkCsp4dPZksMIf/3kSyM4E45gwDYgCRPVYm.mp3",
+   "libraryNames": [
+    "Brian Overturf"
+   ],
+   "agents": [],
+   "level": 1
+  },
+  {
+   "id": "Wq15xSaY3gWvazBRaGEU",
+   "name": "Nathaniel care",
+   "tag": "Warm & Friendly Customer Care Agent",
+   "accent": "british",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/workspace/ed9b05e6324c457685490352e9a1ec90/voices/Wq15xSaY3gWvazBRaGEU/J58lHtLQEMETyhyTTnUU.mp3",
+   "libraryNames": [
+    "Nathaniel care"
+   ],
+   "agents": [
+    "Gordon"
+   ],
+   "level": 1
+  },
+  {
+   "id": "jbEI5QkrMSKWeDlP27MV",
+   "name": "Ryan",
+   "tag": "Deep and Meditative",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/workspace/f059f095c6234370980ff89467b994ca/voices/jbEI5QkrMSKWeDlP27MV/4pfOMvMCHvQuB688Xtee.mp3",
+   "libraryNames": [
+    "Ryan"
+   ],
+   "agents": [
+    "Guts"
+   ],
+   "level": 1
+  },
+  {
+   "id": "VCgLBmBjldJmfphyB8sZ",
+   "name": "Liam",
+   "tag": "Viral Short-Form Storyteller",
+   "accent": "american",
+   "preview": "https://api.us.elevenlabs.io/v1/voices/VCgLBmBjldJmfphyB8sZ/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJjdXN0b20iLCJ1c2VyX2lkIjoidlZkVzVXaHZXMFlBMzVLUW1idjNYdlJuQUFnMiIsImZpbGVuYW1lIjoiTUdOek1CSFpJM0JJREFFOGN6MzgubXAzIiwidGltZXN0YW1wIjoxNzk0MDIwNDAwMDAwMDAwfQ%3D%3D",
+   "libraryNames": [
+    "Liam"
+   ],
+   "agents": [],
+   "level": 1
+  },
+  {
+   "id": "UGTtbzgh3HObxRjWaSpr",
+   "name": "Brian",
+   "tag": "Energetic, Lively, Storytelling",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/user/apwq4yNNEQathkG8MvDaLwdw7Ig1/voices/UGTtbzgh3HObxRjWaSpr/aJzOasSiI8jIztqGAKHL.mp3",
+   "libraryNames": [
+    "Brian"
+   ],
+   "agents": [],
+   "level": 1
+  },
+  {
+   "id": "cjVigY5qzO86Huf0OWal",
+   "name": "Eric",
+   "tag": "Smooth, Trustworthy",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/premade/voices/cjVigY5qzO86Huf0OWal/d098fda0-6456-4030-b3d8-63aa048c9070.mp3",
+   "libraryNames": [],
+   "agents": [
+    "Oliver"
+   ],
+   "level": 1
+  },
+  {
+   "id": "FGY2WhTYpPnrIDTdsKH5",
+   "name": "Laura",
+   "tag": "Enthusiast, Quirky Attitude",
+   "accent": "american",
+   "preview": "https://api.us.elevenlabs.io/v1/voices/FGY2WhTYpPnrIDTdsKH5/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJwcmVtYWRlIiwiZmlsZW5hbWUiOiI2NzM0MTc1OS1hZDA4LTQxYTUtYmU2ZS1kZTEyZmU0NDg2MTgubXAzIiwidGltZXN0YW1wIjoxNzkzODU0ODAwMDAwMDAwfQ%3D%3D",
+   "libraryNames": [],
+   "agents": [
+    "Argus"
+   ],
+   "level": 1
+  },
+  {
+   "id": "bIHbv24MWmeRgasZH58o",
+   "name": "Will",
+   "tag": "Relaxed Optimist",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/premade/voices/bIHbv24MWmeRgasZH58o/8caf8f3d-ad29-4980-af41-53f20c72d7a4.mp3",
+   "libraryNames": [],
+   "agents": [
+    "Vega"
+   ],
+   "level": 1
+  },
+  {
+   "id": "CwhRBWXzGAHq8TQ4Fs17",
+   "name": "Roger",
+   "tag": "Laid-Back, Casual, Resonant",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/premade/voices/CwhRBWXzGAHq8TQ4Fs17/58ee3ff5-f6f2-4628-93b8-e38eb31806b0.mp3",
+   "libraryNames": [],
+   "agents": [
+    "Juniper",
+    "Milo",
+    "Rudius",
+    "Sable",
+    "Tallow",
+    "Tally",
+    "Tempo",
+    "Tern",
+    "Tolliver",
+    "Wren",
+    "claude-pane-1984",
+    "claude-pane-1985",
+    "claude-pane-33",
+    "claude-pane-349",
+    "claude-pane-357",
+    "claude-pane-359",
+    "claude-pane-361"
+   ],
+   "level": 1
+  },
+  {
+   "id": "IsEXLHzSvLH9UMB6SLHj",
+   "name": "Mellow Matt",
+   "tag": "",
+   "accent": "american",
+   "preview": "https://api.us.elevenlabs.io/v1/voices/IsEXLHzSvLH9UMB6SLHj/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJjdXN0b20iLCJ3b3Jrc3BhY2VfaWQiOiJiNTk0YTc1NDY5YWI0NWJjYTA2ZTZiMGI0ZDFjZjdlNCIsImZpbGVuYW1lIjoiazdSNUhCcjF4bXc2M2xMZnJhYW8ubXAzIiwidGltZXN0YW1wIjoxNzk0MDIwNDAwMDAwMDAwfQ%3D%3D",
+   "libraryNames": [
+    "Mellow Matt"
+   ],
+   "agents": [],
+   "level": 1
+  },
+  {
+   "id": "Xb7hH8MSUJpSbSDYk0k2",
+   "name": "Alice",
+   "tag": "Clear, Engaging Educator",
+   "accent": "british",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/premade/voices/Xb7hH8MSUJpSbSDYk0k2/d10f7534-11f6-41fe-a012-2de1e482d336.mp3",
+   "libraryNames": [],
+   "agents": [
+    "106",
+    "Otter",
+    "Snapper",
+    "claude-pane-1040",
+    "claude-pane-1076",
+    "claude-pane-1077",
+    "claude-pane-1078",
+    "claude-pane-1080",
+    "claude-pane-1081",
+    "claude-pane-1083",
+    "claude-pane-1085",
+    "claude-pane-1090",
+    "claude-pane-1091",
+    "claude-pane-1092",
+    "claude-pane-1093",
+    "claude-pane-1095",
+    "claude-pane-1100",
+    "claude-pane-1101",
+    "claude-pane-1102",
+    "claude-pane-1103",
+    "claude-pane-1104",
+    "claude-pane-1106",
+    "claude-pane-1108",
+    "claude-pane-1114",
+    "claude-pane-1115",
+    "claude-pane-1116",
+    "claude-pane-1117",
+    "claude-pane-1118",
+    "claude-pane-2211",
+    "claude-pane-2263",
+    "claude-pane-2264",
+    "claude-pane-507",
+    "claude-pane-517",
+    "claude-pane-519",
+    "claude-pane-525",
+    "claude-pane-542",
+    "claude-pane-559",
+    "claude-pane-581",
+    "claude-pane-583",
+    "claude-pane-599",
+    "claude-pane-613",
+    "claude-pane-626",
+    "claude-pane-636",
+    "claude-pane-644",
+    "colony-e2e-check"
+   ],
+   "level": 1
+  },
+  {
+   "id": "XrExE9yKIg1WjnnlVkGX",
+   "name": "Matilda",
+   "tag": "Knowledgable, Professional",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/premade/voices/XrExE9yKIg1WjnnlVkGX/b930e18d-6b4d-466e-bab2-0ae97c6d8535.mp3",
+   "libraryNames": [],
+   "agents": [
+    "Probe",
+    "claude-pane-367",
+    "claude-pane-371",
+    "claude-pane-450",
+    "claude-pane-478",
+    "claude-pane-489",
+    "claude-pane-509",
+    "claude-pane-648",
+    "claude-pane-650",
+    "claude-pane-718",
+    "claude-pane-739",
+    "claude-pane-749",
+    "claude-pane-757",
+    "claude-pane-771",
+    "claude-pane-773",
+    "claude-pane-775",
+    "claude-pane-789",
+    "claude-pane-807",
+    "claude-pane-809",
+    "claude-pane-811",
+    "claude-pane-813",
+    "claude-pane-815",
+    "claude-pane-817",
+    "claude-pane-819",
+    "claude-pane-821",
+    "claude-pane-837",
+    "claude-pane-858",
+    "claude-pane-876",
+    "claude-pane-892",
+    "claude-pane-896",
+    "claude-pane-898"
+   ],
+   "level": 1
+  },
+  {
+   "id": "JBFqnCBsd6RMkjVDRZzb",
+   "name": "George",
+   "tag": "Warm, Captivating Storyteller",
+   "accent": "british",
+   "preview": "https://api.us.elevenlabs.io/v1/voices/JBFqnCBsd6RMkjVDRZzb/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJwcmVtYWRlIiwiZmlsZW5hbWUiOiJlNjIwNmQxYS0wNzIxLTQ3ODctYWFmYi0wNmE2ZTcwNWNhYzUubXAzIiwidGltZXN0YW1wIjoxNzkzODU0ODAwMDAwMDAwfQ%3D%3D",
+   "libraryNames": [],
+   "agents": [
+    "Forge",
+    "Juno"
+   ],
+   "level": 1
+  },
+  {
+   "id": "cgSgspJ2msm6clMCkdW9",
+   "name": "Jessica",
+   "tag": "Playful, Bright, Warm",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/premade/voices/cgSgspJ2msm6clMCkdW9/56a97bf8-b69b-448f-846c-c3a11683d45a.mp3",
+   "libraryNames": [],
+   "agents": [
+    "110"
+   ],
+   "level": 1
+  },
+  {
+   "id": "hpp4J3VqNfWAUOO0d1Us",
+   "name": "Bella",
+   "tag": "Professional, Bright, Warm",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/premade/voices/hpp4J3VqNfWAUOO0d1Us/dab0f5ba-3aa4-48a8-9fad-f138fea1126d.mp3",
+   "libraryNames": [],
+   "agents": [
+    "Jet"
+   ],
+   "level": 1
+  },
+  {
+   "id": "L1xUIshtTbSBoOSqBFaP",
+   "name": "Andrew",
+   "tag": "Crisp Announcer",
+   "accent": "american",
+   "preview": "https://api.us.elevenlabs.io/v1/voices/L1xUIshtTbSBoOSqBFaP/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJjdXN0b20iLCJ3b3Jrc3BhY2VfaWQiOiIwODA5ZTM4ZDA0N2U0NjA2YTE1NzlhNDA4ZWI2NjZhMCIsImZpbGVuYW1lIjoiaU1ZZldxRU96cWlEOTFKbjRFM2EubXAzIiwidGltZXN0YW1wIjoxNzk0MDIwNDAwMDAwMDAwfQ%3D%3D",
+   "libraryNames": [
+    "Andrew"
+   ],
+   "agents": [
+    "Tarn"
+   ],
+   "level": 1
+  },
+  {
+   "id": "zwbf3iHXH6YGoTCPStfx",
+   "name": "Dayo",
+   "tag": "Clear, Direct and Natural",
+   "accent": "nigerian",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/user/KKwdoDFIk8f7LjtyhKywSouEGFi2/voices/zwbf3iHXH6YGoTCPStfx/MB97M99stOCGetRcKjyJ.mp3",
+   "libraryNames": [
+    "Dayo"
+   ],
+   "agents": [],
+   "level": 1
+  },
+  {
+   "id": "uYkKk3J4lEp7IHQ8CLBi",
+   "name": "Justin",
+   "tag": "Relaxed, Helpful and Balanced",
+   "accent": "american",
+   "preview": "https://api.us.elevenlabs.io/v1/voices/uYkKk3J4lEp7IHQ8CLBi/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJjdXN0b20iLCJ1c2VyX2lkIjoiTVRKR1FleU55b1VYSnZPOVBaeWZNTjZ2ZDU4MyIsImZpbGVuYW1lIjoiUGVhajZzemYwY2dZb3BQOGtoNlUubXAzIiwidGltZXN0YW1wIjoxNzk0MDIwNDAwMDAwMDAwfQ%3D%3D",
+   "libraryNames": [
+    "Justin"
+   ],
+   "agents": [
+    "Ledger",
+    "Quill"
+   ],
+   "level": 1
+  },
+  {
+   "id": "kHhWB9Fw3aF6ly7JvltC",
+   "name": "Stokes",
+   "tag": "Relaxing, Casual and Warm",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/user/KcEOhQH68AScx5Ewu8IAP1yQ9C13/voices/kHhWB9Fw3aF6ly7JvltC/e715c481-fa66-49db-a29e-5c008acae740.mp3",
+   "libraryNames": [
+    "Stokes"
+   ],
+   "agents": [],
+   "level": 1
+  },
+  {
+   "id": "gOkFV1JMCt0G0n9xmBwV",
+   "name": "W.L. Oxley",
+   "tag": "",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/workspace/64971298bfc24086b69026970a21f1f9/voices/gOkFV1JMCt0G0n9xmBwV/bzq9YIfPb3JoAL953C9C.mp3",
+   "libraryNames": [
+    "W.L. Oxley"
+   ],
+   "agents": [
+    "Kerr"
+   ],
+   "level": 1
+  },
+  {
+   "id": "1BfrkuYXmEwp8AWqSLWk",
+   "name": "Declan - Horror, Narrator",
+   "tag": "Horror, Narrator",
+   "accent": "irish",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/user/MS6Mxddh07TBpCsHhuIsJsYQ8MO2/voices/1BfrkuYXmEwp8AWqSLWk/ulb2hKdFEwf6GfRlJyRK.mp3",
+   "libraryNames": [
+    "Declan - Horror, Narrator"
+   ],
+   "agents": [
+    "Ferro"
+   ],
+   "level": 1
+  },
+  {
+   "id": "0dPqNXnhg2bmxQv1WKDp",
+   "name": "Storyteller Oxley - Grandpa",
+   "tag": "Grandpa",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/workspace/64971298bfc24086b69026970a21f1f9/voices/0dPqNXnhg2bmxQv1WKDp/0GkZlN5DWduEyWnjUz2j.mp3",
+   "libraryNames": [
+    "Storyteller Oxley - Grandpa"
+   ],
+   "agents": [
+    "Vane"
+   ],
+   "level": 1
+  },
+  {
+   "id": "8LVfoRdkh4zgjr8v5ObE",
+   "name": "Clara - Calm, Distinctive, and Narrative",
+   "tag": "Calm, Distinctive, and Narrative",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/database/workspace/ba602b42ce4f4a60a2060776e2a9d819/voices/8LVfoRdkh4zgjr8v5ObE/wBO11GlYFzEnRUf9CH86.mp3",
+   "libraryNames": [
+    "Clara - Calm, Distinctive, and Narrative"
+   ],
+   "agents": [
+    "Lark"
+   ],
+   "level": 1
+  },
+  {
+   "id": "IKne3meq5aSn9XLyUdCD",
+   "name": "Charlie",
+   "tag": "Deep, Confident, Energetic",
+   "accent": "australian",
+   "preview": "https://api.us.elevenlabs.io/v1/voices/IKne3meq5aSn9XLyUdCD/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJwcmVtYWRlIiwiZmlsZW5hbWUiOiIxMDJkZTZmMi0yMmVkLTQzZTAtYTFmMS0xMTFmYTc1YzU0ODEubXAzIiwidGltZXN0YW1wIjoxNzkzODU0ODAwMDAwMDAwfQ%3D%3D",
+   "libraryNames": [],
+   "agents": [
+    "Harbor",
+    "Lumen",
+    "claude-pane-101",
+    "claude-pane-103",
+    "claude-pane-105",
+    "claude-pane-107",
+    "claude-pane-109",
+    "claude-pane-111",
+    "claude-pane-113",
+    "claude-pane-115",
+    "claude-pane-117",
+    "claude-pane-119",
+    "claude-pane-121",
+    "claude-pane-123",
+    "claude-pane-125",
+    "claude-pane-127",
+    "claude-pane-129",
+    "claude-pane-131",
+    "claude-pane-133",
+    "claude-pane-135",
+    "claude-pane-137",
+    "claude-pane-139",
+    "claude-pane-141",
+    "claude-pane-143",
+    "claude-pane-145",
+    "claude-pane-147",
+    "claude-pane-149",
+    "claude-pane-151",
+    "claude-pane-153",
+    "claude-pane-155",
+    "claude-pane-157",
+    "claude-pane-159",
+    "claude-pane-161",
+    "claude-pane-163",
+    "claude-pane-165",
+    "claude-pane-167",
+    "claude-pane-169",
+    "claude-pane-171",
+    "claude-pane-173",
+    "claude-pane-175",
+    "claude-pane-177",
+    "claude-pane-179",
+    "claude-pane-181",
+    "claude-pane-183",
+    "claude-pane-185",
+    "claude-pane-187",
+    "claude-pane-189",
+    "claude-pane-191",
+    "claude-pane-193",
+    "claude-pane-195",
+    "claude-pane-197",
+    "claude-pane-199",
+    "claude-pane-201",
+    "claude-pane-2022",
+    "claude-pane-203",
+    "claude-pane-205",
+    "claude-pane-207",
+    "claude-pane-209",
+    "claude-pane-211",
+    "claude-pane-213",
+    "claude-pane-215",
+    "claude-pane-217",
+    "claude-pane-219",
+    "claude-pane-221",
+    "claude-pane-223",
+    "claude-pane-225",
+    "claude-pane-227",
+    "claude-pane-229",
+    "claude-pane-231",
+    "claude-pane-233",
+    "claude-pane-235",
+    "claude-pane-237",
+    "claude-pane-239",
+    "claude-pane-241",
+    "claude-pane-243",
+    "claude-pane-245",
+    "claude-pane-247",
+    "claude-pane-249",
+    "claude-pane-251",
+    "claude-pane-253",
+    "claude-pane-255",
+    "claude-pane-257",
+    "claude-pane-259",
+    "claude-pane-261",
+    "claude-pane-263",
+    "claude-pane-265",
+    "claude-pane-267",
+    "claude-pane-269",
+    "claude-pane-271",
+    "claude-pane-273",
+    "claude-pane-275",
+    "claude-pane-277",
+    "claude-pane-279",
+    "claude-pane-281",
+    "claude-pane-283",
+    "claude-pane-285",
+    "claude-pane-287",
+    "claude-pane-289",
+    "claude-pane-291",
+    "claude-pane-293",
+    "claude-pane-295",
+    "claude-pane-297",
+    "claude-pane-299",
+    "claude-pane-301",
+    "claude-pane-303",
+    "claude-pane-305",
+    "claude-pane-307",
+    "claude-pane-309",
+    "claude-pane-311",
+    "claude-pane-313",
+    "claude-pane-315",
+    "claude-pane-317",
+    "claude-pane-319",
+    "claude-pane-321",
+    "claude-pane-323",
+    "claude-pane-325",
+    "claude-pane-327",
+    "claude-pane-329",
+    "claude-pane-331",
+    "claude-pane-333",
+    "claude-pane-335",
+    "claude-pane-337",
+    "claude-pane-339",
+    "claude-pane-341",
+    "claude-pane-343",
+    "claude-pane-57",
+    "claude-pane-59",
+    "claude-pane-61",
+    "claude-pane-63",
+    "claude-pane-909",
+    "claude-pane-93",
+    "claude-pane-941",
+    "claude-pane-97",
+    "claude-pane-983",
+    "claude-pane-99",
+    "codex-pane-10",
+    "codex-pane-943",
+    "codex-pane-947"
+   ],
+   "level": 1
+  },
+  {
+   "id": "N2lVS1w4EtoT3dr4eOWO",
+   "name": "Callum",
+   "tag": "Husky Trickster",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/premade/voices/N2lVS1w4EtoT3dr4eOWO/ac833bd8-ffda-4938-9ebc-b0f99ca25481.mp3",
+   "libraryNames": [],
+   "agents": [
+    "codex-pane-2025"
+   ],
+   "level": 1
+  },
+  {
+   "id": "TX3LPaxmHKxFdv7VOQHJ",
+   "name": "Liam",
+   "tag": "Energetic, Social Media Creator",
+   "accent": "american",
+   "preview": "https://storage.googleapis.com/eleven-public-prod/premade/voices/TX3LPaxmHKxFdv7VOQHJ/63148076-6363-42db-aea8-31424308b92c.mp3",
+   "libraryNames": [],
+   "agents": [
+    "claude-pane-2084"
+   ],
+   "level": 1
+  }
+ ],
+ "roster": {
+  "view": null,
+  "columns": [
+   {
+    "name": "redesign",
+    "count": 1,
+    "open": 1,
+    "bytes": 27936246,
+    "size": "27.9 MB",
+    "agents": [
+     {
+      "id": "0c7c4021-587c-48f6-b056-8710267b9a83",
+      "name": "Otter",
+      "ver": "v1.0",
+      "subline": "agent editor redesign",
+      "color": "#7A7F3A",
+      "mascot": "inkcap",
+      "sprite": "inkcap #7A7F3A",
+      "open": true,
+      "tab": "claude-pane-1142",
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/redesign",
+      "logBytes": 24779521,
+      "filesBytes": 3156725,
+      "bytes": 27936246,
+      "size": "27.9 MB",
+      "last": 1795832940.0,
+      "pinnedAt": 1795832933.8999708
+     }
+    ]
+   },
+   {
+    "name": "agent-voice",
+    "count": 3,
+    "open": 2,
+    "bytes": 551517701,
+    "size": "551.5 MB",
+    "agents": [
+     {
+      "id": "abcfb4ab-10df-48bf-b8c3-2b642248b67d",
+      "name": "Lark",
+      "ver": "v1.0",
+      "subline": "agent voice: fix silent replies, then speaking animation",
+      "color": "#C98E3A",
+      "mascot": "morel",
+      "sprite": "morel #C98E3A",
+      "open": true,
+      "tab": "claude-pane-898",
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-voice",
+      "logBytes": 22360731,
+      "filesBytes": 0,
+      "bytes": 22360731,
+      "size": "22.4 MB",
+      "last": 1795831320.0,
+      "pinnedAt": 1795829156.6340744
+     },
+     {
+      "id": "9dfa9b39-6526-4d0c-9766-91d7ca6f5c69",
+      "name": "Sable",
+      "ver": "v1.0",
+      "subline": "video review for the voice app",
+      "color": "#C98E3A",
+      "mascot": "chicken",
+      "sprite": "chicken #C98E3A",
+      "open": true,
+      "tab": "claude-pane-1036",
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-voice",
+      "logBytes": 7859524,
+      "filesBytes": 241862,
+      "bytes": 8101386,
+      "size": "8.1 MB",
+      "last": 1795759200.0,
+      "pinnedAt": 1795829157.7787073
+     },
+     {
+      "id": "e65e0280-209e-4d98-99dd-a6e46496e494",
+      "name": "Ferro",
+      "ver": "v1 [Opus 5.5]",
+      "subline": "Codex input box",
+      "color": "#C98E3A",
+      "mascot": "puff",
+      "sprite": "puff #C98E3A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-voice",
+      "logBytes": 26328100,
+      "filesBytes": 494727484,
+      "bytes": 521055584,
+      "size": "521.1 MB",
+      "last": 1795672080.0,
+      "pinnedAt": 1795829157.92688
+     }
+    ]
+   },
+   {
+    "name": "Other",
+    "count": 17,
+    "open": 0,
+    "bytes": 886484692,
+    "size": "886.5 MB",
+    "agents": [
+     {
+      "id": "6b1a19f5-530a-4fce-a212-46e5394625ca",
+      "name": "Bolt",
+      "ver": "v1.0",
+      "subline": "",
+      "color": "#B04A5A",
+      "mascot": "morel",
+      "sprite": "morel #B04A5A",
+      "open": false,
+      "tab": null,
+      "kind": null,
+      "cwd": null,
+      "logBytes": 0,
+      "filesBytes": 0,
+      "bytes": 0,
+      "size": "0 B",
+      "last": 1795829200.7001789,
+      "pinnedAt": 1795829200.7001789
+     },
+     {
+      "id": "015444f6-d151-41f5-8d2b-65bf39fc88ec",
+      "name": "Tally",
+      "ver": "v1.0",
+      "subline": "ledger-trio check against TASK.md",
+      "color": "#C8B06A",
+      "mascot": "sakura",
+      "sprite": "sakura #C8B06A",
+      "open": false,
+      "tab": null,
+      "kind": null,
+      "cwd": null,
+      "logBytes": 0,
+      "filesBytes": 0,
+      "bytes": 0,
+      "size": "0 B",
+      "last": 1795829157.9194713,
+      "pinnedAt": 1795829157.9194713
+     },
+     {
+      "id": "2774804d-61f8-4732-bffc-c39f65964b8c",
+      "name": "Tern",
+      "ver": "v1.0",
+      "subline": "converters bench task",
+      "color": "#7FA08A",
+      "mascot": "deathcap",
+      "sprite": "deathcap #7FA08A",
+      "open": false,
+      "tab": null,
+      "kind": null,
+      "cwd": null,
+      "logBytes": 0,
+      "filesBytes": 0,
+      "bytes": 0,
+      "size": "0 B",
+      "last": 1795829157.608309,
+      "pinnedAt": 1795829157.608309
+     },
+     {
+      "id": "5ff4facb-fe71-4613-a70f-0cc2ceb57d73",
+      "name": "Caesar",
+      "ver": "v1.0",
+      "subline": "waiting for first task",
+      "color": "#C98E3A",
+      "mascot": "puff",
+      "sprite": "puff #C98E3A",
+      "open": false,
+      "tab": null,
+      "kind": null,
+      "cwd": null,
+      "logBytes": 0,
+      "filesBytes": 0,
+      "bytes": 0,
+      "size": "0 B",
+      "last": 1795829157.489771,
+      "pinnedAt": 1795829157.489771
+     },
+     {
+      "id": "95f75958-18f9-4a32-bec2-a45671e3659e",
+      "name": "Tolliver",
+      "ver": "v1.0",
+      "subline": "convert.py text converters",
+      "color": "#6E86A0",
+      "mascot": "inkcap",
+      "sprite": "inkcap #6E86A0",
+      "open": false,
+      "tab": null,
+      "kind": null,
+      "cwd": null,
+      "logBytes": 0,
+      "filesBytes": 0,
+      "bytes": 0,
+      "size": "0 B",
+      "last": 1795829157.3749373,
+      "pinnedAt": 1795829157.3749373
+     },
+     {
+      "id": "mwtest-0000-0000-0000-wheel000001",
+      "name": "Nash",
+      "ver": "v2",
+      "subline": "a test agent for the mascot wheel",
+      "color": "#C98E3A",
+      "mascot": "enoki",
+      "sprite": "enoki #C98E3A",
+      "open": false,
+      "tab": null,
+      "kind": null,
+      "cwd": null,
+      "logBytes": 0,
+      "filesBytes": 0,
+      "bytes": 0,
+      "size": "0 B",
+      "last": 1795829156.6414833,
+      "pinnedAt": 1795829156.6414833
+     },
+     {
+      "id": "91bee152-dd28-4c17-874d-dfdf8c4fe531",
+      "name": "Tallow",
+      "ver": "v1.0",
+      "subline": "converters task from TASK.md",
+      "color": "#C08A8A",
+      "mascot": "sakura",
+      "sprite": "sakura #C08A8A",
+      "open": false,
+      "tab": null,
+      "kind": null,
+      "cwd": null,
+      "logBytes": 0,
+      "filesBytes": 0,
+      "bytes": 0,
+      "size": "0 B",
+      "last": 1795829156.5896227,
+      "pinnedAt": 1795829156.5896227
+     },
+     {
+      "id": "3197337b-1396-40d4-ac16-90974ce2cd5b",
+      "name": "Kerr",
+      "ver": "v1.0",
+      "subline": "found and sped up the black hole code",
+      "color": "#9A88A8",
+      "mascot": "puff",
+      "sprite": "puff #9A88A8",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop",
+      "logBytes": 21923244,
+      "filesBytes": 455403987,
+      "bytes": 477327231,
+      "size": "477.3 MB",
+      "last": 1795673160.0,
+      "pinnedAt": 1795829157.3786416
+     },
+     {
+      "id": "7266fa3e-6859-43d6-8657-374be0d402d9",
+      "name": "Quill",
+      "ver": "v1.0",
+      "subline": "editor canvas · sticky windows, snap sounds, fly-in transition, agent tabs",
+      "color": "#C8B06A",
+      "mascot": "parasol",
+      "sprite": "parasol #C8B06A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop",
+      "logBytes": 101070095,
+      "filesBytes": 0,
+      "bytes": 101070095,
+      "size": "101.1 MB",
+      "last": 1795664040.0,
+      "pinnedAt": 1795829157.915767
+     },
+     {
+      "id": "d934c6c1-70e4-49e9-a7ac-51b4ec89be60",
+      "name": "Juniper",
+      "ver": "v1.0",
+      "subline": "skin care question",
+      "color": "#7FA08A",
+      "mascot": "chicken",
+      "sprite": "chicken #7FA08A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop",
+      "logBytes": 1027794,
+      "filesBytes": 0,
+      "bytes": 1027794,
+      "size": "1.0 MB",
+      "last": 1795366800.0,
+      "pinnedAt": 1795829157.7342556
+     },
+     {
+      "id": "ea68e4e3-3983-4561-af40-b5331120c7cc",
+      "name": "Ledger",
+      "ver": "v1.0",
+      "subline": "Wealthsimple Anthropic buy",
+      "color": "#7E4A6E",
+      "mascot": "chanty",
+      "sprite": "chanty #7E4A6E",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop",
+      "logBytes": 3599389,
+      "filesBytes": 0,
+      "bytes": 3599389,
+      "size": "3.6 MB",
+      "last": 1795288980.0,
+      "pinnedAt": 1795829157.36012
+     },
+     {
+      "id": "01a1d8e3-4543-7311-8cca-033f0fcf1015",
+      "name": "Guts",
+      "ver": "v3 [GPT-6.1-Sol]",
+      "subline": "bulk parts",
+      "color": "#6E86A0",
+      "mascot": "parasol",
+      "sprite": "parasol #6E86A0",
+      "open": false,
+      "tab": null,
+      "kind": "codex",
+      "cwd": null,
+      "logBytes": 20802529,
+      "filesBytes": 197392,
+      "bytes": 20999921,
+      "size": "21.0 MB",
+      "last": 1795151820.0,
+      "pinnedAt": 1795829157.1749043
+     },
+     {
+      "id": "41364347-d7c9-4269-8202-9213b08b85ce",
+      "name": "Sorrel",
+      "ver": "v1.0",
+      "subline": "detailed pixel-art mascots for the pin",
+      "color": "#B04A5A",
+      "mascot": "chanty",
+      "sprite": "chanty #B04A5A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop",
+      "logBytes": 214675052,
+      "filesBytes": 0,
+      "bytes": 214675052,
+      "size": "214.7 MB",
+      "last": 1794611280.0,
+      "pinnedAt": 1795829157.3230767
+     },
+     {
+      "id": "0ab6910a-33e5-42e7-8d62-ef3266a42745",
+      "name": "Wren",
+      "ver": "v1.0",
+      "subline": "Agent Sessions panel builder",
+      "color": "#B04A5A",
+      "mascot": "chanty",
+      "sprite": "chanty #B04A5A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code",
+      "logBytes": 7505765,
+      "filesBytes": 117641,
+      "bytes": 7623406,
+      "size": "7.6 MB",
+      "last": 1794131460.0,
+      "pinnedAt": 1795829157.7305512
+     },
+     {
+      "id": "236136d2-06ad-411d-b510-585877ccfaaa",
+      "name": "Desktop",
+      "ver": "",
+      "subline": "general session, pane %227",
+      "color": "#7FA08A",
+      "mascot": "puff",
+      "sprite": "puff #7FA08A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop",
+      "logBytes": 39141163,
+      "filesBytes": 372620,
+      "bytes": 39513783,
+      "size": "39.5 MB",
+      "last": 1794082500.0,
+      "pinnedAt": 1795829157.9676273
+     },
+     {
+      "id": "d2b8367e-ea1b-4c0a-9fda-c4fb80110898",
+      "name": "WALL-E",
+      "ver": "",
+      "subline": "cartoon movie picks + character archive",
+      "color": "#7E4A6E",
+      "mascot": "deathcap",
+      "sprite": "deathcap #7E4A6E",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop",
+      "logBytes": 7942806,
+      "filesBytes": 6590980,
+      "bytes": 14533786,
+      "size": "14.5 MB",
+      "last": 1793843580.0,
+      "pinnedAt": 1795829157.0082102
+     },
+     {
+      "id": "01a195c4-bab3-7ef3-a8be-35411922eb68",
+      "name": "Codex",
+      "ver": "",
+      "subline": "",
+      "color": "#7FA08A",
+      "mascot": "morel",
+      "sprite": "morel #7FA08A",
+      "open": false,
+      "tab": null,
+      "kind": "codex",
+      "cwd": null,
+      "logBytes": 6114235,
+      "filesBytes": 0,
+      "bytes": 6114235,
+      "size": "6.1 MB",
+      "last": 1793737200.0,
+      "pinnedAt": 1795829157.8861325
+     }
+    ]
+   },
+   {
+    "name": "browser-claude-bridge",
+    "count": 1,
+    "open": 1,
+    "bytes": 11304856,
+    "size": "11.3 MB",
+    "agents": [
+     {
+      "id": "39c9a516-248a-4400-a026-fade96289f35",
+      "name": "Lark",
+      "ver": "v2.0",
+      "subline": "8-10 agents without lag",
+      "color": "#7FA08A",
+      "mascot": "parasol",
+      "sprite": "parasol #7FA08A",
+      "open": true,
+      "tab": "claude-pane-1040",
+      "kind": "claude",
+      "cwd": "/home/demch/agent-editor/tools/bridge",
+      "logBytes": 11222127,
+      "filesBytes": 82729,
+      "bytes": 11304856,
+      "size": "11.3 MB",
+      "last": 1795758960.0,
+      "pinnedAt": 1795829157.7453685
+     }
+    ]
+   },
+   {
+    "name": "mascot-wheel",
+    "count": 1,
+    "open": 0,
+    "bytes": 33096816,
+    "size": "33.1 MB",
+    "agents": [
+     {
+      "id": "7021556f-4fd5-443a-ae0b-a440a9a3079a",
+      "name": "Vane",
+      "ver": "v1.0",
+      "subline": "mascot wheel live in Agent Editor",
+      "color": "#7A7F3A",
+      "mascot": "enoki",
+      "sprite": "enoki #7A7F3A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/mascot-wheel",
+      "logBytes": 32829090,
+      "filesBytes": 267726,
+      "bytes": 33096816,
+      "size": "33.1 MB",
+      "last": 1795675320.0,
+      "pinnedAt": 1795829157.5045881
+     }
+    ]
+   },
+   {
+    "name": "blackhole-background",
+    "count": 1,
+    "open": 0,
+    "bytes": 60373619,
+    "size": "60.4 MB",
+    "agents": [
+     {
+      "id": "4a2ee91f-c46e-42d5-9f72-acef0ce273ef",
+      "name": "Photon",
+      "ver": "v1.0",
+      "subline": "live black hole behind terminal cards",
+      "color": "#C98E3A",
+      "mascot": "deathcap",
+      "sprite": "deathcap #C98E3A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/blackhole-background",
+      "logBytes": 24634515,
+      "filesBytes": 35739104,
+      "bytes": 60373619,
+      "size": "60.4 MB",
+      "last": 1795674060.0,
+      "pinnedAt": 1795829157.819455
+     }
+    ]
+   },
+   {
+    "name": "agent-browser-chromium",
+    "count": 1,
+    "open": 0,
+    "bytes": 43505847,
+    "size": "43.5 MB",
+    "agents": [
+     {
+      "id": "c0fece8d-0fe4-4017-9f68-99e6b4e3b544",
+      "name": "Forge",
+      "ver": "v2.0",
+      "subline": "Agent Editor canvas + own browser builder",
+      "color": "#7E4A6E",
+      "mascot": "chicken",
+      "sprite": "chicken #7E4A6E",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-browser-chromium",
+      "logBytes": 43167880,
+      "filesBytes": 337967,
+      "bytes": 43505847,
+      "size": "43.5 MB",
+      "last": 1795670400.0,
+      "pinnedAt": 1795829157.1897216
+     }
+    ]
+   },
+   {
+    "name": "pinned-buddy",
+    "count": 5,
+    "open": 0,
+    "bytes": 1421011402,
+    "size": "1421.0 MB",
+    "agents": [
+     {
+      "id": "97fd826c-906e-4c7c-8bae-2dd9afc16945",
+      "name": "Ferro",
+      "ver": "v2 [Fable 5.2]",
+      "subline": "Codex input box",
+      "color": "#6E86A0",
+      "mascot": "inkcap",
+      "sprite": "inkcap #6E86A0",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/pinned-buddy",
+      "logBytes": 7252837,
+      "filesBytes": 50635,
+      "bytes": 7303472,
+      "size": "7.3 MB",
+      "last": 1795656240.0,
+      "pinnedAt": 1795829157.4638407
+     },
+     {
+      "id": "c0569b50-0ee3-478a-a518-defa58ab9b9c",
+      "name": "Guts",
+      "ver": "v2 [Opus 5.5]",
+      "subline": "hard parts and review",
+      "color": "#C98E3A",
+      "mascot": "parasol",
+      "sprite": "parasol #C98E3A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/pinned-buddy",
+      "logBytes": 51319911,
+      "filesBytes": 1284931923,
+      "bytes": 1336251834,
+      "size": "1336.3 MB",
+      "last": 1795420200.0,
+      "pinnedAt": 1795829157.6120133
+     },
+     {
+      "id": "d2fa2a41-334d-47b5-9dbd-15735047f042",
+      "name": "Guts",
+      "ver": "v1 [Fable 5.2]",
+      "subline": "leads the editor browser build",
+      "color": "#C8B06A",
+      "mascot": "parasol",
+      "sprite": "parasol #C8B06A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/pinned-buddy",
+      "logBytes": 35058636,
+      "filesBytes": 898202,
+      "bytes": 35956838,
+      "size": "36.0 MB",
+      "last": 1794978240.0,
+      "pinnedAt": 1795829156.8192902
+     },
+     {
+      "id": "8abb1451-47fc-48ec-8082-bc96f7087a22",
+      "name": "Lumen",
+      "ver": "v1.0",
+      "subline": "sessions identity fix",
+      "color": "#B04A5A",
+      "mascot": "deathcap",
+      "sprite": "deathcap #B04A5A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/pinned-buddy",
+      "logBytes": 4152174,
+      "filesBytes": 8032,
+      "bytes": 4160206,
+      "size": "4.2 MB",
+      "last": 1794730680.0,
+      "pinnedAt": 1795829156.6933436
+     },
+     {
+      "id": "f5c225a3-a09e-49c4-b408-e99ed723314b",
+      "name": "Tarn",
+      "ver": "v1.0",
+      "subline": "Agent Files index owner",
+      "color": "#B04A5A",
+      "mascot": "morel",
+      "sprite": "morel #B04A5A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/pinned-buddy",
+      "logBytes": 37339052,
+      "filesBytes": 0,
+      "bytes": 37339052,
+      "size": "37.3 MB",
+      "last": 1794642000.0,
+      "pinnedAt": 1795829157.8639066
+     }
+    ]
+   },
+   {
+    "name": "Sessions & files",
+    "count": 6,
+    "open": 0,
+    "bytes": 209853681,
+    "size": "209.9 MB",
+    "agents": [
+     {
+      "id": "2b628b65-0f4c-440d-9031-863b2a8e55e2",
+      "name": "Gordon",
+      "ver": "v1.0",
+      "subline": "agent-voice builder",
+      "color": "#B04A5A",
+      "mascot": "morel",
+      "sprite": "morel #B04A5A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop",
+      "logBytes": 28803867,
+      "filesBytes": 0,
+      "bytes": 28803867,
+      "size": "28.8 MB",
+      "last": 1795635360.0,
+      "pinnedAt": 1795829157.5749702
+     },
+     {
+      "id": "ff762686-9d83-475a-85c7-b136be154fc5",
+      "name": "Oliver",
+      "ver": "v5.1",
+      "subline": "Agent Sessions builder",
+      "color": "#7E4A6E",
+      "mascot": "enoki",
+      "sprite": "enoki #7E4A6E",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch",
+      "logBytes": 56932916,
+      "filesBytes": 382974,
+      "bytes": 57315890,
+      "size": "57.3 MB",
+      "last": 1794288900.0,
+      "pinnedAt": 1795829156.6563005
+     },
+     {
+      "id": "96311995-15d6-4a41-b17f-8a3017c22946",
+      "name": "Oliver",
+      "ver": "v6.0",
+      "subline": "auto bare pin for every new chat",
+      "color": "#C98E3A",
+      "mascot": "chanty",
+      "sprite": "chanty #C98E3A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/pinned-buddy",
+      "logBytes": 5105689,
+      "filesBytes": 129161,
+      "bytes": 5234850,
+      "size": "5.2 MB",
+      "last": 1794082440.0,
+      "pinnedAt": 1795829157.3934588
+     },
+     {
+      "id": "2b4cfdf4-c3b5-4af0-84eb-2b0233e9b2e9",
+      "name": "Oliver",
+      "ver": "v4.1",
+      "subline": "pinned-buddy + agent-files builder",
+      "color": "#7A7F3A",
+      "mascot": "inkcap",
+      "sprite": "inkcap #7A7F3A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch",
+      "logBytes": 62596818,
+      "filesBytes": 36336401,
+      "bytes": 98933219,
+      "size": "98.9 MB",
+      "last": 1793915400.0,
+      "pinnedAt": 1795829156.6785264
+     },
+     {
+      "id": "c2112fda-e083-434c-a1fe-a50cd2793a77",
+      "name": "Argi",
+      "ver": "v1.1",
+      "subline": "wsl folder cleanup",
+      "color": "#7E4A6E",
+      "mascot": "morel",
+      "sprite": "morel #7E4A6E",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop",
+      "logBytes": 10785628,
+      "filesBytes": 1335212,
+      "bytes": 12120840,
+      "size": "12.1 MB",
+      "last": 1793508240.0,
+      "pinnedAt": 1795829157.052662
+     },
+     {
+      "id": "8804393b-f228-4147-ab7c-0d8130f0f40f",
+      "name": "Flint",
+      "ver": "v1.0",
+      "subline": "detonate-session builder",
+      "color": "#6E86A0",
+      "mascot": "enoki",
+      "sprite": "enoki #6E86A0",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop",
+      "logBytes": 7402237,
+      "filesBytes": 42778,
+      "bytes": 7445015,
+      "size": "7.4 MB",
+      "last": 1793499360.0,
+      "pinnedAt": 1795829157.3304856
+     }
+    ]
+   },
+   {
+    "name": "Agent Editor",
+    "count": 8,
+    "open": 0,
+    "bytes": 451164321,
+    "size": "451.2 MB",
+    "agents": [
+     {
+      "id": "135a2e7f-029f-4fc2-98ed-409bfb6253a2",
+      "name": "Snapper",
+      "ver": "v1.0",
+      "subline": "own dictation + snap for Agent Editor",
+      "color": "#C8B06A",
+      "mascot": "chicken",
+      "sprite": "chicken #C8B06A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/snap-dictate",
+      "logBytes": 17106019,
+      "filesBytes": 600571,
+      "bytes": 17706590,
+      "size": "17.7 MB",
+      "last": 1795634760.0,
+      "pinnedAt": 1795829157.1193397
+     },
+     {
+      "id": "7af48ba7-9ea2-4429-82a8-0a615fafb061",
+      "name": "Rudius",
+      "ver": "v1.0",
+      "subline": "agent tabs: outlines, work groups, close/reopen",
+      "color": "#6E86A0",
+      "mascot": "puff",
+      "sprite": "puff #6E86A0",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code",
+      "logBytes": 36189049,
+      "filesBytes": 234697,
+      "bytes": 36423746,
+      "size": "36.4 MB",
+      "last": 1794645660.0,
+      "pinnedAt": 1795829157.704621
+     },
+     {
+      "id": "ac51b3cf-21c7-44f0-83a0-d50af7b8342e",
+      "name": "Doc Hudson",
+      "ver": "v2.0",
+      "subline": "agent editor builder",
+      "color": "#7E4A6E",
+      "mascot": "inkcap",
+      "sprite": "inkcap #7E4A6E",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop",
+      "logBytes": 40865138,
+      "filesBytes": 234396514,
+      "bytes": 275261652,
+      "size": "275.3 MB",
+      "last": 1794121860.0,
+      "pinnedAt": 1795829157.2563992
+     },
+     {
+      "id": "666222e4-fcd4-4008-ae0f-deaf017c69fe",
+      "name": "Roster",
+      "ver": "v1.0",
+      "subline": "agent roster tab builder",
+      "color": "#C98E3A",
+      "mascot": "parasol",
+      "sprite": "parasol #C98E3A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/roster",
+      "logBytes": 12862941,
+      "filesBytes": 335007,
+      "bytes": 13197948,
+      "size": "13.2 MB",
+      "last": 1794027300.0,
+      "pinnedAt": 1795829156.9674628
+     },
+     {
+      "id": "772b3f31-e894-44a4-abec-f983dccb5385",
+      "name": "Snapper",
+      "ver": "v2.0",
+      "subline": "snap-dictate + gaze-focus wrap-up",
+      "color": "#C08A8A",
+      "mascot": "inkcap",
+      "sprite": "inkcap #C08A8A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/gaze-focus",
+      "logBytes": 3770201,
+      "filesBytes": 1982,
+      "bytes": 3772183,
+      "size": "3.8 MB",
+      "last": 1793870700.0,
+      "pinnedAt": 1795829157.5416312
+     },
+     {
+      "id": "adcb7270-b5c1-4f25-b6e4-cea870941f9a",
+      "name": "Iris",
+      "ver": "v1.0",
+      "subline": "webcam gaze focus builder",
+      "color": "#6E86A0",
+      "mascot": "chicken",
+      "sprite": "chicken #6E86A0",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/gaze-focus",
+      "logBytes": 3498192,
+      "filesBytes": 0,
+      "bytes": 3498192,
+      "size": "3.5 MB",
+      "last": 1793869680.0,
+      "pinnedAt": 1795829157.2082431
+     },
+     {
+      "id": "4034280a-143a-4f1b-b6bd-ee400fb4206f",
+      "name": "Doc Hudson",
+      "ver": "v1.0",
+      "subline": "benchmark skill from Erik's steering patterns",
+      "color": "#B04A5A",
+      "mascot": "inkcap",
+      "sprite": "inkcap #B04A5A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop",
+      "logBytes": 94071458,
+      "filesBytes": 283285,
+      "bytes": 94354743,
+      "size": "94.4 MB",
+      "last": 1793864520.0,
+      "pinnedAt": 1795829157.856498
+     },
+     {
+      "id": "43367615-7d4f-4679-95dc-f2620442a1f8",
+      "name": "Mashi",
+      "ver": "v1.1",
+      "subline": "Fade TikTok audio down when VS Code takes focus",
+      "color": "#C08A8A",
+      "mascot": "chanty",
+      "sprite": "chanty #C08A8A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch",
+      "logBytes": 5579140,
+      "filesBytes": 1370127,
+      "bytes": 6949267,
+      "size": "6.9 MB",
+      "last": 1793285220.0,
+      "pinnedAt": 1795829157.430502
+     }
+    ]
+   },
+   {
+    "name": "agent-trio",
+    "count": 3,
+    "open": 0,
+    "bytes": 22341639,
+    "size": "22.3 MB",
+    "agents": [
+     {
+      "id": "288afe85-01c2-4c5a-a7a6-0f4d88555836",
+      "name": "Tallis",
+      "ver": "v1 [Fable 5.2]",
+      "subline": "watch ended: extend or stop?",
+      "color": "#6E86A0",
+      "mascot": "morel",
+      "sprite": "morel #6E86A0",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-trio",
+      "logBytes": 16021693,
+      "filesBytes": 709699,
+      "bytes": 16731392,
+      "size": "16.7 MB",
+      "last": 1795589100.0,
+      "pinnedAt": 1795829157.9861488
+     },
+     {
+      "id": "4ba34b30-caed-4eb9-b28a-7eea9742bfd1",
+      "name": "Tallis",
+      "ver": "v2 [Opus 5.5]",
+      "subline": "fixing K10: agent-trio done could not message planner",
+      "color": "#C98E3A",
+      "mascot": "morel",
+      "sprite": "morel #C98E3A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-trio",
+      "logBytes": 190570,
+      "filesBytes": 0,
+      "bytes": 190570,
+      "size": "191 KB",
+      "last": 1794728700.0,
+      "pinnedAt": 1795829157.6712823
+     },
+     {
+      "id": "da50adbe-7efb-475c-a95c-f82c4824ce0a",
+      "name": "Tallis",
+      "ver": "v3 [Sonnet 5.5]",
+      "subline": "bulk parts",
+      "color": "#B04A5A",
+      "mascot": "morel",
+      "sprite": "morel #B04A5A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-trio",
+      "logBytes": 5353034,
+      "filesBytes": 66643,
+      "bytes": 5419677,
+      "size": "5.4 MB",
+      "last": 1794608640.0,
+      "pinnedAt": 1795829157.7601857
+     }
+    ]
+   },
+   {
+    "name": "agent-editor",
+    "count": 1,
+    "open": 0,
+    "bytes": 231518977,
+    "size": "231.5 MB",
+    "agents": [
+     {
+      "id": "06136e5a-7be0-4b9d-a35b-f6e84445744b",
+      "name": "Tempo",
+      "ver": "v1.0",
+      "subline": "fast build-test loop for Agent Editor",
+      "color": "#7A7F3A",
+      "mascot": "puff",
+      "sprite": "puff #7A7F3A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor",
+      "logBytes": 17970127,
+      "filesBytes": 213548850,
+      "bytes": 231518977,
+      "size": "231.5 MB",
+      "last": 1795534860.0,
+      "pinnedAt": 1795829157.2934422
+     }
+    ]
+   },
+   {
+    "name": "agent-editor-restore",
+    "count": 1,
+    "open": 0,
+    "bytes": 4887472,
+    "size": "4.9 MB",
+    "agents": [
+     {
+      "id": "45f3219b-2a68-44f9-b5c6-ff2982bea499",
+      "name": "Harbor",
+      "ver": "v1.0",
+      "subline": "editor restart restore + voice pause",
+      "color": "#7E4A6E",
+      "mascot": "puff",
+      "sprite": "puff #7E4A6E",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-editor-restore",
+      "logBytes": 4676962,
+      "filesBytes": 210510,
+      "bytes": 4887472,
+      "size": "4.9 MB",
+      "last": 1795420200.0,
+      "pinnedAt": 1795829157.1267483
+     }
+    ]
+   },
+   {
+    "name": "leanpane",
+    "count": 1,
+    "open": 0,
+    "bytes": 109002,
+    "size": "109 KB",
+    "agents": [
+     {
+      "id": "cb26ffd2-d320-4fe3-b0e5-12aca56aaa99",
+      "name": "Probe",
+      "ver": "v0 [lean test]",
+      "subline": "lean worker test",
+      "color": "#7FA08A",
+      "mascot": "puff",
+      "sprite": "puff #7FA08A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/tmp/claude-1000/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-agent-trio/e9f744f8-47be-41d9-9b64-d3e312629742/scratchpad/leanpane",
+      "logBytes": 109002,
+      "filesBytes": 0,
+      "bytes": 109002,
+      "size": "109 KB",
+      "last": 1794599220.0,
+      "pinnedAt": 1795829157.867611
+     }
+    ]
+   },
+   {
+    "name": "agent-lifecycle",
+    "count": 1,
+    "open": 0,
+    "bytes": 8215100,
+    "size": "8.2 MB",
+    "agents": [
+     {
+      "id": "76b6946c-ffe7-4443-b26b-88ffea71ad42",
+      "name": "Keeper",
+      "ver": "v1.0",
+      "subline": "closed-tab agent reaper",
+      "color": "#7FA08A",
+      "mascot": "chanty",
+      "sprite": "chanty #7FA08A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-lifecycle",
+      "logBytes": 7755985,
+      "filesBytes": 459115,
+      "bytes": 8215100,
+      "size": "8.2 MB",
+      "last": 1794288000.0,
+      "pinnedAt": 1795829157.630535
+     }
+    ]
+   },
+   {
+    "name": "skill-improvement",
+    "count": 1,
+    "open": 0,
+    "bytes": 3506270,
+    "size": "3.5 MB",
+    "agents": [
+     {
+      "id": "91f23140-ec2a-4d44-8282-931218d39351",
+      "name": "Juno",
+      "ver": "v1.0",
+      "subline": "skill improvement: fewer send-backs",
+      "color": "#7A7F3A",
+      "mascot": "chanty",
+      "sprite": "chanty #7A7F3A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/skill-improvement",
+      "logBytes": 2949862,
+      "filesBytes": 556408,
+      "bytes": 3506270,
+      "size": "3.5 MB",
+      "last": 1794286260.0,
+      "pinnedAt": 1795829157.5082924
+     }
+    ]
+   },
+   {
+    "name": "agent-panel",
+    "count": 1,
+    "open": 0,
+    "bytes": 21510606,
+    "size": "21.5 MB",
+    "agents": [
+     {
+      "id": "8be1a248-edd2-4ec7-ba99-ad60b8095aa3",
+      "name": "Vega",
+      "ver": "v1.0",
+      "subline": "agent-panel extension planner",
+      "color": "#7E4A6E",
+      "mascot": "inkcap",
+      "sprite": "inkcap #7E4A6E",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-panel",
+      "logBytes": 19076514,
+      "filesBytes": 2434092,
+      "bytes": 21510606,
+      "size": "21.5 MB",
+      "last": 1794130680.0,
+      "pinnedAt": 1795829156.6451876
+     }
+    ]
+   },
+   {
+    "name": "agent-audit",
+    "count": 1,
+    "open": 0,
+    "bytes": 14896735,
+    "size": "14.9 MB",
+    "agents": [
+     {
+      "id": "0985bf7b-21df-4d23-a898-a7120b812139",
+      "name": "Argus",
+      "ver": "v1.0",
+      "subline": "agent-audit: complete % and clean % checker",
+      "color": "#7FA08A",
+      "mascot": "deathcap",
+      "sprite": "deathcap #7FA08A",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-audit",
+      "logBytes": 14514197,
+      "filesBytes": 382538,
+      "bytes": 14896735,
+      "size": "14.9 MB",
+      "last": 1794127560.0,
+      "pinnedAt": 1795829157.6935081
+     }
+    ]
+   },
+   {
+    "name": "source-build",
+    "count": 1,
+    "open": 0,
+    "bytes": 406256842,
+    "size": "406.3 MB",
+    "agents": [
+     {
+      "id": "00b89c06-ff02-4375-841a-7f36c03a8d48",
+      "name": "Forge",
+      "ver": "v1.0",
+      "subline": "Agent Editor source build",
+      "color": "#6E86A0",
+      "mascot": "deathcap",
+      "sprite": "deathcap #6E86A0",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/source-build",
+      "logBytes": 12254003,
+      "filesBytes": 394002839,
+      "bytes": 406256842,
+      "size": "406.3 MB",
+      "last": 1794035700.0,
+      "pinnedAt": 1795829157.7861161
+     }
+    ]
+   },
+   {
+    "name": "voice-library",
+    "count": 1,
+    "open": 0,
+    "bytes": 13511415,
+    "size": "13.5 MB",
+    "agents": [
+     {
+      "id": "5f042302-62d2-43db-aec7-397c81144baa",
+      "name": "Cadence",
+      "ver": "v1.0",
+      "subline": "voice library page builder",
+      "color": "#7E4A6E",
+      "mascot": "chicken",
+      "sprite": "chicken #7E4A6E",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/voice-library",
+      "logBytes": 13381481,
+      "filesBytes": 129934,
+      "bytes": 13511415,
+      "size": "13.5 MB",
+      "last": 1794027300.0,
+      "pinnedAt": 1795829157.9342885
+     }
+    ]
+   },
+   {
+    "name": "PC link & tests",
+    "count": 4,
+    "open": 0,
+    "bytes": 72358678,
+    "size": "72.4 MB",
+    "agents": [
+     {
+      "id": "604ac02e-7f87-424a-b6b8-9591cd63dd40",
+      "name": "Twin",
+      "ver": "v1.0",
+      "subline": "pc-link: sync, rollout, co-tests · 2 PCs",
+      "color": "#7E4A6E",
+      "mascot": "chicken",
+      "sprite": "chicken #7E4A6E",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/pc-link",
+      "logBytes": 41158777,
+      "filesBytes": 931277,
+      "bytes": 42090054,
+      "size": "42.1 MB",
+      "last": 1793837700.0,
+      "pinnedAt": 1795829157.775003
+     },
+     {
+      "id": "a8d49765-0725-4f3e-956f-d517583ed22d",
+      "name": "(claude) Castor",
+      "ver": "v1.0",
+      "subline": "co-tester · desktop",
+      "color": "#6E86A0",
+      "mascot": "morel",
+      "sprite": "morel #6E86A0",
+      "open": false,
+      "tab": null,
+      "kind": "claude",
+      "cwd": "/home/demch/agent-editor/tools/pc-link",
+      "logBytes": 13523509,
+      "filesBytes": 123433,
+      "bytes": 13646942,
+      "size": "13.6 MB",
+      "last": 1793738340.0,
+      "pinnedAt": 1795829156.8118815
+     },
+     {
+      "id": "01a19607-3cf3-7410-a87b-c480c10e9df6",
+      "name": "(codex) Castor",
+      "ver": "v1.0",
+      "subline": "co-tester · desktop-fpco25a",
+      "color": "#6E86A0",
+      "mascot": "morel",
+      "sprite": "morel #6E86A0",
+      "open": false,
+      "tab": null,
+      "kind": "codex",
+      "cwd": null,
+      "logBytes": 12725389,
+      "filesBytes": 0,
+      "bytes": 12725389,
+      "size": "12.7 MB",
+      "last": 1793553240.0,
+      "pinnedAt": 1795829157.5231097
+     },
+     {
+      "id": "01a195b1-86f9-7441-8746-645fbfe49e42",
+      "name": "Pollux",
+      "ver": "v1.0",
+      "subline": "co-tester · desktop",
+      "color": "#6E86A0",
+      "mascot": "morel",
+      "sprite": "morel #6E86A0",
+      "open": false,
+      "tab": null,
+      "kind": "codex",
+      "cwd": null,
+      "logBytes": 3896293,
+      "filesBytes": 0,
+      "bytes": 3896293,
+      "size": "3.9 MB",
+      "last": 1793514180.0,
+      "pinnedAt": 1795829157.7379599
+     }
+    ]
+   }
+  ],
+  "total": 60,
+  "open": 4
+ }
+};
+
+// Mascot pixels keyed "<mascot> <color>", from /mnt/c/Users/demch/.claude/agent-files/sessions/mascots.json (what the Agent Sessions panel draws).
+window.SNAPSHOT_SPRITES = {"chanty #7A7F3A":{"key":"chanty #7A7F3A","px":[[null,"#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a",null],["#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a"],[null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null],[null,null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,null,null],[null,null,null,null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#7a7f3a",null,null,null,null,null,null,null,null]]},"chanty #7E4A6E":{"key":"chanty #7E4A6E","px":[[null,"#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e",null],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],[null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null],[null,null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,null,null],[null,null,null,null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#7e4a6e",null,null,null,null,null,null,null,null]]},"chanty #7FA08A":{"key":"chanty #7FA08A","px":[[null,"#7fa08a","#7fa08a","#7fa08a",null,null,null,"#7fa08a","#7fa08a","#7fa08a",null,null,null,"#7fa08a","#7fa08a","#7fa08a",null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],[null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#000000","#7fa08a","#000000","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null],[null,null,null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null,null,null],[null,null,null,null,null,null,null,"#7fa08a","#7fa08a","#7fa08a",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#7fa08a",null,null,null,null,null,null,null,null]]},"chanty #B04A5A":{"key":"chanty #B04A5A","px":[[null,"#b04a5a","#b04a5a","#b04a5a",null,null,null,"#b04a5a","#b04a5a","#b04a5a",null,null,null,"#b04a5a","#b04a5a","#b04a5a",null],["#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a"],[null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#000000","#b04a5a","#000000","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null],[null,null,null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null,null,null],[null,null,null,null,null,null,null,"#b04a5a","#b04a5a","#b04a5a",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#b04a5a",null,null,null,null,null,null,null,null]]},"chanty #C08A8A":{"key":"chanty #C08A8A","px":[[null,"#c08a8a","#c08a8a","#c08a8a",null,null,null,"#c08a8a","#c08a8a","#c08a8a",null,null,null,"#c08a8a","#c08a8a","#c08a8a",null],["#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a"],[null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#000000","#c08a8a","#000000","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null],[null,null,null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null,null,null],[null,null,null,null,null,null,null,"#c08a8a","#c08a8a","#c08a8a",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#c08a8a",null,null,null,null,null,null,null,null]]},"chanty #C98E3A":{"key":"chanty #C98E3A","px":[[null,"#c98e3a","#c98e3a","#c98e3a",null,null,null,"#c98e3a","#c98e3a","#c98e3a",null,null,null,"#c98e3a","#c98e3a","#c98e3a",null],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],[null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#000000","#c98e3a","#000000","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null],[null,null,null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null,null,null],[null,null,null,null,null,null,null,"#c98e3a","#c98e3a","#c98e3a",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#c98e3a",null,null,null,null,null,null,null,null]]},"chicken #6E86A0":{"key":"chicken #6E86A0","px":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null],[null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],[null,null,"#485768","#485768","#485768","#485768","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#485768","#485768","#485768","#485768",null,null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null],[null,null,"#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768",null,null,null,null]]},"chicken #7E4A6E":{"key":"chicken #7E4A6E","px":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null],[null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],[null,null,"#523048","#523048","#523048","#523048","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#523048","#523048","#523048","#523048",null,null],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null],[null,null,"#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048",null,null,null,null]]},"chicken #7FA08A":{"key":"chicken #7FA08A","px":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null],[null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],[null,null,"#53685a","#53685a","#53685a","#53685a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#53685a","#53685a","#53685a","#53685a",null,null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null],[null,null,"#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a",null,null,null,null]]},"chicken #C8B06A":{"key":"chicken #C8B06A","px":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null],[null,null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#000000","#c8b06a","#c8b06a","#000000","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a"],[null,null,"#827245","#827245","#827245","#827245","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#827245","#827245","#827245","#827245",null,null],["#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null],[null,null,"#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245",null,null,null,null]]},"chicken #C98E3A":{"key":"chicken #C98E3A","px":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null],[null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],[null,null,"#835c26","#835c26","#835c26","#835c26","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#835c26","#835c26","#835c26","#835c26",null,null],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null],[null,null,"#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26",null,null,null,null]]},"deathcap #6E86A0":{"key":"deathcap #6E86A0","px":[[null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null],[null,"#6e86a0","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#6e86a0",null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]]},"deathcap #7E4A6E":{"key":"deathcap #7E4A6E","px":[[null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null],[null,"#7e4a6e","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#7e4a6e",null],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]]},"deathcap #7FA08A":{"key":"deathcap #7FA08A","px":[[null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null],[null,"#7fa08a","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#7fa08a",null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]]},"deathcap #B04A5A":{"key":"deathcap #B04A5A","px":[[null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null],[null,"#b04a5a","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#b04a5a",null],["#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]]},"deathcap #C98E3A":{"key":"deathcap #C98E3A","px":[[null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null],[null,"#c98e3a","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#c98e3a",null],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]]},"enoki #6E86A0":{"key":"enoki #6E86A0","px":[[null,null,null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null,null,null,null],[null,"#6e86a0","#6e86a0","#6e86a0",null,null,"#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0",null,null,"#6e86a0","#6e86a0","#6e86a0",null],[null,null,"#cbbba6",null,null,null,null,null,"#cbbba6","#cbbba6",null,null,null,null,null,"#cbbba6",null,null],[null,null,null,"#cbbba6","#6e86a0","#6e86a0",null,null,"#cbbba6","#cbbba6",null,null,"#6e86a0","#6e86a0","#cbbba6",null,null,null],[null,null,null,null,"#cbbba6",null,"#cbbba6",null,"#cbbba6","#cbbba6",null,"#cbbba6",null,"#cbbba6",null,null,null,null],[null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null]]},"enoki #7A7F3A":{"key":"enoki #7A7F3A","px":[[null,null,null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,null,null,null],[null,"#7a7f3a","#7a7f3a","#7a7f3a",null,null,"#7a7f3a","#000000","#7a7f3a","#7a7f3a","#000000","#7a7f3a",null,null,"#7a7f3a","#7a7f3a","#7a7f3a",null],[null,null,"#cbbba6",null,null,null,null,null,"#cbbba6","#cbbba6",null,null,null,null,null,"#cbbba6",null,null],[null,null,null,"#cbbba6","#7a7f3a","#7a7f3a",null,null,"#cbbba6","#cbbba6",null,null,"#7a7f3a","#7a7f3a","#cbbba6",null,null,null],[null,null,null,null,"#cbbba6",null,"#cbbba6",null,"#cbbba6","#cbbba6",null,"#cbbba6",null,"#cbbba6",null,null,null,null],[null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null]]},"enoki #7E4A6E":{"key":"enoki #7E4A6E","px":[[null,null,null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,null,null,null],[null,"#7e4a6e","#7e4a6e","#7e4a6e",null,null,"#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e",null,null,"#7e4a6e","#7e4a6e","#7e4a6e",null],[null,null,"#cbbba6",null,null,null,null,null,"#cbbba6","#cbbba6",null,null,null,null,null,"#cbbba6",null,null],[null,null,null,"#cbbba6","#7e4a6e","#7e4a6e",null,null,"#cbbba6","#cbbba6",null,null,"#7e4a6e","#7e4a6e","#cbbba6",null,null,null],[null,null,null,null,"#cbbba6",null,"#cbbba6",null,"#cbbba6","#cbbba6",null,"#cbbba6",null,"#cbbba6",null,null,null,null],[null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null]]},"enoki #C98E3A":{"key":"enoki #C98E3A","px":[[null,null,null,null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null,null,null,null],[null,"#c98e3a","#c98e3a","#c98e3a",null,null,"#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a",null,null,"#c98e3a","#c98e3a","#c98e3a",null],[null,null,"#cbbba6",null,null,null,null,null,"#cbbba6","#cbbba6",null,null,null,null,null,"#cbbba6",null,null],[null,null,null,"#cbbba6","#c98e3a","#c98e3a",null,null,"#cbbba6","#cbbba6",null,null,"#c98e3a","#c98e3a","#cbbba6",null,null,null],[null,null,null,null,"#cbbba6",null,"#cbbba6",null,"#cbbba6","#cbbba6",null,"#cbbba6",null,"#cbbba6",null,null,null,null],[null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null]]},"inkcap #6E86A0":{"key":"inkcap #6E86A0","px":[[null,null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null,null,null],[null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null],[null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],["#161b20",null,"#161b20",null,"#161b20",null,"#afbccb","#afbccb",null,"#161b20",null,"#161b20",null,"#161b20"],[null,null,null,null,null,null,"#afbccb","#afbccb",null,null,null,null,null,null]]},"inkcap #7A7F3A":{"key":"inkcap #7A7F3A","px":[[null,null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,null,null],[null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null],[null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null],["#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a"],["#18190c",null,"#18190c",null,"#18190c",null,"#b6b993","#b6b993",null,"#18190c",null,"#18190c",null,"#18190c"],[null,null,null,null,null,null,"#b6b993","#b6b993",null,null,null,null,null,null]]},"inkcap #7E4A6E":{"key":"inkcap #7E4A6E","px":[[null,null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,null,null],[null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null],[null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],["#190f16",null,"#190f16",null,"#190f16",null,"#b89baf","#b89baf",null,"#190f16",null,"#190f16",null,"#190f16"],[null,null,null,null,null,null,"#b89baf","#b89baf",null,null,null,null,null,null]]},"inkcap #B04A5A":{"key":"inkcap #B04A5A","px":[[null,null,null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null,null,null],[null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null],[null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null],["#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a"],["#230f12",null,"#230f12",null,"#230f12",null,"#d49ba4","#d49ba4",null,"#230f12",null,"#230f12",null,"#230f12"],[null,null,null,null,null,null,"#d49ba4","#d49ba4",null,null,null,null,null,null]]},"inkcap #C08A8A":{"key":"inkcap #C08A8A","px":[[null,null,null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null,null,null],[null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null],[null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null],["#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a"],["#261c1c",null,"#261c1c",null,"#261c1c",null,"#dcbfbf","#dcbfbf",null,"#261c1c",null,"#261c1c",null,"#261c1c"],[null,null,null,null,null,null,"#dcbfbf","#dcbfbf",null,null,null,null,null,null]]},"morel #6E86A0":{"key":"morel #6E86A0","px":[[null,null,null,null,"#485768","#485768",null,null,null,null],[null,null,null,"#485768","#6e86a0","#6e86a0","#485768",null,null,null],[null,null,"#6e86a0","#6e86a0","#485768","#6e86a0","#6e86a0","#6e86a0",null,null],[null,"#485768","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#485768",null],["#485768","#485768","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#485768","#485768"],[null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null]]},"morel #7E4A6E":{"key":"morel #7E4A6E","px":[[null,null,null,null,"#523048","#523048",null,null,null,null],[null,null,null,"#523048","#7e4a6e","#7e4a6e","#523048",null,null,null],[null,null,"#7e4a6e","#7e4a6e","#523048","#7e4a6e","#7e4a6e","#7e4a6e",null,null],[null,"#523048","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#523048",null],["#523048","#523048","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#523048","#523048"],[null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null]]},"morel #7FA08A":{"key":"morel #7FA08A","px":[[null,null,null,null,"#53685a","#53685a",null,null,null,null],[null,null,null,"#53685a","#7fa08a","#7fa08a","#53685a",null,null,null],[null,null,"#7fa08a","#7fa08a","#53685a","#7fa08a","#7fa08a","#7fa08a",null,null],[null,"#53685a","#7fa08a","#000000","#7fa08a","#7fa08a","#000000","#7fa08a","#53685a",null],["#53685a","#53685a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#53685a","#53685a"],[null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null]]},"morel #B04A5A":{"key":"morel #B04A5A","px":[[null,null,null,null,"#72303a","#72303a",null,null,null,null],[null,null,null,"#72303a","#b04a5a","#b04a5a","#72303a",null,null,null],[null,null,"#b04a5a","#b04a5a","#72303a","#b04a5a","#b04a5a","#b04a5a",null,null],[null,"#72303a","#b04a5a","#000000","#b04a5a","#b04a5a","#000000","#b04a5a","#72303a",null],["#72303a","#72303a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#72303a","#72303a"],[null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null]]},"morel #C98E3A":{"key":"morel #C98E3A","px":[[null,null,null,null,"#835c26","#835c26",null,null,null,null],[null,null,null,"#835c26","#c98e3a","#c98e3a","#835c26",null,null,null],[null,null,"#c98e3a","#c98e3a","#835c26","#c98e3a","#c98e3a","#c98e3a",null,null],[null,"#835c26","#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a","#835c26",null],["#835c26","#835c26","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#835c26","#835c26"],[null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null]]},"parasol #6E86A0":{"key":"parasol #6E86A0","px":[[null,null,"#6e86a0","#6e86a0","#6e86a0","#485768","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#485768","#6e86a0","#6e86a0",null,null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]]},"parasol #7FA08A":{"key":"parasol #7FA08A","px":[[null,null,"#7fa08a","#7fa08a","#7fa08a","#53685a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#53685a","#7fa08a","#7fa08a",null,null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]]},"parasol #C8B06A":{"key":"parasol #C8B06A","px":[[null,null,"#c8b06a","#c8b06a","#c8b06a","#827245","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#827245","#c8b06a","#c8b06a",null,null],["#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]]},"parasol #C98E3A":{"key":"parasol #C98E3A","px":[[null,null,"#c98e3a","#c98e3a","#c98e3a","#835c26","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#835c26","#c98e3a","#c98e3a",null,null],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]]},"puff #6E86A0":{"key":"puff #6E86A0","px":[[null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null,null],[null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#485768","#6e86a0","#6e86a0","#6e86a0",null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],[null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null],[null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null,null]]},"puff #7A7F3A":{"key":"puff #7A7F3A","px":[[null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,null],[null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#4f5326","#7a7f3a","#7a7f3a","#7a7f3a",null],["#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a"],["#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a"],[null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null],[null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,null]]},"puff #7E4A6E":{"key":"puff #7E4A6E","px":[[null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,null],[null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#523048","#7e4a6e","#7e4a6e","#7e4a6e",null],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],[null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null],[null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,null]]},"puff #7FA08A":{"key":"puff #7FA08A","px":[[null,null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null,null],[null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#53685a","#7fa08a","#7fa08a","#7fa08a",null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],[null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null],[null,null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null,null]]},"puff #9A88A8":{"key":"puff #9A88A8","px":[[null,null,null,null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8",null,null,null,null],[null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#64586d","#9a88a8","#9a88a8","#9a88a8",null],["#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8"],["#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#000000","#9a88a8","#9a88a8","#000000","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8"],[null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8",null],[null,null,null,null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8",null,null,null,null]]},"puff #C98E3A":{"key":"puff #C98E3A","px":[[null,null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null,null],[null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#835c26","#c98e3a","#c98e3a","#c98e3a",null],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],[null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null],[null,null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null,null]]},"sakura #C08A8A":{"key":"sakura #C08A8A","px":[[null,null,null,"#dcbfbf","#dcbfbf","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null],[null,"#dcbfbf","#dcbfbf","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#7d5a5a",null],["#dcbfbf","#c08a8a","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#7d5a5a","#7d5a5a"],[null,"#c08a8a","#c08a8a","#7d5a5a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#7d5a5a","#7d5a5a","#7d5a5a",null],[null,null,null,null,null,"#261c1c","#261c1c",null,null,null,null,null],[null,null,null,null,"#261c1c","#261c1c","#261c1c","#261c1c",null,null,null,null]]},"sakura #C8B06A":{"key":"sakura #C8B06A","px":[[null,null,null,"#e1d4ad","#e1d4ad","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null,null],[null,"#e1d4ad","#e1d4ad","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#827245",null],["#e1d4ad","#c8b06a","#c8b06a","#c8b06a","#000000","#c8b06a","#c8b06a","#000000","#c8b06a","#c8b06a","#827245","#827245"],[null,"#c8b06a","#c8b06a","#827245","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#827245","#827245","#827245",null],[null,null,null,null,null,"#282315","#282315",null,null,null,null,null],[null,null,null,null,"#282315","#282315","#282315","#282315",null,null,null,null]]}};
+</script>
+<script>// Turns the real system snapshot (research/data/system-snapshot.js) into the shape the UI draws.
+(function () {
+  const S = window.SNAPSHOT, SP = {};
+  Object.entries(window.SNAPSHOT_SPRITES || {}).forEach(([k, v]) => { SP[k] = Array.isArray(v) ? v : v.px; });
+  const LANGS = ['Detect automatically', 'English', 'Ukrainian', 'Russian', 'Spanish', 'French', 'German', 'Portuguese', 'Italian', 'Polish'];
+
+  // Every roster agent by id, plus a name+version index to find past days' agents.
+  const agents = {}, byName = {};
+  S.roster.columns.forEach(c => (c.agents || []).forEach(a => {
+    agents[a.id] = { name: a.name, ver: a.ver, open: a.open, color: a.color, px: SP[a.sprite], size: a.bytes, sizeLabel: a.size, project: c.name };
+    byName[`${a.name} ${a.ver}`] = agents[a.id];
+  }));
+  const projectOf = s => s.project || (byName[`${s.name} ${s.ver}`] || {}).project || '';
+
+  const sessions = S.sessions.map(s => ({
+    name: s.name, ver: s.ver, open: s.open, main: s.main, project: projectOf(s), doing: s.doing, color: s.color, px: SP[s.sprite],
+    ctx: s.ctx, ctxOf: s.ctxWindow, compactions: (s.compactions || []).map(c => ({ at: c.atLabel, from: c.fromLabel })),
+    voice: s.voice, voiceName: s.voiceName, worked: s.minutes, tokens: s.tokens && s.tokens.output, chats: s.chats, files: s.filesWritten || null,
+    model: s.model, audit: s.audit && (s.audit.complete != null || s.audit.clean != null) ? { done: s.audit.complete == null ? null : s.audit.complete / 100, clean: s.audit.clean == null ? null : s.audit.clean / 100 } : null,
+    speaking: S.calendar.speaking === s.name,
+  }));
+
+  // Past days: the calendar lists who worked that day; rebuild their rows from the roster (closed, no live numbers).
+  const byDay = {};
+  S.calendar.last7.forEach(d => {
+    if (d.date === S.day || !d.names) return;
+    byDay[d.date] = d.names.map(n => { const a = byName[n] || { name: n.split(' ')[0], ver: n.split(' ')[1] }; return { name: a.name, ver: a.ver, open: false, color: a.color || '#6E86A0', px: a.px, project: a.project || '', ctx: null }; });
+  });
+  const dayStats = {};
+  S.calendar.last7.forEach(d => { dayStats[d.date] = d; });
+
+  const st = S.settings;
+  window.MODEL = {
+    today: S.day, taken: 'snapshot ' + S.takenAt.slice(11, 16),
+    groups: S.groups.map(g => ({ name: g.name, count: g.count ?? (g.showing ? '–' : g.savedTabs ?? '–'), showing: g.name === S.groupsCurrent })),
+    stats: { sessions: S.stats.sessions, worked: S.stats.minutes, tokens: S.stats.tokensOutput },
+    days: S.calendar.daysWithFile, byDay, dayStats,
+    sessions,
+    dictation: {
+      days: S.dictations.map(d => ({ day: d.date === S.day ? 'Today' : new Date(d.date + 'T12:00:00').toLocaleDateString('en', { weekday: 'long', month: 'short', day: 'numeric' }), items: d.items.map(i => ({ t: i.t, text: i.text, audio: i.audio })) })),
+      shortcut: st.shortcut.slice(), mic: st.mic, micShort: st.micShort, mics: st.mics, micOk: st.micState !== 'error',
+      language: st.language, languages: LANGS,
+    },
+    voices: S.voices.map(v => ({ name: v.name, tag: v.tag, level: v.level ?? 1, usedBy: v.agents || [], sample: !!v.preview })),
+    roster: S.roster.columns.map(c => ({ name: c.name, agents: (c.agents || []).map(a => a.id) })),
+    agents,
+  };
+})();
+</script>
+<script>// Bracket motion engine: small, dependency-free helpers every screen uses.
+(function () {
+  const B = {};
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const raf = f => requestAnimationFrame(f);
+
+  // Four corner brackets on an element.
+  B.frame = (el, cls = '') => {
+    if (!el || el.querySelector(':scope > .c')) return el;
+    el.classList.add('bk'); if (cls) el.classList.add(...cls.split(' '));
+    el.insertAdjacentHTML('beforeend', '<i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>');
+    return el;
+  };
+  // Re-run a CSS animation class.
+  B.replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+
+  // Text decode: characters settle left to right from scrambled glyphs.
+  const GLYPHS = '▯▮/\\|-_=+<>#%01';
+  B.decode = (el, text = el.textContent, dur = 320) => {
+    if (reduce) { el.textContent = text; return; }
+    const t0 = performance.now(), n = text.length;
+    el.classList.add('dec');
+    const tick = now => {
+      const p = Math.min(1, (now - t0) / dur), settled = Math.floor(p * n * 1.15);
+      let s = '';
+      for (let i = 0; i < n; i++) {
+        const ch = text[i];
+        s += i < settled || ch === ' ' ? ch : '<span class="g">' + GLYPHS[(Math.random() * GLYPHS.length) | 0] + '</span>';
+      }
+      el.innerHTML = s;
+      if (p < 1) raf(tick); else { el.textContent = text; el.classList.remove('dec'); }
+    };
+    raf(tick);
+  };
+
+  // Numbers count up (or step to a new value) with ease-out.
+  B.count = (el, to, fmt = v => Math.round(v), dur = 520, from = 0) => {
+    if (reduce) { el.textContent = fmt(to); return; }
+    const t0 = performance.now();
+    const tick = now => { const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(from + (to - from) * e); if (p < 1) raf(tick); };
+    raf(tick);
+  };
+
+  // Changed characters roll in from above (film FUI, measured ~133 ms); unchanged ones stay still.
+  B.roll = (el, text) => {
+    const old = el.textContent; if (old === text) return;
+    el.innerHTML = [...text].map((ch, i) => ch === old[i] ? ch.replace(/[&<>]/g, '') : `<span class="roll"><span style="animation-delay:${i * 18}ms">${ch}</span></span>`).join('');
+  };
+  B.blink = el => B.replay(el, 'blink3');
+
+  // Tick meter: n segments, filled one after another.
+  B.meter = (el, value, n = 10, animate = true) => {
+    const on = value == null ? 0 : Math.round(value * n);
+    el.className = 'meter' + (value == null ? '' : value >= .8 ? ' high' : value >= .5 ? ' warn' : '') + (animate ? ' fill' : '');
+    el.innerHTML = Array.from({ length: n }, (_, k) => `<i class="${k < on ? 'on' : ''}${k === on - 1 ? ' last' : ''}" style="--k:${k}"></i>`).join('');
+  };
+
+  // A selection cursor shared by a list: one bracket box that glides from row to row.
+  B.cursor = (list, rowSel) => {
+    const cur = B.frame(document.createElement('div'), 'lock');
+    cur.className += ' cursor';
+    Object.assign(cur.style, { position: 'absolute', left: '0', right: '0', pointerEvents: 'none' });
+    list.style.position = 'relative'; list.appendChild(cur);
+    const move = (row, quiet) => {
+      if (!row) { cur.style.opacity = 0; return; }
+      if (!quiet && cur.style.opacity === '1' && cur.style.top !== row.offsetTop + 'px') {
+        const g = cur.cloneNode(true); g.classList.remove('lock'); g.classList.add('c-ghost'); list.appendChild(g);
+        setTimeout(() => g.remove(), 160);
+      }
+      cur.style.opacity = 1; cur.style.top = row.offsetTop + 'px'; cur.style.height = row.offsetHeight + 'px';
+      if (!quiet) B.replay(cur, 'lock');
+    };
+    return { el: cur, move, rows: () => [...list.querySelectorAll(rowSel)] };
+  };
+
+  // Sliding indicator under/around tabs or segments.
+  B.slide = (ind, target) => { ind.style.left = target.offsetLeft + 'px'; ind.style.width = target.offsetWidth + 'px'; };
+
+  // Tooltips from [data-tip], after a short rest.
+  let tipEl, tipT;
+  B.tips = root => {
+    root.addEventListener('pointerover', e => {
+      const t = e.target.closest('[data-tip]'); if (!t) return;
+      clearTimeout(tipT);
+      tipT = setTimeout(() => {
+        tipEl ||= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'tip' }));
+        tipEl.textContent = t.dataset.tip; tipEl.hidden = false;
+        const r = t.getBoundingClientRect(), w = tipEl.offsetWidth;
+        tipEl.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px';
+        tipEl.style.top = (r.bottom + 6) + 'px';
+        B.replay(tipEl, 'in');
+      }, 380);
+    });
+    root.addEventListener('pointerout', e => { if (e.target.closest('[data-tip]')) { clearTimeout(tipT); if (tipEl) tipEl.hidden = true; } });
+    root.addEventListener('pointerdown', () => { clearTimeout(tipT); if (tipEl) tipEl.hidden = true; });
+  };
+
+  // Popover menus: open as a line that unfolds, items cascade, arrow keys move, Esc closes.
+  let openPop = null;
+  B.popover = (anchor, pop, { align = 'left', onPick } = {}) => {
+    if (openPop && openPop.pop === pop) { B.closePop(); return; }
+    B.closePop(true);
+    const host = anchor.offsetParent || document.body;
+    host.appendChild(pop); pop.hidden = false;
+    const ar = anchor.getBoundingClientRect(), hr = host.getBoundingClientRect();
+    pop.style.top = (ar.bottom - hr.top + host.scrollTop + 6) + 'px';
+    pop.style.left = align === 'right' ? (ar.right - hr.left - pop.offsetWidth) + 'px' : (ar.left - hr.left) + 'px';
+    pop.classList.add('cascade'); [...pop.children].forEach((c, i) => c.style.setProperty('--i', i));
+    B.replay(pop, 'open-anim'); pop.classList.remove('close-anim');
+    const items = () => [...pop.querySelectorAll('.mi')];
+    let k = -1;
+    const key = e => {
+      if (e.key === 'Escape') { B.closePop(); e.preventDefault(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const it = items(); k = (k + (e.key === 'ArrowDown' ? 1 : -1) + it.length) % it.length;
+        it.forEach((x, i) => x.classList.toggle('kb', i === k)); e.preventDefault();
+      } else if (e.key === 'Enter' && k >= 0) { items()[k].click(); e.preventDefault(); }
+    };
+    const away = e => { if (!pop.contains(e.target) && !anchor.contains(e.target)) B.closePop(); };
+    pop.onclick = e => { const it = e.target.closest('.mi'); if (it) { B.sound('confirm'); onPick && onPick(it); B.closePop(); } };
+    document.addEventListener('keydown', key, true);
+    setTimeout(() => document.addEventListener('pointerdown', away, true));
+    anchor.classList.add('on');
+    openPop = { pop, anchor, off: () => { document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', away, true); } };
+    B.sound('open');
+  };
+  B.closePop = instant => {
+    if (!openPop) return;
+    const { pop, anchor, off } = openPop; openPop = null; off(); anchor.classList.remove('on');
+    // Exits are cuts (games measured: the old element leaves in one frame).
+    pop.hidden = true; pop.classList.remove('open-anim');
+  };
+
+  // Dialogs: unfold from a center line; close folds back.
+  B.openDialog = scrim => {
+    const dlg = scrim.querySelector('.dlg');
+    scrim.hidden = false; scrim.classList.remove('closing');
+    dlg.querySelectorAll('.stag').forEach(s => [...s.children].forEach((c, i) => c.style.setProperty('--i', i)));
+    dlg.classList.remove('closing'); B.replay(dlg, 'opening');
+    dlg.querySelectorAll(':scope > .c').forEach(c => c.style.opacity = 0);
+    setTimeout(() => { dlg.classList.remove('lock'); B.replay(dlg, 'lock'); dlg.querySelectorAll(':scope > .c').forEach(c => c.style.opacity = ''); }, 230);
+    const t = dlg.querySelector('[data-decode]'); if (t) setTimeout(() => B.decode(t, t.dataset.decode, 240), 90);
+    B.sound('open');
+  };
+  B.closeDialog = scrim => {
+    if (scrim.hidden) return;
+    const dlg = scrim.querySelector('.dlg');
+    dlg.classList.remove('opening'); dlg.classList.add('closing'); scrim.classList.add('closing');
+    B.sound('close');
+    setTimeout(() => { scrim.hidden = true; dlg.classList.remove('closing'); scrim.classList.remove('closing'); }, 150);
+  };
+
+  // Toasts with a life line that runs out.
+  B.toast = (host, title, text, ms = 3600) => {
+    const t = document.createElement('div');
+    t.className = 'toast'; B.frame(t, 'lock');
+    t.innerHTML += `<div class="tt"><i class="sq"></i><span class="lbl mint">${title}</span></div><p>${text}</p><i class="life" style="animation-duration:${ms}ms"></i>`;
+    host.appendChild(t); B.sound('note');
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 170); }, ms);
+  };
+
+  // Hold to confirm.
+  B.hold = (btn, ms, done) => {
+    let t;
+    const start = () => { btn.classList.add('holding'); B.sound('tick'); t = setTimeout(() => { btn.classList.remove('holding'); btn.classList.add('done'); B.sound('confirm'); done(); }, ms); };
+    const stop = () => { clearTimeout(t); btn.classList.remove('holding'); };
+    btn.addEventListener('pointerdown', start); ['pointerup', 'pointerleave'].forEach(ev => btn.addEventListener(ev, stop));
+  };
+
+  // UI sound: tiny synthesized ticks, quiet; the SFX switch in the panel footer turns them off.
+  // Sound is off by default; the audio context (~80-180 ms to create) is made only when the user turns it on.
+  let ac = null; B.soundOn = false;
+  B.setSound = on => { B.soundOn = on; if (on) { try { ac ||= new AudioContext(); ac.resume(); } catch (e) {} } };
+  addEventListener('pointerdown', () => { if (ac && ac.state === 'suspended') ac.resume(); }, true);
+  const tone = (f, d, v, type = 'sine', f2) => {
+    if (!B.soundOn) return;
+    try {
+      ac ||= new AudioContext();
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+      o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02);
+    } catch (e) { /* no audio */ }
+  };
+  B.sound = kind => ({
+    tick: () => tone(2600, .018, .025),
+    press: () => tone(1800, .03, .04, 'triangle'),
+    open: () => { tone(900, .08, .025, 'sine', 1800); },
+    close: () => { tone(1500, .07, .022, 'sine', 700); },
+    confirm: () => { tone(1400, .04, .035, 'triangle'); setTimeout(() => tone(2100, .06, .03, 'triangle'), 45); },
+    note: () => { tone(1200, .05, .03); setTimeout(() => tone(1800, .07, .025), 60); },
+    tab: () => tone(2200, .025, .03, 'triangle'),
+  }[kind] || (() => {}))();
+
+  // Every .btn and .ib gets a press sound and flash.
+  B.wire = root => {
+    root.addEventListener('pointerdown', e => {
+      const b = e.target.closest('.btn, .ib, .ab'); if (!b) return;
+      B.sound('press'); if (b.classList.contains('btn')) B.replay(b, 'flash');
+    });
+  };
+
+  window.Bracket = B;
+})();
+</script>
+<script>// Agent Editor in Bracket: the window from the chosen screenshot, every element live.
+window.__errs = [];
+addEventListener('error', e => window.__errs.push(e.message));
+(function () {
+  const B = window.Bracket, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const M = window.MODEL; // normalized data (see model.js)
+  const I = {
+    sessions: 'M3 8.5h10M8 3v1.2M4.2 5.3a4.5 4.5 0 0 1 7.6 0M8 8.5v4.2a1.3 1.3 0 0 1-2.6 0',
+    files: 'M2.5 4.5h4l1.2 1.5h5.8v6.5h-11z',
+    roster: 'M8 3.2a1.6 1.6 0 1 0 0 .01M3.8 12.8a1.6 1.6 0 1 0 0 .01M12.2 12.8a1.6 1.6 0 1 0 0 .01M8 5v3M8 8l-3.2 3.4M8 8l3.2 3.4',
+    gear: 'M8 5.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 0 0 0-4.4zM8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1',
+    calendar: 'M2.5 4h11v9.5h-11zM2.5 6.8h11M5.5 2.5v2.6M10.5 2.5v2.6',
+    agents: 'M5.5 6.5a2 2 0 1 0 0-.01M10.8 6.8a1.6 1.6 0 1 0 0-.01M2 13c.4-2.2 1.8-3.3 3.5-3.3s3.1 1.1 3.5 3.3M9.6 10c1.7-.4 3.4.4 3.9 3',
+    speaker: 'M2.5 6h2.5l3.5-3v10l-3.5-3h-2.5zM11 5.5a3.5 3.5 0 0 1 0 5',
+    mic: 'M8 2.2a1.9 1.9 0 0 0-1.9 1.9v3.6a1.9 1.9 0 0 0 3.8 0v-3.6A1.9 1.9 0 0 0 8 2.2zM4.3 7.6a3.7 3.7 0 0 0 7.4 0M8 11.4v2.4',
+    more: 'M3.5 8h.01M8 8h.01M12.5 8h.01', search: 'M7 3a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM10 10l3.5 3.5',
+    play: 'M5 3.5l7 4.5-7 4.5z', stop: 'M4.5 4.5h7v7h-7z', copy: 'M5.5 5.5h7v7h-7zM3.5 10.5v-7h7', paste: 'M12.5 3.5v5h-8M7 6l-2.5 2.5L7 11',
+    close: 'M4 4l8 8M12 4l-8 8', plus: 'M8 3.5v9M3.5 8h9', chev: 'M5 6.5l3 3 3-3', check: 'M3.5 8.5l3 3 6-6.5',
+    left: 'M9.5 4l-4 4 4 4', right: 'M6.5 4l4 4-4 4', voice: 'M2.5 6h2.5l3.5-3v10l-3.5-3h-2.5zM11 5.5a3.5 3.5 0 0 1 0 5',
+  };
+  const ic = (k, c = 'ico') => `<svg class="${c}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="${I[k]}"/></svg>`;
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmtTok = n => n == null ? '–' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n));
+  const fmtMin = m => m == null ? '–' : m >= 60 ? Math.floor(m / 60) + 'h ' + Math.round(m % 60) + 'm' : Math.round(m) + 'm';
+  const pct = c => c == null ? '–' : Math.round(c * 100) + '%';
+
+  function sprite(s, pw = 3, ph = 6) {
+    const px = s.px; const c = document.createElement('canvas');
+    if (!px || !px.length) { c.width = 1; c.height = 1; c.style.cssText = `width:18px;height:18px;background:${s.color || '#5c6a71'}`; return c; }
+    c.width = px[0].length; c.height = px.length; c.style.width = c.width * pw + 'px'; c.style.height = c.height * ph + 'px'; c.style.imageRendering = 'pixelated';
+    const g = c.getContext('2d'); px.forEach((r, y) => r.forEach((v, x) => { if (v) { g.fillStyle = v; g.fillRect(x, y, 1, 1); } }));
+    return c;
+  }
+  const mountSprites = (root, pw, ph) => $$('[data-sp]', root).forEach(el => { el.innerHTML = ''; el.appendChild(sprite(M.sessions[+el.dataset.sp] || M.agents[el.dataset.sp] || {}, pw || +el.dataset.pw || 3, ph || +el.dataset.ph || 6)); });
+
+  /* ------------------------------------------------------------ markup */
+  const win = $('#win');
+  win.innerHTML = `
+  <div class="app">
+    <nav class="act">
+      <button class="ab on" data-tip="Agent Sessions">${ic('sessions')}<i class="bar"></i></button>
+      <button class="ab" data-tip="Agent Files">${ic('files')}<i class="bar"></i></button>
+      <button class="ab" data-tip="Agent tabs layout">${ic('roster')}<i class="bar"></i></button>
+      <span class="sp"></span>
+      <button class="ab" id="gearMenu" data-tip="Manage">${ic('gear')}<i class="bar"></i></button>
+    </nav>
+    <aside class="side" id="side">
+      <header class="side-h"><span class="lbl">Agent Sessions</span><button class="ib" id="moreBtn" data-tip="More actions">${ic('more')}</button></header>
+      <section class="sec" id="secGroups">
+        <h3 class="sec-h"><span class="chev">${ic('chev', 'ico xs')}</span><span class="lbl">Groups</span></h3>
+        <div class="ticks"></div>
+        <div class="sec-body"><div><ul class="groups" id="groups"></ul></div></div>
+      </section>
+      <section class="sec sessions" id="secSessions">
+        <h3 class="sec-h"><span class="chev">${ic('chev', 'ico xs')}</span><span class="lbl">Sessions</span>
+          <span class="tools">
+            <button class="ib" id="calBtn" data-tip="Pick a day">${ic('calendar')}</button>
+            <button class="ib" data-open="agents" data-tip="Agents: open / close">${ic('agents')}</button>
+            <button class="ib" data-open="voices" data-tip="Voice Library: open / close">${ic('speaker')}</button>
+            <button class="ib" data-open="dict" data-tip="Dictations: open / close">${ic('mic')}</button>
+          </span></h3>
+        <div class="ticks"></div>
+        <div class="sec-body"><div>
+          <div class="stats" id="stats">
+            <div class="stat"><b data-k="sessions">0</b><small>Sessions</small></div>
+            <div class="stat"><b data-k="worked">0m</b><small>Worked</small></div>
+            <div class="stat"><b data-k="tokens">0</b><small>Tokens</small></div>
+          </div>
+          <div class="day-pick" id="dayPick"><span id="dayLbl"></span><button id="dayBack">Back to today</button></div>
+          <ul class="rows" id="rows"></ul>
+        </div></div>
+      </section>
+      <footer class="side-f"><span><i class="sq live"></i><b id="fOpen">0</b>&nbsp;open</span><span><b id="fClosed">0</b>&nbsp;closed</span><span class="sfx" id="sfx" data-tip="Interface sounds (off by default)">SFX off</span></footer>
+    </aside>
+    <main class="ed" id="ed">
+      <nav class="tabs" id="tabs">
+        <button class="tab on" data-tab="dict">${ic('mic', 'ico xs')}<span>Dictations</span><i class="x" data-tip="Close">${ic('close', 'ico xs')}</i></button>
+        <button class="tab" data-tab="voices">${ic('speaker', 'ico xs')}<span>Voice Library</span><i class="x">${ic('close', 'ico xs')}</i></button>
+        <button class="tab" data-tab="agents">${ic('agents', 'ico xs')}<span>Agents</span><i class="x">${ic('close', 'ico xs')}</i></button>
+        <span class="ind" id="tabInd"></span>
+        <span class="coords" id="clock"></span>
+      </nav>
+      <div class="pages" id="pages"></div>
+      <footer class="status"><span class="ok"><i class="sq live"></i><span id="stMic"></span></span><span class="sep"></span><span id="stShort"></span><span class="r"><span id="stCount"></span><span class="sep"></span><span>${esc(M.taken || '')}</span></span></footer>
+      <div class="toasts" id="toasts"></div>
+    </main>
+  </div>`;
+  const side = $('#side'), ed = $('#ed'), pages = $('#pages');
+  B.frame($('#stats'));
+  B.tips(win); B.wire(win);
+
+  /* ------------------------------------------------------------ side: groups */
+  function renderGroups() {
+    $('#groups').innerHTML = M.groups.map((g, i) => `<li class="group ${g.showing ? 'showing' : ''}" data-i="${i}" data-tip="${g.showing ? esc(g.name) + ' (showing)' : 'Switch to ' + esc(g.name)}"><i class="dia"></i><span>${esc(g.name)}</span><span class="n">${g.count}</span></li>`).join('');
+  }
+  renderGroups();
+  $('#groups').addEventListener('click', e => {
+    const li = e.target.closest('.group'); if (!li || li.classList.contains('showing')) return;
+    M.groups.forEach((g, i) => g.showing = i === +li.dataset.i); renderGroups();
+    const now = $(`#groups .group[data-i="${li.dataset.i}"]`); now.classList.add('switching');
+    B.sound('confirm'); B.toast($('#toasts'), 'Group', `Switched to ${esc(M.groups[+li.dataset.i].name)} · ${M.groups[+li.dataset.i].count} tabs`, 2600);
+  });
+  $$('.sec-h').forEach(h => h.addEventListener('click', e => { if (e.target.closest('.tools')) return; h.parentElement.classList.toggle('shut'); B.sound('tick'); }));
+
+  /* ------------------------------------------------------------ side: sessions */
+  let cursor;
+  function renderSessions(animate) {
+    const rows = $('#rows');
+    rows.innerHTML = M.sessions.map((s, i) => `<li class="row ${s.open ? 'open' : 'closed'}" data-i="${i}" style="--agent:${s.color};--i:${i}">
+      <div class="pic"><span data-sp="${i}"></span>${s.open ? '<i class="sq live"></i>' : ''}</div>
+      <div class="body">
+        <div class="l1">${s.speaking ? `<span class="wave" data-tip="${esc(s.name)} is speaking · click to pause every voice">${'<i></i>'.repeat(7)}</span>` : `<span class="name">${esc(s.name)}</span>`}
+          <span class="ver">${esc(s.ver || '')}</span>${s.main ? '<span class="crown" data-tip="Main session · project">♛</span>' : ''}
+          ${s.voice != null && s.voice < 1 ? `<span class="vol">${ic('voice', 'ico xs')} ${Math.round(s.voice * 100)}%</span>` : ''}
+          <span class="proj">${esc(s.project || '')}</span></div>
+        <div class="l2"><span class="pips">${(s.compactions || []).map(c => `<i class="pip" data-tip="Compacted${c.at ? ' · ' + esc(c.at) : ''}${c.from ? ' · from ' + esc(c.from) : ''}"></i>`).join('')}</span>
+          <span class="meter" data-ctx="${s.ctx ?? ''}"></span><span class="pct" data-tip="${s.ctx == null ? 'no reply yet' : 'Context · ' + pct(s.ctx)}">${pct(s.ctx)}</span></div>
+      </div></li>`).join('') || '<li class="empty">No named sessions this day</li>';
+    mountSprites(rows);
+    $$('.meter', rows).forEach(m => B.meter(m, m.dataset.ctx === '' ? null : +m.dataset.ctx, 10, animate));
+    if (animate) $$('.row', rows).forEach(r => { r.style.animation = `cas 200ms var(--ease) backwards ${80 + +r.dataset.i * 35}ms`; });
+    cursor = B.cursor(rows, '.row'); cursor.move(null);
+    const open = M.sessions.filter(s => s.open).length;
+    $('#fOpen').textContent = open; $('#fClosed').textContent = M.sessions.length - open;
+  }
+  function renderStats(from) {
+    const st = M.stats, el = k => $(`#stats [data-k="${k}"]`);
+    if (from) { B.roll(el('sessions'), String(st.sessions)); B.roll(el('worked'), fmtMin(st.worked)); B.roll(el('tokens'), fmtTok(st.tokens)); return; }
+    B.count(el('sessions'), st.sessions, v => Math.round(v), 520);
+    B.count(el('worked'), st.worked, fmtMin, 620);
+    B.count(el('tokens'), st.tokens, fmtTok, 720);
+  }
+  $('#rows').addEventListener('click', e => {
+    const w = e.target.closest('.wave'); if (w) { w.classList.toggle('paused'); B.sound('tick'); return; }
+    const r = e.target.closest('.row'); if (!r) return;
+    $$('#rows .row').forEach(x => x.classList.toggle('sel', x === r)); cursor.move(r);
+    B.sound('tab'); B.toast($('#toasts'), 'Go to tab', `${esc(M.sessions[+r.dataset.i].name)} · its terminal tab is in front`, 2200);
+  });
+
+  /* hover card */
+  let hcT, hc;
+  $('#rows').addEventListener('pointerover', e => {
+    const r = e.target.closest('.row'); if (!r || (hc && hc.dataset.i === r.dataset.i)) return;
+    clearTimeout(hcT); hcT = setTimeout(() => showCard(r), 420);
+  });
+  $('#rows').addEventListener('pointerleave', () => { clearTimeout(hcT); if (hc) { hc.remove(); hc = null; } });
+  function showCard(r) {
+    if (hc) hc.remove();
+    const s = M.sessions[+r.dataset.i];
+    hc = document.createElement('div'); hc.className = 'hcard'; hc.dataset.i = r.dataset.i; hc.style.setProperty('--agent', s.color);
+    hc.innerHTML = `<div class="hh"><span data-sp="${r.dataset.i}" data-pw="2" data-ph="4"></span><b style="color:${s.color}">${esc(s.name)}</b>${s.main ? '<span class="crown" style="color:var(--warn)">♛</span>' : ''}<span class="lbl" style="letter-spacing:.04em;font-family:var(--mono);text-transform:none">${esc(s.ver || '')}</span><span class="n">${s.chats ?? 1} chat${(s.chats ?? 1) === 1 ? '' : 's'}</span></div>
+      ${s.doing ? `<p style="color:var(--ink2);margin:0 0 10px;line-height:1.5">${esc(s.doing)}</p>` : ''}
+      <dl><dt>Project</dt><dd>${esc(s.project || '–')}</dd><dt>Model</dt><dd>${esc(s.model || '–')}</dd>
+      <dt>Time worked</dt><dd class="num">${fmtMin(s.worked)}</dd><dt>Tokens written</dt><dd class="num">${fmtTok(s.tokens)}</dd>
+      <dt>Memory used</dt><dd class="num">${s.ctx == null ? '–' : pct(s.ctx) + (s.ctxOf ? ' of ' + fmtTok(s.ctxOf) : '')}</dd><dt>Files written</dt><dd class="num">${s.files ?? '–'}</dd></dl>
+      ${s.audit ? `<div class="audit"><span>Task done<b>${pct(s.audit.done)}</b></span><span>Cleaned up<b>${pct(s.audit.clean)}</b></span></div>` : ''}`;
+    B.frame(hc, 'lock'); mountSprites(hc);
+    win.appendChild(hc);
+    const rr = r.getBoundingClientRect(), wr = win.getBoundingClientRect();
+    hc.style.left = (rr.right - wr.left + 14) + 'px';
+    hc.style.top = Math.min(wr.height - hc.offsetHeight - 12, rr.top - wr.top - 6) + 'px';
+    B.replay(hc, 'in');
+  }
+
+  /* calendar */
+  const cal = document.createElement('div'); cal.className = 'pop cal'; cal.hidden = true; B.frame(cal, 'dim');
+  let calMonth = new Date(M.today + 'T12:00:00'); let pickedDay = null;
+  function renderCal() {
+    const y = calMonth.getFullYear(), m = calMonth.getMonth(), first = new Date(y, m, 1), start = (first.getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+    const has = new Set(M.days || []), today = M.today, cells = [];
+    for (let k = 0; k < 42; k++) {
+      const d = new Date(y, m, 1 - start + k), iso = d.toISOString().slice(0, 10).replace(/T.*/, '');
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      cells.push(`<button class="d ${d.getMonth() !== m ? 'out' : ''} ${key === today ? 'today' : ''} ${key > today ? 'future' : ''} ${has.has(key) ? 'has' : ''} ${key === (pickedDay || today) ? 'sel bk lock' : ''}" data-day="${key}">${d.getDate()}</button>`);
+    }
+    cal.innerHTML = `<div class="cm"><button class="ib" data-m="-1" data-tip="Previous month">${ic('left', 'ico xs')}</button><b>${calMonth.toLocaleString('en', { month: 'long', year: 'numeric' })}</b><button class="ib" data-m="1" data-tip="Next month">${ic('right', 'ico xs')}</button></div>
+      <div class="grid">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(w => `<span class="wd">${w}</span>`).join('')}${cells.join('')}</div>`;
+    $$('.d.sel', cal).forEach(d => B.frame(d, 'lock'));
+    B.frame(cal, 'dim');
+  }
+  cal.addEventListener('click', e => {
+    const mv = e.target.closest('[data-m]'); if (mv) { calMonth.setMonth(calMonth.getMonth() + +mv.dataset.m); renderCal(); B.sound('tick'); e.stopPropagation(); return; }
+    const d = e.target.closest('.d'); if (!d) return;
+    pickDay(d.dataset.day === M.today ? null : d.dataset.day); B.closePop();
+  });
+  function pickDay(day) {
+    pickedDay = day; B.sound('confirm');
+    const prev = { ...M.stats };
+    // A past day shows who worked that day (from the calendar), closed; its totals come from the day's file.
+    if (day) {
+      M._today ||= { sessions: M.sessions, stats: M.stats };
+      const ds = (M.dayStats || {})[day] || {};
+      const min = s => { const h = /(\d+)h/.exec(s || ''), m = /(\d+)m/.exec(s || ''); return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0); };
+      const tok = s => { const v = parseFloat(s || '0'); return /M/.test(s || '') ? v * 1e6 : /k/.test(s || '') ? v * 1e3 : v; };
+      M.sessions = (M.byDay || {})[day] || [];
+      M.stats = { sessions: ds.sessions ?? M.sessions.length, worked: min(ds.worked), tokens: tok(ds.tokens) };
+    }
+    else if (M._today) { M.sessions = M._today.sessions; M.stats = M._today.stats; }
+    $('#dayPick').classList.toggle('show', !!day);
+    if (day) B.decode($('#dayLbl'), new Date(day + 'T12:00:00').toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }), 300);
+    renderSessions(true); renderStats(prev);
+  }
+  $('#dayBack').onclick = () => pickDay(null);
+  $('#calBtn').onclick = e => { renderCal(); B.popover($('#calBtn'), cal, { align: 'right' }); };
+
+  /* more menu */
+  const menu = (items) => { const p = document.createElement('div'); p.className = 'pop'; p.hidden = true; p.innerHTML = items.map(it => it === '-' ? '<div class="msep"></div>' : `<button class="mi" data-act="${it[0]}"><span class="tick">${it[3] ? ic('check', 'ico xs') : ''}</span>${it[1]}${it[2] ? `<span class="k">${it[2]}</span>` : ''}</button>`).join(''); B.frame(p, 'dim'); return p; };
+  let showClosed = true;
+  const more = menu([['refresh', 'Refresh', 'F5'], ['collapse', 'Collapse all', ''], ['closed', 'Show closed sessions', '', true], '-', ['files', 'Open Agent Files', 'Ctrl+Shift+F']]);
+  $('#moreBtn').onclick = () => B.popover($('#moreBtn'), more, { align: 'right', onPick: it => {
+    const a = it.dataset.act;
+    if (a === 'refresh') { renderSessions(true); renderStats(); }
+    if (a === 'collapse') $$('.sec').forEach(s => s.classList.add('shut'));
+    if (a === 'closed') { showClosed = !showClosed; it.querySelector('.tick').innerHTML = showClosed ? ic('check', 'ico xs') : ''; $$('#rows .row.closed').forEach(r => r.style.display = showClosed ? '' : 'none'); }
+  } });
+  const gear = menu([['profiles', 'Profiles', ''], ['settings', 'Settings', 'Ctrl+,'], ['ext', 'Extensions', 'Ctrl+Shift+X'], ['keys', 'Keyboard Shortcuts', 'Ctrl+K Ctrl+S'], '-', ['themes', 'Themes', '›'], ['voices', 'Voice Library', '']]);
+  $('#gearMenu').onclick = () => { B.popover($('#gearMenu'), gear, { onPick: it => { if (it.dataset.act === 'voices') openTab('voices'); } }); gear.style.top = 'auto'; gear.style.bottom = '12px'; gear.style.left = '52px'; };
+  $$('.act .ab').slice(0, 3).forEach(b => b.addEventListener('click', () => { $$('.act .ab').slice(0, 3).forEach(x => x.classList.toggle('on', x === b)); }));
+
+  /* ------------------------------------------------------------ pages */
+  const D = M.dictation;
+  pages.innerHTML = `
+  <section class="page" data-page="dict">
+    <header class="ph"><div class="ph-l"><span class="lbl mint">Today's dictations</span><h1 class="h1" data-title="Dictations">Dictations</h1></div>
+      <div class="ph-r"><button class="chip" id="micChip" data-tip="Microphone · click to change"><i class="sq ${D.micOk === false ? 'err' : 'live'}"></i><span id="micName">${esc(D.micShort)}</span></button>
+        <label class="field" style="width:220px">${ic('search', 'ico xs')}<input id="q" placeholder="Search" spellcheck="false"><span class="count" id="qn"></span></label>
+        <button class="ib" id="gear" data-tip="Dictation settings">${ic('gear')}</button></div></header>
+    <div class="ticks major"></div>
+    <div id="dlist"></div>
+  </section>
+  <section class="page" data-page="voices" hidden>
+    <header class="ph"><div class="ph-l"><span class="lbl mint">${M.voices.length} voices</span><h1 class="h1" data-title="Voice Library">Voice Library</h1></div>
+      <div class="ph-r"><button class="btn" id="findVoices">${ic('plus', 'ico xs')}Find voices</button></div></header>
+    <div class="ticks major"></div>
+    <div class="vgrid" id="vgrid"></div>
+  </section>
+  <section class="page" data-page="agents" hidden>
+    <header class="ph"><div class="ph-l"><span class="lbl mint">${M.roster.reduce((n, c) => n + c.agents.length, 0)} pinned</span><h1 class="h1" data-title="Agents">Agents</h1></div>
+      <div class="ph-r"><div class="seg" id="seg"><button class="on" data-v="grid">Grid</button><button data-v="space">Space</button><span class="ind"></span></div></div></header>
+    <div class="ticks major"></div>
+    <div id="roster"></div>
+  </section>`;
+
+  /* dictations */
+  function renderDict(q = '') {
+    const ql = q.trim().toLowerCase(); let hits = 0;
+    const mk = t => { const s = esc(t); if (!ql) return s; return s.replace(new RegExp(ql.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), m => `<mark>${m}</mark>`); };
+    $('#dlist').innerHTML = D.days.map(d => {
+      const items = d.items.filter(it => !ql || it.text.toLowerCase().includes(ql)); hits += items.length;
+      if (!items.length) return '';
+      return `<section class="day"><h2 class="day-h"><span class="lbl">${esc(d.day)}</span><span class="n">${items.length}</span></h2>
+        <div class="card">${items.map(it => `<div class="drow" data-t="${esc(it.text)}"><span class="t">${esc(it.t)}</span><p class="tx">${mk(it.text)}</p><button class="more">Show all · ${it.text.split(/\s+/).length} words</button>
+          <span class="acts">${it.audio ? `<button class="ib play" data-tip="Play">${ic('play')}</button>` : ''}<button class="ib copy" data-tip="Copy">${ic('copy')}</button><button class="ib paste" data-tip="Paste into the active terminal">${ic('paste')}</button></span>
+          <span class="prog"><i></i></span></div>`).join('')}</div></section>`;
+    }).join('') || `<div class="empty">${ql ? 'No dictation matches.' : 'No dictations yet. Press ' + esc(D.shortcut.join(' + ')) + ' to start one.'}</div>`;
+    $$('#dlist .card').forEach(c => B.frame(c));
+    $$('#dlist .drow').forEach(r => { if (r.dataset.t.length > 260) r.classList.add('long'); });
+    $('#qn').textContent = ql ? hits : '';
+    $('#stCount').textContent = `${D.days.reduce((n, d) => n + d.items.length, 0)} dictations`;
+  }
+  renderDict();
+  $('#q').addEventListener('input', e => { renderDict(e.target.value); });
+  $('#q').addEventListener('keydown', e => { if (e.key === 'Escape') { e.target.value = ''; renderDict(); } });
+  let playing = null;
+  $('#dlist').addEventListener('click', e => {
+    const row = e.target.closest('.drow'); if (!row) return;
+    if (e.target.closest('.tx, .more') && row.classList.contains('long')) { row.classList.toggle('open'); $('.more', row).textContent = row.classList.contains('open') ? 'Show less' : 'Show all · ' + row.dataset.t.split(/\s+/).length + ' words'; B.sound('tick'); return; }
+    if (e.target.closest('.copy')) { B.toast($('#toasts'), 'Copied', esc(row.dataset.t.slice(0, 64)) + (row.dataset.t.length > 64 ? '…' : ''), 2200); }
+    if (e.target.closest('.paste')) { B.toast($('#toasts'), 'Pasted', 'Into the active terminal', 2000); }
+    const p = e.target.closest('.play'); if (!p) return;
+    if (playing) { playing.row.classList.remove('playing'); playing.btn.innerHTML = ic('play'); cancelAnimationFrame(playing.raf); if (playing.row === row) { playing = null; return; } }
+    row.classList.add('playing'); p.innerHTML = ic('stop'); const bar = $('.prog i', row), t0 = performance.now(), dur = 2400 + row.dataset.t.length * 40;
+    playing = { row, btn: p };
+    const step = now => { const k = Math.min(1, (now - t0) / dur); bar.style.width = k * 100 + '%'; if (k < 1) playing.raf = requestAnimationFrame(step); else { row.classList.remove('playing'); p.innerHTML = ic('play'); playing = null; } };
+    playing.raf = requestAnimationFrame(step);
+  });
+  $('#micChip').onclick = () => openDialog('mic');
+  $('#gear').onclick = () => openDialog();
+  $('#stMic').textContent = D.micShort; $('#stShort').textContent = D.shortcut.join(' + ') + ' · dictate';
+
+  /* voices */
+  function renderVoices() {
+    $('#vgrid').innerHTML = M.voices.map((v, i) => `<div class="vcard" data-i="${i}" data-tip="${v.usedBy && v.usedBy.length ? 'Used by ' + esc(v.usedBy.join(', ')) + '. ' : ''}Hold and slide for volume">
+      <button class="vplay" data-tip="${v.sample === false ? 'No sample for this voice' : 'Play sample'}">${ic('play')}</button>
+      <div class="vbody"><div class="vname">${esc(v.name)}${v.level < 1 ? `<span class="lvl">${Math.round(v.level * 100)}%</span>` : ''}</div>
+        <div class="vtag">${esc(v.tag || '')}</div><div class="vtrack"><i style="width:${v.level * 100}%"></i><b style="left:${v.level * 100}%"></b></div>
+        ${v.usedBy && v.usedBy.length ? `<div class="vused">${esc(v.usedBy.slice(0, 3).join(' · '))}${v.usedBy.length > 3 ? ' +' + (v.usedBy.length - 3) : ''}</div>` : ''}</div>
+      <span class="meter"></span></div>`).join('');
+    $$('#vgrid .vcard').forEach(c => B.frame(c, 'hide-c hover-c'));
+  }
+  renderVoices();
+  let vPlay = null;
+  $('#vgrid').addEventListener('click', e => {
+    const b = e.target.closest('.vplay'); if (!b) return; const card = b.closest('.vcard');
+    if (vPlay) { clearInterval(vPlay.t); vPlay.card.classList.remove('playing'); vPlay.b.innerHTML = ic('play'); if (vPlay.card === card) { vPlay = null; return; } }
+    card.classList.add('playing'); b.innerHTML = ic('stop'); const m = $('.meter', card);
+    vPlay = { card, b, t: setInterval(() => B.meter(m, .2 + Math.random() * .7, 24, false), 90) };
+    setTimeout(() => { if (vPlay && vPlay.card === card) b.click(); }, 3200);
+  });
+  // hold and slide horizontally to set a voice's volume
+  $('#vgrid').addEventListener('pointerdown', e => {
+    const card = e.target.closest('.vcard'); if (!card || e.target.closest('.vplay')) return;
+    const v = M.voices[+card.dataset.i], x0 = e.clientX, l0 = v.level; let moved = false;
+    card.setPointerCapture(e.pointerId);
+    const mv = ev => { const d = (ev.clientX - x0) / card.offsetWidth; if (!moved && Math.abs(ev.clientX - x0) > 4) { moved = true; card.classList.add('adjust'); B.replay(card, 'hot'); }
+      if (!moved) return; const lv = Math.max(0, Math.min(1, l0 + d)); if (Math.round(lv * 20) !== Math.round(v.level * 20)) B.sound('tick'); v.level = lv;
+      $('.vtrack i', card).style.width = lv * 100 + '%'; $('.vtrack b', card).style.left = lv * 100 + '%';
+      const n = $('.vname', card); n.innerHTML = esc(v.name) + `<span class="lvl">${Math.round(lv * 100)}%</span>`; };
+    const up = () => { card.removeEventListener('pointermove', mv); card.removeEventListener('pointerup', up); setTimeout(() => card.classList.remove('adjust', 'hot'), 500); };
+    card.addEventListener('pointermove', mv); card.addEventListener('pointerup', up);
+  });
+  $('#findVoices').onclick = () => B.toast($('#toasts'), 'Find voices', 'Opens the voice search (Esc goes back)', 2400);
+
+  /* agents */
+  let view = 'grid';
+  function renderRoster() {
+    const r = $('#roster');
+    if (view === 'grid') {
+      r.innerHTML = `<div class="acols">${M.roster.map(c => `<section class="acol"><h2 class="acol-h"><span class="lbl mint">${esc(c.name)}</span><span class="lbl">${c.agents.length}</span></h2>
+        <div class="acards">${c.agents.map(a => { const g = M.agents[a] || { name: a }; return `<div class="acard ${g.open ? 'open' : 'closed'}" data-tip="${esc(g.name)} ${esc(g.ver || '')}${g.open ? ' (open)' : ''} · click: go to its tab"><span data-sp="${esc(a)}" data-pw="4" data-ph="8"></span>${g.open ? '<i class="sq live"></i>' : ''}<b>${esc(g.name)}</b><small>${esc(g.ver || '')}</small></div>`; }).join('')}</div></section>`).join('')}</div>`;
+      $$('.acol', r).forEach(c => B.frame(c, 'dim')); $$('.acard', r).forEach(c => B.frame(c, 'hide-c hover-c'));
+    } else {
+      // Treemap: projects split the space by size, agents split their project. Binary split along the longer side.
+      const split = (items, x, y, w, h, out) => {
+        if (!items.length) return; if (items.length === 1) { out.push({ ...items[0], x, y, w, h }); return; }
+        const tot = items.reduce((n, i) => n + i.v, 0); let k = 0, acc = 0; while (k < items.length - 1 && acc + items[k].v < tot / 2) acc += items[k++].v;
+        if (k === 0) acc = items[k++].v; const f = acc / tot, A = items.slice(0, k), Bs = items.slice(k);
+        if (w >= h) { split(A, x, y, w * f, h, out); split(Bs, x + w * f, y, w * (1 - f), h, out); } else { split(A, x, y, w, h * f, out); split(Bs, x, y + h * f, w, h * (1 - f), out); }
+      };
+      const W = r.clientWidth || 900, H = 560, G = 3, HEAD = 18;
+      const projs = M.roster.map(c => { const ag = c.agents.map(a => ({ a, g: M.agents[a] || { name: a }, v: Math.max((M.agents[a] || {}).size || 0, 1) })).sort((x, y) => y.v - x.v); return { c, ag, v: ag.reduce((n, t) => n + t.v, 0) }; }).sort((x, y) => y.v - x.v);
+      const floor = projs.reduce((n, p) => n + p.v, 0) * .012; projs.forEach(p => p.v = Math.max(p.v, floor));
+      const blocks = []; split(projs, 0, 0, W, H, blocks);
+      const fmtB = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
+      r.innerHTML = `<div class="space">${blocks.map(b => {
+        const tiles = []; const inner = { w: b.w - G, h: b.h - G - HEAD }; const af = b.ag.reduce((n, t) => n + t.v, 0) * .02; b.ag.forEach(t => t.v = Math.max(t.v, af));
+        if (inner.h > 8 && inner.w > 8) split(b.ag, 0, 0, inner.w, inner.h, tiles);
+        return `<section class="blk" style="left:${b.x}px;top:${b.y}px;width:${b.w - G}px;height:${b.h - G}px"><h3 class="blk-h">${esc(b.c.name)}${b.w > 120 ? ' · ' + fmtB(b.ag.reduce((n, t) => n + ((M.agents[t.a] || {}).size || 0), 0)) : ''}</h3>
+          ${tiles.map(t => { const big = t.w > 90 && t.h > 70, mid = t.w > 44 && t.h > 22; return `<div class="tile ${t.g.open ? 'open' : ''}" style="--agent:${t.g.color || '#6E86A0'};left:${t.x}px;top:${t.y + HEAD}px;width:${t.w - G}px;height:${t.h - G}px" data-tip="${esc(t.g.name)} ${esc(t.g.ver || '')} · ${esc(t.g.sizeLabel || '')}">${big ? `<span data-sp="${esc(t.a)}" data-pw="${t.w > 200 && t.h > 140 ? 5 : 3}" data-ph="${t.w > 200 && t.h > 140 ? 10 : 6}"></span>` : ''}${mid ? `<b style="font-size:${big ? 13 : 10.5}px">${esc(t.g.name)}</b>` : ''}${big ? `<small>${esc(t.g.sizeLabel || '')}</small>` : ''}</div>`; }).join('')}</section>`; }).join('')}</div>`;
+    }
+    mountSprites(r);
+    [...r.firstElementChild.children].forEach((c, i) => { c.style.animation = `cas 200ms var(--ease) backwards ${i * 30}ms`; });
+  }
+  renderRoster();
+  const seg = $('#seg'), segInd = $('.ind', seg);
+  seg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.classList.contains('on')) return; $$('button', seg).forEach(x => x.classList.toggle('on', x === b)); B.slide(segInd, b); view = b.dataset.v; B.sound('tab'); renderRoster(); });
+  $('#roster').addEventListener('click', e => { const c = e.target.closest('.acard, .tile'); if (c) { B.sound('tab'); B.toast($('#toasts'), 'Go to tab', esc($('b', c).textContent) + ' · its terminal tab is in front', 2000); } });
+
+  /* tabs */
+  const tabInd = $('#tabInd');
+  function openTab(name, quiet) {
+    const t = $(`.tab[data-tab="${name}"]`); if (!t) return;
+    $$('.tab').forEach(x => x.classList.toggle('on', x === t)); B.slide(tabInd, t);
+    $$('.page', pages).forEach(p => { if (p.dataset.page === name) { p.hidden = false; p.classList.remove('off'); } else if (!p.hidden) p.classList.add('off'); });
+    const p = $(`.page[data-page="${name}"]`);
+    [...p.children].forEach((c, i) => c.style.setProperty('--i', i)); B.replay(p, 'enter');
+    const h = $('[data-title]', p); B.decode(h, h.dataset.title, 250);
+    $$('.ticks', p).forEach(tk => B.replay(tk, 'draw'));
+    $$('.sec-h .ib[data-open]').forEach(b => b.classList.toggle('on', b.dataset.open === name));
+    if (name === 'agents') requestAnimationFrame(() => B.slide(segInd, $('button.on', seg)));
+    if (!quiet) B.sound('tab');
+  }
+  $('#tabs').addEventListener('click', e => { const x = e.target.closest('.x'); const t = e.target.closest('.tab'); if (!t) return; if (x) { B.toast($('#toasts'), 'Tab', 'Closing a page tab is disabled in this mockup', 1800); return; } openTab(t.dataset.tab); });
+  $$('.sec-h .ib[data-open]').forEach(b => b.addEventListener('click', () => openTab(b.dataset.open)));
+  document.addEventListener('keydown', e => { if (e.ctrlKey && e.key === 'Tab') { const t = $$('.tab'), k = t.findIndex(x => x.classList.contains('on')); openTab(t[(k + (e.shiftKey ? -1 : 1) + t.length) % t.length].dataset.tab); e.preventDefault(); } });
+
+  /* ------------------------------------------------------------ settings dialog */
+  const scrim = document.createElement('div'); scrim.className = 'scrim'; scrim.hidden = true;
+  scrim.innerHTML = `<div class="dlg" role="dialog" aria-label="Dictation settings"><i class="seam"></i>
+    <header class="dh"><div><span class="lbl mint">Settings</span><h2 class="h2" data-decode="Dictation">Dictation</h2></div><button class="ib" data-close data-tip="Close (Esc)">${ic('close')}</button></header>
+    <div class="ticks"></div>
+    <div class="rows-d stag">
+      <div class="srow" id="rShort"><div class="sl"><span class="lbl">Shortcut</span><span class="sv" id="shortV"></span></div><button class="btn ghost" id="chShort">Change</button></div>
+      <div class="srow" id="rMic"><div class="sl"><span class="lbl">Microphone</span><span class="sv" id="micV"></span></div><button class="btn ghost" data-opts="mic">Change</button></div>
+      <div class="srow" id="rLang"><div class="sl"><span class="lbl">Language</span><span class="sv" id="langV"></span></div><button class="btn ghost" data-opts="lang">Change</button></div>
+    </div>
+    <footer class="df stag"><span class="lbl mint" style="display:inline-flex;gap:7px;align-items:center"><i class="sq live"></i><span id="micState">Microphone ready</span></span><button class="btn primary" data-close><span class="sheen"></span>Done</button></footer>
+  </div>`;
+  ed.appendChild(scrim); B.frame($('.dlg', scrim));
+  const kb = keys => keys.map(k => `<kbd>${esc(k)}</kbd>`).join('<span class="hint">+</span>');
+  function fillDialog() {
+    $('#shortV').innerHTML = kb(D.shortcut) + '<span class="hint">starts and stops a dictation</span>';
+    $('#micV').textContent = D.mic; $('#langV').textContent = D.language;
+  }
+  fillDialog();
+  function openDialog(focus) { closeOpts(); fillDialog(); B.openDialog(scrim); if (focus === 'mic') setTimeout(() => showOpts('mic'), 300); }
+  scrim.addEventListener('click', e => { if (e.target === scrim || e.target.closest('[data-close]')) { stopCapture(); B.closeDialog(scrim); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !scrim.hidden && !capturing) { if ($('.opts', scrim)) closeOpts(); else B.closeDialog(scrim); } });
+
+  // shortcut capture
+  let capturing = false, held = [];
+  const keyName = e => ({ ' ': 'Space', Shift: e.location === 2 ? 'Right Shift' : 'Shift', Control: e.location === 2 ? 'Right Ctrl' : 'Ctrl', Alt: e.location === 2 ? 'Right Alt' : 'Alt' }[e.key] || (e.key.length === 1 ? e.key.toUpperCase() : e.key));
+  function stopCapture() { if (!capturing) return; capturing = false; $('#rShort').classList.remove('capture'); $('#chShort').textContent = 'Change'; document.removeEventListener('keydown', onCap, true); document.removeEventListener('keyup', onCapUp, true); fillDialog(); }
+  function onCap(e) {
+    e.preventDefault(); e.stopPropagation();
+    if (e.key === 'Escape') { stopCapture(); B.sound('close'); return; }
+    const k = keyName(e); if (!held.includes(k)) { held.push(k); $('#shortV').innerHTML = kb(held); $$('#shortV kbd').at(-1).classList.add('pop'); }
+  }
+  function onCapUp() {
+    // A single typing key would fire while the user types: refuse it, blink the reason, keep listening.
+    if (held.length === 1 && held[0].length === 1) {
+      $('#shortV').innerHTML = `<kbd>${esc(held[0])}</kbd><span class="err">types text. Add a modifier such as Right Shift.</span>`;
+      B.blink($('#shortV .err')); B.sound('close'); held = []; return;
+    }
+    if (held.length && !['Shift', 'Ctrl', 'Alt'].includes(held.at(-1))) { D.shortcut = held.slice(); stopCapture(); B.sound('confirm'); $('#stShort').textContent = D.shortcut.join(' + ') + ' · dictate'; B.toast($('#toasts'), 'Shortcut', D.shortcut.join(' + ') + ' now starts and stops a dictation', 2600); } }
+  $('#chShort').onclick = () => {
+    if (capturing) { stopCapture(); return; }
+    closeOpts(); capturing = true; held = []; $('#rShort').classList.add('capture'); $('#chShort').textContent = 'Cancel';
+    $('#shortV').innerHTML = '<span>Press the new shortcut.</span><span class="hint">Esc cancels.</span>';
+    document.addEventListener('keydown', onCap, true); document.addEventListener('keyup', onCapUp, true);
+  };
+  // option lists (microphone, language) unfold inside the row
+  function closeOpts() { const o = $('.opts', scrim); if (o) o.remove(); $$('[data-opts]', scrim).forEach(b => b.textContent = 'Change'); }
+  function showOpts(kind) {
+    const was = $('.opts', scrim); const same = was && was.dataset.kind === kind; closeOpts(); if (same) return;
+    stopCapture();
+    const row = kind === 'mic' ? $('#rMic') : $('#rLang'), list = kind === 'mic' ? D.mics : D.languages, cur = kind === 'mic' ? D.mic : D.language;
+    const o = document.createElement('div'); o.className = 'opts cascade'; o.dataset.kind = kind;
+    o.innerHTML = list.map((x, i) => `<button class="mi" data-v="${esc(x)}" style="--i:${i}"><span class="tick">${x === cur ? ic('check', 'ico xs') : ''}</span>${esc(x)}</button>`).join('') + (kind === 'mic' ? `<button class="mi find" style="--i:${list.length}">Find microphones</button>` : '');
+    B.frame(o, 'dim'); row.appendChild(o); B.replay(o, 'open-anim'); $('button[data-opts]', row).textContent = 'Close'; B.sound('open');
+    o.addEventListener('click', e => {
+      const f = e.target.closest('.find');
+      if (f) { f.classList.add('busy'); f.innerHTML = 'Looking<span class="scan"></span>'; setTimeout(() => { f.classList.remove('busy'); f.textContent = `Found ${D.mics.length} microphones`; B.sound('note'); }, 1400); return; }
+      const it = e.target.closest('.mi'); if (!it) return;
+      if (kind === 'mic') { D.mic = it.dataset.v; D.micShort = D.mic.replace(/^.*\((.*)\).*$/, '$1'); $('#micName').textContent = D.micShort; $('#stMic').textContent = D.micShort; B.decode($('#micState'), 'Microphone ready', 260); }
+      else D.language = it.dataset.v;
+      B.sound('confirm'); fillDialog(); closeOpts();
+      B.decode(kind === 'mic' ? $('#micV') : $('#langV'), kind === 'mic' ? D.mic : D.language, 240);
+    });
+  }
+  $$('[data-opts]', scrim).forEach(b => b.onclick = () => showOpts(b.dataset.opts));
+
+  /* ------------------------------------------------------------ footer: sound, clock */
+  $('#sfx').onclick = () => { B.setSound(!B.soundOn); $('#sfx').classList.toggle('on', B.soundOn); $('#sfx').textContent = B.soundOn ? 'SFX on' : 'SFX off'; B.sound('tick'); };
+  const clock = () => { const d = new Date(); $('#clock').textContent = d.toTimeString().slice(0, 8) + ' · ' + M.today; };
+  clock(); setInterval(clock, 1000);
+
+  const idle = () => win.classList.toggle('paused', document.hidden || !document.hasFocus());
+  addEventListener('blur', idle); addEventListener('focus', idle); document.addEventListener('visibilitychange', idle);
+
+  /* ------------------------------------------------------------ boot */
+  renderSessions(false);
+  win.classList.remove('booting'); win.classList.add('boot');
+  $$('.ticks', side).forEach(t => B.replay(t, 'draw'));
+  B.replay($('#stats'), 'lock');
+  renderSessions(true); renderStats();
+  openTab(location.hash.slice(1) && ['dict', 'voices', 'agents'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dict', true);
+  if (location.hash === '#dialog') setTimeout(() => openDialog(), 400);
+  if (location.hash === '#mic') setTimeout(() => openDialog('mic'), 400);
+  requestAnimationFrame(() => B.slide(tabInd, $('.tab.on')));
+  // Lay out the other pages once the window is idle, so the first switch to them costs no layout.
+  setTimeout(() => $$('.page[hidden]', pages).forEach(p => { p.classList.add('off'); p.hidden = false; }), 1000);
+})();
+</script>
+

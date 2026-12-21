@@ -1,0 +1,32 @@
+{
+  "aid": "261128051645-492e",
+  "at": "2026-11-28",
+  "by": "Sable v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "harness",
+  "what": "hook scope fixes from Lark's check: code-write scan limited to the inline script (heredoc body or -c) and its own command line; extra roots derived from hook commands in settings.json/hooks.json and from directory-installed plugins, cached by mtime",
+  "why": "Lark 2026-11-28: a heredoc writing /tmp/p.md plus a later run of bench.py reminded; register.tsx (pinned-buddy plugin) and tmax agent_status.py edits never reminded",
+  "files": [
+    "~/agent-editor/tools/skills/harness-memory/scripts/sim.py",
+    "~/agent-editor/tools/skills/harness-memory/scripts/hook.sh",
+    "~/agent-editor/tools/skills/harness-memory/SKILL.md",
+    "~/agent-editor/tools/skills/harness-memory/scripts/test_sim.py"
+  ],
+  "predicted": [
+    "Lark's repro (heredoc writes /tmp/p.md, then runs bench.py) stays quiet",
+    "edits to pinned-buddy plugin/hooks/register.tsx, ~/.local/share/tmax/agent_status.py and agent-files indexer prompt-hook.sh remind",
+    "non-harness calls stay under 10 ms in the hook test"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "Lark's repro quiet on the live hook; register.tsx, tmax agent_status.py, indexer prompt-hook.sh and plugin/bin edits remind; pinned-buddy README stays quiet",
+      "75/75 tests; the 14 new ones fail on the old code"
+    ],
+    "missed": [
+      "non-harness call 1.9 -> 3.3 ms warm (cache check), still under the 5 ms target"
+    ],
+    "note": "also fixed: multi-line commands were parsed as one line, so a heredoc fed to bash was never read"
+  },
+  "backfilled": false
+}

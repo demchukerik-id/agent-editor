@@ -1,0 +1,43 @@
+{
+  "v": 2,
+  "id": "197560",
+  "host": "desktop-fpco25a",
+  "task": "tmux-bridge messages show only the sender's name, replies still work",
+  "closed": "2026-11-28T10:07:00-07:00",
+  "score": 100,
+  "forced": false,
+  "checks": 12,
+  "unverified": 0,
+  "prompts": 11,
+  "sendbacks": 0,
+  "metrics": [
+    {
+      "name": "**Header length** before the text",
+      "unit": "chars",
+      "baseline": 101.0,
+      "final": 15.0,
+      "target": 15.0,
+      "state": "ok"
+    },
+    {
+      "name": "**Send time** of tmux-bridge message",
+      "unit": "ms",
+      "baseline": 1110.0,
+      "final": 650.0,
+      "target": 1500.0,
+      "state": "ok"
+    }
+  ],
+  "misses": [],
+  "global": {
+    "S1_first_try": true,
+    "S2_causes": {},
+    "S4_bugs_after_done": 0,
+    "S7_size": "2h",
+    "S7_ok": true,
+    "S3_erik_minutes": 44.5,
+    "S5_proof_pct": 100.0,
+    "S6_unattended_median_min": 4.45,
+    "S6_unattended_p90_min": 135.32
+  }
+}

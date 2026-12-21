@@ -1,0 +1,87 @@
+<div class="wrap">
+  <div class="made">@MASCOT@<span>Made by <b>Kestrel v2.0</b> (this page), <b>Axel v1.0</b> (live) and <b>Dune v1.0</b> (the recording) · 2026-12-20</span></div>
+  <div class="hdr"><span class="hdr-title">Screen rewind</span><span class="rule"></span><span class="pill" id="rec">connecting</span><button class="btn" id="theme">dark</button></div>
+  <div class="scr"><video muted playsinline></video><video muted playsinline></video><img id="now" alt=""><canvas id="still"></canvas><div class="none" id="none">Loading the recording…</div></div>
+  <div class="bar"><button class="btn on" id="live">live</button><button class="btn" id="play">pause</button><button class="btn" id="back">-10 s</button><button class="btn" id="fwd">+10 s</button><time id="clock">--:--:--</time><span class="st" id="behind"></span></div>
+  <div class="tl" id="tl"></div>
+  <div class="strip"><div><b id="held">-</b>recorded</div><div><b id="pieces">-</b>10 s pieces</div><div><b id="size">-</b>on disk</div><div><b id="gaps">-</b>gaps over 1 s</div></div>
+  <div class="cap">Agents' desktop calls</div>
+  <div id="calls"></div>
+</div>
+<script>
+(() => {
+const $ = id => document.getElementById(id), vids = [...document.querySelectorAll('.scr video')], LAG = 26000, SPAN = 600000, now = $('now'), still = $('still');   // LAG: only while the live picture is not there
+let st = null, cur = 0, seg = null, live = true, playing = true, busy = false, want = null, drag = false, lastCalls = '';
+const blobs = new Map(), hms = t => new Date(t).toLocaleTimeString('sv');
+const load = s => { if (!blobs.has(s.file)) blobs.set(s.file, fetch('/seg/' + s.file).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { blobs.delete(s.file); return null; })); return blobs.get(s.file); };
+// the live picture: a stream the server runs only while this page shows it
+let direct = false, held = 0, retry = 0;   // direct: live pictures are coming; held: the moment the picture was paused at
+const watch = on => {
+	clearTimeout(retry); if (!on) { direct = false; now.classList.remove('on'); now.removeAttribute('src'); return; }
+	now.onload = () => { if (!live || direct) return; direct = true; now.classList.add('on'); vids[cur].pause(); $('none').style.display = 'none'; };
+	now.onerror = () => { direct = false; now.classList.remove('on'); if (live) retry = setTimeout(() => watch(live && !document.hidden), 3000); };
+	now.src = '/live?' + Date.now();
+};
+const hold = on => { if (on) { still.width = now.naturalWidth; still.height = now.naturalHeight; still.getContext('2d').drawImage(now, 0, 0); held = Date.now(); } else held = 0; still.classList.toggle('on', on); };
+let rest = 0;   // out of sight for a moment (its window moves): the stream goes on, so nothing flickers when it is back
+document.addEventListener('visibilitychange', () => { clearTimeout(rest); if (!live) return; if (document.hidden) rest = setTimeout(() => watch(false), 10000); else if (!now.getAttribute('src')) watch(true); });
+const pos = () => direct ? Date.now() : held ? held : seg ? seg.start + vids[cur].currentTime * 1000 : 0;
+const segAt = t => st.segments.find(s => t < s.end) ?? null;   // in a gap: the next piece
+async function go(t) {
+	if (busy) { want = t; return; }
+	const s = st && (segAt(t) ?? st.segments.at(-1)); if (!s) return;
+	busy = true;
+	try {
+		const at = Math.min(Math.max(0, (t - s.start) / 1000), 9.8);
+		if (s.file === seg?.file) vids[cur].currentTime = at;
+		else {
+			const url = await load(s); if (!url) return;
+			const v = vids[1 - cur]; v.src = url;
+			await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('video')); });
+			if (at > 0.05) { v.currentTime = at; await new Promise(r => { v.onseeked = r; }); }
+			vids[cur].pause(); vids[cur].classList.remove('on'); cur = 1 - cur; v.classList.add('on'); seg = s; $('none').hidden = true; $('none').style.display = 'none';
+		}
+		if (playing) vids[cur].play().catch(() => {});
+		const n = st.segments[st.segments.findIndex(x => x.file === s.file) + 1]; if (n) load(n);
+	} catch { $('none').style.display = ''; $('none').textContent = 'This browser could not play the recording.'; }
+	finally { busy = false; if (want !== null) { const w = want; want = null; go(w); } }
+}
+for (const v of vids) v.onended = () => { if (v !== vids[cur] || !playing) return; const n = st.segments.find(s => s.start > seg.start); if (n) go(n.start); };
+const setLive = on => { live = on; $('live').classList.toggle('on', on); hold(false); watch(on); if (on) setPlay(true); };
+const setPlay = on => { playing = on; $('play').textContent = on ? 'pause' : 'play'; if (!on) vids[cur].pause(); else if (held) { const t = held; hold(false); go(t); } else if (!live && seg) vids[cur].play().catch(() => {}); };
+const jump = t => { setLive(false); if (!playing) setPlay(true); go(Math.max(t, st.segments[0]?.start ?? t)); };
+$('live').onclick = () => setLive(true);
+$('play').onclick = () => { if (playing && live) { const had = direct; if (had) hold(true); const t = held; setLive(false); if (had) { held = t; still.classList.add('on'); } } setPlay(!playing); };
+$('back').onclick = () => jump(pos() - 10000); $('fwd').onclick = () => jump(pos() + 10000);
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') $('back').click(); else if (e.key === 'ArrowRight') $('fwd').click(); else if (e.key === ' ' && e.target === document.body) { e.preventDefault(); $('play').click(); } });
+const tl = $('tl'), x = t => 100 - (Date.now() - t) / SPAN * 100, tAt = e => { const r = tl.getBoundingClientRect(); return Date.now() - (1 - (e.clientX - r.left) / r.width) * SPAN; };
+tl.onpointerdown = e => { drag = true; tl.setPointerCapture(e.pointerId); jump(tAt(e)); }; tl.onpointermove = e => { if (drag) jump(tAt(e)); }; tl.onpointerup = tl.onpointercancel = () => { drag = false; };
+const isBad = c => !['done', 'ok', 'takeover', 'ended', 'saved', 'mapped', 'raised', 'running'].includes(c.status), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function draw() {
+	if (!st) return;
+	let h = ''; for (const s of st.segments) h += `<i style="left:${x(s.start)}%;width:${(s.end - s.start) / SPAN * 100}%"></i>`;
+	for (let m = Math.ceil((Date.now() - SPAN) / 60000) * 60000; m < Date.now(); m += 60000) h += `<span style="left:${x(m)}%">${hms(m).slice(0, 5)}</span>`;
+	for (const c of st.calls) h += `<u class="${isBad(c) ? 'bad' : ''}" style="left:${x(c.t)}%" title="${esc(hms(c.t) + ' ' + c.agent + ' ' + c.tool)}"></u>`;
+	if (seg || direct) h += `<em style="left:${x(pos())}%"></em>`;
+	tl.innerHTML = h;
+	if (direct) { $('clock').textContent = hms(Date.now()); $('behind').textContent = 'now'; }
+	else if (seg || held) { $('clock').textContent = hms(pos()); const b = Math.round((Date.now() - pos()) / 1000); $('behind').textContent = `${b < 90 ? b + ' s' : Math.floor(b / 60) + ' min ' + b % 60 + ' s'} ago`; }
+}
+async function poll() {
+	try { st = await (await fetch('/state')).json(); } catch { $('rec').textContent = 'viewer stopped'; $('rec').className = 'pill'; return; }
+	const S = st.segments, on = st.live && Date.now() - st.updated < 20000;
+	$('rec').textContent = on ? 'recording' : 'recording paused'; $('rec').className = 'pill' + (on ? ' ok' : '');
+	const tot = S.reduce((n, s) => n + s.end - s.start, 0) / 1000; $('held').textContent = `${Math.floor(tot / 60)} min ${Math.round(tot % 60)} s`; $('pieces').textContent = S.length; $('size').textContent = (st.bytes / 1e6).toFixed(1) + ' MB';
+	$('gaps').textContent = S.filter((s, i) => i && s.start - S[i - 1].end > 1000).length;
+	if (!S.length) { $('none').style.display = ''; $('none').textContent = 'Nothing recorded yet. The recording runs while Agent Editor is open.'; }
+	for (const [f, p] of blobs) if (!S.some(s => s.file === f) && f !== seg?.file) { p.then(u => u && URL.revokeObjectURL(u)); blobs.delete(f); }
+	const key = JSON.stringify(st.calls); if (key !== lastCalls) { lastCalls = key; $('calls').innerHTML = st.calls.slice().reverse().map(c => `<button data-t="${c.t}"><span>${hms(c.t)}</span><span>${esc(c.agent)}</span><span>${esc(c.tool)}${c.what ? ' · ' + esc(c.what) : ''}</span><span class="${isBad(c) ? 'bad' : ''}">${esc(c.status)} · ${c.ms} ms</span></button>`).join('') || '<p>No agent has used the desktop in this time.</p>'; }
+	if (live && direct) return;
+	if (live && S.length && !drag) { const target = Date.now() - LAG; if (!seg || Math.abs(pos() - target) > 4000 && target < S.at(-1).end) go(target); }
+	else if (playing && seg && vids[cur].ended && !busy) { const n = S.find(s => s.start > seg.start); if (n) go(n.start); }
+}
+$('calls').onclick = e => { const b = e.target.closest('button'); if (b) jump(Number(b.dataset.t) - 1000); };
+watch(!document.hidden); poll(); setInterval(poll, 2000); setInterval(draw, 250);
+window.__view = () => ({ pos: pos(), behind: Date.now() - pos(), seg: seg?.file, live, direct, held, playing, paused: vids[cur].paused, w: vids[cur].videoWidth });
+})();
+</script>

@@ -1,0 +1,27 @@
+{
+  "aid": "261208220446-6ca4",
+  "at": "2026-12-08",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "agent-voice hook notify: for hook_event_name PermissionRequest it no longer speaks at once; a detached 'notify-late' run waits 6 s, captures the agent's tmux pane and speaks only if the pane shows a question (allow/approve/do you want...) or is unclear; a pane showing 'esc to interrupt' logs notify-skipped. pane_waits() ignores trailing blank lines. 60/60 tests pass, fake working pane skipped",
+  "why": "Erik: Bramble says 'needs you' by voice once in a while although it continues working; six such lines in the voice log on 2026-12-08",
+  "files": [
+    "~/.claude/scripts/agent-voice",
+    "~/agent-editor/tools/claude-code/agent-voice/bin/agent-voice"
+  ],
+  "predicted": [
+    "a Codex agent in auto mode no longer says 'needs you' while it keeps working; the log shows notify-skipped for those requests; a request that really waits is spoken about 6 s later with a notify-late log line"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "notify-late code in agent-voice (lines 1159-1197), ~/.claude/scripts/agent-voice identical to the tools copy; voice tests OK; log: 12 notify-skipped for Bramble 2026-12-08 22:04-22:45 while it worked, Bramble 'needs you' spoken 23 times Dec 6-8 and none after 22:09 Dec 8"
+    ],
+    "missed": [
+      "3 notify-late lines all had waits=null (unclear pane, e.g. Bramble 22:08 tail was a rule line) and were spoken anyway; no PermissionRequest events at all after 2026-12-08, so no later evidence; Nimbus/Meadow/Drift 'needs you' Dec 9-13 came through the immediate path, not checked whether they waited"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

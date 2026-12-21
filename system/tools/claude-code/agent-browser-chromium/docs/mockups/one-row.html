@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser window: one row</title>
+<style>
+  :root { --bg: #101521; --tab: #0e121a; --win: #12161f; --line: #3b4754; --line-on: #56697a; --ink: #c4ccd1; --dim: #6b777e;
+    --accent: #7cc8ea; --amber: #e9c48f; --mono: Consolas, 'Cascadia Mono', monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 12px 'Segoe UI', system-ui, sans-serif; overflow: hidden; }
+  /* maker bar */
+  .maker { position: fixed; left: 0; right: 0; top: 0; height: 26px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
+    background: #0b0f17; border-bottom: 1px solid #222a36; font: 11px var(--mono); color: #7d8a90; z-index: 50; }
+  .maker b { color: #cdd5d9; font-weight: 600; } .maker .me { color: #8fb89c; } .maker canvas { image-rendering: pixelated; }
+  .maker .sw { margin-left: auto; display: flex; gap: 6px; align-items: center; cursor: pointer; user-select: none; }
+  .demos { position: fixed; left: 12px; top: 34px; display: flex; gap: 6px; z-index: 50; flex-wrap: wrap; }
+  .demos button { font: 11px var(--mono); color: var(--ink); background: #161c27; border: 1px solid var(--line); padding: 4px 9px; cursor: pointer; }
+  .demos button:hover { border-color: var(--accent); color: var(--accent); }
+  /* fake editor behind */
+  .editor { position: fixed; inset: 26px 0 0 0; background: repeating-linear-gradient(90deg, #12100e 0 33%, #0f1420 33% 33.3%); }
+  .editor .col { position: absolute; top: 70px; color: #3c4450; font: 11px var(--mono); }
+  /* the floating browser window */
+  .win { position: absolute; left: 170px; top: 120px; width: 860px; height: 520px; display: flex; flex-direction: column; background: var(--win);
+    border: 1px solid var(--line-on); box-shadow: 0 14px 36px rgba(0,0,0,.5); animation: grow .16s cubic-bezier(.2,.8,.2,1); }
+  .win.max { left: 8px !important; top: 34px !important; width: calc(100vw - 16px) !important; height: calc(100vh - 42px) !important; }
+  @keyframes grow { from { opacity: 0; transform: scale(.97); } }
+  .win[hidden] { display: none; }
+  /* old header (two-row view only) */
+  .head { height: 32px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px; background: var(--tab); border-bottom: 1px solid var(--line);
+    font: 11px var(--mono); color: var(--ink); cursor: grab; }
+  .head .globe { width: 14px; height: 14px; color: var(--dim); }
+  .head .sub { color: var(--dim); }
+  .two .row { border-top: 0; }
+  .one .head { display: none; }
+  /* Chromium's tab row = the one row */
+  .row { height: 36px; flex: none; display: flex; align-items: flex-end; gap: 2px; padding: 0 4px; background: var(--bg); cursor: grab; position: relative; user-select: none; }
+  .row:active { cursor: grabbing; }
+  .ic { width: 28px; height: 28px; align-self: center; display: grid; place-items: center; color: #8a969e; border-radius: 3px; cursor: pointer; }
+  .ic:hover { color: var(--accent); box-shadow: inset 0 0 0 1px rgba(124,200,234,.3); }
+  .ic svg { width: 15px; height: 15px; }
+  .tab { position: relative; flex: 0 1 200px; min-width: 70px; height: 29px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 1px solid transparent;
+    border-bottom: 0; border-radius: 3px 3px 0 0; font: 12px var(--mono); color: var(--dim); cursor: pointer; }
+  .tab.on { background: var(--win); color: var(--ink); border-color: var(--line-on); }
+  .tab.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--win); }
+  .tab .t { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tab .x { color: var(--dim); padding: 0 3px; border-radius: 2px; } .tab .x:hover { color: var(--ink); background: rgba(255,255,255,.07); }
+  .plus { width: 26px; height: 26px; align-self: center; display: grid; place-items: center; color: #8a969e; font: 16px var(--mono); cursor: pointer; }
+  .plus:hover { color: var(--accent); }
+  .fill { flex: 1; align-self: stretch; }
+  .btns { display: flex; align-self: center; gap: 2px; }
+  .btns .ic { width: 30px; }
+  .chromebtns { display: none; align-self: center; gap: 2px; } .chromebtns .ic { width: 36px; }
+  .win.btn-chrome .btns { display: none; } .win.btn-chrome .chromebtns { display: flex; }
+  /* toolbar + page (Chromium's) */
+  .tool { height: 34px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--win); border-top: 1px solid var(--line-on); border-bottom: 1px solid var(--line); }
+  .addr { flex: 1; height: 26px; margin: 0 6px; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--line); background: #0e121a; font: 13px var(--mono); color: var(--dim); }
+  .page { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  .page .lab { font-size: 11px; letter-spacing: .24em; color: #707a8c; }
+  .page .field { position: relative; width: 60%; height: 34px; border: 1px solid var(--line); display: flex; align-items: center; padding: 0 12px; font: 13px var(--mono); color: var(--dim); }
+  .page .field::before, .page .field::after { content: ''; position: absolute; width: 8px; height: 8px; border: 1px solid var(--accent); }
+  .page .field::before { left: -4px; top: -4px; border-right: 0; border-bottom: 0; } .page .field::after { right: -4px; bottom: -4px; border-left: 0; border-top: 0; }
+  /* tab search popup (what the left icon opens) */
+  .search { position: absolute; left: 6px; top: 40px; width: 320px; background: #161c27; border: 1px solid var(--line-on); box-shadow: 0 10px 24px rgba(0,0,0,.5); z-index: 5; font: 12px var(--mono); }
+  .search[hidden] { display: none; } .search input { width: 100%; background: #0e121a; border: 0; border-bottom: 1px solid var(--line); color: var(--ink); padding: 8px 10px; font: inherit; outline: 0; }
+  .search div { padding: 6px 10px; color: var(--dim); } .search div:hover { background: #1d2532; color: var(--ink); }
+  .edge { position: absolute; width: 10px; height: 10px; right: -5px; bottom: -5px; cursor: nwse-resize; }
+  /* option tags, next to what they change */
+  .opt { position: absolute; display: flex; gap: 4px; z-index: 20; font: 10.5px var(--mono); }
+  .opt span { padding: 2px 7px; border: 1px solid #8a6a3c; color: var(--amber); background: rgba(40,28,14,.92); cursor: pointer; white-space: nowrap; }
+  .opt span.on::before { content: '● '; } .opt span:hover { border-color: var(--amber); }
+  body.notags .opt { display: none; }
+</style>
+</head>
+<body>
+<div class="maker"><canvas id="m"></canvas><b>Browser window: one row</b><span>made by <b class="me">Finch v1.0</b> · 2026-12-04 · mockup, not live yet</span>
+  <span class="sw" id="tagsw">☑ options</span></div>
+<div class="demos">
+  <button data-d="1">1 Before: two rows</button><button data-d="2">2 After: one row</button><button data-d="3">3 Drag the row</button>
+  <button data-d="4">4 Tab search icon</button><button data-d="5">5 New tab</button><button data-d="6">6 Maximize</button><button data-d="0">Reset</button>
+</div>
+<div class="editor"><div class="col" style="left:4%">agent window</div><div class="col" style="left:37%">agent window</div><div class="col" style="left:70%">agent window</div></div>
+
+<div class="win one btn-chrome" id="win">
+  <div class="head" id="head"><svg class="globe" viewBox="0 0 16 16" fill="none" stroke="currentColor"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg>
+    <span>about:blank</span><span class="sub">about:blank</span><span class="fill"></span>
+    <span class="ic" title="open in main window">⇱</span><span class="ic" title="maximize">⤢</span><span class="ic" title="close">✕</span></div>
+  <div class="row" id="row">
+    <span class="ic" id="lefticon" title="search tabs"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 4h6M2 8h4M2 12h6"/><circle cx="11" cy="9" r="2.6"/><path d="M13 11l2 2"/></svg></span>
+    <div class="tab on" data-t="New tab"><svg width="10" height="10" viewBox="0 0 6 6" fill="#7cc8ea" shape-rendering="crispEdges"><path d="M2 0h2v2h2v2H4v2H2V4H0V2h2z"/></svg><span class="t">New tab</span><span class="x">×</span></div>
+    <span class="plus" id="plus" title="new tab">+</span>
+    <span class="fill" title="drag here to move the window"></span>
+    <span class="btns"><span class="ic" title="open in main window">⇱</span><span class="ic" id="maxb" title="maximize">⤢</span><span class="ic" id="closeb" title="close">✕</span></span>
+    <span class="chromebtns"><span class="ic" title="minimize">−</span><span class="ic" id="maxc" title="maximize">□</span><span class="ic" id="closec" title="close">✕</span></span>
+  </div>
+  <div class="tool"><span class="ic">‹</span><span class="ic">›</span><span class="ic">↻</span><div class="addr">Ask Google or type a URL</div><span class="ic">⋮</span></div>
+  <div class="page"><span class="lab">SEARCH OR TYPE A URL</span><div class="field">search or type a url</div></div>
+  <div class="search" id="search" hidden><input placeholder="Search tabs"><div>New tab</div></div>
+  <div class="edge" id="edge"></div>
+</div>
+
+<div class="opt" id="optIcon"></div>
+<div class="opt" id="optBtns"></div>
+
+<script>
+// maker mascot (Finch)
+(() => { const px = [[0,1,1,1,0,0,0,1,1,1,0,0,0,1,1,1,0],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[0,0,0,1,1,1,1,2,1,2,1,1,1,1,0,0,0],[0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0],[0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0]];
+  const c = document.getElementById('m'), g = c.getContext('2d'); c.width = 17; c.height = 6; c.style.width = '17px'; c.style.height = '12px';
+  px.forEach((r, y) => r.forEach((v, x) => { if (v) { g.fillStyle = v === 2 ? '#000' : '#7fa08a'; g.fillRect(x, y, 1, 1); } })); })();
+
+const win = document.getElementById('win'), row = document.getElementById('row'), search = document.getElementById('search');
+// the left icon opens tab search (Chromium's ≡Q), the globe and the "about:blank" text are gone
+document.getElementById('lefticon').onclick = (e) => { e.stopPropagation(); search.hidden = !search.hidden; if (!search.hidden) search.querySelector('input').focus(); };
+document.addEventListener('click', (e) => { if (!search.contains(e.target)) search.hidden = true; });
+// tabs
+let n = 1;
+function addTab(title) {
+  const t = document.createElement('div'); t.className = 'tab'; t.innerHTML = `<span class="t">${title}</span><span class="x">×</span>`;
+  row.insertBefore(t, document.getElementById('plus')); select(t); return t;
+}
+function select(t) { row.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t)); }
+row.addEventListener('click', (e) => {
+  const x = e.target.closest('.x'), t = e.target.closest('.tab');
+  if (x) { const tabs = [...row.querySelectorAll('.tab')]; if (tabs.length > 1) { const i = tabs.indexOf(t); t.remove(); if (t.classList.contains('on')) select(tabs[i + 1] || tabs[i - 1]); } else closeWin(); return; }
+  if (t) select(t);
+});
+document.getElementById('plus').onclick = () => addTab('New tab ' + (++n));
+// move: drag the empty part of the row (or the old header)
+function dragFrom(el) {
+  el.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.tab, .ic, .plus') || win.classList.contains('max')) return;
+    const sx = e.clientX, sy = e.clientY, l = win.offsetLeft, t = win.offsetTop; el.setPointerCapture(e.pointerId);
+    const mv = (ev) => { win.style.left = l + ev.clientX - sx + 'px'; win.style.top = Math.max(26, t + ev.clientY - sy) + 'px'; };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', () => el.removeEventListener('pointermove', mv), { once: true });
+  });
+}
+dragFrom(row); dragFrom(document.getElementById('head'));
+document.getElementById('edge').addEventListener('pointerdown', (e) => {
+  const sx = e.clientX, sy = e.clientY, w = win.offsetWidth, h = win.offsetHeight, el = e.target; el.setPointerCapture(e.pointerId);
+  const mv = (ev) => { win.style.width = Math.max(420, w + ev.clientX - sx) + 'px'; win.style.height = Math.max(260, h + ev.clientY - sy) + 'px'; };
+  el.addEventListener('pointermove', mv); el.addEventListener('pointerup', () => el.removeEventListener('pointermove', mv), { once: true });
+});
+for (const id of ['maxb', 'maxc']) document.getElementById(id).onclick = () => { win.classList.toggle('max'); placeOpts(); };
+row.addEventListener('dblclick', (e) => { if (!e.target.closest('.tab, .ic, .plus')) { win.classList.toggle('max'); placeOpts(); } });
+function closeWin() { win.hidden = true; document.querySelectorAll('.opt').forEach((o) => (o.style.display = 'none')); }
+for (const id of ['closeb', 'closec']) document.getElementById(id).onclick = closeWin;
+
+// options next to the part they change (my pick: ●)
+const OPTS = {
+  optIcon: { at: () => document.getElementById('lefticon'), dx: 0, dy: -24, items: [
+    ['tab search', true, () => setIcon('search')], ['globe that opens tab search', false, () => setIcon('globe')]] },
+  optBtns: { at: () => win.querySelector(win.classList.contains('btn-chrome') ? '.chromebtns' : '.btns'), dx: -120, dy: -24, items: [
+    ["Chromium's − □ × (no rebuild)", true, () => win.classList.add('btn-chrome')], ['our 3 buttons (needs a browser build)', false, () => win.classList.remove('btn-chrome')]] },
+};
+function setIcon(kind) {
+  document.getElementById('lefticon').innerHTML = kind === 'globe'
+    ? '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg>'
+    : '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 4h6M2 8h4M2 12h6"/><circle cx="11" cy="9" r="2.6"/><path d="M13 11l2 2"/></svg>';
+}
+for (const [id, o] of Object.entries(OPTS)) {
+  const box = document.getElementById(id);
+  o.items.forEach(([label, on, fn]) => { const s = document.createElement('span'); s.textContent = label; if (on) s.classList.add('on');
+    s.onclick = () => { box.querySelectorAll('span').forEach((x) => x.classList.toggle('on', x === s)); fn(); placeOpts(); }; box.appendChild(s); });
+}
+function placeOpts() {
+  for (const [id, o] of Object.entries(OPTS)) { const r = o.at().getBoundingClientRect(), box = document.getElementById(id);
+    box.style.left = Math.max(4, r.left + o.dx) + 'px'; box.style.top = Math.max(60, r.top + o.dy) + 'px'; }
+}
+new MutationObserver(placeOpts).observe(win, { attributes: true, attributeFilter: ['style', 'class'] });
+addEventListener('resize', placeOpts); placeOpts();
+document.getElementById('tagsw').onclick = (e) => { document.body.classList.toggle('notags'); e.target.textContent = (document.body.classList.contains('notags') ? '☐' : '☑') + ' options'; };
+
+// demos
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function demo(d) {
+  if (d === '0') { location.reload(); return; }
+  win.hidden = false; document.querySelectorAll('.opt').forEach((o) => (o.style.display = ''));
+  if (d === '1') { win.classList.remove('one'); win.classList.add('two'); }
+  if (d === '2') { win.classList.remove('two'); win.classList.add('one'); win.style.animation = 'none'; void win.offsetWidth; win.style.animation = ''; }
+  if (d === '3') { win.classList.remove('max'); const l = win.offsetLeft; for (let i = 0; i <= 30; i++) { win.style.left = l + Math.sin(i / 30 * Math.PI) * 140 + 'px'; await sleep(16); } }
+  if (d === '4') { search.hidden = false; await sleep(1400); search.hidden = true; }
+  if (d === '5') addTab('New tab ' + (++n));
+  if (d === '6') { win.classList.toggle('max'); }
+  placeOpts();
+}
+document.querySelectorAll('.demos button').forEach((b) => (b.onclick = () => demo(b.dataset.d)));
+</script>
+</body>
+</html>

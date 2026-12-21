@@ -1,0 +1,371 @@
+{
+  "cleanupPeriodDays": 100000,
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
+    "DISABLE_TELEMETRY": "1",
+    "DISABLE_ERROR_REPORTING": "1",
+    "DISABLE_FEEDBACK_COMMAND": "1",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
+    "CLAUDE_CODE_ENABLE_TELEMETRY": "0"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(browser-bridge delete-tasks:*)",
+      "Bash(browser-bridge delete-chat:*)",
+      "mcp__screen",
+      "mcp__desktop"
+    ],
+    "defaultMode": "auto"
+  },
+  "hooks": {
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook claude",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "permission_prompt|elicitation_dialog",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/scripts/agent-voice\" ] || exit 0; \"$HOME/.claude/scripts/agent-voice\" hook notify",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook claude",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__screen__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I /home/demch/agent-editor/tools/claude-code/screen/hooks/show-capture.py"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook claude",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh '/home/demch/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/compact-hook.sh'",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook claude",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.claude/skills/harness-memory/scripts/hook.sh\" ] || exit 0; sh \"$HOME/.claude/skills/harness-memory/scripts/hook.sh\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|Glob|Edit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/agent-login-guard.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/home/demch/.claude/hooks/agent-peer-intro.sh'",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook claude",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"/mnt/c/Users/demch/.claude/skills/slack-message/SKILL.md\" ] || exit 0; echo '[slack-message skill, auto-loaded at session start. Follow it for every Slack draft or reply.]'; cat '/mnt/c/Users/demch/.claude/skills/slack-message/SKILL.md'",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.bun/bin:$PATH\"; if [ -x '/home/demch/agent-editor/tools/claude-code/pinned-buddy/plugin/bin/pinned-buddy-pin' ] && command -v bun >/dev/null; then '/home/demch/agent-editor/tools/claude-code/pinned-buddy/plugin/bin/pinned-buddy-pin' --check-update; else mkdir -p \"$HOME/.local/state/pinned-buddy\"; printf \"%s\\n\" \"skipped: repository or bun missing\" >> \"$HOME/.local/state/pinned-buddy/plugin-update.log\"; fi 2>/dev/null || :",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/scripts/agent-orient\" ] || exit 0; \"$HOME/.claude/scripts/agent-orient\" digest",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/scripts/agent-voice\" ] || exit 0; \"$HOME/.claude/scripts/agent-voice\" hook stop",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook claude",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/agent-editor/tools/skills/agent-audit/scripts/proof_gate.py\" ] || exit 0; python3 -I \"$HOME/agent-editor/tools/skills/agent-audit/scripts/proof_gate.py\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.claude/skills/harness-memory/scripts/hook.sh\" ] || exit 0; sh \"$HOME/.claude/skills/harness-memory/scripts/hook.sh\" stop",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/scripts/agent-tab-front\" ] || exit 0; \"$HOME/.claude/scripts/agent-tab-front\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/home/demch/.claude/hooks/comm-contract.sh'",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/scripts/agent-voice\" ] || exit 0; \"$HOME/.claude/scripts/agent-voice\" hook prompt",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook claude",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh '/home/demch/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/prompt-hook.sh'",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.smux/bin/tmux-bridge\" ] || exit 0; \"$HOME/.smux/bin/tmux-bridge\" inbound",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/scripts/agent-board\" ] || exit 0; \"$HOME/.claude/scripts/agent-board\" --changes",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "cc-plugin-you-should-know@builtin": true,
+    "composio@composio": true,
+    "pinned-buddy@pinned-buddy": true,
+    "slack@claude-plugins-official": true,
+    "supabase@claude-plugins-official": true,
+    "watch@claude-video": true,
+    "voice-box@agent-voice": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-video": {
+      "source": {
+        "source": "github",
+        "repo": "bradautomates/claude-video"
+      }
+    },
+    "composio": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/ComposioHQ/composio-plugin-cc.git"
+      }
+    },
+    "pinned-buddy": {
+      "source": {
+        "source": "directory",
+        "path": "/home/demch/agent-editor/tools/claude-code/pinned-buddy"
+      }
+    },
+    "agent-voice": {
+      "source": {
+        "source": "directory",
+        "path": "/home/demch/agent-editor/tools/claude-code/agent-voice"
+      }
+    }
+  },
+  "effortLevel": "medium",
+  "autoUpdatesChannel": "latest",
+  "skipDangerousModePermissionPrompt": true,
+  "skipAutoPermissionPrompt": true,
+  "modelSettings": {
+    "claude-fable-5-1": {
+      "effortLevel": "xhigh"
+    },
+    "claude-opus-5": {
+      "effortLevel": "high"
+    },
+    "claude-opus-5-5": {
+      "effortLevel": "medium",
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-2": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-sonnet-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": 1000000
+    }
+  },
+  "tui": "fullscreen",
+  "skipWorkflowUsageWarning": true,
+  "theme": "dark",
+  "switchModelsOnFlag": false,
+  "agentPushNotifEnabled": true
+}

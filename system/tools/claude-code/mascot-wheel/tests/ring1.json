@@ -1,0 +1,4 @@
+[["click","m",0,0],["wait",120],["click","m",0,0],["wait",250],["shot","1-ring-opening"],["wait",900],["shot","2-ring-open"],
+ ["eval","(() => { const r = document.querySelector('.mwr'); const t = document.querySelector('.xterm-screen').getBoundingClientRect(); const b = r && r.getBoundingClientRect(); return r ? [r.getAttribute('class'), Math.round(b.left + b.width/2 - (t.left + t.width/2)), Math.round(b.width)] : 'no ring'; })()"],
+ ["clickel",".mwr g:nth-of-type(7) .hit"],["wait",800],["shot","3-color-picker"],
+ ["key","ArrowRight"],["wait",400],["key","Enter"],["wait",2600],["shot","4-after-apply"],["eval","document.querySelectorAll('.mw-root').length"]]

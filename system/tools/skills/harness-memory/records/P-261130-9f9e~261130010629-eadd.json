@@ -1,0 +1,26 @@
+{
+  "aid": "261130010629-eadd",
+  "at": "2026-11-30",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "lessons.md entry 2026-11-30 Mica v1.0: wall-clock stamping + constant-rate output, GPU frames to the encoder, chrome z-index + re-attach, real CDP clicks after a cold start, recreate relied-on folders",
+  "why": "project-run agents read lessons.md at start; these cost Mica about 6 build-test rounds",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [
+    "the next agent that adds title-bar UI or screen capture tests clicks after a cold start and measures ffmpeg CPU in its first round, without repeating these bugs"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "lesson still at lessons.md:200 (Mica 2026-11-30)"
+    ],
+    "missed": [
+      "not verifiable: no later agent work on title-bar UI or screen capture found to show the lesson was read and followed"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

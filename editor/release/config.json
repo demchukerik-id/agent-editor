@@ -1,0 +1,41 @@
+{
+  "repo": "demchukerik-id/agent-editor-beta",
+  "inno_updater_url": "https://github.com/VSCodium/inno-updater/releases/download/v0.26.1/inno_updater.exe",
+  "exe": "AgentEditor",
+  "flavors": {
+    "beta": {
+      "product": {
+        "win32x64UserAppId": "{{69B69EBD-76D5-419A-95EA-0EEE8E460151}",
+        "win32arm64UserAppId": "{{696C0721-F2F4-43E6-8F8A-F1A15C943169}",
+        "win32ShellNameShort": "Agent Editor",
+        "win32TunnelMutex": "agenteditor-tunnel",
+        "win32TunnelServiceMutex": "agenteditor-tunnelservice"
+      }
+    },
+    "test": {
+      "product": {
+        "win32x64UserAppId": "{{7B392749-0375-4D90-B8AE-39AF7441F317}",
+        "win32arm64UserAppId": "{{2A226E82-01EF-4BD2-997B-323E26BCA1D8}",
+        "nameShort": "Agent Editor Test",
+        "nameLong": "Agent Editor Test",
+        "dataFolderName": ".agent-editor-test",
+        "win32MutexName": "agenteditortest",
+        "win32DirName": "Agent Editor Test",
+        "win32NameVersion": "Agent Editor Test",
+        "win32RegValueName": "AgentEditorTest",
+        "win32AppUserModelId": "Erik.AgentEditorTest",
+        "urlProtocol": "agent-editor-test",
+        "win32ShellNameShort": "Agent Editor Test",
+        "win32TunnelMutex": "agenteditortest-tunnel",
+        "win32TunnelServiceMutex": "agenteditortest-tunnelservice"
+      },
+      "remove_extensions": [
+        "local.agent-tabs",
+        "local.agent-files",
+        "local.agent-roster",
+        "local.dictations",
+        "local.voice-library"
+      ]
+    }
+  }
+}

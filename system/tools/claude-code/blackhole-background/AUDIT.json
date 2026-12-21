@@ -1,0 +1,256 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Photon v1.0",
+ "task": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/blackhole-background",
+ "audited_at": 1795829575,
+ "quick": true,
+ "full_at": 1795752039,
+ "new_asks": 0,
+ "one_time": [
+  "B12"
+ ],
+ "bench_sig": "7a1f42f9ce685712",
+ "checklist": "bench",
+ "complete": 6,
+ "clean": 50,
+ "counts": [
+  1,
+  18,
+  3,
+  6
+ ],
+ "last_code_write": 1795665449,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-blackhole-background/4a2ee91f-c46e-42d5-9f72-acef0ce273ef.jsonl"
+ ],
+ "llm_cost_usd": 0.0,
+ "asks": [
+  {
+   "ask": "Allow zooming into the black hole animation while keeping good visual quality",
+   "quote": "I'd like to be able to zoom into it and still see nice quality",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Add Alt + mouse wheel to zoom in and out",
+   "quote": "I want to be able to hold Alt and use my mouse wheel",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the animation slower and smoother",
+   "quote": "I want this animation to be a bit slower and smoother, even smoother",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Fix the darkened look, as if a dark low-opacity overlay covers the animation",
+   "quote": "It also looks a bit darkened, like there's a dark overlay",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Keep optimizing the animation so it is as efficient as possible and does not load the system",
+   "quote": "keep optimizing it so it's as efficient as possible and doesn't load the computer",
+   "on_task": true,
+   "checks": [
+    "B3",
+    "B4"
+   ]
+  },
+  {
+   "ask": "Find and open the agent that worked on replacing the Claude mascot on new session start with the user's own mascot, ahead of fixing it",
+   "quote": "find me an agent that worked on you know when i open a claude",
+   "on_task": false,
+   "checks": []
+  }
+ ],
+ "asks_missing": 4,
+ "checks": [
+  {
+   "id": "B1",
+   "cat": "intent",
+   "check": "Live render (not a video) behind the canvas cards",
+   "verdict": "stale",
+   "why": "passed 11-25 12:39, code written after at 11-25 20:57"
+  },
+  {
+   "id": "B2",
+   "cat": "intent",
+   "check": "Keeps the look: phases, colors, timing match blackhole.py",
+   "verdict": "stale",
+   "why": "passed 11-25 12:17, code written after at 11-25 20:57"
+  },
+  {
+   "id": "B3",
+   "cat": "intent",
+   "check": "CPU under 3% of one core while visible",
+   "verdict": "failed",
+   "why": "status built"
+  },
+  {
+   "id": "B4",
+   "cat": "intent",
+   "check": "Zero cost when hidden, minimized or canvas closed",
+   "verdict": "stale",
+   "why": "passed 11-25 12:17, code written after at 11-25 20:57"
+  },
+  {
+   "id": "B5",
+   "cat": "function",
+   "check": "Seamless loop at 30 s, no jump",
+   "verdict": "stale",
+   "why": "passed 11-25 12:17, code written after at 11-25 20:57"
+  },
+  {
+   "id": "B6",
+   "cat": "edge",
+   "check": "Resize rebuilds without stutter or leak",
+   "verdict": "stale",
+   "why": "passed 11-25 12:17, code written after at 11-25 20:57"
+  },
+  {
+   "id": "B7",
+   "cat": "function",
+   "check": "Toggle on/off command and setting",
+   "verdict": "unverified",
+   "why": "marked user: toggle command + setting built by Forge v2.0; Erik flips it once to confirm"
+  },
+  {
+   "id": "B8",
+   "cat": "visual",
+   "check": "Readable cards: dimmed ~40%",
+   "verdict": "stale",
+   "why": "passed 11-25 12:55, code written after at 11-25 20:57"
+  },
+  {
+   "id": "B9",
+   "cat": "edge",
+   "check": "Typing/dragging cards stays smooth",
+   "verdict": "stale",
+   "why": "passed 11-25 12:54, code written after at 11-25 20:57"
+  },
+  {
+   "id": "B10",
+   "cat": "edge",
+   "check": "No WebGL2 falls back silently to the plain wall",
+   "verdict": "stale",
+   "why": "passed 11-25 12:17, code written after at 11-25 20:57"
+  },
+  {
+   "id": "B11",
+   "cat": "persist",
+   "check": "Survives reload and canvas reopen, one GL context",
+   "verdict": "stale",
+   "why": "passed 11-25 12:55, code written after at 11-25 20:57"
+  },
+  {
+   "id": "B12",
+   "cat": "report",
+   "check": "Report + README for someone without context",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B13",
+   "cat": "deploy",
+   "check": "Integrated by Forge in a tested build",
+   "verdict": "stale",
+   "why": "passed 11-25 12:54, code written after at 11-25 20:57"
+  },
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "confirmed",
+   "why": "proof after the last code write covers the report"
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "fail",
+   "why": "2 checks open/built, 2 open items in PROJECT.md"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "pass",
+   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+  },
+  {
+   "pass": 2,
+   "name": "uncommitted files",
+   "verdict": "info",
+   "why": "10 of the agent's files uncommitted or never added"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "pass",
+   "why": "PROJECT.md written after the last code change"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "fail",
+   "why": "no review subagent or double-check after the last code write"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "pass",
+   "why": "no running process uses the changed code; it loads fresh on its next run"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "unverified",
+   "why": "no memory or lessons write found"
+  }
+ ],
+ "failures": [
+  "B1 stale: passed 11-25 12:39, code written after at 11-25 20:57",
+  "B2 stale: passed 11-25 12:17, code written after at 11-25 20:57",
+  "B3 failed: status built",
+  "B4 stale: passed 11-25 12:17, code written after at 11-25 20:57",
+  "B5 stale: passed 11-25 12:17, code written after at 11-25 20:57",
+  "B6 stale: passed 11-25 12:17, code written after at 11-25 20:57",
+  "B7 unverified: marked user: toggle command + setting built by Forge v2.0; Erik flips it once to confirm",
+  "B8 stale: passed 11-25 12:55, code written after at 11-25 20:57",
+  "B9 stale: passed 11-25 12:54, code written after at 11-25 20:57",
+  "B10 stale: passed 11-25 12:17, code written after at 11-25 20:57",
+  "B11 stale: passed 11-25 12:55, code written after at 11-25 20:57",
+  "B12 failed: status open",
+  "B13 stale: passed 11-25 12:54, code written after at 11-25 20:57",
+  "ask without a check: \"I'd like to be able to zoom into it and still see nice quality\"",
+  "ask without a check: \"I want to be able to hold Alt and use my mouse wheel\"",
+  "ask without a check: \"I want this animation to be a bit slower and smoother, even smoother\"",
+  "ask without a check: \"It also looks a bit darkened, like there's a dark overlay\"",
+  "cleanup 0 open items finished: 2 checks open/built, 2 open items in PROJECT.md",
+  "cleanup 5 code reviewed after last edit: no review subagent or double-check after the last code write",
+  "cleanup 7 memory reviewed: no memory or lessons write found"
+ ],
+ "top_failure": "4 of your requests have no check",
+ "rounds": 0,
+ "frozen": {
+  "B1": "**Live** render (not a video) behind the canvas cards",
+  "B2": "**Keeps the look**: phases, colors, timing match blackhole.py"
+ },
+ "path": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/blackhole-background/AUDIT.json",
+ "stale": 10,
+ "clean_stale": 1,
+ "complete_proven": 61,
+ "complete_proven_at": 1795635013,
+ "clean_proven": 67,
+ "clean_proven_at": null,
+ "nudged_for": 1795665449
+}

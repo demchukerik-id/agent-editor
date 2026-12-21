@@ -1,0 +1,1041 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<style>
+  /* Bracket look, Overcast palette (Death Stranding's sky grey, white type, one cyan; the user, 2026-11-27).
+     Every color is a variable here, so a lighter palette is one block to swap. */
+  :root { --bg: #2c3338; --bg2: #343c42; --ink: #eef2f4; --ink2: #cdd5d9; --muted: #9aa6ac; --faint: #6b777e;
+    --line: rgba(230, 240, 245, .1); --line2: rgba(230, 240, 245, .18); --line3: rgba(230, 240, 245, .3);
+    --accent: #7cc8ea; --accent-fill: #3f9fca; --accent-f: rgba(124, 200, 234, .09); --warn: #e6c77f; --high: #ec9a83;
+    --accent2: var(--accent); --mono: var(--vscode-editor-font-family, Consolas, monospace);
+    --ease: cubic-bezier(.2, .8, .2, 1); --ease-in: cubic-bezier(.5, 0, .8, .4); --ease-lock: cubic-bezier(.3, 1.5, .5, 1);
+    /* four 7px corner marks drawn as backgrounds, so any box can wear them without extra elements */
+    --corners: linear-gradient(var(--cc), var(--cc)) 0 0 / 7px 1px no-repeat, linear-gradient(var(--cc), var(--cc)) 0 0 / 1px 7px no-repeat,
+      linear-gradient(var(--cc), var(--cc)) 100% 0 / 7px 1px no-repeat, linear-gradient(var(--cc), var(--cc)) 100% 0 / 1px 7px no-repeat,
+      linear-gradient(var(--cc), var(--cc)) 0 100% / 7px 1px no-repeat, linear-gradient(var(--cc), var(--cc)) 0 100% / 1px 7px no-repeat,
+      linear-gradient(var(--cc), var(--cc)) 100% 100% / 7px 1px no-repeat, linear-gradient(var(--cc), var(--cc)) 100% 100% / 1px 7px no-repeat;
+    --cc: var(--line3); }
+  html { background: var(--bg); }
+  .drag-ghost { position: fixed; top: -200px; left: 0; display: flex; align-items: center; gap: 7px; padding: 4px 10px;
+    border-radius: 6px; white-space: nowrap; font-family: var(--mono); font-size: 13px;
+    color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
+    background: var(--vscode-editorHoverWidget-background, var(--vscode-sideBar-background));
+    border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border, transparent));
+    box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.25)); }
+  .drag-ghost .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .drag-ghost .mascot { flex: none; image-rendering: pixelated; }
+  body { padding: 0; margin: 0; color: var(--ink); background: var(--bg); font-family: var(--vscode-font-family); font-size: 13px; }
+  button { font: inherit; color: inherit; }
+  .picker { position: relative; height: 4px; }
+  .cal button:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+  .cal { position: absolute; z-index: 2; left: 10px; right: 10px; top: 2px; padding: 10px 10px 12px; color: var(--ink);
+    background: var(--corners), var(--bg2); --cc: var(--accent); box-shadow: 0 0 0 1px var(--line), 0 14px 40px #0006; }
+  .cal:not([hidden]) { animation: unfold 150ms steps(3, jump-none) backwards; }
+  @keyframes unfold { 0%, 33% { clip-path: inset(0 0 calc(100% - 1px) 0); } 66% { clip-path: inset(0 0 50% 0); } 100% { clip-path: inset(0); } }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding-bottom: 8px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; border-bottom: 1px solid var(--line); }
+  .nav { width: 24px; height: 24px; border: 0; background: none; cursor: pointer; font-size: 16px; line-height: 1; color: var(--muted); }
+  .nav:hover { color: var(--accent); box-shadow: inset 0 0 0 1px var(--line2); }
+  .grid button:hover { background: var(--accent-f); color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .grid .wd { font-size: 9.5px; color: var(--faint); padding: 2px 0 4px; text-transform: uppercase; letter-spacing: .1em; }
+  .grid button { position: relative; height: 26px; border: 0; background: none; cursor: pointer; color: var(--ink2);
+    font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 12px; }
+  .grid button.out { color: var(--muted); opacity: .5; }
+  .grid button.today { box-shadow: inset 0 0 0 1px var(--line3); }
+  .grid button.has::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 3px; height: 3px; margin-left: -1.5px; background: var(--accent); }
+  .grid button.sel { background: var(--accent-fill); color: #fff; font-weight: 600; }
+  .grid button.sel::after { background: #fff; }
+  .grid button.future { opacity: .3; cursor: default; }
+  .totals { display: grid; grid-template-columns: repeat(3, 1fr); margin: 6px 10px 8px; padding: 11px 0 10px; background: var(--corners); }
+  .totals div { text-align: center; }
+  .totals div + div { box-shadow: -1px 0 0 var(--line); }
+  .totals b { display: block; margin-bottom: 6px; font-family: var(--mono); font-size: 17px; font-weight: 400; color: var(--accent);
+    font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .totals small, .empty { color: var(--muted); font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .16em; }
+  /* changed digits roll in from above (measured in film UIs: ~133 ms) */
+  .roll { display: inline-block; animation: roll 133ms var(--ease) backwards; }
+  @keyframes roll { from { transform: translateY(-70%); opacity: 0; } }
+  .empty { display: block; padding: 18px 10px; text-align: center; }
+  .row { position: relative; display: grid; grid-template-columns: 60px 1fr; align-content: center; gap: 0 10px; min-height: 40px; padding: 9px 10px 9px 20px; cursor: pointer; }
+  .row + .row { box-shadow: 0 -1px 0 var(--line); }
+  .row::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--accent-f), transparent 85%);
+    transform: scaleX(0); transform-origin: left; transition: transform 130ms var(--ease-in); }
+  .row::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--corners); --cc: var(--accent); opacity: 0; transition: opacity 120ms; }
+  .row:hover::before { transform: scaleX(1); transition: transform 70ms var(--ease); }
+  .row:hover::after { opacity: .75; }
+  .row:active::after { opacity: 1; }
+  .row.closed { opacity: .5; }
+  .row.closed:hover { opacity: .75; }
+  .row.voice-over { box-shadow: inset 2px 0 0 var(--accent); }
+  .row.voice-over::before { transform: scaleX(1); }
+  .row.voice-got .pic { animation: voice-pop 760ms cubic-bezier(.34, 1.56, .64, 1); }
+  .voice-fx { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 40; }
+  .voice-fx > * { position: absolute; opacity: 0; will-change: transform, opacity; }
+  /* a wave: a soft-edged band near the rim of a circle, with a faint wash inside it */
+  .voice-fx span { border-radius: 50%; transform: scale(0);
+    background: radial-gradient(closest-side, rgba(70, 160, 255, .05) 0 84%, rgba(90, 175, 255, .35) 90%, rgba(150, 212, 255, .95) 94.5%, rgba(90, 175, 255, .3) 97.5%, rgba(70, 160, 255, 0) 100%);
+    animation-name: voice-wave-grow, voice-wave-fade; animation-fill-mode: both;
+    animation-timing-function: cubic-bezier(.16, 1, .3, 1), cubic-bezier(.4, 0, .6, 1); }
+  .voice-fx i { border-radius: 50%; background: radial-gradient(closest-side, rgba(165, 220, 255, .7) 0%, rgba(80, 165, 255, .32) 45%, rgba(60, 150, 255, 0) 100%);
+    animation: voice-bloom 1400ms cubic-bezier(.22, 1, .36, 1) both; }
+  .voice-fx b { box-shadow: 0 0 18px 2px rgba(70, 160, 255, .6), inset 0 0 24px 2px rgba(70, 160, 255, .3);
+    animation: voice-glow 2600ms cubic-bezier(.4, 0, .2, 1) both; }
+  @keyframes voice-wave-grow { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes voice-wave-fade { 0% { opacity: 0; } 6% { opacity: var(--strength, 1); } 45% { opacity: calc(var(--strength, 1) * .55); } 100% { opacity: 0; } }
+  @keyframes voice-bloom { 0% { transform: scale(.25); opacity: 0; } 16% { opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+  @keyframes voice-glow { 0% { opacity: 0; } 10% { opacity: 1; } 24% { opacity: .85; } 100% { opacity: 0; } }
+  @keyframes voice-pop { 0% { transform: none; } 12% { transform: translateY(1px) scale(.9); } 34% { transform: translateY(-5px) scale(1.14); } 100% { transform: none; } }
+  /* Every mascot sits centered in the same 60 x 36 box (the widest is 20 pixels at 3 px, all are 5-6 rows at 6 px),
+     so the column has one left edge and each mascot's middle meets the middle of its name and meter. */
+  .pic { grid-row: 1 / span 2; align-self: center; width: 60px; height: 36px; display: flex; justify-content: center; align-items: center; position: relative; }
+  .pic canvas { image-rendering: pixelated; }
+  .pic .dot { width: 18px; height: 18px; border-radius: 3px; }
+  .name { display: flex; align-items: center; gap: 6px; min-width: 0; font-family: var(--mono); }
+  .name b { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ver { color: var(--faint); font-family: var(--mono); font-size: 11px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Resizing works as in the Files tree beside it (Erik, 2026-11-15): the view zooms with the panel, zoom = width /
+     310 px (his usual width) between 0.8 and 2.5, the same rule as agent-editor's renderer/agent-files.js. Hover
+     cards stay unzoomed. Under 248 px nothing wraps: each line stays one line and is cut at the edge with "…". */
+  .picker, .totals, #list { zoom: clamp(0.8, calc(100vw / 310px), 2.5); }
+  .name b { flex: none; max-width: 100%; }
+  .totals b, .totals small { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* A quieter voice's level, after the name. */
+  .name .quiet { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: var(--muted); font-size: 10px; font-family: var(--vscode-font-family); }
+  .name .quiet svg { width: 11px; height: 11px; flex: none; }
+  .pct { flex: none; min-width: 30px; margin-left: 8px; text-align: right; font-family: var(--mono); font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* The crown's gold, darker on light themes and brighter on dark ones, so it reads on either. */
+  .crown { font-size: 15px; line-height: 1; color: #E0A43C; }
+  body.vscode-light .crown { color: #8A5A00; }
+  body.vscode-high-contrast .crown, body.vscode-high-contrast-light .crown { color: var(--vscode-foreground); }
+  /* Open chat: a green dot at the top-left of the picture area. Speaking now: seven bars in place of the name. */
+  /* The open dot stands in its own gutter left of the box, level with the mascot's middle: it never touches a sprite. */
+  .live { position: absolute; left: -12px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; background: var(--accent); animation: breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .35; } }
+  body.blurred .live { animation-play-state: paused; }
+  /* The bars grow and shrink by transform only (smooth, no relayout), and the group fades and scales in when the
+     agent starts speaking and out when it stops. */
+  .talk { display: flex; align-items: flex-end; gap: 3px; height: 14px;
+    opacity: 0; transform: scale(.6); transform-origin: 100% 100%; transition: opacity .25s ease, transform .25s ease; }
+  .talk.on { opacity: 1; transform: scale(1); }
+  /* A click on the bars pauses every agent's voice; paused, they stand still and dim until the next click. */
+  .talk { cursor: pointer; padding: 4px; margin: -4px; box-sizing: content-box; }
+  .talk.paused { opacity: .45; }
+  .talk.paused i { animation-play-state: paused; }
+  /* Speaking looks as on the chat's header strip (the user, 2026-11-28): characters spray off the mascot on each
+     syllable and a light runs along the name. The bars element stays as the speaking marker, unseen. */
+  .talk { width: 0 !important; padding: 0 !important; margin: 0 !important; overflow: hidden; }
+  .sparks { position: absolute; left: 0; top: -10px; pointer-events: none; z-index: 3; }
+  .row.speaking .pic { cursor: pointer; }
+  .name.lit b { background: linear-gradient(90deg, var(--ink) 0 38%, #ffffff 50%, var(--ink) 62% 100%) 0 0 / 260% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent; animation: lit 1.6s linear infinite; }
+  @keyframes lit { from { background-position: 100% 0; } to { background-position: -60% 0; } }
+  body.blurred .name.lit b { animation-play-state: paused; }
+  .talk i { width: 3px; height: 16px; border-radius: 2px; background: currentColor; transform-origin: 50% 100%;
+    transform: scaleY(.25); animation: talk 1.1s cubic-bezier(.45, 0, .55, 1) infinite; }
+  .talk i:nth-child(2) { animation-delay: -.22s; } .talk i:nth-child(3) { animation-delay: -.44s; }
+  .talk i:nth-child(4) { animation-delay: -.66s; } .talk i:nth-child(5) { animation-delay: -.88s; }
+  .talk i:nth-child(6) { animation-delay: -1.1s; } .talk i:nth-child(7) { animation-delay: -1.32s; }
+  /* With the clip's loudness known, the bars follow the voice (set each frame by script) instead of bouncing. */
+  .talk.env i { animation: none; transition: transform 60ms linear; }
+  @keyframes talk { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+  .ctx { grid-column: 2; display: flex; align-items: center; margin-top: 7px; }
+  .pips { display: inline-flex; gap: 3px; margin-right: 6px; }
+  .pip { width: 6px; height: 6px; border: 1px solid var(--muted); box-sizing: border-box; transform: rotate(45deg) scale(.8); }
+  .bar { flex: 1; display: flex; gap: 3px; height: 7px; }
+  .bar i { flex: 1; background: rgba(230, 240, 245, .13); }
+  .bar i.on { background: var(--accent); }
+  .bar.warn i.on { background: var(--warn); } .bar.high i.on { background: var(--high); }
+  .bar.high i.tip-seg { animation: blink 1.2s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+  .bar.fresh i.on { animation: seg 140ms var(--ease) backwards; animation-delay: calc(var(--k) * 18ms); }
+  @keyframes seg { from { transform: scaleY(.4); background: rgba(230, 240, 245, .13); } }
+  /* Hover cards, in the editor's hover colors with the Voice Library's layout: a bold name,
+     muted labels, hairline dividers. One card at a time, above what the pointer is on. */
+  #tip { position: fixed; z-index: 5; max-width: 250px; padding: 10px 12px; color: var(--ink);
+    background: var(--corners), var(--bg2); --cc: var(--accent); box-shadow: 0 0 0 1px var(--line), 0 14px 40px #0006;
+    font-size: 12px; line-height: 1.45; }
+  #tip.in { animation: card-in 170ms var(--ease) backwards; }
+  @keyframes card-in { 0% { clip-path: inset(0 100% 0 0); opacity: .4; } 60% { opacity: 1; } 75% { opacity: .7; } 100% { clip-path: inset(0); opacity: 1; } }
+  #tip .th { display: flex; align-items: baseline; gap: 6px; margin-bottom: 6px; }
+  #tip .th b { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+  #tip .th .ver { flex: 1; }
+  #tip .st { font-size: 11px; color: var(--muted); }
+  #tip dl { display: grid; grid-template-columns: 116px 1fr; gap: 3px 10px; margin: 0; } /* one label width, so every block lines up */
+  #tip dt { color: var(--muted); font-size: 9.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; line-height: 1.9; }
+  #tip dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  #tip dd small { color: var(--muted); font-size: 11px; font-weight: 400; }
+  #tip .play { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; margin-left: 4px; padding: 0;
+    vertical-align: middle; border: 0; border-radius: 3px; background: none; color: var(--muted); cursor: pointer; }
+  #tip .play:hover, #tip .play.on { color: var(--accent2); background: var(--vscode-toolbar-hoverBackground, #8882); }
+  #tip .play svg { width: 13px; height: 13px; }
+  /* The voice name is a loudness slider: hold and move left or right. The line under it is the level. */
+  #tip .vol { position: relative; display: inline-block; min-width: 64px; padding-bottom: 3px; cursor: ew-resize; user-select: none; vertical-align: middle; }
+  #tip .vol::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--vscode-foreground) 12%, transparent); }
+  #tip .vol i { position: absolute; left: 0; bottom: 0; height: 2px; z-index: 1; background: color-mix(in srgb, var(--accent2) 70%, transparent); }
+  #tip .vol small { margin-left: 6px; font-variant-numeric: tabular-nums; }
+  #tip .audit { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); }
+  #tip .th { padding-bottom: 7px; border-bottom: 1px solid var(--line); }
+  #tip dd.num b, #tip .audit dd.tot { font-family: var(--mono); font-weight: 400; color: var(--accent); }
+  #tip .audit dd.tot { font-weight: 600; font-variant-numeric: tabular-nums; }
+  #tip dd.num b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  #tip .audit .prj { font-size: 11.5px; }
+  #tip .audit dt.prj { padding-left: 8px; }
+  #tip.small { padding: 3px 8px; white-space: nowrap; font-size: 11px; line-height: 1.5; background: var(--bg2); }
+  #tip.small b { font-weight: 600; }
+  #tip.small span { color: var(--muted); }
+  /* MMH scrollbar: slim square bar, no arrows, clear track, a shade darker on hover;
+     every state is 65% of the theme slider color, lighter than the default.
+     The webview host sets scrollbar-color on html, which overrides every
+     ::-webkit-scrollbar rule, so it is cleared here. */
+  html { scrollbar-color: auto; }
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--vscode-scrollbarSlider-background, #8886) 65%, transparent); border-radius: 0;
+    border: 3px solid transparent; background-clip: padding-box; min-height: 40px; }
+  ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--vscode-scrollbarSlider-hoverBackground, #888a) 65%, transparent); background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:active { background: color-mix(in srgb, var(--vscode-scrollbarSlider-activeBackground, #888c) 65%, transparent); background-clip: padding-box; }
+</style>
+<style>:root{--vscode-foreground:#c9ccd3;--vscode-descriptionForeground:#7f8796;--vscode-font-family:'Segoe UI',system-ui,sans-serif;
+--vscode-editor-font-family:Consolas,'Cascadia Mono',monospace;--vscode-focusBorder:#4f8fd6;--vscode-textLink-foreground:#6cb6ff;
+--vscode-sideBar-background:#141821;--vscode-list-hoverBackground:#1f2430;--vscode-editorHoverWidget-background:#1b202a;
+--vscode-editorHoverWidget-border:#2a3140;--vscode-editorWidget-background:#1b202a;--vscode-button-background:#2f6fb8;--vscode-button-foreground:#fff;
+--vscode-charts-green:#6bbf73;--vscode-charts-yellow:#d4b45c;--vscode-charts-red:#d9665c;--vscode-widget-shadow:#0008}
+html,body{height:100%} body{width:292px;border-right:1px solid #2a3140}
+.picker,.totals,#list{zoom:1 !important}</style></head>
+<body class="vscode-dark">
+<div class="picker">
+  <div id="cal" class="cal" role="dialog" hidden>
+    <div class="cal-head">
+      <button id="prev" class="nav" data-tip="Previous month">&#8249;</button>
+      <span id="month"></span>
+      <button id="next" class="nav" data-tip="Next month">&#8250;</button>
+    </div>
+    <div id="grid" class="grid"></div>
+  </div>
+</div>
+<div class="totals">
+  <div><b id="t-sessions">0</b><small>sessions</small></div>
+  <div><b id="t-min">0m</b><small>worked</small></div>
+  <div><b id="t-tok">0</b><small>tokens</small></div>
+</div>
+<div id="list"></div>
+<div id="tip" role="tooltip" hidden></div>
+<script>window.acquireVsCodeApi=()=>({postMessage(){},getState(){return null},setState(){}});</script><script nonce="w1xh0mvs36e">
+const vscode = acquireVsCodeApi();
+const cal = document.getElementById('cal');
+let days = new Set();
+let mascots = {}; // "<mascot> <color>": pixel rows, from sessions/mascots.json
+let audits = {};  // "<name> <version>": the agent's latest audit, from audits.json
+let volumes = {}; // agent name: voice loudness 0-1 (missing = 1), from agent-voice
+let shown = null; // the month the calendar shows: [year, month]
+
+const pad = n => String(n).padStart(2, '0');
+const iso = (y, m, d) => y + '-' + pad(m + 1) + '-' + pad(d);
+// Today by this computer's clock and time zone, so the day ends at the viewer's midnight.
+const localDay = (d = new Date()) => iso(d.getFullYear(), d.getMonth(), d.getDate());
+let today = localDay();
+// The view follows today (and moves to the new day at midnight) unless a past day was picked.
+const saved = vscode.getState();
+let follow = !saved || saved.follow !== false;
+let day = follow ? today : saved.day;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+
+// The calendar opens from the view's title bar; a past day's date shows beside the title.
+function label() {
+  vscode.postMessage({ type: 'label', text: day === today ? '' : parse(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) });
+}
+
+function pick(next) {
+  day = next;
+  follow = day === today;
+  vscode.setState({ day, follow });
+  label();
+  close();
+  vscode.postMessage({ type: 'day', day });
+}
+
+function drawCal() {
+  const [y, m] = shown;
+  document.getElementById('month').textContent = new Date(y, m, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const grid = document.getElementById('grid');
+  grid.textContent = '';
+  const first = new Date(y, m, 1);
+  const lead = (first.getDay() + 6) % 7; // weeks start on Monday
+  for (const w of ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']) {
+    const e = document.createElement('div'); e.className = 'wd'; e.textContent = w; grid.appendChild(e);
+  }
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(y, m, 1 - lead + i);
+    const key = iso(d.getFullYear(), d.getMonth(), d.getDate());
+    const b = document.createElement('button');
+    b.textContent = d.getDate();
+    b.className = [d.getMonth() !== m && 'out', key === today && 'today', key === day && 'sel',
+      days.has(key) && 'has', key > today && 'future'].filter(Boolean).join(' ');
+    if (key > today) b.disabled = true; else b.onclick = () => pick(key);
+    grid.appendChild(b);
+    if (i === 34 && new Date(y, m, 1 - lead + 35).getMonth() !== m) break; // 5 weeks are enough
+  }
+}
+
+function open() {
+  const d = parse(day);
+  shown = [d.getFullYear(), d.getMonth()];
+  drawCal();
+  cal.hidden = false;
+}
+function close() {
+  cal.hidden = true;
+}
+document.getElementById('prev').onclick = () => { shown = shown[1] ? [shown[0], shown[1] - 1] : [shown[0] - 1, 11]; drawCal(); };
+document.getElementById('next').onclick = () => { shown = shown[1] < 11 ? [shown[0], shown[1] + 1] : [shown[0] + 1, 0]; drawCal(); };
+document.addEventListener('mousedown', e => { if (!cal.hidden && !e.target.closest('.picker')) close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+
+// At midnight, and when the view wakes after the PC slept through it: a new today, and the
+// view moves to it if it was showing today.
+function rollover() {
+  const now = localDay();
+  if (now !== today) {
+    today = now;
+    if (follow) {
+      day = today;
+      vscode.setState({ day, follow });
+      vscode.postMessage({ type: 'day', day });
+    }
+    label();
+    if (!cal.hidden) drawCal();
+  }
+  const next = new Date();
+  next.setHours(24, 0, 1, 0);
+  clearTimeout(rollover.timer);
+  rollover.timer = setTimeout(rollover, next - Date.now());
+}
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && rollover());
+
+label();
+rollover();
+vscode.postMessage({ type: 'day', day });
+
+const fmtTok = n => n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n);
+const fmtMin = m => m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm';
+const fmtBytes = b => b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : b >= 1e3 ? Math.round(b / 1e3) + ' KB' : b + ' B';
+// A pin pixel is a quarter of a terminal cell, which is twice as tall as it is wide: the
+// mascot keeps the shape it has in the chat's pin.
+const PX_W = 3, PX_H = 6;
+
+// Mascot colors close to the theme's sidebar color (the tan stem on a tan theme) move
+// lighter or darker until they stand out; the others keep the pin's colors.
+const MIN_CONTRAST = 2.2;
+let bg = null, fixed = new Map();
+const rgbOf = s => (s.match(/\d+(\.\d+)?/g) || []).slice(0, 4).map(Number);
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lum = ([r, g, b]) => [r, g, b].map(c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })
+  .reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+function background() {
+  const probe = getComputedStyle(document.body);
+  let c = rgbOf(probe.backgroundColor);
+  if (c.length === 4 && c[3] === 0 || c.length < 3) c = rgbOf(getComputedStyle(document.documentElement).getPropertyValue('--vscode-sideBar-background').trim().replace(/^#(..)(..)(..).*/, (_, r, g, b) => [r, g, b].map(h => parseInt(h, 16)).join(',')));
+  return c.length >= 3 ? c.slice(0, 3) : [255, 255, 255];
+}
+function visible(hex) {
+  if (!fixed.has(hex)) {
+    let c = hexRgb(hex);
+    if (contrast(c, bg) < MIN_CONTRAST) {
+      // Away from the background: darker on a light theme, lighter on a dark one.
+      const toward = lum(bg) > 0.18 ? 0 : 255;
+      for (let t = 0.05; t <= 1 && contrast(c, bg) < MIN_CONTRAST; t += 0.05) {
+        c = hexRgb(hex).map(v => Math.round(v + (toward - v) * t));
+      }
+    }
+    fixed.set(hex, 'rgb(' + c.join(',') + ')');
+  }
+  return fixed.get(hex);
+}
+
+function sprite(r) {
+  const box = document.createElement('div');
+  box.className = 'pic';
+  const px = mascots[r.mascot + ' ' + r.color];
+  if (!px) {
+    const dot = document.createElement('div');
+    dot.className = 'dot';
+    dot.style.background = r.color || 'var(--vscode-descriptionForeground)';
+    box.appendChild(dot);
+    return box;
+  }
+  // Cropped to its painted pixels, so the box centers what is drawn: some mascots carry an empty row or
+  // column, which pushed them off the middle and lower than the others (the user, 2026-11-28).
+  const ys = px.map((row, y) => row && row.some(Boolean) ? y : -1).filter(y => y >= 0);
+  const xs = [...Array(px[0].length).keys()].filter(x => px.some(row => row && row[x]));
+  if (!ys.length) return box;
+  const y0 = ys[0], x0 = xs[0], h = ys[ys.length - 1] - y0 + 1, w = xs[xs.length - 1] - x0 + 1;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.style.width = w * PX_W + 'px'; c.style.height = h * PX_H + 'px';
+  const g = c.getContext('2d');
+  px.forEach((row, y) => row && row.forEach((px, x) => { if (px) { g.fillStyle = visible(px); g.fillRect(x - x0, y - y0, 1, 1); } }));
+  box.appendChild(c);
+  return box;
+}
+
+const level = p => p < 0.5 ? 'var(--vscode-charts-green, #388a34)' : p < 0.8 ? 'var(--vscode-charts-yellow, #bf8803)' : 'var(--vscode-charts-red, #e51400)';
+const hhmm = t => new Date(t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+// The row's numbers as icons, each naming itself on hover: a clock for time worked, an arrow
+// down for output tokens (Claude Code's ↓), a speech bubble for the chat log, a page with a
+// pencil for the files it wrote.
+const ICONS = { worked: 'M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 0 0 0-11zM8 5v3.3l2.2 1.4', tokens: 'M8 2.5v8.5M4.5 7.5l3.5 3.5 3.5-3.5M3.5 13.5h9', log: 'M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z', files: 'M9.5 14.5h-6v-13h5l3 3v3M8.5 1.5v3h3M8.5 13.5l4.5-4.5 1.5 1.5-4.5 4.5h-1.5z',
+  voice: 'M2.5 6h2.5l3.5-3v10l-3.5-3h-2.5zM11 5.5a3.5 3.5 0 0 1 0 5' };
+function icon(kind, text, tip, bold) {
+  const s = el('span', 'ic');
+  s.tip = tip;
+  s.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="' + ICONS[kind] + '"/></svg>';
+  s.append(bold ? el('b', '', text) : text);
+  return s;
+}
+
+// 'claude-opus-5-5' as 'Opus 5.5'; other models (Codex's) as they are named.
+const modelName = m => (m || '').replace(/^claude-([a-z]+)-(\d)-(\d{1,2})(?:-.*)?$/, (_, f, a, b) => f[0].toUpperCase() + f.slice(1) + ' ' + a + '.' + b);
+
+// A small one-line card: a bold name and its value.
+function card(title, text) {
+  return () => { const d = el('div'); d.append(el('b', '', title), text ? el('span', '', '  ' + text) : ''); d.small = true; return d; };
+}
+
+// A voice sample, one at a time; the same button stops it.
+const audio = new Audio();
+let playing = '';
+audio.onended = () => { playing = ''; document.querySelectorAll('#tip .play').forEach(b => { b.innerHTML = PLAY; b.classList.remove('on'); }); };
+const PLAY = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path d="M2.5 6h2.5l3.5-3v10l-3.5-3h-2.5z" fill="currentColor"/><path d="M11 5.8a3 3 0 0 1 0 4.4M12.8 4a5.5 5.5 0 0 1 0 8"/></svg>';
+const STOP = '<svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor"/></svg>';
+const volumeOf = name => (name in volumes ? volumes[name] : 1);
+function playButton(url, name) {
+  const b = el('button', playing === url ? 'play on' : 'play');
+  b.innerHTML = playing === url ? STOP : PLAY;
+  b.onclick = () => {
+    if (playing === url) { audio.pause(); playing = ''; b.innerHTML = PLAY; b.classList.remove('on'); return; }
+    audio.src = url; audio.volume = volumeOf(name); playing = url; b.innerHTML = STOP; b.classList.add('on');
+    audio.play().catch(() => { playing = ''; b.innerHTML = PLAY; b.classList.remove('on'); });
+  };
+  return b;
+}
+
+// The voice's name, as a slider for how loud this agent talks (Erik, 2026-11-08): hold it and move
+// left or right; 120 px is the whole range, in steps of 5%. The level is saved on release.
+// A click or a stray drag must not change it (2026-11-14: a voice sat at 40% unnoticed): the level
+// moves only once the press is held 300 ms and the pointer is 8 px away, counted from there.
+function dragLevel(v0, dx, held) {
+  if (held < 300 || Math.abs(dx) < 8) return v0;
+  return Math.max(0, Math.min(1, Math.round((v0 + (dx - Math.sign(dx) * 8) / 120) * 20) / 20));
+}
+// A voice below full shows its level on the row itself, where it is seen without the card.
+const quietLabel = v => (v < 1 ? Math.round(v * 100) + '%' : '');
+let volDrag = false;
+function volumeSlider(voice, name) {
+  const s = el('span', 'vol'), fill = el('i'), pct = el('small');
+  const paint = v => { fill.style.width = v * 100 + '%'; pct.textContent = v < 1 ? Math.round(v * 100) + '%' : ''; };
+  s.append(fill, voice, pct);
+  s.title = 'Hold and move left or right to change how loud ' + name + ' talks';
+  paint(volumeOf(name));
+  s.onpointerdown = e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    s.setPointerCapture(e.pointerId);
+    const x0 = e.clientX, t0 = Date.now(), v0 = volumeOf(name);
+    let v = v0;
+    volDrag = true;
+    s.onpointermove = m => {
+      v = dragLevel(v0, m.clientX - x0, Date.now() - t0);
+      volumes[name] = v;
+      paint(v);
+      pct.textContent = Math.round(v * 100) + '%';
+      if (playing) audio.volume = v;
+    };
+    s.onpointerup = s.onpointercancel = () => {
+      s.onpointermove = s.onpointerup = s.onpointercancel = null;
+      volDrag = false;
+      paint(v);
+      if (v === v0) return;
+      vscode.postMessage({ type: 'volume', name, value: Math.round(v * 100) });
+      if (last) draw(last);   // the row's level follows
+    };
+  };
+  return s;
+}
+
+// The agent's card: who it is: its project, its voice (with a sample to play) and model, then its
+// numbers, then its audit. Its name is in its mascot's color.
+function rowCard(r) {
+  const c = r.context, d = el('div');
+  const head = el('div', 'th');
+  const name = el('b', '', (r.main ? '♛ ' : '') + r.name);
+  if (r.color) name.style.color = 'color-mix(in srgb, ' + r.color + ' 75%, var(--vscode-foreground))';
+  head.append(name, el('span', 'ver', r.version || ''),
+    el('span', 'st', r.ids ? r.ids.length + ' chats' : ''));
+  d.appendChild(head);
+  const dl = el('dl');
+  for (const [k, v] of [['Project', r.project && r.project + (r.main ? ' · main' : '')],
+    ['Voice', r.voice], ['Model', c && modelName(c.model)]]) {
+    if (!v) continue;
+    const dd = el('dd', '', k === 'Voice' ? '' : v);
+    if (k === 'Voice') dd.appendChild(volumeSlider(v, r.name));
+    if (k === 'Voice' && r.clip) dd.appendChild(playButton(r.clip, r.name));
+    dl.append(el('dt', '', k), dd);
+  }
+  d.appendChild(dl);
+  // The numbers, moved here from the row (the user, 2026-11-19): time worked, output tokens, context, chat log, files.
+  const nums = el('div', 'audit');
+  const grid = el('dl');
+  // Plain names, one number each (the user, 2026-11-20: "hard to understand what it is").
+  const t = r.tokens || {};
+  const mem = c && c.window ? Math.round(100 * c.used / c.window) + '%' : '';
+  for (const [k, v, more] of [['Time worked', fmtMin(r.minutes), ''],
+    ['Tokens written', fmtTok(t.output || 0), ''],
+    ['Memory used', mem, mem && 'of ' + fmtTok(c.window)],
+    ['Chat size', fmtBytes(r.bytes), ''],
+    ['Files written', r.files ? fmtBytes(r.files) : '', '']]) {
+    if (!v) continue;
+    const dd = el('dd', 'num');
+    dd.append(el('b', '', v));
+    if (more) dd.append(el('small', '', '  ' + more));
+    grid.append(el('dt', '', k), dd);
+  }
+  nums.append(grid);
+  d.appendChild(nums);
+  // Its latest independent audit: how much of its task is verified done, how clean it left
+  // things. Checks the auditor wrote itself are less sure.
+  const au = audits[r.name + (r.version ? ' ' + r.version : '')];
+  if (au) {
+    const box = el('div', 'audit');
+    // Laid out like the lines above: label left, value right. A score whose work changed after the
+    // check keeps its last proven number, marked outdated.
+    const pct = v => v == null ? '–' : v + '%';
+    const grid = el('dl');
+    const score = (o, k, stale) => o[stale] > 0 && o[k + '_proven'] != null ? o[k + '_proven'] + '%' : pct(o[k]);
+    const audLine = (k, v, old) => { const dd = el('dd', 'tot', v); if (old) dd.append(el('small', '', '  outdated')); grid.append(el('dt', 'tot', k), dd); };
+    audLine('Task done', score(au, 'complete', 'stale'), au.stale > 0 && au.complete_proven != null);
+    audLine('Cleaned up', score(au, 'clean', 'clean_stale'), au.clean_stale > 0 && au.clean_proven != null);
+    box.append(grid);
+    d.appendChild(box);
+  }
+  return d;
+}
+
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+let last = null;
+const seen = {}; // each row's lit segments at the last draw
+// A number that changed rolls in: only its changed characters move.
+function setNum(id, text) {
+  const e = document.getElementById(id), old = e.textContent;
+  if (old === text) return;
+  e.textContent = '';
+  [...text].forEach((ch, i) => { const s = document.createElement('span'); s.textContent = ch === ' ' ? '\u00a0' : ch; if (ch !== old[i]) { s.className = 'roll'; s.style.animationDelay = i * 18 + 'ms'; } e.appendChild(s); });
+}
+addEventListener('blur', () => document.body.classList.add('blurred'));
+addEventListener('focus', () => document.body.classList.remove('blurred'));
+function draw(data) {
+  if (data.date !== day) return;
+  // The rows are replaced. A pending card is dropped (it would be built from a gone row). An
+  // open agent card stays and follows its agent's new row, so a refresh does not close it.
+  const open = !tip.hidden && tipFor && tipFor.dataset && tipFor.dataset.key;
+  if (!open) hideTip();
+  last = data;
+  bg = background();
+  const list = document.getElementById('list');
+  list.textContent = '';
+  const rows = data.sessions || [];
+  setNum('t-sessions', String(rows.length));
+  setNum('t-min', fmtMin(rows.reduce((a, r) => a + r.minutes, 0)));
+  setNum('t-tok', fmtTok(rows.reduce((a, r) => a + r.tokens.output, 0)));
+  if (!rows.length) list.appendChild(el('div', 'empty', 'No named sessions this day'));
+  for (const r of rows) {
+    const t = r.tokens;
+    // A closed chat stays listed for the day it worked, greyed.
+    const row = el('div', r.open ? 'row' : 'row closed');
+    row.tip = () => rowCard(r);
+    row.appendChild(sprite(r));
+    const name = el('div', 'name');
+    // A project's main session: the gold crown its pin strip shows, before the name.
+    if (r.main) name.appendChild(el('span', 'crown', '♛')).tip = card('Main session', r.project || '');
+    name.appendChild(el('b', '', r.name));
+    if (r.version) name.appendChild(el('span', 'ver', r.version));
+    if (r.open) row.querySelector('.pic').appendChild(el('span', 'live'));   // top-left of the picture area, one column
+    row.dataset.name = r.name;
+    row.dataset.version = r.version || '';
+    row.dataset.key = r.name + ' ' + r.version;
+    row.dataset.ids = (r.ids || [r.id]).filter(Boolean).join(' ');   // every chat of the row, also a one-chat row
+    row.dataset.color = r.color || '';
+    row.draggable = true;
+    row.dataset.id = r.id || '';
+    row.appendChild(name);
+    // A voice below full shows its level beside the name, where it is seen without the card.
+    const quiet = quietLabel(volumeOf(r.name));
+    if (quiet) name.appendChild(icon('voice', quiet, card('Voice volume', quiet + ' · change it on the card'))).classList.add('quiet');
+    // The context now as a bar, with one hollow dot before it per compaction since the chat started.
+    const pct = r.context ? Math.min(1, r.context.used / r.context.window) : 0;
+    const cuts = r.context ? r.context.compactions : [];
+    const ctx = el('div', 'ctx');
+    if (cuts.length) {
+      const pips = el('span', 'pips');
+      for (const [t, pre] of cuts) pips.appendChild(el('span', 'pip')).tip = card('Compacted', hhmm(t) + ' · from ' + fmtTok(pre));
+      ctx.appendChild(pips);
+    }
+    // Ten segments; amber from half full, rose from 80% (the last lit one blinks there). They fill in only on
+    // the first draw and when the value moved, not on every refresh.
+    const lit = r.context ? Math.max(1, Math.round(pct * 10)) : 0;
+    const bar = el('div', 'bar' + (pct >= .8 ? ' high' : pct >= .5 ? ' warn' : '') + (seen[row.dataset.key] !== lit ? ' fresh' : ''));
+    seen[row.dataset.key] = lit;
+    for (let k = 0; k < 10; k++) { const s = el('i', k < lit ? (k === lit - 1 ? 'on tip-seg' : 'on') : ''); s.style.setProperty('--k', k); bar.appendChild(s); }
+    ctx.appendChild(bar);
+    ctx.tip = card('Context', r.context ? fmtTok(r.context.used) + ' of ' + fmtTok(r.context.window) : 'no reply yet');
+    row.appendChild(ctx);
+    ctx.appendChild(el('span', 'pct', r.context ? Math.round(pct * 100) + '%' : '–'));   // after the bar, on its line
+    list.appendChild(row);
+  }
+  if (open) {
+    tipFor = [...list.querySelectorAll('.row')].find(e => e.dataset.key === open) || null;
+    if (!tipFor) hideTip();
+  }
+}
+
+// A theme change restyles the body: redraw the mascots against the new background.
+new MutationObserver(() => { fixed = new Map(); last && draw(last); })
+  .observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+document.documentElement && new MutationObserver(() => { fixed = new Map(); last && draw(last); })
+  .observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+
+// The hover card: the innermost element with a tip (a function that builds it, or text in
+// data-tip), shown after a short wait above that element, or below it at the top of the view.
+const tip = document.getElementById('tip');
+let tipFor = null, next = null, showTimer, hideTimer;
+function tipOf(target) {
+  for (let e = target; e && e !== document.body; e = e.parentElement) if (e.tip || (e.dataset && e.dataset.tip)) return e;
+  return null;
+}
+function hideTip() { clearTimeout(showTimer); clearTimeout(hideTimer); tipFor = next = null; tip.hidden = true; }
+// The pointer can move from what it hovers onto the card (to play a voice): leaving either one
+// hides the card only if the pointer is not back on one of them a moment later. Moving within
+// the same element (over its name, icons or bar) changes nothing, so a shaking hand still
+// gets its card.
+document.addEventListener('mouseover', e => {
+  if (volDrag) return; // the voice slider is held; the pointer may wander off the card
+  const at = tip.contains(e.target) ? tipFor : tipOf(e.target);
+  if (at === tipFor) { next = null; return clearTimeout(hideTimer); }
+  if (tip.hidden) { clearTimeout(showTimer); return show(at); }
+  if (at && at === next) return; // the switch is already on its way
+  next = at;
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => { hideTip(); show(at); }, 200);
+});
+function show(at) {
+  tipFor = at;
+  if (!at) return;
+  showTimer = setTimeout(() => {
+    const body = at.tip ? at.tip() : card(at.dataset.tip, '')();
+    tip.textContent = '';
+    tip.className = body.small ? 'small' : 'in';
+    // A small label leaves out a value the row already shows ("Files written", not "Files written 494.7 MB").
+    const value = body.small && body.querySelector('span'), shown = at.textContent.trim();
+    if (value && shown && value.textContent.trim().startsWith(shown)) {
+      const rest = value.textContent.trim().slice(shown.length).replace(/^s*·s*/, '');   // "4.7 MB · +112 KB today"
+      if (rest) value.textContent = '  ' + rest; else value.remove();
+    }
+    tip.appendChild(body);
+    // The card grows with the panel as the rows do (see .picker, .totals, #list). It is scaled as a picture
+    // (transform, from its top-left corner) rather than zoomed, so left and top stay plain viewport pixels: a zoomed
+    // card's own zoom also scaled its position and opened it a row too low in the editor (2026-11-15).
+    const z = Math.min(2.5, Math.max(0.8, innerWidth / 310));
+    tip.style.transform = 'scale(' + z + ')';
+    tip.style.transformOrigin = '0 0';
+    tip.hidden = false;
+    // An agent card spans the panel right under its row (above it when the row is near the bottom), so it never
+    // lands over other rows' middles; a small label centres over what it names.
+    tip.style.width = body.small ? '' : (innerWidth - 12) / z + 'px';
+    tip.style.maxWidth = body.small ? '' : 'none';
+    const r = at.getBoundingClientRect(), box = tip.getBoundingClientRect(), w = box.width, h = box.height;
+    const x = body.small ? r.left + r.width / 2 - w / 2 : 6;
+    const below = r.bottom + 4 + h <= innerHeight - 6, above = r.top - h - 4 >= 0;
+    const y = body.small ? (above ? r.top - h - 4 : r.bottom + 4)
+      : below ? r.bottom + 4 : above ? r.top - h - 4 : innerHeight - h - 6;
+    tip.style.left = Math.max(6, Math.min(x, innerWidth - w - 6)) + 'px';
+    tip.style.top = y + 'px';
+  }, 350);
+}
+document.addEventListener('mouseleave', () => volDrag || hideTip());
+addEventListener('scroll', hideTip, true);
+document.addEventListener('mousedown', e => tip.contains(e.target) || hideTip()); // a click on the card (play) keeps it
+document.addEventListener('dragstart', hideTip);
+
+// Drag a row onto an editor group to open that agent there (Erik, 2026-11-07). The drag cannot
+// leave this frame, but the webview host hands it to the workbench for file drags: a file-only
+// dragenter tells it one started, so it switches this frame's pointer events off and the
+// workbench's agent-drop.js sees where the drag ends and makes the group under it active. A drop
+// back inside the panel does nothing.
+let dragRow = null;
+document.addEventListener('dragstart', e => {
+  dragRow = e.target.closest && e.target.closest('.row');
+  if (!dragRow) return;
+  e.dataTransfer.setData('text/plain', dragRow.dataset.key);
+  e.dataTransfer.effectAllowed = 'move';
+  // The drag picture: a small label with the agent's color and name, not a faded copy of the card.
+  const ghost = document.createElement('div');
+  ghost.className = 'drag-ghost';
+  // The agent's mascot as the card draws it, smaller; a color dot when it has none.
+  const drawn = dragRow.querySelector('.pic canvas');
+  let dot;
+  if (drawn) {
+    dot = document.createElement('canvas');
+    dot.className = 'mascot';
+    dot.width = drawn.width; dot.height = drawn.height;
+    dot.getContext('2d').drawImage(drawn, 0, 0);
+    dot.style.width = drawn.width * 1.5 + 'px'; dot.style.height = drawn.height * 3 + 'px';
+  } else {
+    dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.style.background = dragRow.dataset.color || 'var(--vscode-focusBorder)';
+  }
+  ghost.append(dot, document.createTextNode('Open ' + [dragRow.dataset.name, dragRow.dataset.version].filter(Boolean).join(' ')));
+  document.body.appendChild(ghost);
+  e.dataTransfer.setDragImage(ghost, 12, 12);
+  setTimeout(() => ghost.remove(), 0);
+});
+addEventListener('dragover', () => {
+  if (!dragRow || dragRow.handed) return;
+  dragRow.handed = true;
+  const dt = new DataTransfer();
+  dt.items.add(new File([''], 'agent'));
+  dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt }));
+});
+document.addEventListener('dragend', e => {
+  const row = dragRow;
+  dragRow = null;
+  if (!row) return;
+  row.handed = false;
+  if (e.clientX >= 0 && e.clientY >= 0 && e.clientX < innerWidth && e.clientY < innerHeight) return;
+  vscode.postMessage({ type: 'drop', id: row.dataset.id, name: row.dataset.name });
+});
+
+// Drop a voice from the Voice Library onto a row to give that agent the voice (Erik, 2026-11-08).
+// Should the drag reach this frame, the row takes it here. If it stays in the library's frame
+// (like this panel's own drags), the library reports the drop's screen point and this panel maps
+// it to its own: by the last mouse move here, k screen pixels per CSS pixel (the editor's zoom),
+// measured from two moves far apart.
+const VOICE = 'application/x-agent-voice';
+let ref = null, anchor = null, k = 1;
+document.addEventListener('mousemove', e => {
+  ref = { sx: e.screenX, sy: e.screenY, cx: e.clientX, cy: e.clientY };
+  if (!anchor) anchor = ref;
+  if (Math.abs(ref.cx - anchor.cx) > 40) {
+    const r = (ref.sx - anchor.sx) / (ref.cx - anchor.cx);
+    if (r > 0.5 && r < 4) k = r;
+    anchor = ref;
+  }
+});
+function rowAtScreen(sx, sy) {
+  if (!ref) return null;
+  const x = ref.cx + (sx - ref.sx) / k, y = ref.cy + (sy - ref.sy) / k;
+  if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return null;
+  const e = document.elementFromPoint(x, y);
+  return e && e.closest('.row');
+}
+// A voice landed on this agent (Erik, 2026-11-13). One beat, 2.9 s, only transforms and
+// opacity so it stays smooth:
+//   0 ms     the mascot dips, then pops (peak 260 ms) and settles by 760 ms
+//   0 ms     a blue bloom swells under it (peak 220 ms), gone by 1400 ms
+//   0 ms     the card's blue glow comes up (peak 260 ms), holds, gone by 2600 ms
+//   0/240/560 ms  three waves leave the mascot in every direction, over the cards around it
+//            too: each starts fast and glides out (1.9 / 2.1 / 2.3 s), each fainter than the last
+// It plays even when Windows asks for reduced motion (a test window reported it): Erik asked
+// for this animation.
+const VOICE_WAVES = [[0, 1900, 1], [240, 2100, .7], [560, 2300, .45]];   // start ms, length ms, strength
+
+// The sound of a voice landing, made here (no sound file): a short falling "bloop" as the mascot
+// dips, a glassy tine as it pops, then one soft note per wave, each a fifth above the last and
+// fainter, left, right, centre, with a faint echo. Quiet: it sits under an agent's speech.
+// ctx: where to build it (an OfflineAudioContext in the test); returns its length in seconds.
+function voiceChime(ctx) {
+  const t0 = ctx.currentTime + 0.02;
+  const out = ctx.createGain();
+  out.gain.value = 0.9;
+  out.connect(ctx.destination);
+  // the echo: one soft repeat, 190 ms later, a quarter as loud, fed back once
+  const echo = ctx.createDelay(1), back = ctx.createGain(), wet = ctx.createGain();
+  echo.delayTime.value = 0.19; back.gain.value = 0.28; wet.gain.value = 0.25;
+  echo.connect(back).connect(echo);
+  echo.connect(wet).connect(out);
+  const note = (at, freq, peak, attack, decay, pan = 0, to = out) => {
+    const osc = ctx.createOscillator(), gain = ctx.createGain(), where = ctx.createStereoPanner();
+    osc.frequency.setValueAtTime(freq, t0 + at);
+    gain.gain.setValueAtTime(0.0001, t0 + at);
+    gain.gain.exponentialRampToValueAtTime(peak, t0 + at + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + at + attack + decay);
+    where.pan.value = pan;
+    osc.connect(gain).connect(where).connect(to);
+    osc.start(t0 + at);
+    osc.stop(t0 + at + attack + decay + 0.05);
+    return osc;
+  };
+  // the dip: a sine falling an octave in 90 ms
+  note(0, 740, 0.22, 0.012, 0.16).frequency.exponentialRampToValueAtTime(370, t0 + 0.09);
+  // the pop, 180 ms in: a tine, a sine whose pitch is shaken by a faster one that dies away at once
+  const tine = note(0.18, 659.25, 0.2, 0.004, 0.9, 0, out);
+  const shake = ctx.createOscillator(), depth = ctx.createGain();
+  shake.frequency.value = 659.25 * 3.5;
+  depth.gain.setValueAtTime(900, t0 + 0.18);
+  depth.gain.exponentialRampToValueAtTime(1, t0 + 0.18 + 0.35);
+  shake.connect(depth).connect(tine.frequency);
+  shake.start(t0 + 0.18);
+  shake.stop(t0 + 1.2);
+  // one note per wave: E5, B5, F#6, each with a twin 4 cents sharp so it shimmers
+  const dry = ctx.createGain();
+  dry.connect(out);
+  dry.connect(echo);
+  VOICE_WAVES.forEach(([start, length, strength], i) => {
+    const freq = 659.25 * Math.pow(1.5, i), pan = [-0.5, 0.5, 0][i] || 0;
+    for (const cents of [0, 4]) note(start / 1000, freq * Math.pow(2, cents / 1200), 0.085 * strength, 0.07, length / 1000 * 0.75, pan, dry);
+  });
+  return 3;
+}
+let chimeCtx = null;
+function playVoiceChime() {
+  try {
+    chimeCtx = chimeCtx || new AudioContext();
+    if (chimeCtx.state === 'suspended') chimeCtx.resume();
+    voiceChime(chimeCtx);
+  } catch {}   // no sound device: the picture plays alone
+}
+function voiceGot(row) {
+  document.querySelectorAll('.voice-fx').forEach(f => f.remove());   // a second voice mid-play starts over
+  row.classList.remove('voice-got');
+  void row.offsetWidth;
+  row.classList.add('voice-got');
+  setTimeout(() => row.classList.remove('voice-got'), 900);
+  const r = row.getBoundingClientRect(), p = (row.querySelector('.pic') || row).getBoundingClientRect();
+  const x = p.left + p.width / 2, y = p.top + p.height / 2;
+  // Over the whole panel, not inside the card: the mascot sits at the card's left edge, so
+  // waves clipped to the card only ever travelled right.
+  const fx = document.createElement('div');
+  fx.className = 'voice-fx';
+  const reach = Math.min(2 * Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)), 820);
+  const add = (tag, at) => {
+    const el = document.createElement(tag);
+    Object.assign(el.style, at);
+    fx.appendChild(el);
+    return el;
+  };
+  const round = size => ({ left: x - size / 2 + 'px', top: y - size / 2 + 'px', width: size + 'px', height: size + 'px' });
+  add('b', { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  add('i', round(170));
+  for (const [start, length, strength] of VOICE_WAVES) {
+    const wave = add('span', round(reach));
+    wave.style.animationDelay = start + 'ms';
+    wave.style.animationDuration = length + 'ms';
+    wave.style.setProperty('--strength', strength);
+  }
+  document.body.appendChild(fx);
+  setTimeout(() => fx.remove(), 3000);
+  playVoiceChime();
+}
+let voiceOver = null;
+document.addEventListener('dragover', e => {
+  if (!e.dataTransfer.types.includes(VOICE)) return;
+  const row = e.target.closest && e.target.closest('.row');
+  if (voiceOver && voiceOver !== row) voiceOver.classList.remove('voice-over');
+  voiceOver = row && row.dataset.name ? row : null;
+  if (!voiceOver) return;
+  voiceOver.classList.add('voice-over');
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+});
+document.addEventListener('drop', e => {
+  if (!voiceOver) return;
+  e.preventDefault();
+  const row = voiceOver;
+  row.classList.remove('voice-over');
+  voiceOver = null;
+  try {
+    const v = JSON.parse(e.dataTransfer.getData(VOICE));
+    vscode.postMessage({ type: 'voice', agent: row.dataset.name, id: v.id, name: v.name });
+    voiceGot(row);
+  } catch {}
+});
+
+// The row of the agent speaking now: the row holding its chat id. Names are not unique (three
+// agents can all be "Guts"), so a name picks a row only for a clip with no chat id and only when
+// one row has that name; otherwise no row gets the bars rather than the wrong one (2026-11-14).
+function speakerRow(rows, who) {
+  if (!who) return null;
+  if (who.session) return rows.find(r => r.dataset.ids.split(' ').includes(who.session)) || null;
+  const named = rows.filter(r => r.dataset.name === who.agent);
+  return named.length === 1 ? named[0] : null;
+}
+
+// The voice bars on the row of the agent speaking now.
+let speaking = null, talking = null;   // talking: the chat whose bars are up, so a redraw of the rows keeps them still
+let voicePaused = false;
+function pauseBars() { document.querySelectorAll('.talk').forEach(t => t.classList.toggle('paused', voicePaused)); }
+// Between two parts of a reply the sound stops for a moment: the bars wait this long before they go.
+let quietTimer = 0;
+function markSpeaking() {
+  clearTimeout(quietTimer);
+  if (speaking && speaking.playing === false && !voicePaused && talking) return void (quietTimer = setTimeout(() => markSpeakingNow(true), 400));
+  markSpeakingNow(false);
+}
+function markSpeakingNow(quiet) {
+  if (quiet && speaking && speaking.playing === false && !voicePaused) speaking = null;
+  const row = speakerRow([...document.querySelectorAll('.row')], speaking);
+  const who = speaking && (speaking.session || speaking.agent);
+  document.querySelectorAll('.talk').forEach(t => {
+    if (row && who === talking && t.closest('.row') === row) { sparks(row); return followVoice(); }   // the same speaker stays
+    t.remove();                                                             // the name is back at once
+  });
+  if (!speaking || (speaking.playing === false && !voicePaused)) { sparks(null); return void (talking = null); }
+  if (!row || row.querySelector('.talk')) return;
+  const bars = el('span', 'talk');
+  bars.append(...Array.from({ length: 7 }, () => el('i')));   // Erik, 2026-11-07: seven bars
+  bars.style.color = row.dataset.color || 'var(--vscode-charts-green, #388a34)';
+  bars.tip = card(row.dataset.name + ' is speaking', voicePaused ? 'click to resume every voice' : 'click to pause every voice');
+  bars.classList.toggle('paused', voicePaused);
+  bars.onclick = e => { e.stopPropagation(); vscode.postMessage({ type: 'voicePause', on: !voicePaused }); };
+  row.querySelector('.name').appendChild(bars);
+  if (who === talking) bars.classList.add('on');                                // rows redrawn: no second entrance
+  else { void bars.offsetWidth; bars.classList.add('on'); }                     // fade and scale in from the hidden start
+  talking = who;
+  followVoice();
+  sparks(row);
+}
+
+// The bars follow the voice: the clip's loudness every `step` seconds from `t` (agent-voice measures it). Each bar
+// reads the loudness a little earlier or later than the middle one, scaled by its place, so the five move like a
+// wave of the real voice. Runs only while someone speaks and the panel is drawn.
+let voiceFrame = 0;
+function followVoice() {
+  cancelAnimationFrame(voiceFrame);
+  const bars = document.querySelector('.talk');
+  const env = speaking && speaking.env;
+  if (!bars || !env || !env.length) return bars && bars.classList.remove('env');
+  bars.classList.add('env');
+  const shape = [.45, .65, .85, 1, .85, .65, .45], lag = [3, 2, 1, 0, 1, 2, 3];
+  const tick = () => {
+    if (!document.body.contains(bars) || !speaking) return;
+    if (voicePaused || speaking.playing === false) return void (voiceFrame = requestAnimationFrame(tick));   // still while no sound
+    const at = (Date.now() / 1000 - speaking.t) / speaking.step;
+    [...bars.children].forEach((b, k) => {
+      const v = env[Math.max(0, Math.min(env.length - 1, Math.floor(at) - lag[k]))] || 0;
+      b.style.transform = 'scaleY(' + (.18 + .82 * v * shape[k]).toFixed(3) + ')';
+    });
+    voiceFrame = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+// Speaking sparks (as strip.py, picked by the user 2026-11-25): every 80 ms the characters in flight move and wear
+// down; on a syllable (loudness jumping up) two fly off random points of the mascot's edge, each its own way, as
+// * + : · . ; a loud syllable throws three from one point in a fan, as × + · . Without the clip's
+// loudness a steady pulse stands in. Runs only while someone speaks; a click on the mascot pauses every voice.
+const SPRAY = '*+:·.', FAN = '×+·.';
+let sparkRow = null, sparkTimer = 0;
+function sparks(row) {
+  if (row && row === sparkRow && row.querySelector('.sparks')) return;
+  clearInterval(sparkTimer);
+  document.querySelectorAll('.sparks').forEach(c => c.remove());
+  document.querySelectorAll('.name.lit').forEach(n => n.classList.remove('lit'));
+  document.querySelectorAll('.row.speaking').forEach(r => { r.classList.remove('speaking'); const pc = r.querySelector('.pic'); if (pc) pc.onclick = null; });
+  sparkRow = row;
+  if (!row) return;
+  row.classList.add('speaking');
+  row.querySelector('.name').classList.add('lit');
+  const pic = row.querySelector('.pic'), spr = pic && pic.querySelector('canvas');
+  if (!pic) return;
+  pic.tip = card(row.dataset.name + ' is speaking', voicePaused ? 'click to resume every voice' : 'click to pause every voice');
+  pic.onclick = e => { e.stopPropagation(); vscode.postMessage({ type: 'voicePause', on: !voicePaused }); };
+  if (!spr) return;
+  const W = 170, H = row.offsetHeight + 20, dpr = window.devicePixelRatio || 1;
+  const cv = document.createElement('canvas');
+  cv.className = 'sparks'; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  row.appendChild(cv);
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  // The mascot's edge: drawn pixels with a blank neighbour, in the overlay's coordinates.
+  const sw = spr.width, sh = spr.height, px = spr.getContext('2d').getImageData(0, 0, sw, sh).data;
+  const on = (x, y) => x >= 0 && y >= 0 && x < sw && y < sh && px[(y * sw + x) * 4 + 3] > 0;
+  const ox = pic.offsetLeft + spr.offsetLeft, oy = pic.offsetTop + spr.offsetTop + 10, kx = spr.offsetWidth / sw, ky = spr.offsetHeight / sh;
+  const edge = [];
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+    if (on(x, y) && (!on(x + 1, y) || !on(x - 1, y) || !on(x, y + 1) || !on(x, y - 1))) edge.push([ox + (x + .5) * kx, oy + (y + .5) * ky]);
+  }
+  if (!edge.length) return;
+  const cx = edge.reduce((a, e) => a + e[0], 0) / edge.length, cy = edge.reduce((a, e) => a + e[1], 0) / edge.length;
+  const color = row.dataset.color || '#7cc8ea';
+  let parts = [], prev = 0;
+  sparkTimer = setInterval(() => {
+    if (!document.body.contains(cv)) return clearInterval(sparkTimer);
+    if (document.body.classList.contains('blurred')) return;
+    const now = Date.now() / 1000, env = speaking && speaking.env;
+    let level = env && env.length ? (env[Math.floor((now - speaking.t) / speaking.step)] || 0) : .3 + .5 * Math.abs(Math.sin(now * 7));
+    if (voicePaused || (speaking && speaking.playing === false)) level = 0;
+    parts = parts.filter(q => { q.x += q.vx; q.y += q.vy; q.vx *= q.drag; q.vy *= q.drag; return ++q.age < q.life; });
+    const onset = level > .35 && level - prev > .15;
+    prev = level;
+    if (onset) {
+      const fan = level > .7, start = edge[Math.floor(Math.random() * edge.length)];
+      for (let k = 0; k < (fan ? 3 : 2); k++) {
+        const [x, y] = fan ? start : edge[Math.floor(Math.random() * edge.length)];
+        const away = Math.atan2(y - cy, (x - cx) * 1.4);
+        const ang = fan ? away + (k - 1) * .55 : away + (Math.random() * 2 - 1);
+        const v = (fan ? 4.4 : 2.8) * (.6 + Math.random() * .8);
+        parts.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v * 1.3, age: 0, life: (fan ? 7 : 8) + Math.floor(Math.random() * 3), drag: fan ? .9 : 1, chars: fan ? FAN : SPRAY });
+      }
+    }
+    g.clearRect(0, 0, W, H);
+    g.font = 'bold 11px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+    g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const q of parts) {
+      const u = q.age / q.life;
+      g.globalAlpha = u > .5 ? .55 : 1;
+      g.fillText(q.chars[Math.min(q.chars.length - 1, Math.floor(u * q.chars.length))], q.x, q.y);
+    }
+  }, 80);
+}
+
+window.addEventListener('message', e => {
+  if (e.data.type === 'cal') return cal.hidden ? open() : close();
+  if (e.data.type === 'speaking') { speaking = e.data.who; return markSpeaking(); }
+  if (e.data.type === 'paused') { voicePaused = e.data.paused; pauseBars(); return markSpeaking(); }
+  if (e.data.type === 'agentAt') {
+    // a moment for the mouse move that follows the drop, which pins the point exactly
+    const { req, sx, sy } = e.data;
+    return void setTimeout(() => {
+      const row = rowAtScreen(sx, sy), agent = (row && row.dataset.name) || '';
+      if (agent) voiceGot(row);
+      vscode.postMessage({ type: 'agentAt', req, agent });
+    }, 150);
+  }
+  if (e.data.type === 'volumes') { if (!volDrag) { volumes = e.data.volumes || {}; if (last) draw(last); } return; }
+  if (e.data.type !== 'data') return;
+  days = new Set(e.data.days || []);
+  mascots = e.data.mascots || {};
+  audits = e.data.audits || {};
+  if (!(e.data.data.sessions || []).length) days.delete(e.data.data.date); // today's file exists from the start
+  rollover();
+  if (!cal.hidden) drawCal();
+  draw(e.data.data);
+  markSpeaking();
+});
+</script>
+<script>setTimeout(()=>{postMessage({type:'data',data:{"date":"2026-11-28","sessions":[{"id":"39c9a516-248a-4400-a026-fade96289f35","name":"Lark","version":"v2.0","color":"#7FA08A","mascot":"parasol","minutes":68,"first":"04:52","last":"10:22","firstAt":1795866730.904,"tokens":{"input":896,"output":276749,"cacheRead":168676888,"cacheCreate":2058617,"total":171013150},"context":{"used":674080,"window":1000000,"model":"claude-opus-5-5","compactions":[]},"bytes":30650070,"grew":19427943,"files":260249,"open":true,"main":false,"doing":"8-10 agents without lag","project":"","voice":"","clip":"","waits":null},{"id":"0c7c4021-587c-48f6-b056-8710267b9a83","name":"Otter","version":"v1.0","color":"#7A7F3A","mascot":"inkcap","minutes":64,"first":"06:59","last":"10:39","firstAt":1795874389.535,"tokens":{"input":578,"output":165796,"cacheRead":155468057,"cacheCreate":964456,"total":156598887},"context":{"used":819061,"window":1000000,"model":"claude-opus-5-5","compactions":[]},"bytes":249613383,"grew":23676884,"files":3498098,"open":true,"main":true,"doing":"Agent editor redesign","project":"agent-editor-redesign","voice":"Alice","clip":"https://storage.googleapis.com/eleven-public-prod/premade/voices/Xb7hH8MSUJpSbSDYk0k2/d10f7534-11f6-41fe-a012-2de1e482d336.mp3","waits":null},{"id":"2aa936c4-9585-46a3-84d9-f85d6fbb8cf3","name":"Fjord","version":"v1.0","color":"#7A7F3A","mascot":"enoki","minutes":50,"first":"07:12","last":"10:28","firstAt":1795875167.235,"tokens":{"input":740,"output":340396,"cacheRead":67728230,"cacheCreate":1403688,"total":69473054},"context":{"used":118675,"window":1000000,"model":"claude-opus-5-5","compactions":[[1795883039,400001]]},"bytes":12654516,"grew":12654516,"files":700915,"open":true,"main":false,"doing":"Agent dispatch","project":"agent-editor-redesign","voice":"Matilda","clip":"https://storage.googleapis.com/eleven-public-prod/premade/voices/XrExE9yKIg1WjnnlVkGX/b930e18d-6b4d-466e-bab2-0ae97c6d8535.mp3","waits":null},{"id":"abcfb4ab-10df-48bf-b8c3-2b642248b67d","name":"Lark","version":"v1.0","color":"#C98E3A","mascot":"morel","minutes":6,"first":"10:11","last":"10:25","firstAt":1795885882.625,"tokens":{"input":60,"output":14498,"cacheRead":10021192,"cacheCreate":334532,"total":10370282},"context":{"used":370175,"window":1000000,"model":"claude-opus-5-5","compactions":[[1795675963,393737]]},"bytes":22841628,"grew":456976,"files":0,"open":true,"main":false,"doing":"Agent voice: fix silent replies, then speaking animation","project":"agent-editor-redesign","voice":"Clara - Calm, Distinctive, and Narrative","clip":"https://storage.googleapis.com/eleven-public-prod/database/workspace/ba602b42ce4f4a60a2060776e2a9d819/voices/8LVfoRdkh4zgjr8v5ObE/wBO11GlYFzEnRUf9CH86.mp3","waits":null},{"id":"9dfa9b39-6526-4d0c-9766-91d7ca6f5c69","name":"Sable","version":"v1.0","color":"#C98E3A","mascot":"chicken","minutes":20,"first":"05:15","last":"08:00","firstAt":1795868126.409,"tokens":{"input":146,"output":65329,"cacheRead":10980383,"cacheCreate":270741,"total":11316599},"context":{"used":200868,"window":1000000,"model":"claude-opus-5-5","compactions":[[1795759203,322290]]},"bytes":10012113,"grew":2152589,"files":318625,"open":false,"main":false,"doing":"Video review for the voice app","project":"","voice":"Roger","clip":"https://storage.googleapis.com/eleven-public-prod/premade/voices/CwhRBWXzGAHq8TQ4Fs17/58ee3ff5-f6f2-4628-93b8-e38eb31806b0.mp3","waits":["waiting on you","Sable: check harness memory. Run: python3 -I ~/.claude/skills/harness-memory/scripts/sim.py roots, find harness files newer than…"]},{"id":"906ebe3f-9676-4116-87fa-7f9b7849a127","name":"Calla","version":"v1.0","color":"#C08A8A","mascot":"puff","minutes":44,"first":"05:20","last":"10:24","firstAt":1795868454.151,"tokens":{"input":516,"output":201437,"cacheRead":57827047,"cacheCreate":518679,"total":58547679},"context":{"used":111399,"window":1000000,"model":"claude-opus-5-5","compactions":[[1795880858,385633]]},"bytes":11264517,"grew":11264517,"files":226678,"open":false,"main":false,"doing":"Short sender names on tmux-bridge","project":"agent-editor-redesign","voice":"Alice","clip":"https://storage.googleapis.com/eleven-public-prod/premade/voices/Xb7hH8MSUJpSbSDYk0k2/d10f7534-11f6-41fe-a012-2de1e482d336.mp3","waits":null},{"id":"c0fece8d-0fe4-4017-9f68-99e6b4e3b544","name":"Forge","version":"v2.0","color":"#7E4A6E","mascot":"chicken","minutes":42,"first":"06:02","last":"10:25","firstAt":1795870922.286,"tokens":{"input":220,"output":74389,"cacheRead":18549407,"cacheCreate":402034,"total":19026050},"context":{"used":262034,"window":1000000,"model":"claude-opus-5-5","compactions":[[1795657073,461539],[1795670429,215207]]},"bytes":49374683,"grew":6206803,"files":493910,"open":false,"main":false,"doing":"Agent Editor canvas + own browser builder","project":"agent-editor-redesign","voice":"George","clip":"https://api.us.elevenlabs.io/v1/voices/JBFqnCBsd6RMkjVDRZzb/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJwcmVtYWRlIiwiZmlsZW5hbWUiOiJlNjIwNmQxYS0wNzIxLTQ3ODctYWFmYi0wNmE2ZTcwNWNhYzUubXAzIiwidGltZXN0YW1wIjoxNzkzODU0ODAwMDAwMDAwfQ%3D%3D","waits":null},{"id":"938cfd0d-8dd6-47a5-8bd1-3c86e6466d7b","name":"Gully","version":"v1.0","color":"#7FA08A","mascot":"chicken","minutes":53,"first":"07:13","last":"09:31","firstAt":1795875213.297,"tokens":{"input":590,"output":210284,"cacheRead":57671234,"cacheCreate":641107,"total":58523215},"context":{"used":27626,"window":1000000,"model":"claude-opus-5-5","compactions":[[1795883500,388647]]},"bytes":8835867,"grew":8835867,"files":551968,"open":false,"main":false,"doing":"File popup builder","project":"","voice":"Jessica","clip":"https://storage.googleapis.com/eleven-public-prod/premade/voices/cgSgspJ2msm6clMCkdW9/56a97bf8-b69b-448f-846c-c3a11683d45a.mp3","waits":null},{"id":"4bbe73ec-ec71-4773-b956-203c1fff92b9","name":"Dusk","version":"v1.0","color":"#7FA08A","mascot":"chanty","minutes":47,"first":"07:59","last":"10:25","firstAt":1795877990.896,"tokens":{"input":220,"output":109552,"cacheRead":14822320,"cacheCreate":420891,"total":15352983},"context":{"used":216539,"window":1000000,"model":"claude-opus-5-5","compactions":[]},"bytes":3272004,"grew":3272004,"files":36631,"open":false,"main":false,"doing":"Agent self-close and reopen builder","project":"agent-editor-redesign","voice":"Eric","clip":"https://storage.googleapis.com/eleven-public-prod/premade/voices/cjVigY5qzO86Huf0OWal/d098fda0-6456-4030-b3d8-63aa048c9070.mp3","waits":null},{"id":"7266fa3e-6859-43d6-8657-374be0d402d9","name":"Quill","version":"v1.0","color":"#C8B06A","mascot":"parasol","minutes":58,"first":"08:00","last":"10:20","firstAt":1795878009.632,"tokens":{"input":364,"output":153535,"cacheRead":150412922,"cacheCreate":964103,"total":151530924},"context":{"used":964105,"window":1000000,"model":"claude-opus-5-5","compactions":[]},"bytes":115467111,"grew":14397016,"files":0,"open":false,"main":false,"doing":"Editor canvas · sticky windows, snap sounds, fly-in transition, agent tabs","project":"","voice":"Justin","clip":"https://api.us.elevenlabs.io/v1/voices/uYkKk3J4lEp7IHQ8CLBi/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJjdXN0b20iLCJ1c2VyX2lkIjoiTVRKR1FleU55b1VYSnZPOVBaeWZNTjZ2ZDU4MyIsImZpbGVuYW1lIjoiUGVhajZzemYwY2dZb3BQOGtoNlUubXAzIiwidGltZXN0YW1wIjoxNzkzODU0ODAwMDAwMDAwfQ%3D%3D","waits":null},{"id":"048ef7f7-1d68-4bd0-83b8-964a079aad27","name":"Aster","version":"v1.0","color":"#7FA08A","mascot":"parasol","minutes":3,"first":"09:00","last":"09:32","firstAt":1795881606.233,"tokens":{"input":44,"output":10485,"cacheRead":1865178,"cacheCreate":68614,"total":1944321},"context":{"used":104257,"window":1000000,"model":"claude-opus-5-5","compactions":[]},"bytes":891169,"grew":891169,"files":257,"open":false,"main":false,"doing":"Harness-memory daily check","project":"","voice":"Roger","clip":"https://storage.googleapis.com/eleven-public-prod/premade/voices/CwhRBWXzGAHq8TQ4Fs17/58ee3ff5-f6f2-4628-93b8-e38eb31806b0.mp3","waits":null}]},days:["2026-10-28","2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06","2026-11-07","2026-11-08","2026-11-09","2026-11-10","2026-11-11","2026-11-12","2026-11-13","2026-11-14","2026-11-15","2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-11-20","2026-11-21","2026-11-22","2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27","2026-11-28"],mascots:{"enoki #7E4A6E":[[null,null,null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,null,null,null],[null,"#7e4a6e","#7e4a6e","#7e4a6e",null,null,"#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e",null,null,"#7e4a6e","#7e4a6e","#7e4a6e",null],[null,null,"#cbbba6",null,null,null,null,null,"#cbbba6","#cbbba6",null,null,null,null,null,"#cbbba6",null,null],[null,null,null,"#cbbba6","#7e4a6e","#7e4a6e",null,null,"#cbbba6","#cbbba6",null,null,"#7e4a6e","#7e4a6e","#cbbba6",null,null,null],[null,null,null,null,"#cbbba6",null,"#cbbba6",null,"#cbbba6","#cbbba6",null,"#cbbba6",null,"#cbbba6",null,null,null,null],[null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null]],"inkcap #7A7F3A":[[null,null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,null,null],[null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null],[null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null],["#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a"],["#18190c",null,"#18190c",null,"#18190c",null,"#b6b993","#b6b993",null,"#18190c",null,"#18190c",null,"#18190c"],[null,null,null,null,null,null,"#b6b993","#b6b993",null,null,null,null,null,null]],"morel #7E4A6E":[[null,null,null,null,"#523048","#523048",null,null,null,null],[null,null,null,"#523048","#7e4a6e","#7e4a6e","#523048",null,null,null],[null,null,"#7e4a6e","#7e4a6e","#523048","#7e4a6e","#7e4a6e","#7e4a6e",null,null],[null,"#523048","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#523048",null],["#523048","#523048","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#523048","#523048"],[null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null]],"enoki #6E86A0":[[null,null,null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null,null,null,null],[null,"#6e86a0","#6e86a0","#6e86a0",null,null,"#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0",null,null,"#6e86a0","#6e86a0","#6e86a0",null],[null,null,"#cbbba6",null,null,null,null,null,"#cbbba6","#cbbba6",null,null,null,null,null,"#cbbba6",null,null],[null,null,null,"#cbbba6","#6e86a0","#6e86a0",null,null,"#cbbba6","#cbbba6",null,null,"#6e86a0","#6e86a0","#cbbba6",null,null,null],[null,null,null,null,"#cbbba6",null,"#cbbba6",null,"#cbbba6","#cbbba6",null,"#cbbba6",null,"#cbbba6",null,null,null,null],[null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null]],"chanty #C08A8A":[[null,"#c08a8a","#c08a8a","#c08a8a",null,null,null,"#c08a8a","#c08a8a","#c08a8a",null,null,null,"#c08a8a","#c08a8a","#c08a8a",null],["#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a"],[null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#000000","#c08a8a","#000000","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null],[null,null,null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null,null,null],[null,null,null,null,null,null,null,"#c08a8a","#c08a8a","#c08a8a",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#c08a8a",null,null,null,null,null,null,null,null]],"inkcap #9A88A8":[[null,null,null,null,null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8",null,null,null,null,null],[null,null,null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8",null,null,null],[null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#000000","#9a88a8","#9a88a8","#000000","#9a88a8","#9a88a8","#9a88a8","#9a88a8",null],["#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8"],["#1f1b22",null,"#1f1b22",null,"#1f1b22",null,"#c7becf","#c7becf",null,"#1f1b22",null,"#1f1b22",null,"#1f1b22"],[null,null,null,null,null,null,"#c7becf","#c7becf",null,null,null,null,null,null]],"parasol #B04A5A":[[null,null,"#b04a5a","#b04a5a","#b04a5a","#72303a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#72303a","#b04a5a","#b04a5a",null,null],["#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]],"puff #7FA08A":[[null,null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null,null],[null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#53685a","#7fa08a","#7fa08a","#7fa08a",null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],[null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null],[null,null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null,null]],"chicken #C8B06A":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null],[null,null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#000000","#c8b06a","#c8b06a","#000000","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a"],[null,null,"#827245","#827245","#827245","#827245","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#827245","#827245","#827245","#827245",null,null],["#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null],[null,null,"#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245","#827245",null,null,null,null]],"enoki #C8B06A":[[null,null,null,null,null,null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null,null,null,null,null],[null,"#c8b06a","#c8b06a","#c8b06a",null,null,"#c8b06a","#000000","#c8b06a","#c8b06a","#000000","#c8b06a",null,null,"#c8b06a","#c8b06a","#c8b06a",null],[null,null,"#cbbba6",null,null,null,null,null,"#cbbba6","#cbbba6",null,null,null,null,null,"#cbbba6",null,null],[null,null,null,"#cbbba6","#c8b06a","#c8b06a",null,null,"#cbbba6","#cbbba6",null,null,"#c8b06a","#c8b06a","#cbbba6",null,null,null],[null,null,null,null,"#cbbba6",null,"#cbbba6",null,"#cbbba6","#cbbba6",null,"#cbbba6",null,"#cbbba6",null,null,null,null],[null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null]],"inkcap #C08A8A":[[null,null,null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null,null,null],[null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null],[null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null],["#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a"],["#261c1c",null,"#261c1c",null,"#261c1c",null,"#dcbfbf","#dcbfbf",null,"#261c1c",null,"#261c1c",null,"#261c1c"],[null,null,null,null,null,null,"#dcbfbf","#dcbfbf",null,null,null,null,null,null]],"puff #C08A8A":[[null,null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null,null],[null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#7d5a5a","#c08a8a","#c08a8a","#c08a8a",null],["#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a"],["#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a"],[null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null],[null,null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null,null]],"chicken #7E4A6E":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null],[null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],[null,null,"#523048","#523048","#523048","#523048","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#523048","#523048","#523048","#523048",null,null],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null],[null,null,"#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048","#523048",null,null,null,null]],"morel #7FA08A":[[null,null,null,null,"#53685a","#53685a",null,null,null,null],[null,null,null,"#53685a","#7fa08a","#7fa08a","#53685a",null,null,null],[null,null,"#7fa08a","#7fa08a","#53685a","#7fa08a","#7fa08a","#7fa08a",null,null],[null,"#53685a","#7fa08a","#000000","#7fa08a","#7fa08a","#000000","#7fa08a","#53685a",null],["#53685a","#53685a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#53685a","#53685a"],[null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null]],"puff #6E86A0":[[null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null,null],[null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#485768","#6e86a0","#6e86a0","#6e86a0",null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],[null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null],[null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null,null]],"chanty #9A88A8":[[null,"#9a88a8","#9a88a8","#9a88a8",null,null,null,"#9a88a8","#9a88a8","#9a88a8",null,null,null,"#9a88a8","#9a88a8","#9a88a8",null],["#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8"],[null,null,null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#000000","#9a88a8","#000000","#9a88a8","#9a88a8","#9a88a8","#9a88a8",null,null,null],[null,null,null,null,null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8",null,null,null,null,null],[null,null,null,null,null,null,null,"#9a88a8","#9a88a8","#9a88a8",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#9a88a8",null,null,null,null,null,null,null,null]],"morel #6E86A0":[[null,null,null,null,"#485768","#485768",null,null,null,null],[null,null,null,"#485768","#6e86a0","#6e86a0","#485768",null,null,null],[null,null,"#6e86a0","#6e86a0","#485768","#6e86a0","#6e86a0","#6e86a0",null,null],[null,"#485768","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#485768",null],["#485768","#485768","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#485768","#485768"],[null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null]],"morel #9A88A8":[[null,null,null,null,"#64586d","#64586d",null,null,null,null],[null,null,null,"#64586d","#9a88a8","#9a88a8","#64586d",null,null,null],[null,null,"#9a88a8","#9a88a8","#64586d","#9a88a8","#9a88a8","#9a88a8",null,null],[null,"#64586d","#9a88a8","#000000","#9a88a8","#9a88a8","#000000","#9a88a8","#64586d",null],["#64586d","#64586d","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#64586d","#64586d"],[null,null,null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8",null,null,null]],"puff #B04A5A":[[null,null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null,null],[null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#72303a","#b04a5a","#b04a5a","#b04a5a",null],["#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a"],["#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a"],[null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null],[null,null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null,null]],"puff #7E4A6E":[[null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,null],[null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#523048","#7e4a6e","#7e4a6e","#7e4a6e",null],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],[null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null],[null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,null]],"morel #B04A5A":[[null,null,null,null,"#72303a","#72303a",null,null,null,null],[null,null,null,"#72303a","#b04a5a","#b04a5a","#72303a",null,null,null],[null,null,"#b04a5a","#b04a5a","#72303a","#b04a5a","#b04a5a","#b04a5a",null,null],[null,"#72303a","#b04a5a","#000000","#b04a5a","#b04a5a","#000000","#b04a5a","#72303a",null],["#72303a","#72303a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#72303a","#72303a"],[null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null]],"enoki #C98E3A":[[null,null,null,null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null,null,null,null],[null,"#c98e3a","#c98e3a","#c98e3a",null,null,"#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a",null,null,"#c98e3a","#c98e3a","#c98e3a",null],[null,null,"#cbbba6",null,null,null,null,null,"#cbbba6","#cbbba6",null,null,null,null,null,"#cbbba6",null,null],[null,null,null,"#cbbba6","#c98e3a","#c98e3a",null,null,"#cbbba6","#cbbba6",null,null,"#c98e3a","#c98e3a","#cbbba6",null,null,null],[null,null,null,null,"#cbbba6",null,"#cbbba6",null,"#cbbba6","#cbbba6",null,"#cbbba6",null,"#cbbba6",null,null,null,null],[null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null]],"enoki #7FA08A":[[null,null,null,null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null,null,null,null],[null,"#7fa08a","#7fa08a","#7fa08a",null,null,"#7fa08a","#000000","#7fa08a","#7fa08a","#000000","#7fa08a",null,null,"#7fa08a","#7fa08a","#7fa08a",null],[null,null,"#cbbba6",null,null,null,null,null,"#cbbba6","#cbbba6",null,null,null,null,null,"#cbbba6",null,null],[null,null,null,"#cbbba6","#7fa08a","#7fa08a",null,null,"#cbbba6","#cbbba6",null,null,"#7fa08a","#7fa08a","#cbbba6",null,null,null],[null,null,null,null,"#cbbba6",null,"#cbbba6",null,"#cbbba6","#cbbba6",null,"#cbbba6",null,"#cbbba6",null,null,null,null],[null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null]],"parasol #C98E3A":[[null,null,"#c98e3a","#c98e3a","#c98e3a","#835c26","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#835c26","#c98e3a","#c98e3a",null,null],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]],"puff #C8B06A":[[null,null,null,null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null,null,null],[null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#827245","#c8b06a","#c8b06a","#c8b06a",null],["#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a"],["#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#000000","#c8b06a","#c8b06a","#000000","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a"],[null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null],[null,null,null,null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null,null,null]],"inkcap #B04A5A":[[null,null,null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null,null,null],[null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null],[null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null],["#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a"],["#230f12",null,"#230f12",null,"#230f12",null,"#d49ba4","#d49ba4",null,"#230f12",null,"#230f12",null,"#230f12"],[null,null,null,null,null,null,"#d49ba4","#d49ba4",null,null,null,null,null,null]],"deathcap #7E4A6E":[[null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null],[null,"#7e4a6e","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#7e4a6e",null],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]],"inkcap #7E4A6E":[[null,null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,null,null],[null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null],[null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],["#190f16",null,"#190f16",null,"#190f16",null,"#b89baf","#b89baf",null,"#190f16",null,"#190f16",null,"#190f16"],[null,null,null,null,null,null,"#b89baf","#b89baf",null,null,null,null,null,null]],"chicken #6E86A0":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null],[null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],[null,null,"#485768","#485768","#485768","#485768","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#485768","#485768","#485768","#485768",null,null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null],[null,null,"#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768","#485768",null,null,null,null]],"chanty #C98E3A":[[null,"#c98e3a","#c98e3a","#c98e3a",null,null,null,"#c98e3a","#c98e3a","#c98e3a",null,null,null,"#c98e3a","#c98e3a","#c98e3a",null],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],[null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#000000","#c98e3a","#000000","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null],[null,null,null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null,null,null],[null,null,null,null,null,null,null,"#c98e3a","#c98e3a","#c98e3a",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#c98e3a",null,null,null,null,null,null,null,null]],"deathcap #6E86A0":[[null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null],[null,"#6e86a0","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#6e86a0",null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]],"morel #C8B06A":[[null,null,null,null,"#827245","#827245",null,null,null,null],[null,null,null,"#827245","#c8b06a","#c8b06a","#827245",null,null,null],[null,null,"#c8b06a","#c8b06a","#827245","#c8b06a","#c8b06a","#c8b06a",null,null],[null,"#827245","#c8b06a","#000000","#c8b06a","#c8b06a","#000000","#c8b06a","#827245",null],["#827245","#827245","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#827245","#827245"],[null,null,null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null,null]],"morel #C98E3A":[[null,null,null,null,"#835c26","#835c26",null,null,null,null],[null,null,null,"#835c26","#c98e3a","#c98e3a","#835c26",null,null,null],[null,null,"#c98e3a","#c98e3a","#835c26","#c98e3a","#c98e3a","#c98e3a",null,null],[null,"#835c26","#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a","#835c26",null],["#835c26","#835c26","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#835c26","#835c26"],[null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null]],"deathcap #C98E3A":[[null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null],[null,"#c98e3a","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#c98e3a",null],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]],"deathcap #7FA08A":[[null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null],[null,"#7fa08a","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#7fa08a",null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]],"deathcap #9A88A8":[[null,null,null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8",null,null,null],[null,"#9a88a8","#9a88a8","#9a88a8","#000000","#9a88a8","#9a88a8","#000000","#9a88a8","#9a88a8","#9a88a8",null],["#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]],"inkcap #6E86A0":[[null,null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null,null,null],[null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null],[null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],["#161b20",null,"#161b20",null,"#161b20",null,"#afbccb","#afbccb",null,"#161b20",null,"#161b20",null,"#161b20"],[null,null,null,null,null,null,"#afbccb","#afbccb",null,null,null,null,null,null]],"chanty #7FA08A":[[null,"#7fa08a","#7fa08a","#7fa08a",null,null,null,"#7fa08a","#7fa08a","#7fa08a",null,null,null,"#7fa08a","#7fa08a","#7fa08a",null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],[null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#000000","#7fa08a","#000000","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null],[null,null,null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null,null,null],[null,null,null,null,null,null,null,"#7fa08a","#7fa08a","#7fa08a",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#7fa08a",null,null,null,null,null,null,null,null]],"chanty #B04A5A":[[null,"#b04a5a","#b04a5a","#b04a5a",null,null,null,"#b04a5a","#b04a5a","#b04a5a",null,null,null,"#b04a5a","#b04a5a","#b04a5a",null],["#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a"],[null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#000000","#b04a5a","#000000","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null],[null,null,null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null,null,null],[null,null,null,null,null,null,null,"#b04a5a","#b04a5a","#b04a5a",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#b04a5a",null,null,null,null,null,null,null,null]],"parasol #7A7F3A":[[null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#4f5326","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#4f5326","#7a7f3a","#7a7f3a",null,null],["#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]],"puff #C98E3A":[[null,null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null,null],[null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#835c26","#c98e3a","#c98e3a","#c98e3a",null],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],[null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null],[null,null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null,null]],"chanty #7A7F3A":[[null,"#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a",null],["#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a"],[null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null],[null,null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,null,null],[null,null,null,null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#7a7f3a",null,null,null,null,null,null,null,null]],"parasol #6E86A0":[[null,null,"#6e86a0","#6e86a0","#6e86a0","#485768","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#485768","#6e86a0","#6e86a0",null,null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]],"sakura #B04A5A":[[null,null,null,"#d49ba4","#d49ba4","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null],[null,"#d49ba4","#d49ba4","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#72303a",null],["#d49ba4","#b04a5a","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#72303a","#72303a"],[null,"#b04a5a","#b04a5a","#72303a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#72303a","#72303a","#72303a",null],[null,null,null,null,null,"#230f12","#230f12",null,null,null,null,null],[null,null,null,null,"#230f12","#230f12","#230f12","#230f12",null,null,null,null]],"sakura #6E86A0":[[null,null,null,"#afbccb","#afbccb","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null],[null,"#afbccb","#afbccb","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#485768",null],["#afbccb","#6e86a0","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#485768","#485768"],[null,"#6e86a0","#6e86a0","#485768","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#485768","#485768","#485768",null],[null,null,null,null,null,"#161b20","#161b20",null,null,null,null,null],[null,null,null,null,"#161b20","#161b20","#161b20","#161b20",null,null,null,null]],"chant-4 #6E86A0":null,"deathcap #B04A5A":[[null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null],[null,"#b04a5a","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#b04a5a",null],["#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]],"sakura #C8B06A":[[null,null,null,"#e1d4ad","#e1d4ad","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null,null],[null,"#e1d4ad","#e1d4ad","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#827245",null],["#e1d4ad","#c8b06a","#c8b06a","#c8b06a","#000000","#c8b06a","#c8b06a","#000000","#c8b06a","#c8b06a","#827245","#827245"],[null,"#c8b06a","#c8b06a","#827245","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#827245","#827245","#827245",null],[null,null,null,null,null,"#282315","#282315",null,null,null,null,null],[null,null,null,null,"#282315","#282315","#282315","#282315",null,null,null,null]],"sakura #C08A8A":[[null,null,null,"#dcbfbf","#dcbfbf","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null],[null,"#dcbfbf","#dcbfbf","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#7d5a5a",null],["#dcbfbf","#c08a8a","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#7d5a5a","#7d5a5a"],[null,"#c08a8a","#c08a8a","#7d5a5a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#7d5a5a","#7d5a5a","#7d5a5a",null],[null,null,null,null,null,"#261c1c","#261c1c",null,null,null,null,null],[null,null,null,null,"#261c1c","#261c1c","#261c1c","#261c1c",null,null,null,null]],"enoki #9A88A8":[[null,null,null,null,null,null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8",null,null,null,null,null,null],[null,"#9a88a8","#9a88a8","#9a88a8",null,null,"#9a88a8","#000000","#9a88a8","#9a88a8","#000000","#9a88a8",null,null,"#9a88a8","#9a88a8","#9a88a8",null],[null,null,"#cbbba6",null,null,null,null,null,"#cbbba6","#cbbba6",null,null,null,null,null,"#cbbba6",null,null],[null,null,null,"#cbbba6","#9a88a8","#9a88a8",null,null,"#cbbba6","#cbbba6",null,null,"#9a88a8","#9a88a8","#cbbba6",null,null,null],[null,null,null,null,"#cbbba6",null,"#cbbba6",null,"#cbbba6","#cbbba6",null,"#cbbba6",null,"#cbbba6",null,null,null,null],[null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null]],"chanty #6E86A0":[[null,"#6e86a0","#6e86a0","#6e86a0",null,null,null,"#6e86a0","#6e86a0","#6e86a0",null,null,null,"#6e86a0","#6e86a0","#6e86a0",null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],[null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#000000","#6e86a0","#000000","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null],[null,null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null,null,null],[null,null,null,null,null,null,null,"#6e86a0","#6e86a0","#6e86a0",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#6e86a0",null,null,null,null,null,null,null,null]],"sakura #7E4A6E":[[null,null,null,"#b89baf","#b89baf","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null],[null,"#b89baf","#b89baf","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#523048",null],["#b89baf","#7e4a6e","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#523048","#523048"],[null,"#7e4a6e","#7e4a6e","#523048","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#523048","#523048","#523048",null],[null,null,null,null,null,"#190f16","#190f16",null,null,null,null,null],[null,null,null,null,"#190f16","#190f16","#190f16","#190f16",null,null,null,null]],"sakura #7FA08A":[[null,null,null,"#b9cbbf","#b9cbbf","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null],[null,"#b9cbbf","#b9cbbf","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#53685a",null],["#b9cbbf","#7fa08a","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#53685a","#53685a"],[null,"#7fa08a","#7fa08a","#53685a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#53685a","#53685a","#53685a",null],[null,null,null,null,null,"#19201c","#19201c",null,null,null,null,null],[null,null,null,null,"#19201c","#19201c","#19201c","#19201c",null,null,null,null]],"parasol #C8B06A":[[null,null,"#c8b06a","#c8b06a","#c8b06a","#827245","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#827245","#c8b06a","#c8b06a",null,null],["#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]],"chanty #C8B06A":[[null,"#c8b06a","#c8b06a","#c8b06a",null,null,null,"#c8b06a","#c8b06a","#c8b06a",null,null,null,"#c8b06a","#c8b06a","#c8b06a",null],["#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a"],[null,null,null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a","#000000","#c8b06a","#000000","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null,null],[null,null,null,null,null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null,null,null,null],[null,null,null,null,null,null,null,"#c8b06a","#c8b06a","#c8b06a",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#c8b06a",null,null,null,null,null,null,null,null]],"parasol #7FA08A":[[null,null,"#7fa08a","#7fa08a","#7fa08a","#53685a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#53685a","#7fa08a","#7fa08a",null,null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]],"chicken #B04A5A":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null],[null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#000000","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a"],[null,null,"#72303a","#72303a","#72303a","#72303a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#72303a","#72303a","#72303a","#72303a",null,null],["#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null],[null,null,"#72303a","#72303a","#72303a","#72303a","#72303a","#72303a","#72303a","#72303a","#72303a","#72303a","#72303a","#72303a","#72303a","#72303a",null,null,null,null]],"chicken #7FA08A":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null],[null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],[null,null,"#53685a","#53685a","#53685a","#53685a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#53685a","#53685a","#53685a","#53685a",null,null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null],[null,null,"#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a",null,null,null,null]],"chanty #7E4A6E":[[null,"#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e",null],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],[null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#000000","#7e4a6e","#000000","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null],[null,null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,null,null],[null,null,null,null,null,null,null,"#7e4a6e","#7e4a6e","#7e4a6e",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#7e4a6e",null,null,null,null,null,null,null,null]],"parasol #7E4A6E":[[null,null,"#7e4a6e","#7e4a6e","#7e4a6e","#523048","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#523048","#7e4a6e","#7e4a6e",null,null],["#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e","#7e4a6e"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]],"deathcap #7A7F3A":[[null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null],[null,"#7a7f3a","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#7a7f3a",null],["#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]],"puff #7A7F3A":[[null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,null],[null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#4f5326","#7a7f3a","#7a7f3a","#7a7f3a",null],["#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a"],["#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a"],[null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null],[null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,null]],"puff #9A88A8":[[null,null,null,null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8",null,null,null,null],[null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#64586d","#9a88a8","#9a88a8","#9a88a8",null],["#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8"],["#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#000000","#9a88a8","#9a88a8","#000000","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8"],[null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8",null],[null,null,null,null,"#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8",null,null,null,null]],"enoki #7A7F3A":[[null,null,null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null,null,null,null],[null,"#7a7f3a","#7a7f3a","#7a7f3a",null,null,"#7a7f3a","#000000","#7a7f3a","#7a7f3a","#000000","#7a7f3a",null,null,"#7a7f3a","#7a7f3a","#7a7f3a",null],[null,null,"#cbbba6",null,null,null,null,null,"#cbbba6","#cbbba6",null,null,null,null,null,"#cbbba6",null,null],[null,null,null,"#cbbba6","#7a7f3a","#7a7f3a",null,null,"#cbbba6","#cbbba6",null,null,"#7a7f3a","#7a7f3a","#cbbba6",null,null,null],[null,null,null,null,"#cbbba6",null,"#cbbba6",null,"#cbbba6","#cbbba6",null,"#cbbba6",null,"#cbbba6",null,null,null,null],[null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null]],"inkcap #7FA08A":[[null,null,null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null,null,null],[null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null,null],[null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],["#19201c",null,"#19201c",null,"#19201c",null,"#b9cbbf","#b9cbbf",null,"#19201c",null,"#19201c",null,"#19201c"],[null,null,null,null,null,null,"#b9cbbf","#b9cbbf",null,null,null,null,null,null]],"inkcap #C98E3A":[[null,null,null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null,null,null],[null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null],[null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],["#281c0c",null,"#281c0c",null,"#281c0c",null,"#e1c193","#e1c193",null,"#281c0c",null,"#281c0c",null,"#281c0c"],[null,null,null,null,null,null,"#e1c193","#e1c193",null,null,null,null,null,null]],"deathcap #C8B06A":[[null,null,null,"#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a",null,null,null],[null,"#c8b06a","#c8b06a","#c8b06a","#000000","#c8b06a","#c8b06a","#000000","#c8b06a","#c8b06a","#c8b06a",null],["#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]],"morel #7A7F3A":[[null,null,null,null,"#4f5326","#4f5326",null,null,null,null],[null,null,null,"#4f5326","#7a7f3a","#7a7f3a","#4f5326",null,null,null],[null,null,"#7a7f3a","#7a7f3a","#4f5326","#7a7f3a","#7a7f3a","#7a7f3a",null,null],[null,"#4f5326","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#4f5326",null],["#4f5326","#4f5326","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#4f5326","#4f5326"],[null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null,null]],"enoki #B04A5A":[[null,null,null,null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null,null,null,null],[null,"#b04a5a","#b04a5a","#b04a5a",null,null,"#b04a5a","#000000","#b04a5a","#b04a5a","#000000","#b04a5a",null,null,"#b04a5a","#b04a5a","#b04a5a",null],[null,null,"#cbbba6",null,null,null,null,null,"#cbbba6","#cbbba6",null,null,null,null,null,"#cbbba6",null,null],[null,null,null,"#cbbba6","#b04a5a","#b04a5a",null,null,"#cbbba6","#cbbba6",null,null,"#b04a5a","#b04a5a","#cbbba6",null,null,null],[null,null,null,null,"#cbbba6",null,"#cbbba6",null,"#cbbba6","#cbbba6",null,"#cbbba6",null,"#cbbba6",null,null,null,null],[null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null]],"chicken #C98E3A":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null],[null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],[null,null,"#835c26","#835c26","#835c26","#835c26","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#835c26","#835c26","#835c26","#835c26",null,null],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null],[null,null,"#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26","#835c26",null,null,null,null]],"sakura #C98E3A":[[null,null,null,"#e1c193","#e1c193","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null],[null,"#e1c193","#e1c193","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#835c26",null],["#e1c193","#c98e3a","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#835c26","#835c26"],[null,"#c98e3a","#c98e3a","#835c26","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#835c26","#835c26","#835c26",null],[null,null,null,null,null,"#281c0c","#281c0c",null,null,null,null,null],[null,null,null,null,"#281c0c","#281c0c","#281c0c","#281c0c",null,null,null,null]],"parasol #9A88A8":[[null,null,"#9a88a8","#9a88a8","#9a88a8","#64586d","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#64586d","#9a88a8","#9a88a8",null,null],["#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8","#9a88a8"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]],"morel #C08A8A":[[null,null,null,null,"#7d5a5a","#7d5a5a",null,null,null,null],[null,null,null,"#7d5a5a","#c08a8a","#c08a8a","#7d5a5a",null,null,null],[null,null,"#c08a8a","#c08a8a","#7d5a5a","#c08a8a","#c08a8a","#c08a8a",null,null],[null,"#7d5a5a","#c08a8a","#000000","#c08a8a","#c08a8a","#000000","#c08a8a","#7d5a5a",null],["#7d5a5a","#7d5a5a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#7d5a5a","#7d5a5a"],[null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null]],"deathcap #C08A8A":[[null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null],[null,"#c08a8a","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#c08a8a",null],["#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]],"chicken #7A7F3A":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null],[null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a"],[null,null,"#4f5326","#4f5326","#4f5326","#4f5326","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#4f5326","#4f5326","#4f5326","#4f5326",null,null],["#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null],[null,null,"#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326",null,null,null,null]],"parasol #C08A8A":[[null,null,"#c08a8a","#c08a8a","#c08a8a","#7d5a5a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#7d5a5a","#c08a8a","#c08a8a",null,null],["#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]]},audits:{"Argus v1.0":{"complete":61,"clean":50,"audited_at":1794128869,"top_failure":"1 of 23 checks not done or failing","checklist":"bench","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-audit\\AUDIT.json","tasks":[{"name":"agent-audit","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-audit","complete":61,"clean":50,"counts":[14,23,3,6],"top_failure":"1 of 23 checks not done or failing","audited_at":1794128869,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-audit\\AUDIT.json","stale":7,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":null,"clean_proven_at":null}],"stale":7,"clean_stale":2,"complete_proven":null,"clean_proven":null,"complete_proven_at":null,"clean_proven_at":null},"Gordon v1.0":{"complete":null,"clean":33,"audited_at":1795638314,"top_failure":"Last report unproven: Only one new test is shown failing on old…","checklist":"auditor","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-voice\\AUDIT.json","tasks":[{"name":"agent-voice","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-voice","complete":null,"clean":33,"counts":[0,0,2,6],"top_failure":"Last report unproven: Only one new test is shown failing on old…","audited_at":1795638314,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-voice\\AUDIT.json","stale":0,"clean_stale":3,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":3,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Sweeper v1.0":{"complete":null,"clean":29,"audited_at":1794085728,"top_failure":"Leftover files or uncommitted changes","checklist":"auditor","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\cleanup-signal\\AUDIT.json","tasks":[{"name":"cleanup-signal","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\cleanup-signal","complete":null,"clean":29,"counts":[0,0,2,7],"top_failure":"Leftover files or uncommitted changes","audited_at":1794085728,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\cleanup-signal\\AUDIT.json"}]},"Oliver v5.1":{"complete":94,"clean":83,"audited_at":1794703505,"top_failure":"1 of 18 checks not done or failing","checklist":"bench","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Oliver v5.1\\agent-card.json","tasks":[{"name":"agent-card","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\pinned-buddy\\agent-files\\notes\\agent-card","complete":94,"clean":83,"counts":[17,18,5,6],"top_failure":"1 of 18 checks not done or failing","audited_at":1794703505,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Oliver v5.1\\agent-card.json","stale":0,"clean_stale":0,"complete_proven":94,"complete_proven_at":1794703505,"clean_proven":83,"clean_proven_at":1794703505}],"stale":0,"clean_stale":0,"complete_proven":94,"clean_proven":83,"complete_proven_at":1794703505,"clean_proven_at":1794703505},"Doc Hudson v2.0":{"complete":0,"clean":50,"audited_at":1794189659,"top_failure":"Last report unproven: No commands shown proving install match…","checklist":"bench","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\AUDIT.json","tasks":[{"name":"agent-editor","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor","complete":0,"clean":50,"counts":[0,18,3,6],"top_failure":"Last report unproven: No commands shown proving install match…","audited_at":1794189659,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\AUDIT.json","stale":7,"clean_stale":2,"complete_proven":39,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":7,"clean_stale":2,"complete_proven":39,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Keeper v1.0":{"complete":null,"clean":50,"audited_at":1794288317,"top_failure":"Open items not finished","checklist":"auditor","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-lifecycle\\AUDIT.json","tasks":[{"name":"agent-lifecycle","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-lifecycle","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"Open items not finished","audited_at":1794288317,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-lifecycle\\AUDIT.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Snapper v1.0":{"complete":2,"clean":67,"audited_at":1795636811,"top_failure":"29 of your requests have no check","checklist":"bench","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\dictation\\AUDIT.json","tasks":[{"name":"dictation","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\dictation","complete":2,"clean":67,"counts":[1,42,4,6],"top_failure":"29 of your requests have no check","audited_at":1795636811,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\dictation\\AUDIT.json","stale":11,"clean_stale":1,"complete_proven":29,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":11,"clean_stale":1,"complete_proven":29,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Vega v1.0":{"complete":0,"clean":33,"audited_at":1794288318,"top_failure":"Last report unproven: Claim that Stop button stopped a running task…","checklist":"bench","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-panel\\AUDIT.json","tasks":[{"name":"agent-panel","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-panel","complete":0,"clean":33,"counts":[0,26,2,6],"top_failure":"Last report unproven: Claim that Stop button stopped a running task…","audited_at":1794288318,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-panel\\AUDIT.json","stale":11,"clean_stale":2,"complete_proven":42,"complete_proven_at":null,"clean_proven":67,"clean_proven_at":null}],"stale":11,"clean_stale":2,"complete_proven":42,"clean_proven":67,"complete_proven_at":null,"clean_proven_at":null},"Cadence v1.0":{"complete":null,"clean":50,"audited_at":1794121088,"top_failure":"Open items not finished","checklist":"auditor","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\voice-library\\AUDIT.json","tasks":[{"name":"voice-library","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\voice-library","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"Open items not finished","audited_at":1794121088,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\voice-library\\AUDIT.json"}]},"Desktop":{"complete":null,"clean":50,"audited_at":1794772805,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Desktop\\none.json","tasks":[{"name":"Desktop","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"README not updated after the last code change","audited_at":1794772805,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Desktop\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Forge v1.0":{"complete":6,"clean":58,"audited_at":1795653007,"top_failure":"1 of your requests have no check","checklist":"bench","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-browser-chromium\\AUDIT.json","tasks":[{"name":"agent-browser-chromium","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-browser-chromium","complete":null,"clean":67,"counts":[0,0,4,6],"top_failure":"Open items not finished","audited_at":1795653007,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-browser-chromium\\AUDIT.json","stale":0,"clean_stale":1,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":1795162822},{"name":"source-build","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\source-build","complete":6,"clean":50,"counts":[1,16,3,6],"top_failure":"1 of your requests have no check","audited_at":1795653005,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\source-build\\AUDIT.json","stale":9,"clean_stale":2,"complete_proven":62,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":9,"clean_stale":3,"complete_proven":62,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":1795162822},"Oliver v4.1":{"complete":0,"clean":50,"audited_at":1794698111,"top_failure":"Last report unproven: No test run or git output shown; 133 passing…","checklist":"bench","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Oliver v4.1\\agent-card.json","tasks":[{"name":"agent-card","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\pinned-buddy\\agent-files\\notes\\agent-card","complete":0,"clean":50,"counts":[0,18,3,6],"top_failure":"Last report unproven: No test run or git output shown; 133 passing…","audited_at":1794698111,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Oliver v4.1\\agent-card.json","stale":16,"clean_stale":1,"complete_proven":89,"complete_proven_at":null,"clean_proven":67,"clean_proven_at":null}],"stale":16,"clean_stale":1,"complete_proven":89,"clean_proven":67,"complete_proven_at":null,"clean_proven_at":null},"Oliver v6.0":{"complete":null,"clean":67,"audited_at":1794121095,"top_failure":"Last report unproven: Claims 38 passing tests and fix applied, but…","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Oliver v6.0\\pinned-buddy.json","tasks":[{"name":"pinned-buddy","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\pinned-buddy","complete":null,"clean":67,"counts":[0,0,4,6],"top_failure":"Last report unproven: Claims 38 passing tests and fix applied, but…","audited_at":1794121095,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Oliver v6.0\\pinned-buddy.json"}]},"Roster v1.0":{"complete":null,"clean":33,"audited_at":1794121095,"top_failure":"Last report unproven: No proof that test editors were cleared or…","checklist":"auditor","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\roster\\AUDIT.json","tasks":[{"name":"roster","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\roster","complete":null,"clean":33,"counts":[0,0,2,6],"top_failure":"Last report unproven: No proof that test editors were cleared or…","audited_at":1794121095,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\roster\\AUDIT.json"}]},"Rudius v1.0":{"complete":null,"clean":67,"audited_at":1794706809,"top_failure":"Last report unproven: No run or screenshot shows dots moved or…","checklist":"auditor","audit":"/home/demch/agent-editor/tools/bridge/AUDIT.json","tasks":[{"name":"browser-claude-bridge","dir":"/home/demch/agent-editor/tools/bridge","complete":null,"clean":67,"counts":[0,0,4,6],"top_failure":"Last report unproven: No run or screenshot shows dots moved or…","audited_at":1794706809,"audit":"/home/demch/agent-editor/tools/bridge/AUDIT.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":100,"clean_proven_at":1794645006}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":100,"complete_proven_at":null,"clean_proven_at":1794645006},"Tempo v1.0":{"complete":0,"clean":83,"audited_at":1795653011,"top_failure":"Last report unproven: No screenshot showing Parsec's window actually…","checklist":"bench","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\response-bench\\AUDIT.json","tasks":[{"name":"response-bench","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\response-bench","complete":0,"clean":83,"counts":[0,15,5,6],"top_failure":"Last report unproven: No screenshot showing Parsec's window actually…","audited_at":1795653011,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\response-bench\\AUDIT.json","stale":0,"clean_stale":0,"complete_proven":0,"complete_proven_at":1795653011,"clean_proven":83,"clean_proven_at":1795653011}],"stale":0,"clean_stale":0,"complete_proven":0,"clean_proven":83,"complete_proven_at":1795653011,"clean_proven_at":1795653011},"Wren v1.0":{"complete":null,"clean":67,"audited_at":1794698115,"top_failure":"Open items not finished","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Wren v1.0\\agent-voice.json","tasks":[{"name":"agent-voice","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-voice","complete":null,"clean":67,"counts":[0,0,4,6],"top_failure":"Open items not finished","audited_at":1794698115,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Wren v1.0\\agent-voice.json","stale":0,"clean_stale":1,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":1,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Caesar v1.0":{"complete":null,"clean":83,"audited_at":1794698106,"top_failure":"Last report unproven: No screenshot read after final change…","checklist":"auditor","audit":"/home/demch/agent-editor/build/work/vscodium/vscode/AUDIT.json","tasks":[{"name":"vscode","dir":"/home/demch/agent-editor/build/work/vscodium/vscode","complete":null,"clean":83,"counts":[0,0,5,6],"top_failure":"Last report unproven: No screenshot read after final change…","audited_at":1794698106,"audit":"/home/demch/agent-editor/build/work/vscodium/vscode/AUDIT.json","stale":0,"clean_stale":1,"complete_proven":null,"complete_proven_at":null,"clean_proven":100,"clean_proven_at":null}],"stale":0,"clean_stale":1,"complete_proven":null,"clean_proven":100,"complete_proven_at":null,"clean_proven_at":null},"Juno v1.0":{"complete":null,"clean":83,"audited_at":1794289202,"top_failure":"Last report unproven: No output shows the three subagents are…","checklist":"auditor","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\skill-improvement\\AUDIT.json","tasks":[{"name":"skill-improvement","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\skill-improvement","complete":null,"clean":83,"counts":[0,0,5,6],"top_failure":"Last report unproven: No output shows the three subagents are…","audited_at":1794289202,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\skill-improvement\\AUDIT.json","stale":0,"clean_stale":0,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":1794289202}],"stale":0,"clean_stale":0,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":1794289202},"Sorrel v1.0":{"complete":null,"clean":67,"audited_at":1794698113,"top_failure":"Last report unproven: Claims a new prompt is in the chat and image…","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Sorrel v1.0\\pinned-buddy.json","tasks":[{"name":"pinned-buddy","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\pinned-buddy","complete":null,"clean":67,"counts":[0,0,4,6],"top_failure":"Last report unproven: Claims a new prompt is in the chat and image…","audited_at":1794698113,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Sorrel v1.0\\pinned-buddy.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":100,"clean_proven_at":1794361807}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":100,"complete_proven_at":null,"clean_proven_at":1794361807},"Tarn v1.0":{"complete":null,"clean":83,"audited_at":1794708022,"top_failure":"Memory and lessons not reviewed","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Tarn v1.0\\pinned-buddy.json","tasks":[{"name":"pinned-buddy","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\pinned-buddy","complete":null,"clean":83,"counts":[0,0,5,6],"top_failure":"Memory and lessons not reviewed","audited_at":1794708022,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Tarn v1.0\\pinned-buddy.json","stale":0,"clean_stale":0,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":1794708022}],"stale":0,"clean_stale":0,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":1794708022},"Tallis v1.0":{"complete":null,"clean":50,"audited_at":1794592501,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Tallis v1.0\\none.json","tasks":[{"name":"Tallis v1.0","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"README not updated after the last code change","audited_at":1794592501,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Tallis v1.0\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Tallis v1 [Fable 5.2]":{"complete":null,"clean":67,"audited_at":1795672261,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Tallis v1 _Fable 5.2_\\none.json","tasks":[{"name":"Tallis v1 [Fable 5.2]","dir":"","complete":null,"clean":67,"counts":[0,0,4,6],"top_failure":"README not updated after the last code change","audited_at":1795672261,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Tallis v1 _Fable 5.2_\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":100,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":100,"complete_proven_at":null,"clean_proven_at":null},"Tallis v2 [Opus 5.5]":{"complete":null,"clean":50,"audited_at":1794729005,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Tallis v2 _Opus 5.5_\\none.json","tasks":[{"name":"Tallis v2 [Opus 5.5]","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"README not updated after the last code change","audited_at":1794729005,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Tallis v2 _Opus 5.5_\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Tallis v3 [Sonnet 5.5]":{"complete":null,"clean":50,"audited_at":1794688806,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Tallis v3 _Sonnet 5.5_\\none.json","tasks":[{"name":"Tallis v3 [Sonnet 5.5]","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"README not updated after the last code change","audited_at":1794688806,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Tallis v3 _Sonnet 5.5_\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Probe v0 [lean test]":{"complete":null,"clean":50,"audited_at":1794599401,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Probe v0 _lean test_\\none.json","tasks":[{"name":"Probe v0 [lean test]","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"README not updated after the last code change","audited_at":1794599401,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Probe v0 _lean test_\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Guts v1.0":{"complete":null,"clean":33,"audited_at":1794640510,"top_failure":"Last report unproven: No evidence shown that the agent's own pin…","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Guts v1.0\\none.json","tasks":[{"name":"Guts v1.0","dir":"","complete":null,"clean":33,"counts":[0,0,2,6],"top_failure":"Last report unproven: No evidence shown that the agent's own pin…","audited_at":1794640510,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Guts v1.0\\none.json","stale":0,"clean_stale":3,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":3,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Guts v1 [Fable 5.2]":{"complete":null,"clean":83,"audited_at":1795157708,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Guts v1 _Fable 5.2_\\pinned-buddy.json","tasks":[{"name":"pinned-buddy","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\pinned-buddy","complete":null,"clean":83,"counts":[0,0,5,6],"top_failure":"README not updated after the last code change","audited_at":1795157708,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Guts v1 _Fable 5.2_\\pinned-buddy.json","stale":0,"clean_stale":1,"complete_proven":null,"complete_proven_at":null,"clean_proven":100,"clean_proven_at":1794706809}],"stale":0,"clean_stale":1,"complete_proven":null,"clean_proven":100,"complete_proven_at":null,"clean_proven_at":1794706809},"Guts v2 [Opus 5.5]":{"complete":null,"clean":50,"audited_at":1795485647,"top_failure":"Last report unproven: No evidence the tab was actually opened in the…","checklist":"auditor","audit":"/home/demch/agent-editor/build/work/vscodium/vscode/AUDIT.json","tasks":[{"name":"vscode","dir":"/home/demch/agent-editor/build/work/vscodium/vscode","complete":null,"clean":43,"counts":[0,0,3,7],"top_failure":"Last report unproven: No evidence the tab was actually opened in the…","audited_at":1795485647,"audit":"/home/demch/agent-editor/build/work/vscodium/vscode/AUDIT.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":71,"clean_proven_at":null},{"name":"pinned-buddy","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\pinned-buddy","complete":null,"clean":57,"counts":[0,0,4,7],"top_failure":"Last report unproven: Identity of the agent as 'Lark' and its…","audited_at":1795422506,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Guts v2 _Opus 5.5_\\pinned-buddy.json","stale":0,"clean_stale":1,"complete_proven":null,"complete_proven_at":null,"clean_proven":71,"clean_proven_at":null}],"stale":0,"clean_stale":3,"complete_proven":null,"clean_proven":71,"complete_proven_at":null,"clean_proven_at":null},"Jet v1.0":{"complete":null,"clean":33,"audited_at":1794707415,"top_failure":"Last report unproven: Proof shows no screenshot confirming the…","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Jet v1.0\\none.json","tasks":[{"name":"Jet v1.0","dir":"","complete":null,"clean":33,"counts":[0,0,2,6],"top_failure":"Last report unproven: Proof shows no screenshot confirming the…","audited_at":1794707415,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Jet v1.0\\none.json","stale":0,"clean_stale":3,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":3,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Ferro v1.0":{"complete":null,"clean":33,"audited_at":1794707704,"top_failure":"Last report unproven: Pane box counts don't show restarted sessions…","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Ferro v1.0\\agent-voice.json","tasks":[{"name":"agent-voice","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-voice","complete":null,"clean":33,"counts":[0,0,2,6],"top_failure":"Last report unproven: Pane box counts don't show restarted sessions…","audited_at":1794707704,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Ferro v1.0\\agent-voice.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":67,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":67,"complete_proven_at":null,"clean_proven_at":null},"Ferro v1 [Opus 5.5]":{"complete":null,"clean":50,"audited_at":1795829407,"top_failure":"Last report unproven: Picker as default for new windows: only JSON…","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Ferro v1 _Opus 5.5_\\agent-voice.json","tasks":[{"name":"agent-voice","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-voice","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"Last report unproven: Picker as default for new windows: only JSON…","audited_at":1795829407,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Ferro v1 _Opus 5.5_\\agent-voice.json","stale":0,"clean_stale":1,"complete_proven":null,"complete_proven_at":null,"clean_proven":67,"clean_proven_at":null}],"stale":0,"clean_stale":1,"complete_proven":null,"clean_proven":67,"complete_proven_at":null,"clean_proven_at":null},"Ferro v2 [Fable 5.2]":{"complete":null,"clean":50,"audited_at":1795670103,"top_failure":"Last report unproven: No output or screenshot shows hint removed or…","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Ferro v2 _Fable 5.2_\\none.json","tasks":[{"name":"Ferro v2 [Fable 5.2]","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"Last report unproven: No output or screenshot shows hint removed or…","audited_at":1795670103,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Ferro v2 _Fable 5.2_\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Guts v2":{"complete":null,"clean":43,"audited_at":1794757227,"top_failure":"Test sessions or folders left behind","checklist":"auditor","audit":"/home/demch/agent-editor/build/work/vscodium/vscode/AUDIT.json","tasks":[{"name":"vscode","dir":"/home/demch/agent-editor/build/work/vscodium/vscode","complete":null,"clean":43,"counts":[0,0,3,7],"top_failure":"Test sessions or folders left behind","audited_at":1794757227,"audit":"/home/demch/agent-editor/build/work/vscodium/vscode/AUDIT.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":71,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":71,"complete_proven_at":null,"clean_proven_at":null},"Lumen v1.0":{"complete":null,"clean":50,"audited_at":1794878706,"top_failure":"Last report unproven: Closed agent can't attach to reassigned pane…","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Lumen v1.0\\none.json","tasks":[{"name":"Lumen v1.0","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"Last report unproven: Closed agent can't attach to reassigned pane…","audited_at":1794878706,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Lumen v1.0\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Juniper v1.0":{"complete":null,"clean":50,"audited_at":1795422511,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Juniper v1.0\\none.json","tasks":[{"name":"Juniper v1.0","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"README not updated after the last code change","audited_at":1795422511,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Juniper v1.0\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Harbor v1.0":{"complete":null,"clean":83,"audited_at":1795422509,"top_failure":"Last report unproven: No proof Guts' build contains the agent's…","checklist":"auditor","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-editor-restore\\AUDIT.json","tasks":[{"name":"agent-editor-restore","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-editor-restore","complete":null,"clean":83,"counts":[0,0,5,6],"top_failure":"Last report unproven: No proof Guts' build contains the agent's…","audited_at":1795422509,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-editor-restore\\AUDIT.json","stale":0,"clean_stale":0,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":1795422509}],"stale":0,"clean_stale":0,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":1795422509},"Ledger v1.0":{"complete":null,"clean":50,"audited_at":1795629013,"top_failure":"Last report unproven: No output or screenshot shows the order…","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Ledger v1.0\\none.json","tasks":[{"name":"Ledger v1.0","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"Last report unproven: No output or screenshot shows the order…","audited_at":1795629013,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Ledger v1.0\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Quill v1.0":{"complete":null,"clean":50,"audited_at":1795664448,"top_failure":"Open items not finished","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Quill v1.0\\agent-browser-chromium.json","tasks":[{"name":"agent-browser-chromium","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-browser-chromium","complete":null,"clean":33,"counts":[0,0,2,6],"top_failure":"Open items not finished","audited_at":1795664448,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Quill v1.0\\agent-browser-chromium.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":67,"clean_proven_at":1795631153},{"name":"canvas","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\canvas","complete":null,"clean":67,"counts":[0,0,4,6],"top_failure":"Last report unproven: No screenshot or read-back shows the subline…","audited_at":1795664448,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\canvas\\AUDIT.json","stale":0,"clean_stale":1,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":3,"complete_proven":null,"clean_proven":75,"complete_proven_at":null,"clean_proven_at":1795631153},"Lark v1.0":{"complete":null,"clean":50,"audited_at":1795887437,"top_failure":"Open items not finished","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Lark v1.0\\agent-voice.json","tasks":[{"name":"agent-voice","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-voice","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"Open items not finished","audited_at":1795887437,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Lark v1.0\\agent-voice.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":1795886557}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":1795886557},"Forge v2.0":{"complete":null,"clean":33,"audited_at":1795887605,"top_failure":"Last report unproven: \"Fixed\": no run shows the real browser window…","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Forge v2.0\\agent-browser-chromium.json","tasks":[{"name":"agent-browser-chromium","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-browser-chromium","complete":null,"clean":33,"counts":[0,0,2,6],"top_failure":"Last report unproven: \"Fixed\": no run shows the real browser window…","audited_at":1795887605,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Forge v2.0\\agent-browser-chromium.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":67,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":67,"complete_proven_at":null,"clean_proven_at":null},"Kerr v1.0":{"complete":null,"clean":57,"audited_at":1795829411,"top_failure":"Last report unproven: No shown command or output demonstrates any…","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Kerr v1.0\\canvas.json","tasks":[{"name":"canvas","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\canvas","complete":null,"clean":57,"counts":[0,0,4,7],"top_failure":"Last report unproven: No shown command or output demonstrates any…","audited_at":1795829411,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Kerr v1.0\\canvas.json","stale":0,"clean_stale":1,"complete_proven":null,"complete_proven_at":null,"clean_proven":71,"clean_proven_at":null},{"name":"mascot-wheel","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\mascot-wheel","complete":null,"clean":57,"counts":[0,0,4,7],"top_failure":"Last report unproven: No output shows any file-index check running…","audited_at":1795829410,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Kerr v1.0\\mascot-wheel.json","stale":0,"clean_stale":0,"complete_proven":null,"complete_proven_at":null,"clean_proven":57,"clean_proven_at":1795829410}],"stale":0,"clean_stale":1,"complete_proven":null,"clean_proven":64,"complete_proven_at":null,"clean_proven_at":1795829410},"Photon v1.0":{"complete":6,"clean":50,"audited_at":1795829575,"top_failure":"4 of your requests have no check","checklist":"bench","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\blackhole-background\\AUDIT.json","tasks":[{"name":"blackhole-background","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\blackhole-background","complete":6,"clean":50,"counts":[1,18,3,6],"top_failure":"4 of your requests have no check","audited_at":1795829575,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\blackhole-background\\AUDIT.json","stale":10,"clean_stale":1,"complete_proven":61,"complete_proven_at":1795635013,"clean_proven":67,"clean_proven_at":null}],"stale":10,"clean_stale":1,"complete_proven":61,"clean_proven":67,"complete_proven_at":1795635013,"clean_proven_at":null},"v1.0":{"complete":null,"clean":33,"audited_at":1795845602,"top_failure":"Open items not finished","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\v1.0\\agent-voice.json","tasks":[{"name":"agent-voice","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-voice","complete":null,"clean":33,"counts":[0,0,2,6],"top_failure":"Open items not finished","audited_at":1795845602,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\v1.0\\agent-voice.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":67,"clean_proven_at":null},{"name":"agent-browser-chromium","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-browser-chromium","complete":null,"clean":33,"counts":[0,0,2,6],"top_failure":"Open items not finished","audited_at":1795845602,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\v1.0\\agent-browser-chromium.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":67,"clean_proven_at":1795844710}],"stale":0,"clean_stale":4,"complete_proven":null,"clean_proven":67,"complete_proven_at":null,"clean_proven_at":1795844710},"Vane v1.0":{"complete":null,"clean":50,"audited_at":1795829577,"top_failure":"Last report unproven: Reopened editor running the new build is not…","checklist":"auditor","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\mascot-wheel\\AUDIT.json","tasks":[{"name":"mascot-wheel","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\mascot-wheel","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"Last report unproven: Reopened editor running the new build is not…","audited_at":1795829577,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\mascot-wheel\\AUDIT.json","stale":0,"clean_stale":1,"complete_proven":null,"complete_proven_at":null,"clean_proven":67,"clean_proven_at":1795656010}],"stale":0,"clean_stale":1,"complete_proven":null,"clean_proven":67,"complete_proven_at":null,"clean_proven_at":1795656010},"Milo v1":{"complete":6,"clean":50,"audited_at":1795751701,"top_failure":"4 of your requests have no check","checklist":"bench","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Milo v1\\blackhole-background.json","tasks":[{"name":"blackhole-background","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\blackhole-background","complete":6,"clean":50,"counts":[1,18,3,6],"top_failure":"4 of your requests have no check","audited_at":1795751701,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Milo v1\\blackhole-background.json","stale":10,"clean_stale":1,"complete_proven":61,"complete_proven_at":null,"clean_proven":67,"clean_proven_at":null}],"stale":10,"clean_stale":1,"complete_proven":61,"clean_proven":67,"complete_proven_at":null,"clean_proven_at":null},"Sable v1.0":{"complete":7,"clean":67,"audited_at":1795864502,"top_failure":"Last report unproven: Hidden tabs saving drawing time: combined GPU…","checklist":"bench","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Sable v1.0\\agent-voice.json","tasks":[{"name":"agent-voice","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-voice","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"Last report unproven: No output shows the load-test measurements…","audited_at":1795864502,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Sable v1.0\\agent-voice.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null},{"name":"harness-memory","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\harness-memory","complete":7,"clean":83,"counts":[1,14,5,6],"top_failure":"Last report unproven: Hidden tabs saving drawing time: combined GPU…","audited_at":1795864502,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\harness-memory\\AUDIT.json","stale":10,"clean_stale":0,"complete_proven":79,"complete_proven_at":1795754345,"clean_proven":83,"clean_proven_at":1795864502}],"stale":10,"clean_stale":2,"complete_proven":79,"clean_proven":83,"complete_proven_at":1795754345,"clean_proven_at":1795864502},"Lark v2.0":{"complete":0,"clean":67,"audited_at":1795878474,"top_failure":"Last report unproven: Ten-agent smooth run and fivefold paging drop…","checklist":"bench","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-load\\AUDIT.json","tasks":[{"name":"agent-load","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-load","complete":0,"clean":67,"counts":[0,9,4,6],"top_failure":"Last report unproven: Ten-agent smooth run and fivefold paging drop…","audited_at":1795878474,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-load\\AUDIT.json","stale":0,"clean_stale":1,"complete_proven":0,"complete_proven_at":1795878474,"clean_proven":83,"clean_proven_at":1795759081}],"stale":0,"clean_stale":1,"complete_proven":0,"clean_proven":83,"complete_proven_at":1795878474,"clean_proven_at":1795759081},"Otter v1.0":{"complete":null,"clean":50,"audited_at":1795836904,"top_failure":"Last report unproven: \"Nothing it did before was removed\": no…","checklist":"auditor","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\redesign\\AUDIT.json","tasks":[{"name":"redesign","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\redesign","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"Last report unproven: \"Nothing it did before was removed\": no…","audited_at":1795836904,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\redesign\\AUDIT.json","stale":0,"clean_stale":1,"complete_proven":null,"complete_proven_at":null,"clean_proven":67,"clean_proven_at":1795834505}],"stale":0,"clean_stale":1,"complete_proven":null,"clean_proven":67,"complete_proven_at":null,"clean_proven_at":1795834505},"Calla v1.0":{"complete":77,"clean":100,"audited_at":1795887602,"top_failure":"3 checks passed before the last code change","checklist":"bench","audit":"/home/demch/.local/state/bench/bridge-sender-names/AUDIT.json","tasks":[{"name":"bridge-sender-names","dir":"/home/demch/.local/state/bench/bridge-sender-names","complete":77,"clean":100,"counts":[10,13,6,6],"top_failure":"3 checks passed before the last code change","audited_at":1795887602,"audit":"/home/demch/.local/state/bench/bridge-sender-names/AUDIT.json","stale":3,"clean_stale":0,"complete_proven":100,"complete_proven_at":1795870802,"clean_proven":100,"clean_proven_at":1795887602}],"stale":3,"clean_stale":0,"complete_proven":100,"clean_proven":100,"complete_proven_at":1795870802,"clean_proven_at":1795887602},"Kip v1.0":{"complete":null,"clean":33,"audited_at":1795870502,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Kip v1.0\\none.json","tasks":[{"name":"Kip v1.0","dir":"","complete":null,"clean":33,"counts":[0,0,2,6],"top_failure":"README not updated after the last code change","audited_at":1795870502,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Kip v1.0\\none.json","stale":0,"clean_stale":3,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":3,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Hickory v1.0":{"complete":null,"clean":50,"audited_at":1795885672,"top_failure":"Last report unproven: No output shows the session's reasoning effort…","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Hickory v1.0\\none.json","tasks":[{"name":"Hickory v1.0","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"Last report unproven: No output shows the session's reasoning effort…","audited_at":1795885672,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Hickory v1.0\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Fjord v1.0":{"complete":53,"clean":50,"audited_at":1795887604,"top_failure":"1 of 20 checks not done or failing","checklist":"bench","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-dispatch\\AUDIT.json","tasks":[{"name":"agent-dispatch","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-dispatch","complete":53,"clean":50,"counts":[10,19,3,6],"top_failure":"1 of 20 checks not done or failing","audited_at":1795887604,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-dispatch\\AUDIT.json","stale":8,"clean_stale":2,"complete_proven":95,"complete_proven_at":1795879504,"clean_proven":83,"clean_proven_at":1795885504}],"stale":8,"clean_stale":2,"complete_proven":95,"clean_proven":83,"complete_proven_at":1795879504,"clean_proven_at":1795885504},"Gully v1.0":{"complete":9,"clean":67,"audited_at":1795887437,"top_failure":"20 checks passed before the last code change","checklist":"bench","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\file-popup\\AUDIT.json","tasks":[{"name":"file-popup","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\file-popup","complete":9,"clean":67,"counts":[2,22,4,6],"top_failure":"20 checks passed before the last code change","audited_at":1795887437,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\file-popup\\AUDIT.json","stale":20,"clean_stale":0,"complete_proven":100,"complete_proven_at":1795878791,"clean_proven":67,"clean_proven_at":1795887437}],"stale":20,"clean_stale":0,"complete_proven":100,"clean_proven":67,"complete_proven_at":1795878791,"clean_proven_at":1795887437},"Dusk v1.0":{"complete":null,"clean":83,"audited_at":1795887603,"top_failure":"Open items not finished","checklist":"auditor","audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-self-close\\AUDIT.json","tasks":[{"name":"agent-self-close","dir":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-self-close","complete":null,"clean":83,"counts":[0,0,5,6],"top_failure":"Open items not finished","audited_at":1795887603,"audit":"C:\\Users\\demch\\OneDrive\\Desktop\\claude code\\agent-self-close\\AUDIT.json","stale":0,"clean_stale":0,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":1795887603}],"stale":0,"clean_stale":0,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":1795887603},"Camber v1.0":{"complete":null,"clean":50,"audited_at":1795879217,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Camber v1.0\\none.json","tasks":[{"name":"Camber v1.0","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"README not updated after the last code change","audited_at":1795879217,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Camber v1.0\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Aster v1.0":{"complete":null,"clean":50,"audited_at":1795887602,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Aster v1.0\\none.json","tasks":[{"name":"Aster v1.0","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"README not updated after the last code change","audited_at":1795887602,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Aster v1.0\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Ivy v1.0":{"complete":null,"clean":50,"audited_at":1795886020,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Ivy v1.0\\none.json","tasks":[{"name":"Ivy v1.0","dir":"","complete":null,"clean":50,"counts":[0,0,3,6],"top_failure":"README not updated after the last code change","audited_at":1795886020,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Ivy v1.0\\none.json","stale":0,"clean_stale":2,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":2,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null},"Barley v1.0":{"complete":null,"clean":33,"audited_at":1795886102,"top_failure":"README not updated after the last code change","checklist":"auditor","audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Barley v1.0\\none.json","tasks":[{"name":"Barley v1.0","dir":"","complete":null,"clean":33,"counts":[0,0,2,6],"top_failure":"README not updated after the last code change","audited_at":1795886102,"audit":"C:\\Users\\demch\\.claude\\agent-files\\audits\\Barley v1.0\\none.json","stale":0,"clean_stale":3,"complete_proven":null,"complete_proven_at":null,"clean_proven":83,"clean_proven_at":null}],"stale":0,"clean_stale":3,"complete_proven":null,"clean_proven":83,"complete_proven_at":null,"clean_proven_at":null}}},'*');
+if(location.hash==='#speak')setTimeout(()=>postMessage({type:'speaking',who:{agent:"Otter",playing:true,t:Date.now()/1000,step:0.04,env:Array.from({length:400},(_, i)=>Math.max(0,Math.sin(i/3))*(i%23<12?1:0.5))}},'*'),300);
+if(location.hash==='#cal')postMessage({type:'cal'},'*');},50);</script></body>
+</html>

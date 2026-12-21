@@ -1,0 +1,26 @@
+{
+  "aid": "261213071848-7576",
+  "at": "2026-12-13",
+  "by": "Vale v1.0 (sonnet helper)",
+  "model": "claude-sonnet-5-5",
+  "domain": "",
+  "what": "agent_files.py path_values.render resolves a one-argument os.path.expanduser(...); new test (expanduser path then open(p,'w') credits the file); 234 tests pass; rebuild + resolved",
+  "why": "agent-files check flagged harness-memory sim.py: Vale's inline script set p=os.path.expanduser('~/...') and opened it for writing, and the indexer found no path",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/notes/fixes.md"
+  ],
+  "predicted": [
+    "files written through an expanduser path are credited to the writing chat; agent-files check stops flagging this shape"
+  ],
+  "observed": {
+    "at": "2026-12-13",
+    "fixed": [
+      "agent-files who lists sim.py under Vale after rebuild; check shows no missed items"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

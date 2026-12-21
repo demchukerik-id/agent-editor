@@ -1,0 +1,7 @@
+{
+  "id": "P-261129-4291",
+  "name": "an agent's editor tab only came to the front of its group when that agent spoke (voice player reveal), so silent agents (VOICE: -) and Codex never came forward when they finished a reply",
+  "opened": "2026-11-29",
+  "status": "open",
+  "domain": "tabs"
+}

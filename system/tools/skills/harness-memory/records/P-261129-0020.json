@@ -1,0 +1,7 @@
+{
+  "id": "P-261129-0020",
+  "name": "Agents state other agents' progress from their own memory, which goes stale within the hour (Echo told Erik the browser push and the panel OK were still waiting, after both were done), and the line under each agent's name has no common form, so Erik cannot read across agents at a glance.",
+  "opened": "2026-11-29",
+  "status": "open",
+  "domain": "agent-coordination"
+}

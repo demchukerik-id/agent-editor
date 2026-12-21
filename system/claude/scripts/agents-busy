@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""agents-busy: which agents are working right now, by name.
+
+Reads what is already kept up to date for every agent pane: the tmux pane option @tmax-agent (state
+working/waiting, written by the agent hooks on every prompt, tool call and stop) and the pinned-buddy
+pin files (~/.local/state/pinned-buddy/*.json: pane -> agent name and version). Agents do not need to
+report anything themselves.
+
+  agents-busy            list every agent pane: WORKING / idle, name, pane, last hook event
+  agents-busy --quiet    print nothing; exit status only
+Exit status: 0 = no other agent is working, 1 = at least one other agent is working (the caller's own
+pane, $TMUX_PANE, does not count). Use it before anything that restarts the editor or tmux:
+  ~/.claude/scripts/agents-busy || echo "wait: agents are working"
+"""
+import json, os, subprocess, sys
+from pathlib import Path
+
+PINS = Path.home() / '.local/state/pinned-buddy'
+me = os.environ.get('TMUX_PANE', '')
+quiet = '--quiet' in sys.argv
+
+
+def run(*a):
+    return subprocess.run(a, capture_output=True, text=True).stdout
+
+
+# pane -> (name, version) from the newest open pin that names that pane
+names = {}
+for f in sorted(PINS.glob('*.json'), key=lambda p: p.stat().st_mtime):
+    try:
+        d = json.loads(f.read_text())
+    except Exception:
+        continue
+    if d.get('pane') and not d.get('closed') and d.get('name'):
+        names[d['pane']] = f"{d['name']} {d.get('version', '')}".strip()
+
+rows, busy = [], 0
+for line in run('tmux', 'list-panes', '-a', '-F', '#{pane_id}\t#{@tmax-agent}').splitlines():
+    pane, _, raw = line.partition('\t')
+    if not raw:
+        continue
+    try:
+        st = json.loads(raw)
+    except Exception:
+        continue
+    pid = st.get('pid')
+    if pid and not Path(f'/proc/{pid}').exists():
+        continue  # the agent process ended; its pane option is stale
+    working = st.get('state') == 'working'
+    if working and pane != me:
+        busy += 1
+    who = names.get(pane, '(unnamed)')
+    rows.append((0 if working else 1, f"{'WORKING' if working else 'idle   '}  {who:<22} {pane:<6} {st.get('provider', '')} · {st.get('event', '')}{'  (you)' if pane == me else ''}"))
+
+if not quiet:
+    for _, r in sorted(rows):
+        print(r)
+    print(f"{busy} other agent(s) working" if busy else "no other agent is working")
+sys.exit(1 if busy else 0)

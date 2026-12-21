@@ -1,0 +1,7 @@
+{
+  "id": "P-261214-421b",
+  "name": "proof gate counts only screenshots opened with Read: a picture from a screen-capture tool (mcp__screen__take_screenshot, returned inline) is not seen, so a reply with fresh visual proof is blocked",
+  "opened": "2026-12-14",
+  "status": "open",
+  "domain": "hooks"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "P-261107-d0bd",
+  "name": "a rule checked only on the cases it should catch",
+  "opened": "2026-11-07",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-07",
+      "by": "Sweeper v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "test a detection rule on the whole history, including the moments it should stay silent, before showing its numbers. Count work from the Agent Files index, not from editor tool calls.",
+      "why": "A \"ready for cleanup\" rule (90 minutes with no code change) looked perfect on the 19 past cleanups it was built from. Replayed over every quiet gap in the same week, it would have posted 35 notes, and new work followed 30 of them: quiet time measured the user's absence, not finished work. Counting only Edit/Write calls also missed most changes, which agents make with shell commands.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

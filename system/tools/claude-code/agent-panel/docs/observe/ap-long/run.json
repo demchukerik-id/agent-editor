@@ -1,0 +1,697 @@
+{
+ "log": [
+  {
+   "t": 9293,
+   "api": "tabGroups.update",
+   "args": "[419143684,{\"title\":\"\u231b ap3\"}]",
+   "ms": 2,
+   "ok": true
+  },
+  {
+   "t": 9296,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177874},\"func\":\"indicator\",\"args\":[true,\"ap3\"]}",
+   "ms": 9,
+   "ok": true
+  },
+  {
+   "t": 9305,
+   "api": "tabs.update",
+   "args": "[1635177874,{\"muted\":true}]",
+   "ms": 2,
+   "ok": true
+  },
+  {
+   "t": 9307,
+   "api": "debugger.attach",
+   "args": "[{\"tabId\":1635177874},\"1.3\"]",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 9308,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Runtime.enable\",\"params\":{}}",
+   "ms": 5,
+   "ok": true
+  },
+  {
+   "t": 9313,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Emulation.setFocusEmulationEnabled\",\"params\":{\"enabled\":true}}",
+   "ms": 3,
+   "ok": true
+  },
+  {
+   "t": 9316,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Page.getLayoutMetrics\",\"params\":{}}",
+   "ms": 2,
+   "ok": true
+  },
+  {
+   "t": 9318,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Emulation.setDeviceMetricsOverride\",\"params\":{\"width\":1100,\"height\":3307,\"deviceScaleFactor\":0,\"mobile\":false,\"scale\":0.26737967751242897}}",
+   "ms": 48,
+   "ok": true
+  },
+  {
+   "t": 12249,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177874},\"func\":\"find\",\"args\":[\"search input\"]}",
+   "ms": 6,
+   "ok": true
+  },
+  {
+   "t": 13103,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177874},\"func\":\"outline\",\"args\":[\"interactive\"]}",
+   "ms": 3,
+   "ok": true
+  },
+  {
+   "t": 14248,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177874},\"func\":\"center\",\"args\":[\"r12\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 14249,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177874},\"func\":\"cursor\",\"args\":[522.0205230712891,494.25551414489746,true]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 14738,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Input.dispatchMouseEvent\",\"params\":{\"type\":\"mouseMoved\",\"x\":139.57767911367077,\"y\":132.15387998080246}}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 14739,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Input.dispatchMouseEvent\",\"params\":{\"type\":\"mousePressed\",\"x\":139.57767911367077,\"y\":132.15387998080246,\"button\":\"left\",\"clickCount\":1}}",
+   "ms": 2,
+   "ok": true
+  },
+  {
+   "t": 14741,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Input.dispatchMouseEvent\",\"params\":{\"type\":\"mouseReleased\",\"x\":139.57767911367077,\"y\":132.15387998080246,\"button\":\"left\",\"clickCount\":1}}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 14742,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Input.insertText\",\"params\":{\"text\":\"Burgundy wine\"}}",
+   "ms": 2,
+   "ok": true
+  },
+  {
+   "t": 14757,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"keyDown\",\"text\":\"\\r\",\"modifiers\":0,\"windowsVirtualKeyCode\":13,\"key\":\"Enter\",\"code\":\"Enter\"}}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 14758,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"keyUp\",\"modifiers\":0,\"windowsVirtualKeyCode\":13,\"key\":\"Enter\",\"code\":\"Enter\"}}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 15280,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177874},\"func\":\"indicator\",\"args\":[true,\"ap3\"]}",
+   "ms": 17,
+   "ok": true
+  },
+  {
+   "t": 15995,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"(async () => { const r=[...document.querySelectorAll('.infobox tr')].map(t=>t.innerText.replace(/\\\\s+/g,' ')).filter(t=>/AOC|Appellation/i.test(t));return [location.href,r] })()\",\"awaitPromise\":true,\"returnByValue\":true,\"userGesture\":true,\"timeout\":15000}}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 17290,
+   "api": "tabs.create",
+   "args": "[{\"url\":\"http://books.toscrape.com\",\"active\":true,\"windowId\":1635177832}]",
+   "ms": 27,
+   "ok": true
+  },
+  {
+   "t": 17317,
+   "api": "tabs.group",
+   "args": "[{\"tabIds\":[1635177881],\"groupId\":419143684}]",
+   "ms": 4,
+   "ok": true
+  },
+  {
+   "t": 17919,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177881},\"func\":\"indicator\",\"args\":[true,\"ap3\"]}",
+   "ms": 7,
+   "ok": true
+  },
+  {
+   "t": 18746,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177881},\"func\":\"find\",\"args\":[\"Travel category link\"]}",
+   "ms": 6,
+   "ok": true
+  },
+  {
+   "t": 19536,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177881},\"func\":\"center\",\"args\":[\"r1\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 19537,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177881},\"func\":\"cursor\",\"args\":[109.16054153442383,284.8345618247986,true]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 20021,
+   "api": "debugger.attach",
+   "args": "[{\"tabId\":1635177881},\"1.3\"]",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 20022,
+   "api": "debugger",
+   "args": "{\"tab\":1635177881,\"method\":\"Runtime.enable\",\"params\":{}}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 20023,
+   "api": "debugger",
+   "args": "{\"tab\":1635177881,\"method\":\"Input.dispatchMouseEvent\",\"params\":{\"type\":\"mouseMoved\",\"x\":109.16054153442383,\"y\":284.8345618247986}}",
+   "ms": 3,
+   "ok": true
+  },
+  {
+   "t": 20026,
+   "api": "debugger",
+   "args": "{\"tab\":1635177881,\"method\":\"Input.dispatchMouseEvent\",\"params\":{\"type\":\"mousePressed\",\"x\":109.16054153442383,\"y\":284.8345618247986,\"button\":\"left\",\"clickCount\":1}}",
+   "ms": 6,
+   "ok": true
+  },
+  {
+   "t": 20032,
+   "api": "debugger",
+   "args": "{\"tab\":1635177881,\"method\":\"Input.dispatchMouseEvent\",\"params\":{\"type\":\"mouseReleased\",\"x\":109.16054153442383,\"y\":284.8345618247986,\"button\":\"left\",\"clickCount\":1}}",
+   "ms": 7,
+   "ok": true
+  },
+  {
+   "t": 20140,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177881},\"func\":\"indicator\",\"args\":[true,\"ap3\"]}",
+   "ms": 4,
+   "ok": true
+  },
+  {
+   "t": 21602,
+   "api": "debugger",
+   "args": "{\"tab\":1635177881,\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"(async () => { return [location.href,[...document.querySelectorAll('article.product_pod')].map(a=>[a.querySelector('h3 a').title,a.querySelector('.price_color').innerText,a.querySelector('h3 a').href])] })()\",\"awaitPromise\":true,\"returnByValue\":true,\"userGesture\":true,\"timeout\":15000}}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 22829,
+   "api": "tabs.update",
+   "args": "[1635177881,{\"url\":\"https://books.toscrape.com/catalogue/the-road-to-little-dribbling-adventures-of-an-american-in-britain-notes-from-a-small-island-2_277/index.html\"}]",
+   "ms": 5,
+   "ok": true
+  },
+  {
+   "t": 22921,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177881},\"func\":\"indicator\",\"args\":[true,\"ap3\"]}",
+   "ms": 4,
+   "ok": true
+  },
+  {
+   "t": 24346,
+   "api": "debugger",
+   "args": "{\"tab\":1635177881,\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"(async () => { return [...document.querySelectorAll('table tr')].map(r=>r.innerText.replace(/\\\\s+/g,' ')).concat(document.querySelector('.price_color').innerText) })()\",\"awaitPromise\":true,\"returnByValue\":true,\"userGesture\":true,\"timeout\":15000}}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 24629,
+   "api": "tabs.update",
+   "args": "[1635177881,{\"url\":\"https://books.toscrape.com/catalogue/category/books/mystery_3/page-2.html\"}]",
+   "ms": 4,
+   "ok": true
+  },
+  {
+   "t": 24836,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177881},\"func\":\"indicator\",\"args\":[true,\"ap3\"]}",
+   "ms": 6,
+   "ok": true
+  },
+  {
+   "t": 26173,
+   "api": "debugger",
+   "args": "{\"tab\":1635177881,\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"(async () => { const p=[...document.querySelectorAll('article.product_pod .star-rating')];return [p.length,p.filter(s=>s.classList.contains('Five')).length] })()\",\"awaitPromise\":true,\"returnByValue\":true,\"userGesture\":true,\"timeout\":15000}}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 26375,
+   "api": "tabs.create",
+   "args": "[{\"url\":\"https://httpbin.org/forms/post\",\"active\":true,\"windowId\":1635177832}]",
+   "ms": 30,
+   "ok": true
+  },
+  {
+   "t": 26405,
+   "api": "tabs.group",
+   "args": "[{\"tabIds\":[1635177884],\"groupId\":419143684}]",
+   "ms": 10,
+   "ok": true
+  },
+  {
+   "t": 26801,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"indicator\",\"args\":[true,\"ap3\"]}",
+   "ms": 4,
+   "ok": true
+  },
+  {
+   "t": 27629,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"outline\",\"args\":[\"interactive\"]}",
+   "ms": 2,
+   "ok": true
+  },
+  {
+   "t": 28583,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"center\",\"args\":[\"r1\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 28584,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"cursor\",\"args\":[204.1053924560547,26.302083015441895,true]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 29066,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"setValue\",\"args\":[\"r1\",\"Vega Test\"]}",
+   "ms": 2,
+   "ok": true
+  },
+  {
+   "t": 29083,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"center\",\"args\":[\"r2\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 29084,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"cursor\",\"args\":[169.65380096435547,62.91360378265381,true]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 29574,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"setValue\",\"args\":[\"r2\",\"555-0100\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 29586,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"center\",\"args\":[\"r3\"]}",
+   "ms": 0,
+   "ok": true
+  },
+  {
+   "t": 29586,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"cursor\",\"args\":[198.77450561523438,99.52511882781982,true]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 30071,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"setValue\",\"args\":[\"r3\",\"vega@example.com\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 30084,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"center\",\"args\":[\"r5\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 30085,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"cursor\",\"args\":[35.43198585510254,213.37316513061523,true]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 30571,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"setValue\",\"args\":[\"r5\",true]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 30586,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"center\",\"args\":[\"r7\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 30587,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"cursor\",\"args\":[34.436275482177734,340.2573661804199,true]}",
+   "ms": 0,
+   "ok": true
+  },
+  {
+   "t": 31071,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"setValue\",\"args\":[\"r7\",true]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 31085,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"center\",\"args\":[\"r10\"]}",
+   "ms": 2,
+   "ok": true
+  },
+  {
+   "t": 31087,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"cursor\",\"args\":[34.436275482177734,450.8731498718262,true]}",
+   "ms": 0,
+   "ok": true
+  },
+  {
+   "t": 31580,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"setValue\",\"args\":[\"r10\",true]}",
+   "ms": 0,
+   "ok": true
+  },
+  {
+   "t": 31592,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"center\",\"args\":[\"r11\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 31593,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"cursor\",\"args\":[213.61825942993164,518.1449108123779,true]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 32075,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"setValue\",\"args\":[\"r11\",\"19:30\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 32096,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"center\",\"args\":[\"r12\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 32097,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"cursor\",\"args\":[234.94178009033203,564.7365188598633,true]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 32583,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"setValue\",\"args\":[\"r12\",\"test order, please ignore\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 33905,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"center\",\"args\":[\"r13\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 33906,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"cursor\",\"args\":[54.11305332183838,614.5986814498901,true]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 34388,
+   "api": "debugger.attach",
+   "args": "[{\"tabId\":1635177884},\"1.3\"]",
+   "ms": 0,
+   "ok": true
+  },
+  {
+   "t": 34388,
+   "api": "debugger",
+   "args": "{\"tab\":1635177884,\"method\":\"Runtime.enable\",\"params\":{}}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 34389,
+   "api": "debugger",
+   "args": "{\"tab\":1635177884,\"method\":\"Input.dispatchMouseEvent\",\"params\":{\"type\":\"mouseMoved\",\"x\":54.11305332183838,\"y\":614.5986814498901}}",
+   "ms": 3,
+   "ok": true
+  },
+  {
+   "t": 34392,
+   "api": "debugger",
+   "args": "{\"tab\":1635177884,\"method\":\"Input.dispatchMouseEvent\",\"params\":{\"type\":\"mousePressed\",\"x\":54.11305332183838,\"y\":614.5986814498901,\"button\":\"left\",\"clickCount\":1}}",
+   "ms": 2,
+   "ok": true
+  },
+  {
+   "t": 34394,
+   "api": "debugger",
+   "args": "{\"tab\":1635177884,\"method\":\"Input.dispatchMouseEvent\",\"params\":{\"type\":\"mouseReleased\",\"x\":54.11305332183838,\"y\":614.5986814498901,\"button\":\"left\",\"clickCount\":1}}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 34528,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"indicator\",\"args\":[true,\"ap3\"]}",
+   "ms": 7,
+   "ok": true
+  },
+  {
+   "t": 35996,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"text\",\"args\":[]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 36204,
+   "api": "downloads.download",
+   "args": "[{\"url\":\"https://people.sc.fsu.edu/~jburkardt/data/csv/airtravel.csv\",\"filename\":\"airtravel.csv\",\"conflictAction\":\"uniquify\"}]",
+   "ms": 437,
+   "ok": true
+  },
+  {
+   "t": 38184,
+   "api": "tabs.update",
+   "args": "[1635177884,{\"url\":\"https://people.sc.fsu.edu/~jburkardt/data/csv/airtravel.csv\"}]",
+   "ms": 7,
+   "ok": true
+  },
+  {
+   "t": 38512,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"text\",\"args\":[]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 39749,
+   "api": "tabs.create",
+   "args": "[{\"url\":\"https://people.sc.fsu.edu/~jburkardt/data/csv/airtravel.csv\",\"active\":true,\"windowId\":1635177832}]",
+   "ms": 34,
+   "ok": true
+  },
+  {
+   "t": 39783,
+   "api": "tabs.group",
+   "args": "[{\"tabIds\":[1635177887],\"groupId\":419143684}]",
+   "ms": 6,
+   "ok": true
+  },
+  {
+   "t": 60543,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177874},\"func\":\"text\",\"args\":[]}",
+   "ms": 3,
+   "ok": true
+  },
+  {
+   "t": 63447,
+   "api": "tabs.create",
+   "args": "[{\"url\":\"https://people.sc.fsu.edu/~jburkardt/data/csv/airtravel.csv\",\"active\":true,\"windowId\":1635177832}]",
+   "ms": 22,
+   "ok": true
+  },
+  {
+   "t": 63469,
+   "api": "tabs.group",
+   "args": "[{\"tabIds\":[1635177889],\"groupId\":419143684}]",
+   "ms": 4,
+   "ok": true
+  },
+  {
+   "t": 68404,
+   "api": "tabGroups.update",
+   "args": "[419143684,{\"title\":\"\u2705 ap3\"}]",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 68406,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177874},\"func\":\"indicator\",\"args\":[false,\"ap3\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 68407,
+   "api": "tabs.update",
+   "args": "[1635177874,{\"muted\":false}]",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 68408,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Emulation.setFocusEmulationEnabled\",\"params\":{\"enabled\":false}}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 68409,
+   "api": "debugger",
+   "args": "{\"tab\":1635177874,\"method\":\"Emulation.clearDeviceMetricsOverride\",\"params\":{}}",
+   "ms": 26,
+   "ok": true
+  },
+  {
+   "t": 68435,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177881},\"func\":\"indicator\",\"args\":[false,\"ap3\"]}",
+   "ms": 2,
+   "ok": true
+  },
+  {
+   "t": 68437,
+   "api": "tabs.update",
+   "args": "[1635177881,{\"muted\":false}]",
+   "ms": 0,
+   "ok": true
+  },
+  {
+   "t": 68437,
+   "api": "debugger",
+   "args": "{\"tab\":1635177881,\"method\":\"Emulation.setFocusEmulationEnabled\",\"params\":{\"enabled\":false}}",
+   "ms": 3,
+   "ok": true
+  },
+  {
+   "t": 68440,
+   "api": "scripting.executeScript",
+   "args": "{\"target\":{\"tabId\":1635177884},\"func\":\"indicator\",\"args\":[false,\"ap3\"]}",
+   "ms": 1,
+   "ok": true
+  },
+  {
+   "t": 68442,
+   "api": "tabs.update",
+   "args": "[1635177884,{\"muted\":false}]",
+   "ms": 0,
+   "ok": true
+  },
+  {
+   "t": 68442,
+   "api": "debugger",
+   "args": "{\"tab\":1635177884,\"method\":\"Emulation.setFocusEmulationEnabled\",\"params\":{\"enabled\":false}}",
+   "ms": 1,
+   "ok": true
+  }
+ ],
+ "shots": [
+  {
+   "i": 13,
+   "file": "001-13.jpg",
+   "t": 14739
+  },
+  {
+   "i": 15,
+   "file": "002-15.jpg",
+   "t": 14742
+  },
+  {
+   "i": 16,
+   "file": "003-16.jpg",
+   "t": 14757
+  },
+  {
+   "i": 29,
+   "file": "004-29.jpg",
+   "t": 20026
+  },
+  {
+   "i": 72,
+   "file": "005-72.jpg",
+   "t": 34392
+  }
+ ],
+ "wall_s": 119.7
+}

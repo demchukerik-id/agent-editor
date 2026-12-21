@@ -1,0 +1,34 @@
+{
+  "aid": "261128081551-2c85",
+  "at": "2026-11-28",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "new shared skill review-page: decide first, build a local HTML page with the options shown visually, the chosen one and a reason each, verify with check_review.py, open it in the user's browser with open_review.sh, then report that it is open with the path",
+  "why": "Erik 2026-11-28: questions cost him more than the agent; he wants decisions made and the options shown on a visual page that is already open; an agent had linked a page without opening it",
+  "files": [
+    "~/agent-editor/tools/skills/review-page/SKILL.md",
+    "~/agent-editor/tools/skills/review-page/scripts/check_review.py",
+    "~/agent-editor/tools/skills/review-page/scripts/open_review.sh",
+    "~/agent-editor/tools/skills/review-page/assets/review-page.html",
+    "~/agent-editor/tools/pc-link/memory/decide-then-show-options.md",
+    "~/agent-editor/tools/skills/review-page/SKILL.md",
+    "~/agent-editor/tools/skills/review-page/assets/review-page.html",
+    "~/agent-editor/tools/skills/review-page/scripts/open_review.sh",
+    "~/agent-editor/tools/skills/review-page/scripts/check_review.py"
+  ],
+  "predicted": [
+    "an agent with a choice to show builds and opens a review page instead of asking in chat or pasting a path; Erik says whether the pages help"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "skill and decide-then-show-options memory in place; the behavior shows in option pages agents build (file-popup-round2.html 12-05, one-row.html 12-04, both with picks)"
+    ],
+    "missed": [
+      "the review-page tooling itself is unused: no agent-written HTML in the agent-files index uses its data-option template, agent-files finds no chat that ran open_review.sh; Erik's verdict on the pages not recorded"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

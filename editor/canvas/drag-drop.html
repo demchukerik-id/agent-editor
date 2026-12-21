@@ -1,0 +1,289 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Tab drag · drop highlight and landing</title>
+<style>
+  :root{--bg:#15110f;--card:#161312;--frame:#5a4c43;--tab:#1d1916;--fg:#d9ccbf;--dim:#9c8f84;--cy:#e9c48f;
+    --snap:cubic-bezier(.16,1,.3,1);--slow:2}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:12px/1.4 system-ui,sans-serif;overflow:hidden}
+  body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!important}
+  /* control bar */
+  #bar{position:fixed;left:0;right:0;top:0;min-height:40px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:6px 14px;
+    background:#1b1714;border-bottom:1px solid #2c2520;z-index:100;box-sizing:border-box}
+  #bar b{font:600 10px system-ui;letter-spacing:.1em;color:#8d8076;text-transform:uppercase;margin-right:4px}
+  .seg{display:flex;gap:2px}
+  .seg button{font:11px ui-monospace,Consolas,monospace;background:#241f1b;color:#cfc4b8;border:1px solid #3a322c;padding:4px 9px;cursor:pointer}
+  .seg button:first-child{border-radius:3px 0 0 3px}.seg button:last-child{border-radius:0 3px 3px 0}
+  .seg button.on{background:#3a2f22;border-color:var(--cy);color:#fbeedb}
+  #bar label{display:flex;gap:6px;align-items:center;cursor:pointer;color:#cfc4b8}
+  #info{position:fixed;left:14px;bottom:10px;right:14px;font:11px ui-monospace,Consolas,monospace;color:#8d8076;z-index:100;pointer-events:none}
+  #info span{color:#f3e2c6}
+  /* the fake columns view, styled like the editor's columns (cards with a 2 px frame, tabs as small chips) */
+  #view{position:fixed;left:0;right:0;top:var(--bar-h,41px);bottom:28px;display:flex;gap:4px;padding:4px;box-sizing:border-box}
+  .colstack{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+  .group{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+  .strip{height:28px;flex:none;display:flex;align-items:flex-end;padding-left:2px;position:relative}
+  .tab{position:relative;height:25px;display:flex;align-items:center;gap:6px;padding:0 10px 0 6px;border-radius:4px 4px 0 0;
+    background:var(--tab);opacity:.5;font:12px/1 ui-monospace,Consolas,monospace;cursor:grab;white-space:nowrap;
+    transition:transform calc(160ms * var(--slow)) var(--snap),opacity .12s}
+  .tab.active{opacity:1;box-shadow:0 0 0 1px var(--card),0 0 0 2px color-mix(in srgb,var(--c) 60%,var(--card))}
+  .tab i{width:12px;height:12px;background:var(--c);clip-path:polygon(15% 30%,85% 30%,85% 55%,60% 55%,60% 100%,40% 100%,40% 55%,15% 55%)}
+  .tab b{color:var(--c);font-weight:600}.tab small{color:var(--dim);font-size:11px}
+  .tab.lifted{opacity:.15}
+  .body{flex:1;min-height:0;background:var(--card);box-shadow:0 0 0 1px var(--card),0 0 0 2px var(--frame);position:relative;overflow:hidden}
+  .group.active .body{box-shadow:0 0 0 1px var(--card),0 0 0 2px color-mix(in srgb,var(--c) 60%,var(--card)),0 0 16px 1px color-mix(in srgb,var(--c) 30%,transparent)}
+  .body pre{margin:0;padding:8px 10px;font:12px/1.5 ui-monospace,Consolas,monospace;color:#d6cfc6;white-space:pre-wrap}
+  .body pre u{text-decoration:none;color:var(--c)}
+  /* the dragged tab under the pointer */
+  #ghost{position:fixed;z-index:90;pointer-events:none;opacity:.95;box-shadow:0 8px 24px -6px #000c;display:none}
+  /* ---------- drop highlight ---------- */
+  #hl{position:fixed;z-index:80;pointer-events:none;display:none}
+  /* current: the editor's look today (warm outline, faint fill) and its 70 ms jump between spots */
+  #hl.cur{background:#f0c88a14;outline:1px solid #e9c48f;outline-offset:-1px;box-shadow:inset 0 0 18px #f0c88a30,0 0 14px #e9c48f30;border-radius:3px}
+  /* new: one cyan region that glides from spot to spot (160 ms, fast start, long tail), with corner brackets that
+     flicker on when it first appears instead of fading or sliding in */
+  /* the window's own shape, no corner marks (the user, 2026-11-28) */
+  #hl.new{background:#f0c88a14;box-shadow:inset 0 0 0 1.5px #e9c48f,inset 0 0 18px #f0c88a26,0 0 14px #e9c48f2e}
+  #hl.new i{display:none}
+  #hl.new i{position:absolute;width:10px;height:10px;border:0 solid var(--cy)}
+  #hl.new i:nth-child(1){left:-1px;top:-1px;border-width:2px 0 0 2px}#hl.new i:nth-child(2){right:-1px;top:-1px;border-width:2px 2px 0 0}
+  #hl.new i:nth-child(3){left:-1px;bottom:-1px;border-width:0 0 2px 2px}#hl.new i:nth-child(4){right:-1px;bottom:-1px;border-width:0 2px 2px 0}
+  #hl.cur i{display:none}
+  #hl .tag{display:none}
+  @keyframes flick{0%{opacity:0}18%{opacity:1}30%{opacity:.25}46%{opacity:1}60%{opacity:.6}100%{opacity:1}}
+  #hl.new.appear{animation:flick calc(180ms * var(--slow)) steps(1,end)}
+  /* ---------- landing marks (where the tab goes in a tab strip) ---------- */
+  #mark{position:fixed;z-index:85;pointer-events:none;display:none}
+  /* current: the 2 px warm line */
+  #mark.line{width:2px;background:#e9c48f;box-shadow:0 0 6px #e9c48f}
+  /* brackets: two small corner marks above and below the gap that snap from gap to gap */
+  #mark.brackets{width:10px}
+  #mark.brackets::before,#mark.brackets::after{content:'';position:absolute;left:0;width:10px;height:5px;border:0 solid var(--cy)}
+  #mark.brackets::before{top:-1px;border-width:2px 0 0 0;box-shadow:0 -2px 6px -2px var(--cy)}
+  #mark.brackets::after{bottom:-1px;border-width:0 0 2px 0;box-shadow:0 2px 6px -2px var(--cy)}
+  #mark.brackets i{position:absolute;left:4px;top:4px;bottom:4px;width:2px;background:linear-gradient(var(--cy) 0 22%,transparent 22% 78%,var(--cy) 78%)}
+  /* notch: a small diamond riding the top of the strip with a soft fall of light under it, no hard line */
+  #mark.notch{width:14px}
+  #mark.notch::before{content:'';position:absolute;left:3px;top:-5px;width:8px;height:8px;background:var(--cy);transform:rotate(45deg);box-shadow:0 0 8px var(--cy)}
+  #mark.notch::after{content:'';position:absolute;left:5px;top:2px;bottom:0;width:4px;background:linear-gradient(#e9c48fa8,transparent);filter:blur(1.5px)}
+  /* the light without the diamond, in three forms (the user, 2026-11-28) */
+  /* beam: a cone of light falling from a short bright edge at the top of the strip into the gap */
+  #mark.beam{width:22px}
+  #mark.beam::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 50% 100% at 50% 0%,#f3dcaecc 0,#e9c48f55 38%,transparent 78%);
+    clip-path:polygon(36% 0,64% 0,100% 100%,0 100%)}
+  #mark.beam::after{content:'';position:absolute;left:7px;right:7px;top:0;height:2px;border-radius:1px;background:#f6e3bd;box-shadow:0 0 6px #e9c48f}
+  /* lantern: a small capsule of light standing in the gap, breathing slowly */
+  #mark.lantern{width:14px}
+  #mark.lantern::before{content:'';position:absolute;left:5px;top:4px;bottom:4px;width:4px;border-radius:2px;background:linear-gradient(#f6e3bd,#e9c48f);
+    box-shadow:0 0 8px 2px #e9c48f90,0 0 18px 4px #e9c48f40;animation:breathe calc(1.6s * var(--slow)) ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.7}50%{opacity:1}}
+  /* parentheses: two soft arcs of light hugging the gap, a faint glow between them */
+  #mark.parens{width:16px;background:radial-gradient(circle at 50% 50%,#e9c48f40,transparent 62%)}
+  #mark.parens::before,#mark.parens::after{content:'';position:absolute;top:4px;bottom:4px;width:5px;border:0 solid #e9c48f;filter:drop-shadow(0 0 3px #e9c48f)}
+  #mark.parens::before{left:1px;border-left-width:2px;border-radius:50% 0 0 50%/50% 0 0 50%}
+  #mark.parens::after{right:1px;border-right-width:2px;border-radius:0 50% 50% 0/0 50% 50% 0}
+  /* light in the tab's own shape (the user, 2026-11-28): the tabs make room and a tab made only of light stands in
+     the gap, with a fine grain that moves. Three versions. */
+  #slot.lt{border-radius:4px 4px 0 0;box-sizing:border-box;overflow:visible}
+  /* no grain: the app uses none (the user, 2026-11-28) */
+  /* outline: the silhouette drawn in light, open at the bottom like a real tab */
+  /* the side lines stop 3 px above the window's top line and fade out on the way down, so they never cross it */
+  #slot.lt.outline{border:1.5px solid #f3dcae;border-bottom:none;filter:drop-shadow(0 0 3px #e9c48f) drop-shadow(0 0 9px #e9c48f88);
+    -webkit-mask:linear-gradient(#000 45%,transparent);mask:linear-gradient(#000 45%,transparent)}
+  /* pool: the shape filled with light, brightest at its top edge, fading down into the window */
+  #slot.lt.pool{background:linear-gradient(#f6e3bdc0,#e9c48f55 55%,#e9c48f12);box-shadow:inset 0 1.5px 0 #fff3dc;filter:drop-shadow(0 0 7px #e9c48f80)}
+  /* rising: the same light fill, rising into the shape from the bottom with a bright edge leading it */
+  #slot.lt.rise{background:linear-gradient(#f6e3bdc0,#e9c48f55 55%,#e9c48f12);filter:drop-shadow(0 0 7px #e9c48f80)}
+  #slot.lt.rise::after{content:'';position:absolute;left:3px;right:3px;top:0;height:1.5px;border-radius:2px;background:#fff3dc;box-shadow:0 0 6px #f3dcae}
+  #slot.lt.rise.appear{animation:rise calc(260ms * var(--slow)) cubic-bezier(.16,1,.3,1)}
+  @keyframes rise{from{clip-path:inset(100% -20px 0 -20px)}to{clip-path:inset(0 -20px 0 -20px)}}
+  #slot.lt.appear:not(.rise){animation:flick calc(180ms * var(--slow)) steps(1,end)}
+  /* glow: the two tabs either side of the gap light their facing edges (like the canvas cards when they stick) */
+  #mark.glow{display:none!important}
+  .tab.edge-r{box-shadow:inset -2px 0 0 var(--cy),6px 0 10px -6px var(--cy)!important;opacity:1}
+  .tab.edge-l{box-shadow:inset 2px 0 0 var(--cy),-6px 0 10px -6px var(--cy)!important;opacity:1}
+  /* part and ghost: the tabs make room for the dragged tab; ghost also shows its outline in the slot */
+  #mark.part,#mark.ghost{display:none!important}
+  #slot{position:fixed;z-index:84;pointer-events:none;display:none;border-radius:4px 4px 0 0}
+  #slot.ghost{border:1px dashed #e9c48f90;background:#f0c88a10;box-sizing:border-box}
+  #slot.ghost.appear{animation:flick calc(180ms * var(--slow)) steps(1,end)}
+  /* landed: the dropped tab flickers on in its new place */
+  .tab.landed{animation:flick calc(200ms * var(--slow)) steps(1,end)}
+</style>
+<div id="bar" data-switch data-default="glide highlight, light outline landing">
+  <div><b>Drop highlight</b><span class="seg" id="segH"></span></div>
+  <div><b>Landing between tabs</b><span class="seg" id="segL"></span></div>
+  <label><input type="checkbox" id="slow"> slow motion ×4</label>
+</div>
+<div id="view"></div>
+<div id="hl"><i></i><i></i><i></i><i></i><span class="tag"></span></div>
+<div id="mark"><i></i></div><div id="slot"></div><div id="ghost"></div>
+<div id="info">Drag a tab by its name. Over a tab strip it lands between tabs; over a window it docks into the whole window or one half. <span id="why" data-reason></span></div>
+<script>
+const HL = { current: ['current', 'today: warm outline, jumps between spots in 70 ms, appears from nothing in each window'],
+  glide: ['glide', 'one warm region glides between spots (320 ms, fast start, long tail) and across windows; corner brackets flicker on'] };
+const LAND = {
+  line: ['current line', 'today: a 2 px warm line'],
+  part: ['part', 'the tabs slide apart and open a gap the size of the dragged tab (160 ms)'],
+  ghost: ['ghost', 'the tabs part and a dashed outline of the tab flickers on in the gap'],
+  brackets: ['brackets', 'two short cyan corner marks above and below the gap, snapping from gap to gap in 90 ms'],
+  notch: ['notch (before)', 'a small warm diamond on the strip with soft light falling under it, gliding from gap to gap (180 ms), no hard line'],
+  glow: ['edge glow', 'the facing edges of the two tabs around the gap light up, like canvas windows that stick'],
+  beam: ['beam', 'the light you liked, as a soft cone falling from a short bright edge on the strip into the gap (my pick)'],
+  lantern: ['lantern', 'the light as a small glowing capsule standing in the gap, breathing slowly'],
+  parens: ['parentheses', 'the light as two soft arcs hugging the gap with a faint glow between them'],
+  outline: ['light outline', 'a tab made of light: its silhouette drawn in glowing light, open at the bottom, fading out just above the window’s line (the user’s pick)'],
+  pool: ['light pool', 'a tab made of light: the tab shape filled with light, brightest at the top edge and fading down'],
+  rise: ['rising light', 'a tab made of light: the light rises into the tab shape from the bottom with a bright leading edge'] };
+let hlMode = 'glide', landMode = 'outline';
+function seg(el, map, get, set) {
+  for (const [k, [name]] of Object.entries(map)) { const b = document.createElement('button'); b.textContent = name; b.dataset.k = k;
+    b.onclick = () => { set(k); [...el.children].forEach(x => x.classList.toggle('on', x.dataset.k === k)); why(); }; el.append(b); }
+  [...el.children].forEach(x => x.classList.toggle('on', x.dataset.k === get()));
+}
+const why = () => { document.getElementById('why').textContent = `Highlight "${HL[hlMode][0]}": ${HL[hlMode][1]}. Landing "${LAND[landMode][0]}": ${LAND[landMode][1]}.`; };
+seg(document.getElementById('segH'), HL, () => hlMode, k => hlMode = k);
+// the three light forms the user asked for, plus the notch he saw before (the other styles stay defined but are no longer offered)
+const SHOWN = Object.fromEntries(['outline', 'pool', 'rise'].map(k => [k, LAND[k]]));
+seg(document.getElementById('segL'), SHOWN, () => landMode, k => landMode = k);
+document.getElementById('slow').onchange = e => document.documentElement.style.setProperty('--slow', e.target.checked ? 8 : 2);
+why();
+document.documentElement.style.setProperty('--bar-h', document.getElementById('bar').offsetHeight + 'px');
+
+// ---- the fake columns view ----
+const AG = { Lark: '#9fb0a3', Fjord: '#b3b86a', Otter: '#c9a46a', Calla: '#c58a8a', Gully: '#8fa07f', Dusk: '#86a89a', Quill: '#d6bd6f' };
+const layout = [[['Lark', 'Fjord']], [['Otter'], ['Calla', 'Gully', 'Dusk']], [['Quill']]];
+const view = document.getElementById('view');
+const text = n => `<u>${n}</u> v1.0\n` + Array.from({ length: 30 }, (_, i) => `  line ${i + 1}  ` + '▪'.repeat(4 + ((i + n.length) * 7) % 22)).join('\n');
+function tabEl(n) { const t = document.createElement('div'); t.className = 'tab'; t.dataset.n = n; t.style.setProperty('--c', AG[n]);
+  t.innerHTML = `<i></i><b>${n}</b><small>v1.0</small>`; return t; }
+function groupEl(names) { const g = document.createElement('div'); g.className = 'group'; const s = document.createElement('div'); s.className = 'strip';
+  const b = document.createElement('div'); b.className = 'body'; names.forEach(n => s.append(tabEl(n))); g.append(s, b); setActive(g, names[0]); return g; }
+function setActive(g, n) { const s = g.querySelector('.strip'); [...s.children].forEach(t => t.classList.toggle('active', t.dataset.n === n));
+  g.style.setProperty('--c', AG[n]); g.querySelector('.body').innerHTML = `<pre>${text(n)}</pre>`; }
+for (const col of layout) { const c = document.createElement('div'); c.className = 'colstack'; col.forEach(gs => c.append(groupEl(gs))); view.append(c); }
+document.querySelector('.group').classList.add('active');
+
+// ---- dragging ----
+const hl = document.getElementById('hl'), mark = document.getElementById('mark'), slot = document.getElementById('slot'), ghost = document.getElementById('ghost');
+let drag = null, target = null, hlShown = false, hlAnim = null;
+const ms = v => v * 2 * (document.getElementById('slow').checked ? 4 : 1);   // everything runs at half speed (Erik)
+view.addEventListener('pointerdown', e => {
+  const t = e.target.closest('.tab'); if (!t || e.button !== 0) return;
+  e.preventDefault(); const r = t.getBoundingClientRect();
+  drag = { t, n: t.dataset.n, from: t.closest('.group'), dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, sx: e.clientX, sy: e.clientY, moved: false };
+  view.setPointerCapture(e.pointerId);
+});
+view.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved) { if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
+    drag.moved = true; document.body.classList.add('dragging'); drag.t.classList.add('lifted');
+    ghost.innerHTML = ''; const c = drag.t.cloneNode(true); c.classList.remove('lifted', 'active'); c.style.opacity = 1; ghost.append(c); ghost.style.display = 'block'; }
+  ghost.style.transform = `translate(${e.clientX + 12}px,${e.clientY + 18}px)`;   // below-right of the pointer, like a drag image, so the landing mark stays visible
+  aim(e.clientX, e.clientY);
+});
+view.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag; drag = null; document.body.classList.remove('dragging'); d.t.classList.remove('lifted'); ghost.style.display = 'none';
+  if (!d.moved) { const g = d.t.closest('.group'); setActive(g, d.n); focusGroup(g); return; }
+  const tg = target; clearMarks(); hideHl();
+  if (tg) drop(d, tg);
+});
+function focusGroup(g) { document.querySelectorAll('.group').forEach(x => x.classList.toggle('active', x === g)); }
+
+// where would it land? over a strip: between two tabs; over a body: whole window or one half (edges 33%)
+function aim(x, y) {
+  const el = document.elementFromPoint(x, y), g = el && el.closest('.group');
+  if (!g) { target = null; clearMarks(); hideHl(); return; }
+  const strip = g.querySelector('.strip'), sr = strip.getBoundingClientRect();
+  if (y <= sr.bottom) {
+    const tabs = [...strip.children].filter(t => t !== drag.t);
+    // resting positions (offsetLeft ignores the slide of the part/ghost modes, so the gap does not chase itself)
+    let i = tabs.findIndex(t => x < sr.left + t.offsetLeft + t.offsetWidth / 2); if (i < 0) i = tabs.length;
+    target = { g, kind: 'strip', i, tabs }; hideHl(); showMark(target); return;
+  }
+  clearMarks();
+  const b = g.querySelector('.body').getBoundingClientRect(), fx = (x - b.left) / b.width, fy = (y - b.top) / b.height;
+  let side = 'center';
+  const m = Math.min(fx, 1 - fx, fy, 1 - fy);
+  if (m < .33) side = m === fx ? 'left' : m === 1 - fx ? 'right' : m === fy ? 'top' : 'bottom';
+  if (g === drag.from && g.querySelectorAll('.tab').length === 1 && side === 'center') { target = null; hideHl(); return; }
+  const rect = { left: b.left, top: b.top, width: b.width, height: b.height };
+  if (side === 'left' || side === 'right') { rect.width = b.width / 2; if (side === 'right') rect.left += b.width / 2; }
+  if (side === 'top' || side === 'bottom') { rect.height = b.height / 2; if (side === 'bottom') rect.top += b.height / 2; }
+  target = { g, kind: 'body', side }; showHl(rect, side === 'center' ? 'into ' + g.querySelector('.tab.active').dataset.n : 'split ' + side);
+}
+function showHl(r, label) {
+  hl.className = hlMode === 'glide' ? 'new' : 'cur'; hl.querySelector('.tag').textContent = label;
+  const to = { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' };
+  if (!hlShown) {                                    // first appearance
+    Object.assign(hl.style, to, { display: 'block' }); hlShown = true;
+    if (hlMode === 'glide') { hl.classList.remove('appear'); void hl.offsetWidth; hl.classList.add('appear'); }
+    else hl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms(150), easing: 'ease-out' });
+    hl.dataset.at = JSON.stringify(to); return;
+  }
+  if (hl.dataset.at === JSON.stringify(to)) return;
+  const from = JSON.parse(hl.dataset.at); hl.dataset.at = JSON.stringify(to);
+  hlAnim?.cancel();
+  Object.assign(hl.style, to);
+  hlAnim = hl.animate([from, to], hlMode === 'glide' ? { duration: ms(160), easing: 'cubic-bezier(.16,1,.3,1)' } : { duration: ms(70), easing: 'ease-out' });
+}
+function hideHl() { if (!hlShown) return; hlShown = false; hlAnim?.cancel(); const a = hl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms(hlMode === 'glide' ? 90 : 150), easing: 'ease-in' });
+  a.onfinish = () => { if (!hlShown) hl.style.display = 'none'; }; }
+
+// landing marks
+let lastKey = '';
+function clearMarks() { mark.style.display = 'none'; slot.style.display = 'none'; lastKey = '';
+  document.querySelectorAll('.tab').forEach(t => { t.style.transform = ''; t.classList.remove('edge-l', 'edge-r'); }); }
+function showMark({ g, i, tabs }) {
+  const key = [...document.querySelectorAll('.group')].indexOf(g) + ':' + i + ':' + landMode; if (key === lastKey) return; lastKey = key;
+  document.querySelectorAll('.tab').forEach(t => { t.style.transform = ''; t.classList.remove('edge-l', 'edge-r'); });
+  const strip = g.querySelector('.strip'), sr = strip.getBoundingClientRect();
+  const before = tabs[i - 1], after = tabs[i];
+  const gapX = after ? sr.left + after.offsetLeft : before ? sr.left + before.offsetLeft + before.offsetWidth : sr.left + 2;
+  const top = sr.bottom - 25, h = 25;
+  const slotWas = slot.style.display === 'block' && slot.classList.contains(landMode) ? slot.getBoundingClientRect() : null;   // read before reset
+  mark.className = landMode; slot.className = '';
+  if (['outline', 'pool', 'rise'].includes(landMode)) {
+    const w = drag.w + 2; tabs.slice(i).forEach(t => t.style.transform = `translateX(${w}px)`);
+    const to = { left: gapX + 1 + 'px', top: top + 'px', width: drag.w + 'px', height: h - 3 + 'px' };   // ends above the window's top line
+    const was = slotWas;
+    slot.className = 'lt ' + landMode;
+    Object.assign(slot.style, to, { display: 'block' });
+    if (was) slot.animate([{ left: was.left + 'px' }, { left: to.left }], { duration: ms(180), easing: 'cubic-bezier(.16,1,.3,1)' });
+    else { void slot.offsetWidth; slot.classList.add('appear'); }
+    return;
+  }
+  if (landMode === 'part' || landMode === 'ghost') {
+    const w = drag.w + 2; tabs.slice(i).forEach(t => t.style.transform = `translateX(${w}px)`);
+    if (landMode === 'ghost') { Object.assign(slot.style, { display: 'block', left: gapX + 1 + 'px', top: top + 'px', width: drag.w + 'px', height: h + 'px' });
+      slot.className = 'ghost'; slot.classList.remove('appear'); void slot.offsetWidth; slot.classList.add('appear'); }
+    return;
+  }
+  if (landMode === 'glow') { before?.classList.add('edge-r'); after?.classList.add('edge-l'); return; }
+  const w = { line: 2, brackets: 10, beam: 22, parens: 16 }[landMode] || 14;
+  const to = { left: gapX - w / 2 + 'px', top: top + 'px', height: h + 'px' };
+  const was = mark.style.display === 'block' ? { left: mark.style.left } : null;
+  Object.assign(mark.style, to, { display: 'block' });
+  if (landMode !== 'line' && was) mark.animate([{ left: was.left }, { left: to.left }], { duration: ms(90), easing: 'cubic-bezier(.16,1,.3,1)' });
+  else if (landMode !== 'line') mark.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: .3 }, { opacity: 1 }], { duration: ms(140), easing: 'steps(3,end)' });
+}
+
+function drop(d, tg) {
+  const fromGroup = d.from, n = d.n;
+  if (tg.kind === 'strip') {
+    const strip = tg.g.querySelector('.strip'), ref = tg.tabs[tg.i] || null;
+    strip.insertBefore(d.t, ref); setActive(tg.g, n); focusGroup(tg.g);
+  } else if (tg.side === 'center') { tg.g.querySelector('.strip').append(d.t); setActive(tg.g, n); focusGroup(tg.g); }
+  else {                                              // split: a new window beside or above/below the target
+    const ng = groupEl([]); ng.querySelector('.strip').append(d.t); setActive(ng, n);
+    const col = tg.g.parentElement;
+    if (tg.side === 'top' || tg.side === 'bottom') col.insertBefore(ng, tg.side === 'top' ? tg.g : tg.g.nextSibling);
+    else { const nc = document.createElement('div'); nc.className = 'colstack'; nc.append(ng); view.insertBefore(nc, tg.side === 'left' ? col : col.nextSibling); }
+    focusGroup(ng);
+  }
+  d.t.classList.remove('landed'); void d.t.offsetWidth; d.t.classList.add('landed');
+  // a window left without tabs closes; an empty column goes too
+  if (!fromGroup.querySelector('.tab')) { const col = fromGroup.parentElement; fromGroup.remove(); if (!col.querySelector('.group')) col.remove(); }
+  else if (!fromGroup.querySelector('.tab.active')) setActive(fromGroup, fromGroup.querySelector('.tab').dataset.n);
+}
+</script>

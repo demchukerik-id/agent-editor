@@ -1,0 +1,2997 @@
+diff --git a/src/vs/workbench/browser/parts/editor/editorDropTarget.ts b/src/vs/workbench/browser/parts/editor/editorDropTarget.ts
+index 154633eb..f6353906 100644
+--- a/src/vs/workbench/browser/parts/editor/editorDropTarget.ts
++++ b/src/vs/workbench/browser/parts/editor/editorDropTarget.ts
+@@ -428,7 +428,9 @@ class DropOverlay extends Themable {
+ 		let splitDirection: GroupDirection | undefined;
+ 		if (
+ 			mousePosX > edgeWidthThreshold && mousePosX < editorControlWidth - edgeWidthThreshold &&
+-			mousePosY > edgeHeightThreshold && mousePosY < editorControlHeight - edgeHeightThreshold
++			// Agent Editor: the band right under the tab row also drops into this window (no split up there), so a tab
++			// is easy to add to a window without aiming at its 20 px tab row (the user, 2026-12-06)
++			mousePosY < editorControlHeight - edgeHeightThreshold
+ 		) {
+ 			splitDirection = undefined;
+ 		}
+diff --git a/src/vs/workbench/browser/parts/editor/editorGroupView.ts b/src/vs/workbench/browser/parts/editor/editorGroupView.ts
+index aab0b350..361257a5 100644
+--- a/src/vs/workbench/browser/parts/editor/editorGroupView.ts
++++ b/src/vs/workbench/browser/parts/editor/editorGroupView.ts
+@@ -2248,10 +2248,17 @@ export class EditorGroupView extends Themable implements IEditorGroupView {
+ 
+ 		// The editor pane is inset on the right by `_contentRightInset` so a docked
+ 		// panel can sit beside it under the full-width title (0 = fill the group).
+-		const editorHeight = Math.max(0, height - titleControlSize.height);
+-		this.editorContainer.style.width = `${contentWidth}px`;
++		// Agent Editor: the editor pane sits in a card like the Agent Canvas cards (agent-borders.js draws its frame):
++		// GAP px of background around the card, then the 1 px frame (IN) right against the pane: no strip of background
++		// between frame and pane, which read as a second, inner line (the user, 2026-12-06). The pane starts right under
++		// the tabs; the frame's top line runs in the tabs' last row.
++		const GAP = 2, IN = 1;
++		const editorHeight = Math.max(0, height - titleControlSize.height - IN - GAP);
++		const editorWidth = Math.max(0, contentWidth - 2 * (GAP + IN));
++		this.editorContainer.style.width = `${editorWidth}px`;
+ 		this.editorContainer.style.height = `${editorHeight}px`;
+-		this.editorPane.layout({ width: contentWidth, height: editorHeight, top: top + titleControlSize.height, left });
++		this.editorContainer.style.margin = `0 ${GAP + IN}px`;
++		this.editorPane.layout({ width: editorWidth, height: editorHeight, top: top + titleControlSize.height, left: left + GAP + IN });
+ 	}
+ 
+ 	/**
+diff --git a/src/vs/workbench/browser/parts/editor/editorTabsControl.ts b/src/vs/workbench/browser/parts/editor/editorTabsControl.ts
+index 34a87f4a..731f080a 100644
+--- a/src/vs/workbench/browser/parts/editor/editorTabsControl.ts
++++ b/src/vs/workbench/browser/parts/editor/editorTabsControl.ts
+@@ -658,7 +658,8 @@ export abstract class EditorTabsControl extends Themable implements IEditorTabsC
+ 			}
+ 			return isCompact ? EditorTabsControl.EDITOR_TAB_HEIGHT.modernUICompact : EditorTabsControl.EDITOR_TAB_HEIGHT.modernUI;
+ 		}
+-		return isCompact ? EditorTabsControl.EDITOR_TAB_HEIGHT.compact : EditorTabsControl.EDITOR_TAB_HEIGHT.normal;
++		// Agent Editor: compact tabs are 26 px, room for the larger canvas-style labels (agentCanvas.css)
++		return isCompact ? EditorTabsControl.EDITOR_TAB_HEIGHT.compact + 4 : EditorTabsControl.EDITOR_TAB_HEIGHT.normal;
+ 	}
+ 
+ 	protected getHoverTitle(editor: EditorInput): string | IManagedHoverTooltipMarkdownString {
+diff --git a/src/vs/workbench/contrib/agentEditor/browser/agentCanvas.ts b/src/vs/workbench/contrib/agentEditor/browser/agentCanvas.ts
+new file mode 100644
+index 00000000..0661980e
+--- /dev/null
++++ b/src/vs/workbench/contrib/agentEditor/browser/agentCanvas.ts
+@@ -0,0 +1,688 @@
++/*---------------------------------------------------------------------------------------------
++ *  Copyright (c) Microsoft Corporation. All rights reserved.
++ *  Licensed under the MIT License. See License.txt in the project root for license information.
++ *--------------------------------------------------------------------------------------------*/
++
++// Agent Editor: the Agent Canvas. Every terminal becomes a free card on one plane that pans and zooms,
++// over the whole editor area. The canvas UI is agent-canvas.js (window.AgentCanvas, loaded from
++// workbench.html); this file moves the real terminals into its cards and back. A terminal keeps running
++// while it moves: its xterm element changes parent, and its size follows the card (unscaled pixels).
++
++import { Dimension, getActiveWindow } from '../../../../base/browser/dom.js';
++import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
++import { ThemeIcon } from '../../../../base/common/themables.js';
++import { localize2 } from '../../../../nls.js';
++import { Action2, MenuId, registerAction2 } from '../../../../platform/actions/common/actions.js';
++import { CommandsRegistry, ICommandService } from '../../../../platform/commands/common/commands.js';
++import { ContextKeyExpr, IContextKeyService, RawContextKey } from '../../../../platform/contextkey/common/contextkey.js';
++import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
++import { ConfigurationTarget, IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
++import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
++import { Registry } from '../../../../platform/registry/common/platform.js';
++import { KeybindingWeight } from '../../../../platform/keybinding/common/keybindingsRegistry.js';
++import { joinPath } from '../../../../base/common/resources.js';
++import { IFileService } from '../../../../platform/files/common/files.js';
++import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
++import { IPathService } from '../../../services/path/common/pathService.js';
++import { getZoomFactor } from '../../../../base/browser/browser.js';
++import { INativeHostService } from '../../../../platform/native/common/native.js';
++import { GroupsOrder, IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
++import { TerminalEditorInput } from '../../terminal/browser/terminalEditorInput.js';
++import { TerminalLocation } from '../../../../platform/terminal/common/terminal.js';
++import { ITerminalInstance, ITerminalService } from '../../terminal/browser/terminal.js';
++import { agentLooks, canvasTerminals, onDidChangeAgentLooks, onDidReleaseCanvasTerminals } from '../../terminal/browser/terminalCanvasHost.js';
++import { Disposable, DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
++import { URI } from '../../../../base/common/uri.js';
++import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
++import './media/agentCanvas.css';
++
++const CANVAS_OPEN = new RawContextKey<boolean>('agentCanvasOpen', false);
++
++interface Canvas {
++	addCard(card: { id: string; title: string; kind: 'terminal' | 'browser'; x?: number; y?: number; w?: number; h?: number }): HTMLElement;
++	removeCard(id: string, o?: { suck?: boolean }): Promise<void>;
++	focusCard(id: string): void;
++	overview(): void;
++	on(event: 'focus', fn: (id: string | null) => void): void;
++	on(event: 'resize' | 'close' | 'activate', fn: (id: string) => void): void;
++	on(event: 'view', fn: () => void): void;
++	readonly scale: number;
++	on(event: 'create', fn: (rect: { x: number; y: number; w: number; h: number }) => void): void;
++	destroy?(): void;
++	fit?(): void;
++	prepareFly?(): void;
++	land?(): void;
++	flashSeams?(): void;
++	flyFrom?(id: string, rect: DOMRect, o: { delay: number; dur: number }): Promise<void>;
++	flyTo?(id: string, rect: DOMRect, o: { delay: number; dur: number }): Promise<void>;
++	setCardInfo?(id: string, info: { name?: string; sub?: string; color?: string; icon?: HTMLElement; working?: boolean }): void;
++}
++declare const window: Window & { BlackholeBg?: { mount(el: HTMLElement, opts: { dim: number }): BlackholeHandle | null }; AgentCanvas?: { mount(host: HTMLElement, opts: { storageKey: string; isEmptyAt(id: string, e: PointerEvent): boolean; eraseSpace(id: string | null): void }): Canvas } };
++
++type BlackholeHandle = { dispose(): void; ready?: Promise<boolean>; onWheel?(e: WheelEvent): boolean };
++let open: { close(): Promise<void>; closeCard?(session: string): boolean } | undefined;
++
++// The live black hole behind the cards (Photon's blackhole-bg.js, a renderer script like agent-canvas.js).
++const BLACKHOLE = 'agentEditor.canvas.blackhole';
++Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
++	id: 'agentCanvas',
++	title: 'Agent Canvas',
++	type: 'object',
++	properties: { [BLACKHOLE]: { type: 'boolean', default: true, description: 'Show a live black hole behind the Agent Canvas cards instead of the wallpaper.' } },
++});
++let switching = false;   // a transition is running: the button waits for it
++let browserPageUnder = false;   // the canvas was opened over the browser page (it fills the editor area)
++
++const nextFrame = () => new Promise<void>(r => getActiveWindow().requestAnimationFrame(() => r()));
++
++// Where a terminal sits in the column view: its editor's content area when it is the active tab of a group,
++// else its tab header (the card grows out of / shrinks into the tab).
++function columnRect(instance: ITerminalInstance, groups: IEditorGroupsService, fallback: HTMLElement): DOMRect {
++	for (const g of groups.getGroups(GroupsOrder.GRID_APPEARANCE)) {
++		const el = (g as unknown as { element?: HTMLElement }).element;
++		if (g.activeEditor instanceof TerminalEditorInput && g.activeEditor.terminalInstance === instance) {
++			const box = el?.querySelector('.editor-container')?.getBoundingClientRect();
++			if (box?.width) {
++				return box;
++			}
++		}
++		const i = g.editors.findIndex(e => e instanceof TerminalEditorInput && e.terminalInstance === instance);
++		const tab = i >= 0 ? el?.querySelectorAll('.tabs-container .tab')[i]?.getBoundingClientRect() : undefined;
++		if (tab?.width) {
++			return tab;
++		}
++	}
++	const r = fallback.getBoundingClientRect();
++	return new DOMRect(r.left + r.width / 2 - 60, r.top + r.height / 2 - 40, 120, 80);
++}
++
++// A still picture of part of the window, laid over it: the old view stays on screen while the new one fades in.
++export async function freeze(native: INativeHostService, over: HTMLElement, z: number): Promise<HTMLImageElement | undefined> {
++	const r = over.getBoundingClientRect(), zoom = getZoomFactor(getActiveWindow());
++	const png = await native.getScreenshot({ x: r.left * zoom, y: r.top * zoom, width: r.width * zoom, height: r.height * zoom }).catch(() => undefined);
++	if (!png) {
++		return undefined;
++	}
++	const img = document.createElement('img');
++	img.src = URL.createObjectURL(new Blob([png.buffer as Uint8Array<ArrayBuffer>], { type: 'image/png' }));
++	await img.decode().catch(() => undefined);
++	img.style.cssText = `position:absolute;inset:0;width:100%;height:100%;z-index:${z};pointer-events:none`;
++	over.appendChild(img);
++	return img;
++}
++export const fadeOut = async (el: HTMLElement | undefined, ms: number) => {
++	if (el) {
++		await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' }).finished.catch(() => undefined);
++		if (el instanceof HTMLImageElement) {
++			URL.revokeObjectURL(el.src);
++		}
++		el.remove();
++	}
++};
++
++// Who runs in each terminal, for the canvas's peek labels: the Agent Files index (~/.claude/agent-files) names
++// each agent with its tmux session, which is the agent's terminal tab name. Optional: without the files the
++// labels show the card title.
++type AgentInfo = { name: string; sub: string; color: string; icon?: HTMLElement; rows?: string[][] };
++async function agentsByTab(files: IFileService, paths: IPathService): Promise<Map<string, AgentInfo>> {
++	const byTab = new Map<string, AgentInfo>();
++	try {
++		const dir = joinPath(await paths.userHome(), '.claude', 'agent-files');
++		const read = async (...p: string[]) => JSON.parse((await files.readFile(joinPath(dir, ...p))).value.toString());
++		const agents: Record<string, { color?: string; mascot?: string; tmux?: string[] }> = (await read('index.json')).agents || {};
++		const mascots: Record<string, string[][]> = await read('sessions', 'mascots.json').catch(() => ({}));
++		for (const [key, a] of Object.entries(agents)) {
++			const [, name = key, sub = ''] = /^(.*?) (v\S.*)$/.exec(key) || [];
++			for (const tab of a.tmux || []) {
++				const rows = mascots[`${a.mascot} ${a.color}`];
++				byTab.set(tab, { name, sub, color: a.color || '', icon: sprite(rows), rows });
++			}
++		}
++	} catch { /* no Agent Files on this machine */ }
++	return byTab;
++}
++
++// The agent's mascot as in the Sessions panel: pixel rows of colours, each pixel 1x2 css px.
++function sprite(rows: string[][] | undefined): HTMLElement | undefined {
++	if (!rows?.length) {
++		return undefined;
++	}
++	const c = document.createElement('canvas');
++	c.width = rows[0].length;
++	c.height = rows.length;
++	c.style.cssText = `width:${c.width}px;height:${c.height * 2}px;image-rendering:pixelated`;
++	const g = c.getContext('2d')!;
++	rows.forEach((row, y) => row.forEach((px, x) => { if (px) { g.fillStyle = px; g.fillRect(x, y, 1, 1); } }));
++	return c;
++}
++
++// Is the press on blank terminal content (a cell with no character, outside the selection)? Then a drag moves
++// the card. Also with mouse tracking on: Claude Code does nothing with a press on a blank cell, and a click
++// without movement still focuses the terminal ('activate').
++function isBlank(instance: ITerminalInstance | undefined, e: PointerEvent): boolean {
++	const raw = instance?.xterm?.raw;
++	const screen = raw?.element?.querySelector('.xterm-screen');
++	if (!raw || !screen) {
++		return false;
++	}
++	const r = screen.getBoundingClientRect();
++	const scale = r.width / (screen as HTMLElement).offsetWidth || 1;   // the plane's zoom
++	const col = Math.floor((e.clientX - r.left) / scale / ((screen as HTMLElement).offsetWidth / raw.cols));
++	const row = Math.floor((e.clientY - r.top) / scale / ((screen as HTMLElement).offsetHeight / raw.rows));
++	if (col < 0 || row < 0 || col >= raw.cols || row >= raw.rows) {
++		return true;   // padding around the text
++	}
++	const y = raw.buffer.active.viewportY + row;
++	const sel = raw.getSelectionPosition();
++	if (sel && (y > sel.start.y || (y === sel.start.y && col >= sel.start.x)) && (y < sel.end.y || (y === sel.end.y && col < sel.end.x))) {
++		return false;
++	}
++	const chars = raw.buffer.active.getLine(y)?.getCell(col)?.getChars() ?? '';
++	return chars === '' || chars === ' ';
++}
++
++async function show(layout: IWorkbenchLayoutService, terminals: ITerminalService, files: IFileService, paths: IPathService, groups: IEditorGroupsService, native: INativeHostService, commands: ICommandService, config: IConfigurationService): Promise<void> {
++	const lib = window.AgentCanvas;
++	const part = layout.getContainer(getActiveWindow(), Parts.EDITOR_PART);
++	if (!lib || !part) {
++		return;
++	}
++	// Lift-off (Quill's design, measured with motion-check): the columns are frozen as a picture, every terminal
++	// moves into its card at once, and the cards fly from their columns to their spots while the picture fades out
++	// under them and the wallpaper fades in. Transforms and opacity only during the flight.
++	const instances = terminals.instances.filter(i => i.target !== TerminalLocation.Panel || i.shellLaunchConfig.hideFromUser);
++	const from = new Map(instances.map(i => [i, columnRect(i, groups, part)]));
++	// where each terminal's text starts inside its column (the editor pads it), to land the cards on it later
++	const screenOf = (i: ITerminalInstance) => i.xterm?.raw.element?.querySelector('.xterm-screen')?.getBoundingClientRect();
++	const textAt = new Map(instances.map(i => { const r = from.get(i)!, s = screenOf(i); return [i, s?.width && r.height > 100 ? { x: s.left - r.left, y: s.top - r.top } : { x: 20, y: 9 }]; }));
++	performance.mark('canvas:freeze');   // marks show up in motion-check's report, on the same clock as its hitches
++	const still = await freeze(native, part, 38);
++	performance.mark('canvas:frozen');
++	const store = new DisposableStore();
++	const wall = document.createElement('div');   // the wallpaper fades in here while the canvas itself is see-through
++	wall.style.cssText = 'position:absolute;inset:0;z-index:39;pointer-events:none;opacity:0;transition:opacity .45s ease';
++	const host = document.createElement('div');
++	host.className = 'agent-canvas ac-nowall';
++	host.style.cssText = 'position:absolute;inset:0;z-index:40';
++	part.append(wall, host);
++	// The black hole, when on, stands in for the wallpaper once the cards have landed (no GPU work during the
++	// flights): under the wallpaper layer, which fades out over it, and the canvas itself see-through (.ac-bh).
++	const bhEl = document.createElement('div');
++	bhEl.style.cssText = 'position:absolute;inset:0;z-index:37;pointer-events:none;opacity:0;transition:opacity .45s ease';
++	part.insertBefore(bhEl, wall);
++	let bh: BlackholeHandle | undefined;
++	// Alt + wheel zooms the black hole, over the cards too (xterm's Alt fast-scroll gives way while on the canvas).
++	// A zoom counts as a click for the Alt tracker, so letting go of Alt does not then focus the menu bar.
++	const onWheel = (e: WheelEvent) => {
++		if (bh?.onWheel?.(e)) {
++			getActiveWindow().document.body.dispatchEvent(new MouseEvent('mouseup'));
++		}
++	};
++	host.addEventListener('wheel', onWheel, { capture: true, passive: false });
++	store.add(toDisposable(() => host.removeEventListener('wheel', onWheel, { capture: true })));
++	const blackhole = (on: boolean) => {
++		if (on && !bh) {
++			bh = window.BlackholeBg?.mount(bhEl, { dim: 1 }) ?? undefined;   // null without WebGL2: the wallpaper stays
++		} else if (!on && bh) {
++			bh.dispose();
++			bh = undefined;
++		}
++		host.classList.toggle('ac-bh', !!bh);
++		bhEl.style.opacity = bh ? '1' : '0';   // it fades itself in on its first frame
++	};
++	const cards = new Map<string, { instance: ITerminalInstance; body: HTMLElement }>();
++	const canvas = lib.mount(host, { storageKey: 'agent-canvas', isEmptyAt: (cardId, e) => isBlank(cards.get(cardId)?.instance, e),
++		// Space types at once; when it turns out to start a Space+drag pan, the canvas takes it back here.
++		eraseSpace: cardId => cardId && cards.get(cardId)?.instance.sendText('\x7f', false) });
++	const planeEl = host.querySelector<HTMLElement>('.ac-plane');
++	planeEl?.style.setProperty('opacity', '0.01');   // cards unseen at their spots until take-off (a faint flash before); 0.01, not 0, so they are drawn already
++	const id = (instance: ITerminalInstance) => `t${instance.instanceId}`;
++	let drawn: { x: number; y: number; w: number; h: number } | undefined;   // where the next new terminal goes
++	let lifting = true;
++
++	const fit = (card: { instance: ITerminalInstance; body: HTMLElement }) => {
++		// clientWidth/Height ignore the plane's scale: the terminal keeps the card's real size
++		card.instance.layout(new Dimension(card.body.clientWidth, card.body.clientHeight));
++	};
++	const add = (instance: ITerminalInstance) => {
++		// Editor-tab terminals only: the terminal panel attaches its terminals once and would not take one back.
++		if (cards.has(id(instance)) || (instance.target === TerminalLocation.Panel && !instance.shellLaunchConfig.hideFromUser)) {
++			return;
++		}
++		canvasTerminals.add(instance);
++		const body = canvas.addCard({ id: id(instance), title: instance.title || `Terminal ${instance.instanceId}`, kind: 'terminal', ...drawn });
++		drawn = undefined;
++		const card = { instance, body };
++		cards.set(id(instance), card);
++		instance.attachToElement(body);
++		instance.setVisible(true);
++		if (!lifting) {
++			fit(card);   // during the take-off the terminal keeps its column size (clipped by the card) and refits on landing
++		}
++		label(instance);
++	};
++	let info: Promise<Map<string, AgentInfo>> | undefined;
++	const label = (instance: ITerminalInstance) => {
++		if (!info) {
++			info = agentsByTab(files, paths);
++			setTimeout(() => info = undefined, 10000);   // agents started later get their names too
++		}
++		info.then(byTab => {
++			const who = byTab.get(instance.title);
++			if (who && cards.has(id(instance))) {
++				canvas.setCardInfo?.(id(instance), who);
++			}
++		});
++	};
++	// A terminal leaves the canvas: back to its tab, or into a new tab when it was made on the canvas.
++	const release = (instance: ITerminalInstance) => {
++		canvasTerminals.delete(instance);
++		instance.detachFromElement();
++		if (instance.shellLaunchConfig.hideFromUser) {
++			terminals.showBackgroundTerminal(instance, true).then(() => terminals.moveToEditor(instance));
++		} else {
++			instance.setVisible(false);
++		}
++	};
++	const remove = (instance: ITerminalInstance) => {
++		canvasTerminals.delete(instance);
++		if (cards.delete(id(instance))) {
++			canvas.removeCard(id(instance));
++		}
++	};
++
++	// Moving the terminal into a smaller box makes xterm re-sync its scroll position from the DOM, which showed
++	// the card one or two lines off its column at take-off. Keep the line each terminal showed.
++	const topLine = new Map(instances.map(i => [i, i.xterm?.raw.buffer.active.viewportY]));
++	instances.forEach(add);
++	const keepTop = () => topLine.forEach((y, i) => { if (y !== undefined && i.xterm?.raw.buffer.active.viewportY !== y) { i.xterm?.raw.scrollToLine(y); } });
++	keepTop();
++	performance.mark('canvas:cards');
++	store.add(terminals.onDidCreateInstance(add));
++	store.add(config.onDidChangeConfiguration(e => e.affectsConfiguration(BLACKHOLE) && blackhole(config.getValue<boolean>(BLACKHOLE) !== false)));
++	store.add(terminals.onDidDisposeInstance(remove));
++	let frame = 0;
++	canvas.on('resize', cardId => {
++		const card = cards.get(cardId);
++		if (card) {
++			getActiveWindow().cancelAnimationFrame(frame);
++			frame = getActiveWindow().requestAnimationFrame(() => fit(card));
++		}
++	});
++	// A rectangle drawn on empty space: a new terminal there, kept off the tabs while the canvas shows it.
++	canvas.on('create', rect => {
++		drawn = rect;
++		terminals.createTerminal({ config: { hideFromUser: true } }).then(instance => {
++			add(instance);
++			canvas.focusCard(id(instance));
++		});
++	});
++	// An agent ends only when its window shows it. After a work-group switch two windows had drawn nothing yet; the
++	// user closed them as empty and × ended both agents (2026-11-29). A terminal with nothing on screen just closes,
++	// and its agent keeps running (Agent Sessions opens it again).
++	const showsSomething = (instance: ITerminalInstance) => {
++		const buffer = instance.xterm?.raw.buffer.active;
++		for (let i = 0; buffer && i < buffer.length; i++) {
++			if (buffer.getLine(i)?.translateToString(true).trim()) {
++				return true;
++			}
++		}
++		return false;
++	};
++	// × on a card ends it for good: the terminal closes, and agentTabs.closeAgent quits the agent behind it (its
++	// tmux session, named by the terminal title, and every process it started). A plain shell just closes.
++	// the tmux session behind a card: its terminal title, or (title not drawn yet) the name in its tmux attach
++	const sessionOf = (instance: ITerminalInstance) => {
++		const args = instance.shellLaunchConfig.args, attach = /tmux attach -t '([\w.-]+)'/.exec(Array.isArray(args) ? args.join(' ') : args ?? '');
++		return instance.title || attach?.[1];
++	};
++	const closeCard = (cardId: string) => {
++		const card = cards.get(cardId);
++		if (card) {
++			cards.delete(cardId);
++			canvasTerminals.delete(card.instance);
++			// the card is sucked into its centre first, still showing the agent's screen (ending the agent first
++			// blanks the terminal, and an empty box would spin away); then the agent ends and the terminal closes
++			const session = sessionOf(card.instance), end = showsSomething(card.instance);
++			canvas.removeCard(cardId, { suck: true }).finally(() => {
++				if (end) {
++					commands.executeCommand('agentTabs.closeAgent', session).catch(() => { });   // no agent-tabs: nothing to end
++				}
++				card.instance.dispose();
++			});
++		}
++	};
++	canvas.on('close', closeCard);
++	canvas.on('focus', cardId => cardId && cards.get(cardId)?.instance.focus(true));
++	// Busy agents: Claude Code and Codex show "esc to interrupt" in their status line while they work. Read the
++	// rows around each card's cursor once a second; tell the canvas only when it changes.
++	const busy = new Map<string, boolean>();
++	const poll = setInterval(() => {
++		for (const [cardId, { instance }] of cards) {
++			const raw = instance.xterm?.raw;
++			if (!raw) {
++				continue;
++			}
++			// around the cursor: the footer sits just under the input box, which need not be at the screen's bottom
++			const buf = raw.buffer.active, at = buf.baseY + buf.cursorY, end = Math.min(buf.length, at + 5);
++			let working = false;
++			for (let y = Math.max(0, at - 8); y < end && !working; y++) {
++				working = /esc to interrupt/i.test(buf.getLine(y)?.translateToString(true) ?? '');
++			}
++			if (busy.get(cardId) !== working) {
++				busy.set(cardId, working);
++				canvas.setCardInfo?.(cardId, { working });
++			}
++		}
++	}, 1000);
++	store.add({ dispose: () => clearInterval(poll) });
++	canvas.on('activate', cardId => cards.get(cardId)?.instance.focus(true));   // also after a peek label raised it
++	// Back at 100%: redraw every terminal at full resolution (it was drawn while the plane was scaled).
++	// 'view' fires on every pan step too: wait until the view rests.
++	let rest: ReturnType<typeof setTimeout> | undefined;
++	canvas.on('view', () => {
++		clearTimeout(rest);
++		rest = setTimeout(() => {
++			if (canvas.scale === 1) {
++				for (const card of cards.values()) {
++					fit(card);
++					card.instance.xterm?.raw.refresh(0, card.instance.xterm.raw.rows - 1);
++				}
++			}
++		}, 150);
++	});
++	store.add({ dispose: () => clearTimeout(rest) });
++	host.focus();   // keys go to the canvas (Esc = overview) until a card takes them
++
++	// Take-off. Visible columns first, left to right, then the background tabs.
++	const copyWall = () => { for (const k of ['backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat', 'backgroundColor'] as const) { wall.style[k] = getComputedStyle(host)[k]; } };
++	const order = (list: ITerminalInstance[]) => list.slice().sort((a, b) => {
++		const ra = from.get(a), rb = from.get(b), va = (ra?.height ?? 0) > 100 ? 0 : 1, vb = (rb?.height ?? 0) > 100 ? 0 : 1;
++		return va - vb || (ra?.left ?? 0) - (rb?.left ?? 0);
++	});
++	host.classList.remove('ac-nowall'); copyWall(); host.classList.add('ac-nowall');
++	canvas.fit?.();
++	await nextFrame();
++	performance.mark('canvas:takeoff');
++	const rootOf = (inst: ITerminalInstance) => host.querySelector<HTMLElement>(`.ac-card[data-id="${id(inst)}"]`);
++	// give the moving layers their own compositor layers a frame before they move, so the first flight frame only composites
++	const plane = host.querySelector<HTMLElement>('.ac-plane');
++	const layers = [plane, wall, still, ...instances.map(rootOf)].filter((e): e is HTMLElement => !!e);
++	layers.forEach(e => e.style.willChange = 'transform, opacity');
++	canvas.prepareFly?.();   // background tabs fly as name labels; build them now, not in the take-off frame
++	// The first frame with the new layers is slow to draw (measured 50-60 ms). Let it happen while the screen still
++	// shows the frozen columns, so no moving frame is lost.
++	await nextFrame(); await nextFrame(); await new Promise(r => setTimeout(r, 60)); await nextFrame();
++	keepTop();   // again, after the layout settled
++	performance.mark('canvas:layers');
++	// every card starts in the same frame, at its column, in one motion to its spot (Erik: no move may look broken).
++	// It starts where its text lies exactly on the column's text (the frozen picture fades out under it).
++	const textStart = (inst: ITerminalInstance) => {
++		const r = from.get(inst)!, root = rootOf(inst)?.getBoundingClientRect(), screen = screenOf(inst), s = canvas.scale || 1;
++		if (r.height <= 100 || !root || !screen?.width) {
++			return r;
++		}
++		const want = textAt.get(inst)!, x = r.left + want.x - (screen.left - root.left) / s, y = r.top + want.y - (screen.top - root.top) / s;
++		return new DOMRect(x, y, r.right - x, r.bottom - y);
++	};
++	const flights = order(instances).map((inst, i) => {
++		const big = from.get(inst)!.height > 100;
++		return canvas.flyFrom?.(id(inst), textStart(inst), { delay: big ? i * 35 : 120 + i * 35, dur: 720 }) ?? Promise.resolve();
++	});
++	// The cards appear at full opacity: each covers its own column's picture exactly, so a fade-in would only blend
++	// two copies of the same text (recorded as double text at the slow start).
++	plane?.style.removeProperty('opacity');
++	wall.style.opacity = '1';
++	fadeOut(still, 180);
++	await Promise.all(flights);
++	layers.forEach(e => e.style.willChange = '');
++	lifting = false;
++	cards.forEach(fit);
++	blackhole(config.getValue<boolean>(BLACKHOLE) !== false);
++	host.classList.remove('ac-nowall');
++	await nextFrame();
++	let leaving = false;
++	if (bh) {   // the wallpaper stays over the black hole until it draws, then fades away over it (not awaited: the canvas is usable at once)
++		Promise.race([bh.ready, new Promise(r => setTimeout(r, 1000))])
++			.then(async () => { if (!leaving) { await wall.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: 'ease' }).finished; } })
++			.then(() => !leaving && wall.remove(), () => undefined);
++	} else {
++		wall.remove();
++	}
++	canvas.flashSeams?.();
++	terminals.activeInstance?.focus(true);
++
++	open = {
++		// the same path as a card's ×, for a card named by its tmux session (agentEditor.canvas.closeCard)
++		closeCard: session => {
++			const id = [...cards].find(([, c]) => sessionOf(c.instance) === session)?.[0];
++			if (id) { closeCard(id); }
++			return !!id;
++		},
++		close: async () => {
++			// Landing: the cards fly home to their columns (already laid out under the canvas) while the
++			// wallpaper fades away; then one picture of the landed cards covers the swap back into the tabs.
++			const list = [...cards.values()].map(c => c.instance), to = new Map(list.map(i => [i, columnRect(i, groups, part)]));
++			leaving = true;
++			wall.getAnimations().forEach(a => a.cancel());
++			copyWall(); wall.style.transition = 'none'; wall.style.opacity = '1'; wall.style.visibility = bh ? 'hidden' : ''; part.insertBefore(wall, host);
++			host.classList.add('ac-nowall');
++			await nextFrame();
++			wall.style.transition = 'opacity .45s ease'; wall.style.opacity = '0';
++			// the black hole fades out with the flights; the landing waits for it when the flights are shorter
++			const bhOut = bh && bhEl.animate([{ opacity: getComputedStyle(bhEl).opacity }, { opacity: 0 }], { duration: 450, easing: 'ease', fill: 'forwards' }).finished.catch(() => undefined);
++			// Each terminal takes its column's size now, so the card shows the same lines the column will: the swap
++			// at the end then crossfades two identical pictures (Erik saw two different wraps shift into each other).
++			for (const inst of list) {
++				const r = to.get(inst)!;
++				if (r.height > 100) {
++					inst.layout(new Dimension(r.width, r.height));
++				}
++			}
++			// Land each card so its terminal's text falls exactly where the column will draw the same text (the
++			// card's frame and the editor's padding differ): the final crossfade then has nothing to shift.
++			const landing = (inst: ITerminalInstance) => {
++				const r = to.get(inst)!, card = cards.get(id(inst)), s = canvas.scale || 1;
++				const root = card?.body.parentElement?.getBoundingClientRect(), screen = screenOf(inst);
++				if (r.height <= 100 || !root || !screen?.width) {
++					return r;
++				}
++				const want = textAt.get(inst) ?? { x: 20, y: 9 };
++				const x = r.left + want.x - (screen.left - root.left) / s, y = r.top + want.y - (screen.top - root.top) / s;
++				return new DOMRect(x, y, r.right - x, r.bottom - y);
++			};
++			const back = order(list).reverse();
++			await Promise.all([bhOut, ...back.map((inst, i) => canvas.flyTo?.(id(inst), landing(inst), { delay: i * 35, dur: 600 }))]);
++			const landed = await freeze(native, part, 41);
++			cards.forEach(({ instance }) => release(instance));
++			onDidReleaseCanvasTerminals.fire();   // each terminal tab takes its terminal back
++			store.dispose();
++			canvas.land?.();
++			canvas.destroy?.();
++			host.remove();
++			wall.remove();
++			bh?.dispose();
++			bhEl.remove();
++			// fade only once the columns have drawn their terminals again, and slowly enough to read as one motion
++			for (const instance of list) {
++				instance.xterm?.raw.refresh(0, instance.xterm.raw.rows - 1);
++			}
++			await nextFrame(); await nextFrame(); await nextFrame();
++			performance.mark('canvas:swap');
++			await fadeOut(landed, 260);
++		}
++	};
++}
++
++const layoutService = (s: readonly [IWorkbenchLayoutService, ...unknown[]]) => s[0];
++
++registerAction2(class ToggleAgentCanvasAction extends Action2 {
++	constructor() {
++		super({
++			id: 'agentEditor.toggleCanvas',
++			title: localize2('toggleCanvas', "Toggle Agent Canvas"),
++			icon: ThemeIcon.fromId('agent-canvas'),
++			toggled: CANVAS_OPEN,
++			f1: true,
++			menu: [{ id: MenuId.TitleBar, group: 'navigation', order: 0 },   // the one view button: columns <-> canvas
++				// no title bar: the button sits in the side bar's header instead
++				{ id: MenuId.ViewContainerTitle, group: 'navigation', order: -10, when: ContextKeyExpr.and(ContextKeyExpr.equals('config.window.customTitleBarVisibility', 'never'), ContextKeyExpr.equals('viewContainerLocation', 'sidebar')) }],
++			keybinding: { weight: KeybindingWeight.WorkbenchContrib + 1, primary: KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.Space },
++		});
++	}
++
++	async run(accessor: ServicesAccessor): Promise<void> {
++		if (switching) {
++			return;
++		}
++		const isOpen = CANVAS_OPEN.bindTo(accessor.get(IContextKeyService)), commands = accessor.get(ICommandService);
++		const services = [accessor.get(IWorkbenchLayoutService), accessor.get(ITerminalService), accessor.get(IFileService), accessor.get(IPathService),
++			accessor.get(IEditorGroupsService), accessor.get(INativeHostService), commands, accessor.get(IConfigurationService)] as const;
++		switching = true;
++		layoutService(services).mainContainer.classList.toggle('agent-canvas-on', !open);   // the button morphs now, with the flight
++		try {
++			if (open) {
++				const closing = open;
++				open = undefined;
++				await closing.close();
++				// back to the browser page when the canvas was opened from it, else to even columns
++				await commands.executeCommand(browserPageUnder ? 'agentEditor.browser.open' : 'agentEditor.evenColumns');
++			} else {
++				await commands.executeCommand('agentEditor.browser.leaveCanvas');   // the browser's canvas gives way to the agents'
++				const main = layoutService(services).getContainer(getActiveWindow(), Parts.EDITOR_PART), page = main?.querySelector('.agent-browser-page');
++				browserPageUnder = !!main && !!page && page.getBoundingClientRect().width >= main.getBoundingClientRect().width - 2;
++				await show(...services);
++			}
++		} finally {
++			switching = false;
++			isOpen.set(!!open);
++			layoutService(services).mainContainer.classList.toggle('agent-canvas-on', !!open);
++		}
++	}
++});
++
++// Agent tabs: every terminal tab running a known agent shows the agent's mascot, its name in the agent's colour
++// and its version, like the canvas labels, instead of the tmux session name. Refreshed when terminals come and
++// go and every 30 s (agents are renamed or bumped while they run).
++class AgentTabs extends Disposable implements IWorkbenchContribution {
++	private readonly sheet = document.createElement('style');
++
++	constructor(@ITerminalService terminals: ITerminalService, @IFileService private readonly files: IFileService, @IPathService private readonly paths: IPathService) {
++		super();
++		this.sheet.className = 'agent-tab-looks';
++		getActiveWindow().document.head.appendChild(this.sheet);
++		this._register(toDisposable(() => this.sheet.remove()));
++		const refresh = () => this.refresh();
++		this._register(terminals.onDidCreateInstance(() => setTimeout(refresh, 500)));
++		const timer = setInterval(refresh, 30000);
++		this._register(toDisposable(() => clearInterval(timer)));
++		// A reopened or new agent enters the Agent Files index a moment after its tab opens: its name shows as soon
++		// as the index file changes, not up to 30 s later (its tab read "claude" until then, the user 2026-12-01).
++		let soon: ReturnType<typeof setTimeout> | undefined;
++		this._register(toDisposable(() => clearTimeout(soon)));
++		this.paths.userHome().then(home => {
++			if (this._store.isDisposed) {
++				return;
++			}
++			const index = joinPath(home, '.claude', 'agent-files', 'index.json');
++			this._register(this.files.watch(index));
++			this._register(this.files.onDidFilesChange(e => {
++				if (e.contains(index)) {
++					clearTimeout(soon);
++					soon = setTimeout(refresh, 300);
++				}
++			}));
++		}, () => { /* no home folder: the 30 s refresh stays */ });
++		refresh();
++	}
++
++	private async refresh(): Promise<void> {
++		const byTab = await agentsByTab(this.files, this.paths);
++		const css: string[] = [];
++		const bg = hexRgb(getComputedStyle(getActiveWindow().document.body).getPropertyValue('--vscode-editorGroupHeader-tabsBackground').trim()) ?? [30, 30, 30];
++		let changed = byTab.size !== agentLooks.size;
++		for (const [tab, a] of byTab) {
++			const cls = 'agent-tab-' + (Array.from(tab).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)).toString(36);
++			const icon = pixelUri(a.rows?.map(row => row.map(px => px && readable(px, bg))));
++			const look = { name: a.name, version: a.sub, icon, cls };   // name: drawn by CSS only, never the tab's text
++			const old = agentLooks.get(tab);
++			changed ||= !old || old.name !== look.name || old.version !== look.version || old.icon?.toString() !== icon?.toString();
++			agentLooks.set(tab, look);
++			// the mascot keeps the Sessions panel's colours; the name is small text and needs a bit more (3:1)
++			const color = /^#[0-9a-f]{6}/i.test(a.color) ? readable(a.color, bg, 3) : 'inherit';
++			const version = a.sub.replace(/["\\\n]/g, '');
++			// The tab's text stays the tmux session name (extensions read it); the agent's name and version are drawn
++			// in its place. font-size 0 hides the real text; the pseudo-elements restore the tab font size.
++			const name = a.name.replace(/["\\\n]/g, '');
++			// drawn like the canvas labels (agent-canvas.js .ac-chip): bold name in the agent's colour, small grey version
++			css.push(`.monaco-workbench .tab:has(.${cls}) { --agent-tab: ${color}; }`,
++				`.monaco-workbench .editor-group-container:has(> .title .tab.active .${cls}) { --agent-card: ${color}; }`,   // the column's glow
++				`.monaco-workbench .tab .${cls} .label-name { font-size: 0 !important; }`,
++				`.monaco-workbench .tab .${cls} .label-name::before { content: "${name}"; font-size: 12px; color: var(--agent-tab); font-weight: 600; }`,
++				`.monaco-workbench .tab .${cls} .label-name::after { content: " ${version}"; font-size: 11px; font-weight: normal; color: #9c8f84; }`);
++		}
++		for (const tab of [...agentLooks.keys()]) {
++			if (!byTab.has(tab)) {
++				agentLooks.delete(tab);
++			}
++		}
++		css.push('.monaco-workbench .tab .agent-tab .monaco-icon-label-iconpath { display: none !important; }',   // no mascot on the tab: the name alone (the user, 2026-12-06)
++			'.monaco-workbench .tab .agent-tab.monaco-icon-label::before { display: none; }');   // no file or terminal glyph beside the mascot
++		this.sheet.textContent = css.join('\n');
++		if (changed) {
++			onDidChangeAgentLooks.fire();
++		}
++	}
++}
++
++// Readable on the tab bar: a colour too close to the background is moved away from it (darker on a light theme,
++// lighter on a dark one) until it reaches the Sessions panel's minimum contrast, so both places show the same colours.
++const MIN_CONTRAST = 2.2;
++function hexRgb(hex: string): number[] | undefined {
++	const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
++	return m ? [m[1], m[2], m[3]].map(h => parseInt(h, 16)) : undefined;
++}
++const lum = (c: number[]) => c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
++	.reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
++const contrast = (a: number[], b: number[]) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
++function readable(hex: string, bg: number[], min = MIN_CONTRAST): string {
++	const base = hexRgb(hex);
++	if (!base) {
++		return hex;
++	}
++	let c = base;
++	const toward = lum(bg) > 0.18 ? 0 : 255;
++	for (let t = 0.05; t <= 1 && contrast(c, bg) < min; t += 0.05) {
++		c = base.map(v => Math.round(v + (toward - v) * t));
++	}
++	return 'rgb(' + c.join(',') + ')';
++}
++
++// The mascot's pixel rows as a small PNG (1 x 2 px per pixel, as in the Sessions panel), for the tab icon.
++function pixelUri(rows: string[][] | undefined): URI | undefined {
++	if (!rows?.length) {
++		return undefined;
++	}
++	const c = document.createElement('canvas');
++	c.width = rows[0].length;
++	c.height = rows.length * 2;
++	const g = c.getContext('2d')!;
++	rows.forEach((row, y) => row.forEach((px, x) => { if (px) { g.fillStyle = px; g.fillRect(x, y * 2, 1, 2); } }));
++	return URI.parse(c.toDataURL('image/png'));
++}
++
++registerWorkbenchContribution2('agentEditor.agentTabs', AgentTabs, WorkbenchPhase.Eventually);
++
++// Close one canvas card from outside, exactly as its × does (the card is sucked in, then the agent ends).
++// Arg: the card's tmux session name. Returns false when the canvas is not open or no card has that session.
++CommandsRegistry.registerCommand('agentEditor.canvas.closeCard', (_accessor, session: string) => open?.closeCard?.(session) ?? false);
++
++registerAction2(class ToggleBlackholeAction extends Action2 {
++	constructor() {
++		super({ id: 'agentEditor.canvas.toggleBlackhole', title: localize2('agentCanvas.toggleBlackhole', "Agent Canvas: Toggle Black Hole Background"), f1: true });
++	}
++	run(accessor: ServicesAccessor): Promise<void> {
++		const config = accessor.get(IConfigurationService);
++		return config.updateValue(BLACKHOLE, config.getValue<boolean>(BLACKHOLE) === false, ConfigurationTarget.USER);
++	}
++});
+diff --git a/src/vs/workbench/contrib/agentEditor/browser/chatEdge.ts b/src/vs/workbench/contrib/agentEditor/browser/chatEdge.ts
+new file mode 100644
+index 00000000..144cbeb5
+--- /dev/null
++++ b/src/vs/workbench/contrib/agentEditor/browser/chatEdge.ts
+@@ -0,0 +1,236 @@
++/*---------------------------------------------------------------------------------------------
++ *  Copyright (c) Microsoft Corporation. All rights reserved.
++ *  Licensed under the MIT License. See License.txt in the project root for license information.
++ *--------------------------------------------------------------------------------------------*/
++
++// Agent Editor: the edge where an agent's chat runs in under its pinned strip. An agent's terminal is one tmux
++// window with two panes: the strip on top (mascot, name, note) and the chat below, divided by a row of border
++// characters that tmux draws hidden. The chat's text is cut off at that row. While the chat moves (the user scrolls,
++// or the agent writes), single letters of the chat's first two rows lift off a row above their place, shrink and fade into the
++// edge, over a light fade of those rows. While the chat rests only the still fade stays: no frames are drawn. Off with agentEditor.chatEdge, and
++// when the workbench reduces motion.
++
++import { mainWindow } from '../../../../base/browser/window.js';
++import { Disposable, DisposableStore } from '../../../../base/common/lifecycle.js';
++import { localize } from '../../../../nls.js';
++import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
++import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
++import { Registry } from '../../../../platform/registry/common/platform.js';
++import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
++import { ITerminalInstance, ITerminalService } from '../../terminal/browser/terminal.js';
++
++const ENABLED = 'agentEditor.chatEdge';
++Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
++	id: 'agentChatEdge',
++	properties: {
++		[ENABLED]: {
++			type: 'boolean', default: true,
++			description: localize('agentEditor.chatEdge', "Letters of an agent's chat lift off and fade where the chat runs in under its pinned strip, while the chat moves.")
++		}
++	}
++});
++
++const SEARCH_ROWS = 16;      // the strip ends within this many rows from the top
++const ROWS = 2;              // chat rows that give letters, and the height of the fade
++const LIFT = 1;              // rows the letters start above their own row, up into tmux's hidden border row, clear of the text
++const MAX_LETTERS = 18;      // at once
++const EVERY = 42;            // ms between two letters while the chat moves
++const MOVING = 260;          // ms after the last change of the chat's first rows that still count as moving
++const BRIGHT = 1.8;
++// a letter is the chat's own colour, or now and then one of the black hole background's code colours
++const CODE_COLOURS = ['204, 120, 50', '106, 135, 89', '104, 151, 187', '255, 198, 109'];
++
++interface Letter { text: string; x: number; y: number; y0: number; vy: number; colour: string; turn: number; born: number }
++interface Cell { text: string; x: number; row: number }
++
++/** "r, g, b" of a CSS colour, or undefined when it is not a plain, visible rgb or hex colour. */
++function rgb(colour: string | undefined): string | undefined {
++	const m = /^#([0-9a-f]{6})/i.exec(colour ?? '');
++	if (m) {
++		const n = parseInt(m[1], 16);
++		return `${n >> 16}, ${(n >> 8) & 255}, ${n & 255}`;
++	}
++	const c = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(colour ?? '');
++	return c && c[4] !== '0' ? c.slice(1, 4).join(', ') : undefined;   // a fully transparent colour is no colour
++}
++
++/** The first chat row of an agent's terminal: the row under the strip's lower edge, a full row of tmux's border line
++ * (hidden, but in the grid). -1: this terminal has no strip, or fewer than `below` rows under it. */
++export function findStripEdge(raw: { rows: number; cols: number; buffer: { active: { viewportY: number; getLine(y: number): { translateToString(trim?: boolean): string } | undefined } } }, below: number): number {
++	const buffer = raw.buffer.active;
++	for (let y = 1; y < Math.min(SEARCH_ROWS, raw.rows - below); y++) {
++		const text = buffer.getLine(buffer.viewportY + y)?.translateToString(true) ?? '';
++		if (text.length >= raw.cols - 1 && /^[─━↑↓]+$/.test(text)) {   // border lines, and tmux's arrow to the active pane
++			return y + 1;
++		}
++	}
++	return -1;
++}
++
++class ChatEdge extends Disposable implements IWorkbenchContribution {
++
++	constructor(@ITerminalService terminals: ITerminalService, @IConfigurationService private readonly config: IConfigurationService) {
++		super();
++		for (const instance of terminals.instances) {
++			this.watch(instance);
++		}
++		this._register(terminals.onDidCreateInstance(instance => this.watch(instance)));
++	}
++
++	private get on(): boolean {
++		return this.config.getValue<boolean>(ENABLED) !== false && this.config.getValue<string>('workbench.reduceMotion') !== 'on';
++	}
++
++	private async watch(instance: ITerminalInstance): Promise<void> {
++		const raw = (await instance.xtermReadyPromise)?.raw;
++		if (!raw || instance.isDisposed) {
++			return;
++		}
++		const store = new DisposableStore();
++		this._register(store);
++		store.add(instance.onDisposed(() => store.dispose()));
++
++		let canvas: HTMLCanvasElement | undefined;
++		let edge = -1;                       // the first chat row, -1: this terminal has no strip
++		let seen = '';                       // the text of the chat's first rows at the last look
++		let cells: Cell[] = [];
++		let letters: Letter[] = [];
++		let moved = 0, spawned = 0, frame = 0;
++
++		const buffer = () => raw.buffer.active;
++		const rowText = (y: number) => buffer().getLine(buffer().viewportY + y)?.translateToString(true) ?? '';
++		const findEdge = () => findStripEdge(raw, ROWS);
++		const readCells = (): Cell[] => {
++			const out: Cell[] = [];
++			for (let row = 0; row < ROWS; row++) {
++				const line = buffer().getLine(buffer().viewportY + edge + row);
++				for (let x = 0; line && x < raw.cols; x++) {
++					const cell = line.getCell(x), text = cell?.getChars() ?? '';
++					if (cell && cell.getWidth() && text.trim() && !/^[─-╿]$/.test(text)) {   // letters, not box lines
++						out.push({ text, x: x + cell.getWidth() / 2, row });
++					}
++				}
++			}
++			return out;
++		};
++
++		const draw = (now: number) => {
++			frame = 0;
++			const screen = raw.element?.querySelector<HTMLElement>('.xterm-screen');
++			if (!screen || edge < 0 || !this.on) {
++				canvas?.remove();
++				canvas = undefined;
++				letters = [];
++				return;
++			}
++			const cw = screen.clientWidth / raw.cols, ch = screen.clientHeight / raw.rows, w = screen.clientWidth, top = LIFT * ch, h = Math.ceil(ch * (ROWS + LIFT));
++			const win = screen.ownerDocument.defaultView ?? mainWindow, scale = win.devicePixelRatio || 1;
++			if (!canvas || canvas.parentElement !== screen) {
++				canvas = screen.ownerDocument.createElement('canvas');
++				canvas.className = 'agent-chat-edge';
++				canvas.style.cssText = 'position:absolute;left:0;pointer-events:none;z-index:6';
++				screen.appendChild(canvas);
++			}
++			if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
++				canvas.width = Math.round(w * scale);
++				canvas.height = Math.round(h * scale);
++				canvas.style.width = `${w}px`;
++				canvas.style.height = `${h}px`;
++			}
++			canvas.style.top = `${(edge - LIFT) * ch}px`;   // from the border row: letters rise above the chat's text
++			const g = canvas.getContext('2d');
++			if (!g) {
++				return;
++			}
++			g.setTransform(scale, 0, 0, scale, 0, 0);
++			g.clearRect(0, 0, w, h);
++
++			const moving = now - moved < MOVING;
++			if (moving && cells.length && letters.length < MAX_LETTERS && now - spawned > EVERY) {
++				const cell = cells[Math.floor(Math.random() * cells.length)], y0 = (cell.row + .5) * ch;   // LIFT rows above the cell: the canvas starts LIFT rows higher
++				letters.push({
++					text: cell.text, x: cell.x * cw, y: y0, y0, vy: -2 - Math.random() * 3, turn: Math.random() * 6.28, born: now,
++					colour: Math.random() < .38 ? CODE_COLOURS[Math.floor(Math.random() * CODE_COLOURS.length)] : ''
++				});
++				spawned = now;
++			}
++			// where text touches the edge: a light fade of the chat's first rows, in the terminal's own background.
++			// It stays as the still picture while the chat rests.
++			const back = cells.some(c => c.row === 0)
++				? rgb(raw.options.theme?.background) ?? rgb(win.getComputedStyle(raw.element!.querySelector('.xterm-viewport') ?? raw.element!).backgroundColor) : undefined;
++			if (back) {
++				const fade = g.createLinearGradient(0, top, 0, h);
++				fade.addColorStop(0, `rgba(${back}, .8)`);
++				fade.addColorStop(.34, `rgba(${back}, .45)`);
++				fade.addColorStop(1, `rgba(${back}, 0)`);
++				g.fillStyle = fade;
++				g.fillRect(0, top, w, h - top);
++			}
++			if (letters.length || moving) {
++				const own = rgb(raw.options.theme?.foreground) ?? '196, 200, 206', size = raw.options.fontSize ?? 13;
++				g.textAlign = 'center';
++				g.textBaseline = 'middle';
++				letters = letters.filter(p => {
++					p.vy -= (150 / (p.y + 5)) * .15;                       // the pull grows near the edge
++					p.y += p.vy / 60;
++					p.turn += .11;
++					p.x += Math.sin(p.turn) * (p.y / p.y0) * .5 + (w / 2 - p.x) * .0015;   // a small swirl, a slow drift inward
++					if (p.y <= -4) {
++						return false;
++					}
++					const near = Math.max(0, p.y / p.y0), age = (now - p.born) / 1000;
++					g.font = `${Math.round(size * (.55 + .45 * near))}px ${raw.options.fontFamily ?? 'monospace'}`;
++					g.fillStyle = `rgba(${p.colour || own}, ${Math.min(1, Math.min(1, age / .2) * (.1 + .42 * near) * BRIGHT)})`;
++					g.fillText(p.text, p.x, p.y);
++					return true;
++				});
++				frame = win.requestAnimationFrame(draw);   // on until the last letter is gone
++			}
++		};
++		const wake = () => {
++			if (!frame) {
++				frame = (raw.element?.ownerDocument.defaultView ?? mainWindow).requestAnimationFrame(draw);
++			}
++		};
++		// The chat's first rows were drawn again: when their text changed, the chat moved.
++		const look = (start: number) => {
++			if (!this.on || !raw.element) {
++				return;
++			}
++			if (edge < 0 || start < SEARCH_ROWS) {
++				edge = findEdge();
++			}
++			raw.element.dataset.agentChatEdge = String(edge);   // for tests: the chat's first row, -1 without a strip
++			if (edge < 0 || start > edge + ROWS) {
++				return;
++			}
++			const text = rowText(edge) + '\n' + rowText(edge + 1);
++			if (text !== seen) {
++				const first = !seen;
++				seen = text;
++				cells = readCells();
++				if (!first) {
++					moved = performance.now();   // the clock of requestAnimationFrame
++				}
++				wake();   // the first look draws the still fade
++			}
++		};
++		store.add(raw.onRender(e => look(e.start)));
++		store.add(raw.onResize(() => { edge = -1; seen = ''; wake(); }));
++		store.add(this.config.onDidChangeConfiguration(e => {
++			if (e.affectsConfiguration(ENABLED) || e.affectsConfiguration('workbench.reduceMotion')) {
++				wake();   // draws once: removes the layer when it was switched off
++			}
++		}));
++		store.add({
++			dispose: () => {
++				canvas?.remove();
++				if (frame) {
++					(raw.element?.ownerDocument.defaultView ?? mainWindow).cancelAnimationFrame(frame);
++				}
++			}
++		});
++	}
++}
++
++registerWorkbenchContribution2('agentEditor.chatEdge', ChatEdge, WorkbenchPhase.AfterRestored);
+diff --git a/src/vs/workbench/contrib/agentEditor/browser/columnsPan.ts b/src/vs/workbench/contrib/agentEditor/browser/columnsPan.ts
+new file mode 100644
+index 00000000..259b044d
+--- /dev/null
++++ b/src/vs/workbench/contrib/agentEditor/browser/columnsPan.ts
+@@ -0,0 +1,406 @@
++/*---------------------------------------------------------------------------------------------
++ *  Copyright (c) Microsoft Corporation. All rights reserved.
++ *  Licensed under the MIT License. See License.txt in the project root for license information.
++ *--------------------------------------------------------------------------------------------*/
++
++// Agent Editor: when there are more editor columns than fit (EditorPart.COLUMNS_VISIBLE), the row of columns pans
++// sideways, like a strategy game's map: hold the middle mouse button (the wheel) and drag, and the row glides on a
++// little after the release; with agentEditor.columns.edgePan, also push the pointer against the left or right edge of
++// the screen. Left and right only. Direction, speed and glide are settings. The active column is panned into view when it changes, and
++// columns glide to their new places when one is moved, merged or closed. Alt + drag up or down scrolls a column,
++// terminals hold their size while a divider is dragged, and a terminal tab's × folds its column away (the canvas's
++// close look) and then ends the agent behind it.
++
++import './chatEdge.js';
++import './startCard.js';
++import { addDisposableListener } from '../../../../base/browser/dom.js';
++import { mainWindow } from '../../../../base/browser/window.js';
++import { Disposable } from '../../../../base/common/lifecycle.js';
++import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
++import { IEditorGroup, IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
++import { EditorsOrder } from '../../../common/editor.js';
++import { TerminalEditorInput } from '../../terminal/browser/terminalEditorInput.js';
++import { CommandsRegistry, ICommandService } from '../../../../platform/commands/common/commands.js';
++import { ITerminalInstance, ITerminalService } from '../../terminal/browser/terminal.js';
++import { terminalResizeHold } from '../../terminal/browser/terminalResizeDebouncer.js';
++import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
++import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
++import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
++import { Registry } from '../../../../platform/registry/common/platform.js';
++
++declare const window: Window & { AgentCanvas?: { foldAway?(el: HTMLElement): Promise<void> } };
++
++interface PanningPart { readonly columnsOverflow: number; readonly columnsPan: number; panColumns(x: number): void }
++
++const EDGE = 2;          // px from the screen edge that start the edge scroll
++const RAMP = 180;        // ms to reach full speed
++const REVEAL = 220;      // ms for the glide that brings the active column into view
++const GLIDE = 320;       // ms for columns sliding to new places after a move, merge or close
++
++const EDGE_PAN = 'agentEditor.columns.edgePan', REVERSE = 'agentEditor.columns.reverseGrip', SPEED = 'agentEditor.columns.panSpeed', DECEL = 'agentEditor.columns.panDeceleration';
++Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
++	id: 'agentColumns',
++	title: 'Agent Columns',
++	type: 'object',
++	properties: {
++		[EDGE_PAN]: { type: 'boolean', default: false, description: 'With more columns than fit, the pointer at the left or right screen edge pans the columns that way.' },
++		[REVERSE]: { type: 'boolean', default: false, description: 'Middle-button drag moves the view the way the mouse moves, instead of the columns following the hand.' },
++		[SPEED]: { type: 'number', default: 2000, minimum: 1000, maximum: 4000, description: 'Pan speed. 2000: a middle-button drag moves the columns as far as the mouse moves; the edge pan runs at 3/4 of this in pixels per second.' },
++		[DECEL]: { type: 'number', default: 30, minimum: 0, maximum: 100, description: 'How long the columns glide on after a middle-button drag is released: 0 stops at once, 100 glides for 0.6 s.' },
++	},
++});
++
++class ColumnsPan extends Disposable implements IWorkbenchContribution {
++	private frame = 0;
++
++	constructor(@IEditorGroupsService groups: IEditorGroupsService, @IWorkbenchLayoutService layout: IWorkbenchLayoutService,
++		@ITerminalService terminals: ITerminalService, @ICommandService commands: ICommandService,
++		@IConfigurationService config: IConfigurationService) {
++		super();
++		const part = groups.mainPart as unknown as PanningPart;
++		const element = layout.getContainer(mainWindow, Parts.EDITOR_PART);
++		if (!element || typeof part.panColumns !== 'function') {
++			return;
++		}
++		const win = mainWindow;
++		const active = () => part.columnsOverflow > 0 && !layout.mainContainer.classList.contains('agent-canvas-on');
++		const stop = () => { win.cancelAnimationFrame(this.frame); this.frame = 0; };
++
++		// Middle-button drag: the row follows the pointer (or, reversed, moves against it). Taken before the terminals
++		// see it (no paste, no autoscroll). On release the row glides on at the hand's speed and slows to a stop.
++		const speed = () => Math.min(4000, Math.max(1000, config.getValue<number>(SPEED) ?? 2000));
++		let drag: { x: number; pan: number; id: number; seen: [number, number][] } | undefined;
++		this._register(addDisposableListener(element, 'pointerdown', e => {
++			if (e.button !== 1 || !active()) {
++				return;
++			}
++			e.preventDefault();
++			e.stopPropagation();
++			stop();
++			drag = { x: e.clientX, pan: part.columnsPan, id: e.pointerId, seen: [] };
++			element.setPointerCapture(e.pointerId);
++			element.classList.add('agent-columns-dragging');
++		}, true));
++		this._register(addDisposableListener(element, 'pointermove', e => {
++			if (drag && e.pointerId === drag.id) {
++				e.stopPropagation();
++				part.panColumns(drag.pan - (e.clientX - drag.x) * speed() / 2000 * (config.getValue<boolean>(REVERSE) ? -1 : 1));
++				drag.seen.push([e.timeStamp, part.columnsPan]);
++				while (drag.seen.length > 2 && e.timeStamp - drag.seen[0][0] > 90) {
++					drag.seen.shift();
++				}
++			}
++		}, true));
++		const end = (e: PointerEvent) => {
++			if (!drag || e.pointerId !== drag.id) {
++				return;
++			}
++			const { seen } = drag, a = seen[0], b = seen[seen.length - 1];
++			drag = undefined;
++			element.classList.remove('agent-columns-dragging');
++			const stopIn = Math.min(100, Math.max(0, config.getValue<number>(DECEL) ?? 30)) / 100 * 0.6;   // s
++			let v = e.type === 'pointerup' && a && b && b[0] - a[0] > 10 && e.timeStamp - b[0] < 60 ? (b[1] - a[1]) / (b[0] - a[0]) * 1000 : 0;   // px/s
++			if (Math.abs(v) < 60 || !stopIn) {
++				return;
++			}
++			const slow = Math.abs(v) / stopIn;
++			let last: number | undefined, at = part.columnsPan;   // unrounded: the part keeps whole pixels
++			const step = (now: number) => {
++				const dt = last === undefined ? 1 / 60 : Math.min(0.05, (now - last) / 1000);
++				last = now;
++				const nv = v - Math.sign(v) * Math.min(Math.abs(v), slow * dt);
++				at += (v + nv) / 2 * dt;
++				part.panColumns(at);
++				v = Math.abs(nv) < 5 || at <= 0 || at >= part.columnsOverflow ? 0 : nv;   // stopped, or at the first or last column
++				this.frame = v ? win.requestAnimationFrame(step) : 0;
++			};
++			this.frame = win.requestAnimationFrame(step);
++		};
++		this._register(addDisposableListener(element, 'pointerup', end, true));
++		this._register(addDisposableListener(element, 'pointercancel', end, true));
++		for (const type of ['mousedown', 'mouseup', 'auxclick'] as const) {
++			this._register(addDisposableListener(element, type, (e: MouseEvent) => {
++				if (e.button === 1 && (drag || type !== 'mousedown') && part.columnsOverflow > 0) {
++					e.preventDefault();
++					e.stopPropagation();
++				}
++			}, true));
++		}
++
++		// Edge scroll: the pointer at the screen's left or right edge, level with the editor area, pans that way.
++		let x = -1, y = -1;
++		const direction = () => {
++			const r = element.getBoundingClientRect();
++			if (drag || y < r.top || y > r.bottom || !active() || !config.getValue<boolean>(EDGE_PAN)) {
++				return 0;
++			}
++			return x >= 0 && x <= EDGE - 1 ? -1 : x >= win.innerWidth - EDGE ? 1 : 0;
++		};
++		const run = () => {
++			if (this.frame || x < 0 || (x > EDGE - 1 && x < win.innerWidth - EDGE) || !direction()) {
++				return;
++			}
++			let start: number | undefined, last: number | undefined;
++			const step = (now: number) => {
++				const d = direction();
++				if (!d) {
++					this.frame = 0;
++					return;
++				}
++				start ??= now;
++				const dt = last === undefined ? 0 : Math.min(50, now - last);
++				last = now;
++				part.panColumns(part.columnsPan + d * speed() * 0.75 * Math.min(1, (now - start) / RAMP) * dt / 1000);
++				this.frame = win.requestAnimationFrame(step);
++			};
++			this.frame = win.requestAnimationFrame(step);
++		};
++		this._register(addDisposableListener(win, 'pointermove', e => { x = e.clientX; y = e.clientY; run(); }, { capture: true, passive: true }));
++		this._register(addDisposableListener(win.document, 'mouseout', e => { if (!e.relatedTarget) { x = y = -1; } }));
++		this._register(addDisposableListener(win, 'blur', () => { x = y = -1; }));
++
++		// The active column comes into view: a new agent tab, a keyboard switch, a click on a half-hidden column.
++		this._register(groups.mainPart.onDidChangeActiveGroup(group => {
++			const r = (group as unknown as { element?: HTMLElement }).element?.getBoundingClientRect(), box = element.getBoundingClientRect();
++			if (!r || drag || this.frame || !active()) {
++				return;
++			}
++			const shift = r.left < box.left ? r.left - box.left : r.right > box.right ? Math.min(r.right - box.right, r.left - box.left) : 0;
++			if (!shift) {
++				return;
++			}
++			const from = part.columnsPan, to = from + shift;
++			let start: number | undefined;
++			const step = (now: number) => {
++				start ??= now;
++				const t = Math.min(1, (now - start) / REVEAL);
++				part.panColumns(from + (to - from) * (1 - Math.pow(1 - t, 3)));
++				this.frame = t < 1 ? win.requestAnimationFrame(step) : 0;
++			};
++			this.frame = win.requestAnimationFrame(step);
++		}));
++		// Columns glide to their new places when one is moved, merged into another or closed: each starts where it
++		// was drawn before the change and slides home (FLIP); a new column fades in. Where each column was is taken
++		// when a drag or click starts (a change's own relayout comes before its event, so later is too late).
++		const slot = (g: unknown) => (g as { element?: HTMLElement }).element?.closest<HTMLElement>('.split-view-view') ?? undefined;
++		const where = new Map<HTMLElement, number>();
++		const remember = () => {
++			where.clear();
++			for (const g of groups.mainPart.groups) {
++				const el = slot(g);
++				if (el) {
++					where.set(el, el.getBoundingClientRect().left + part.columnsPan);
++				}
++			}
++		};
++		const glide = () => win.requestAnimationFrame(() => {
++			for (const g of groups.mainPart.groups) {
++				const el = slot(g);
++				const was = el && where.get(el), now = el && el.getBoundingClientRect().left + part.columnsPan;
++				if (!el || now === undefined) {
++					continue;
++				}
++				if (was === undefined) {
++					el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
++				} else if (Math.abs(was - now) > 1) {
++					el.animate([{ transform: `translateX(${was - now}px)` }, { transform: 'none' }], { duration: GLIDE, easing: 'cubic-bezier(.2,.8,.2,1)' });
++				}
++			}
++			remember();
++		});
++		remember();
++		this._register(addDisposableListener(win, 'pointerdown', remember, true));
++		this._register(addDisposableListener(win, 'dragstart', remember, true));
++		this._register(addDisposableListener(win, 'keydown', remember, true));
++		this._register(groups.mainPart.onDidMoveGroup(glide));
++		this._register(groups.mainPart.onDidAddGroup(glide));
++		this._register(groups.mainPart.onDidRemoveGroup(glide));
++		// Alt + drag up or down in a column scrolls its page like grabbing it (down brings earlier lines), a line at a
++		// time, and glides on after the release, slowing down. An agent in tmux scrolls through agentTabs.scrollAgent
++		// (the wheel's 5-line steps are too coarse to look smooth), a full-screen app that takes the mouse gets wheel
++		// steps, any other terminal scrolls itself.
++		const queued = new Map<ITerminalInstance, number>(), busy = new Set<ITerminalInstance>();
++		const scroll = async (inst: ITerminalInstance, lines: number) => {
++			queued.set(inst, (queued.get(inst) ?? 0) + lines);
++			if (busy.has(inst)) {
++				return;
++			}
++			busy.add(inst);
++			for (let n = queued.get(inst) ?? 0; n; n = queued.get(inst) ?? 0) {
++				queued.set(inst, 0);
++				const how = await commands.executeCommand<string | false>('agentTabs.scrollAgent', inst.title, n).catch(() => false);
++				if (how === 'app') {
++					// a full-screen app (Claude Code, Codex) scrolls itself: one wheel step per line, as from the mouse
++					const target = inst.xterm?.raw.element?.querySelector('.xterm-screen') ?? inst.xterm?.raw.element;
++					for (let i = 0; i < Math.abs(n); i++) {
++						target?.dispatchEvent(new WheelEvent('wheel', { deltaY: Math.sign(n), deltaMode: WheelEvent.DOM_DELTA_LINE, bubbles: true, cancelable: true }));
++					}
++				} else if (!how) {
++					inst.xterm?.raw.scrollLines(n);
++				}
++			}
++			busy.delete(inst);
++		};
++		let grab: { id: number; inst: ITerminalInstance; cell: number; y: number; done: number; v: number; t: number } | undefined, glideFrame = 0, swallowClick = false;
++		this._register(addDisposableListener(element, 'pointerdown', e => {
++			const inst = e.altKey && e.button === 0 && !layout.mainContainer.classList.contains('agent-canvas-on')
++				? terminals.instances.find(i => i.xterm?.raw.element?.contains(e.target as Node)) : undefined;
++			const raw = inst?.xterm?.raw;
++			if (!inst || !raw) {
++				return;
++			}
++			e.preventDefault();
++			e.stopPropagation();
++			win.cancelAnimationFrame(glideFrame);
++			const screen = raw.element?.querySelector('.xterm-screen');
++			grab = { id: e.pointerId, inst, cell: Math.max(8, (screen?.clientHeight ?? 0) / raw.rows || 16), y: e.clientY, done: 0, v: 0, t: e.timeStamp };
++			element.setPointerCapture(e.pointerId);
++			element.classList.add('agent-columns-dragging');
++			swallowClick = true;
++		}, true));
++		this._register(addDisposableListener(element, 'pointermove', e => {
++			if (!grab || e.pointerId !== grab.id) {
++				return;
++			}
++			e.stopPropagation();
++			const want = Math.round((grab.y - e.clientY) / grab.cell);   // dragging down shows earlier lines (negative)
++			const dt = Math.max(1, e.timeStamp - grab.t);
++			grab.v = 0.7 * grab.v + 0.3 * ((want - grab.done) / dt);       // lines per ms, smoothed
++			grab.t = e.timeStamp;
++			if (want !== grab.done) {
++				scroll(grab.inst, want - grab.done);
++				grab.done = want;
++			}
++		}, true));
++		const release = (e: PointerEvent) => {
++			if (!grab || e.pointerId !== grab.id) {
++				return;
++			}
++			const { inst } = grab;
++			let v = e.timeStamp - grab.t > 80 ? 0 : grab.v, carry = 0, last: number | undefined;
++			grab = undefined;
++			element.classList.remove('agent-columns-dragging');
++			setTimeout(() => swallowClick = false);   // only the click this release makes, if it makes one
++			const step = (now: number) => {
++				const dt = last === undefined ? 16 : Math.min(50, now - last);
++				last = now;
++				carry += v * dt;
++				const whole = Math.trunc(carry);
++				if (whole) {
++					scroll(inst, whole);
++					carry -= whole;
++				}
++				v *= Math.pow(0.94, dt / 16);
++				glideFrame = Math.abs(v) > 0.004 ? win.requestAnimationFrame(step) : 0;
++			};
++			if (Math.abs(v) > 0.004) {
++				glideFrame = win.requestAnimationFrame(step);
++			}
++		};
++		this._register(addDisposableListener(element, 'pointerup', release, true));
++		this._register(addDisposableListener(element, 'pointercancel', release, true));
++		this._register(addDisposableListener(element, 'click', e => {
++			if (swallowClick) {
++				swallowClick = false;
++				e.preventDefault();
++				e.stopPropagation();
++			}
++		}, true));
++		this._register({ dispose: () => win.cancelAnimationFrame(glideFrame) });
++
++		// Dragging a divider between columns: the terminals keep their size (their columns clip them) and reflow
++		// once on release, so the text and mascots stay still while the divider moves.
++		this._register(addDisposableListener(element, 'pointerdown', e => {
++			if (e.button === 0 && (e.target as HTMLElement).closest?.('.monaco-sash')) {
++				terminalResizeHold.set(true);
++				element.classList.add('agent-sash-dragging');
++			}
++		}, true));
++		const letGo = () => {
++			if (terminalResizeHold.held) {
++				element.classList.remove('agent-sash-dragging');
++				terminalResizeHold.set(false);
++			}
++		};
++		this._register(addDisposableListener(win, 'pointerup', letGo, true));
++		this._register(addDisposableListener(win, 'pointercancel', letGo, true));
++		this._register(addDisposableListener(win, 'blur', letGo));
++		this._register({ dispose: letGo });
++		this._register({ dispose: stop });
++
++		// A terminal tab's ×: the column (or, with other tabs left in it, just its body) folds away like a closing
++		// canvas card, still showing the agent; then the agent ends for good (agentTabs.closeAgent: its tmux session
++		// and every process it started) and the terminal closes. Only the × click: closing the window, moving tabs
++		// or a restart never end agents.
++		const closing = new Set<TerminalEditorInput>();
++		const sessionOf = (instance: ITerminalInstance) => {
++			const args = instance.shellLaunchConfig.args, attach = /tmux attach -t '([\w.-]+)'/.exec(Array.isArray(args) ? args.join(' ') : args ?? '');
++			return instance.title || attach?.[1];
++		};
++		const closeTab = (group: IEditorGroup, editor: TerminalEditorInput) => {
++			const instance = editor.terminalInstance, groupEl = (group as unknown as { element: HTMLElement }).element;
++			if (!instance || closing.has(editor)) {
++				return;
++			}
++			closing.add(editor);
++			const session = sessionOf(instance), end = showsSomething(instance);
++			const body = group.count === 1 ? groupEl : groupEl.querySelector<HTMLElement>(':scope > .editor-container');
++			const fold = group.activeEditor === editor && body && window.AgentCanvas?.foldAway ? window.AgentCanvas.foldAway(body).catch(() => undefined) : Promise.resolve();
++			fold.then(() => {
++				if (end) {
++					commands.executeCommand('agentTabs.closeAgent', session).catch(() => { });   // no agent-tabs: nothing to end
++				}
++				instance.dispose();
++				closing.delete(editor);
++				// a body that stays (other tabs left, or the last column, which the editor keeps) shows again
++				win.requestAnimationFrame(() => {
++					if (body?.isConnected) {
++						body.getAnimations().forEach(a => a.cancel());
++						body.style.visibility = '';
++					}
++				});
++			});
++		};
++		this._register(addDisposableListener(element, 'click', e => {
++			const button = (e.target as HTMLElement).closest?.('.tab .tab-actions .action-label');
++			const tab = button?.closest('.tab'), groupEl = tab?.closest('.editor-group-container');
++			if (!tab || !groupEl || layout.mainContainer.classList.contains('agent-canvas-on')) {
++				return;
++			}
++			const group = groups.groups.find(g => (g as unknown as { element: HTMLElement }).element === groupEl);
++			const editor = group?.getEditors(EditorsOrder.SEQUENTIAL)[[...tab.parentElement!.children].filter(c => c.classList.contains('tab')).indexOf(tab)];
++			if (!group || !(editor instanceof TerminalEditorInput) || !editor.terminalInstance) {
++				return;
++			}
++			e.preventDefault();
++			e.stopPropagation();
++			closeTab(group, editor);
++		}, true));
++		// The same close from outside (agent-tabs' {"action":"tab-close","name":"<session>"}): the tab of that tmux session.
++		this._register(CommandsRegistry.registerCommand('agentEditor.columns.closeTab', (_accessor, session: string) => {
++			for (const group of groups.groups) {
++				const editor = group.editors.find(e => e instanceof TerminalEditorInput && e.terminalInstance && sessionOf(e.terminalInstance) === session);
++				if (editor instanceof TerminalEditorInput) {
++					(group.activeEditor === editor ? Promise.resolve() : group.openEditor(editor)).then(() => closeTab(group, editor));
++					return true;
++				}
++			}
++			return false;
++		}));
++	}
++}
++
++registerWorkbenchContribution2('agentEditor.columnsPan', ColumnsPan, WorkbenchPhase.AfterRestored);
++// An agent ends only when its window shows it. After a work-group switch two windows had drawn nothing yet; the
++// user closed them as empty and × ended both agents (2026-11-29). A terminal with nothing on screen just closes,
++// and its agent keeps running (Agent Sessions opens it again).
++const showsSomething = (instance: ITerminalInstance) => {
++	const buffer = instance.xterm?.raw.buffer.active;
++	for (let i = 0; buffer && i < buffer.length; i++) {
++		if (buffer.getLine(i)?.translateToString(true).trim()) {
++			return true;
++		}
++	}
++	return false;
++};
++
+diff --git a/src/vs/workbench/contrib/agentEditor/browser/filePanel.ts b/src/vs/workbench/contrib/agentEditor/browser/filePanel.ts
+new file mode 100644
+index 00000000..4f2b2155
+--- /dev/null
++++ b/src/vs/workbench/contrib/agentEditor/browser/filePanel.ts
+@@ -0,0 +1,734 @@
++/*---------------------------------------------------------------------------------------------
++ *  Agent Editor: the file panel.
++ *
++ *  A file an agent or a pin note opens (a page, a picture, Markdown, plain text, code) shows in a card that floats
++ *  above every agent window, instead of in the outside browser or an editor tab. A page or text file opens docked
++ *  under the pin note of the agent that opened it, 40% of that agent's window; a picture opens small, next to the
++ *  click. The bar moves a card anywhere; the zones just outside its edges resize it; expand fills the editor area;
++ *  Alt + wheel zooms the content, and dragging (or holding the wheel) moves around in it. A picture zooms with the plain
++ *  wheel at the pointer.
++ *
++ *  agentEditor.filePanel.open(path, session?, line?) opens one; it returns false when the file cannot be read, so a
++ *  caller can fall back to its old way. The approved design is redesign/sidebar/src.html (the "in-tab file panel").
++ *--------------------------------------------------------------------------------------------*/
++
++import { $, addDisposableListener, getWindow } from '../../../../base/browser/dom.js';
++import { mainWindow } from '../../../../base/browser/window.js';
++import { Disposable, DisposableStore } from '../../../../base/common/lifecycle.js';
++import { URI } from '../../../../base/common/uri.js';
++import { dirname, basename, joinPath } from '../../../../base/common/resources.js';
++import { CommandsRegistry } from '../../../../platform/commands/common/commands.js';
++import { IFileService } from '../../../../platform/files/common/files.js';
++import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
++import { IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
++import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
++import { IWebviewService, IWebviewElement } from '../../webview/browser/webview.js';
++import { IExtensionService } from '../../../services/extensions/common/extensions.js';
++import { asWebviewUri } from '../../webview/common/webview.js';
++import { TerminalEditorInput } from '../../terminal/browser/terminalEditorInput.js';
++import { ITerminalInstance } from '../../terminal/browser/terminal.js';
++import { NamedPlace, resolvePlace } from './agentBrowser.js';
++import './media/filePanel.css';
++
++type Kind = 'img' | 'video' | 'pdf' | 'csv' | 'html' | 'md' | 'code' | 'txt';
++const kindOf = (name: string): Kind => /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(name) ? 'img' : /\.(mp4|webm)$/i.test(name) ? 'video' : /\.pdf$/i.test(name) ? 'pdf'
++	: /\.(csv|tsv)$/i.test(name) ? 'csv' : /\.html?$/i.test(name) ? 'html'
++	: /\.(md|markdown)$/i.test(name) ? 'md'
++		: /\.(py|js|mjs|cjs|ts|tsx|jsx|json|sh|bash|ps1|css|scss|rs|go|java|c|cc|cpp|h|hpp|cs|rb|php|toml|ya?ml|xml|sql|lua|swift|kt)$/i.test(name) ? 'code' : 'txt';
++
++// The mockup's own icons, sharp: expand is one square, restore two, close a square-cut cross. Built as SVG nodes
++// (the workbench accepts no HTML strings).
++const SHAPES: Record<string, [string, Record<string, string>][]> = {
++	expand: [['rect', { x: '2.7', y: '2.7', width: '10.6', height: '10.6' }]],
++	restore: [['rect', { x: '2.7', y: '5.3', width: '8', height: '8' }], ['path', { d: 'M5.3 5.3V2.7h8v8h-2.6' }]],
++	close: [['path', { d: 'M3.5 3.5l9 9M12.5 3.5l-9 9', 'stroke-width': '1.5' }]],
++};
++const ICON = { expand: 'expand', restore: 'restore', close: 'close' };
++const setIcon = (btn: HTMLElement, name: string) => {
++	const NS = 'http://www.w3.org/2000/svg', svg = btn.ownerDocument.createElementNS(NS, 'svg');
++	for (const [k, v] of Object.entries({ viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.4', 'stroke-linecap': 'square' })) {
++		svg.setAttribute(k, v);
++	}
++	for (const [tag, attrs] of SHAPES[name]) {
++		const shape = btn.ownerDocument.createElementNS(NS, tag);
++		for (const [k, v] of Object.entries(attrs)) {
++			shape.setAttribute(k, v);
++		}
++		svg.appendChild(shape);
++	}
++	btn.className = 'afc-btn';
++	btn.replaceChildren(svg);
++};
++const EDGES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
++const SIZE_KEY = 'agentEditor.filePanel.size';
++
++// What runs inside the card's webview: the reading look for text files, zoom (Alt + wheel, the level shown briefly),
++// and moving around by dragging or holding the wheel. Events do not leave a webview, so it does all of it itself.
++const BASE_CSS = `html{cursor:grab}html.panning,html.panning *{cursor:grabbing!important;user-select:none!important}
++::-webkit-scrollbar{width:9px!important;height:9px!important}::-webkit-scrollbar-button{display:none!important}::-webkit-scrollbar-track{background:#12161f!important}
++::-webkit-scrollbar-thumb{background:#3b4754!important;border:2px solid #12161f;border-radius:0!important}::-webkit-scrollbar-thumb:hover{background:#7cc8ea!important}::-webkit-scrollbar-corner{background:#12161f!important}
++#ae-badge{position:fixed;right:8px;bottom:8px;padding:2px 7px;border:1px solid #56697a;background:rgba(18,22,31,.92);font:10px Consolas,monospace;color:#c4ccd1;
++pointer-events:none;opacity:0;transition:opacity .25s ease-out;z-index:2147483647;zoom:1}#ae-badge.on{opacity:1;transition-duration:.08s}`;
++const READ_CSS = `body{margin:0;background:#12161f;color:#c4ccd1;font:13px/1.6 'Segoe UI',system-ui,sans-serif}body:has(.md,.txt){overflow-x:hidden}.md{overflow-wrap:anywhere}
++.md{padding:18px 24px 40px;max-width:900px}.md h1,.md h2,.md h3{color:#e6edf2;font-weight:600;margin:1.3em 0 .45em}.md h1{font-size:20px;margin-top:.4em}
++.md h2{font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:#9aa6ac;border-bottom:1px solid rgba(200,215,225,.1);padding-bottom:5px}
++.md h3{font-size:13px}.md p{margin:.5em 0}.md ul,.md ol{padding-left:20px;margin:.4em 0}.md li{margin:3px 0}.md strong{color:#e6edf2}
++.md code{font:12px Consolas,monospace;background:#1c2330;padding:1px 5px;color:#9fd3ea}.md pre{background:#0e121a;border:1px solid #2a3340;padding:10px 12px;overflow:auto}
++.md pre code{background:none;padding:0;color:#c4ccd1}.md table{border-collapse:collapse;margin:.6em 0}.md td,.md th{border:1px solid #2a3340;padding:4px 9px;text-align:left}
++.md th{color:#9aa6ac;font-weight:600}.md a{color:#7cc8ea}
++.txt{margin:0;padding:14px 18px;font:12px/1.6 Consolas,monospace;white-space:pre-wrap;color:#b9c2c8}
++.csv{border-collapse:collapse;font:12px Consolas,monospace;margin:10px}.csv td,.csv th{border:1px solid #2a3340;padding:3px 8px;white-space:nowrap;text-align:left}
++.csv th{background:#1c2330;color:#e6edf2;position:sticky;top:0}.csv tr:nth-child(even) td{background:#151a24}
++.code{display:grid;grid-template-columns:auto 1fr;font:12px/1.65 Consolas,monospace;min-height:100%}
++.ln{padding:12px 10px 12px 14px;text-align:right;color:#4f5a62;user-select:none;border-right:1px solid #232b39;white-space:pre;background:#10141c}
++.src{padding:12px 16px;white-space:pre;color:#c4ccd1}.k{color:#c792ea}.s{color:#c3e88d}.c{color:#5f6878;font-style:italic}.n{color:#f78c6c}.f{color:#82aaff}
++.hl{background:rgba(124,200,234,.14);display:inline-block;min-width:100%}
++.img{position:fixed;inset:0;display:grid;place-items:center;padding:8px;overflow:auto;box-sizing:border-box;
++background:conic-gradient(#171c26 25%,#12161f 0 50%,#171c26 0 75%,#12161f 0) 0 0/16px 16px}
++.img img{max-width:100%;max-height:100%;box-shadow:0 4px 16px rgba(0,0,0,.5);image-rendering:auto}`;
++
++const VIEW_JS = `(() => {
++const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
++const data = JSON.parse(document.getElementById('ae-data').textContent);
++const inl = (s) => esc(s).replace(/\`([^\`]+)\`/g, '<code>$1</code>').replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>').replace(/\\[([^\\]]+)\\]\\(([^)]+)\\)/g, '<a href="$2">$1</a>');
++function md(src) {
++  const out = []; let list = null, fence = null, table = null;
++  const flush = () => { if (list) { out.push('</' + list + '>'); list = null; } if (table) { out.push('</table>'); table = null; } };
++  for (const line of src.split('\\n')) {
++    if (fence !== null) { if (/^\`\`\`/.test(line)) { out.push('<pre><code>' + esc(fence) + '</code></pre>'); fence = null; } else fence += (fence ? '\\n' : '') + line; continue; }
++    if (/^\`\`\`/.test(line)) { flush(); fence = ''; continue; }
++    const h = /^(#{1,3})\\s+(.*)/.exec(line); if (h) { flush(); out.push('<h' + h[1].length + '>' + inl(h[2]) + '</h' + h[1].length + '>'); continue; }
++    if (/^\\|.*\\|\\s*$/.test(line)) {
++      if (/^\\|[\\s:|-]+\\|\\s*$/.test(line)) continue;
++      const cells = line.trim().slice(1, -1).split('|').map((c) => inl(c.trim()));
++      if (!table) { flush(); out.push('<table>'); table = 1; out.push('<tr>' + cells.map((c) => '<th>' + c + '</th>').join('') + '</tr>'); }
++      else out.push('<tr>' + cells.map((c) => '<td>' + c + '</td>').join('') + '</tr>');
++      continue;
++    }
++    const li = /^\\s*(?:[-*]|(\\d+)\\.)\\s+(.*)/.exec(line);
++    if (li) { const k = li[1] ? 'ol' : 'ul'; if (list !== k) { flush(); out.push('<' + k + '>'); list = k; } out.push('<li>' + inl(li[2]) + '</li>'); continue; }
++    if (!line.trim()) { flush(); continue; }
++    flush(); out.push('<p>' + inl(line) + '</p>');
++  }
++  flush(); return '<div class="md">' + out.join('') + '</div>';
++}
++const KW = /^(def|return|if|elif|else|for|while|in|import|from|as|with|try|except|finally|raise|not|and|or|is|class|lambda|pass|break|continue|True|False|None|const|let|var|function|async|await|new|export|default|switch|case|interface|type|extends|implements|public|private|protected|static|readonly|this|null|undefined|true|false|fn|struct|enum|impl|use|mod|pub|match|then|fi|do|done|esac)$/;
++function code(src, line) {
++  const tok = /(#.*$|\\/\\/.*$)|('(?:[^'\\\\]|\\\\.)*'|"(?:[^"\\\\]|\\\\.)*"|\`(?:[^\`\\\\]|\\\\.)*\`)|\\b(\\d+(?:\\.\\d+)?)\\b|\\b([A-Za-z_]\\w*)(?=\\s*\\()|\\b([A-Za-z_]\\w*)\\b/gm;
++  const lines = src.split('\\n'); let doc = false;
++  const html = lines.map((l, n) => {
++    let o = '';
++    const q = (l.match(/"""|'''/g) || []).length;
++    if (doc || q % 2) { const was = doc; if (q % 2) doc = !doc; if (was || q) o = '<span class="s">' + esc(l) + '</span>'; }
++    if (!o) { let i = 0, m; tok.lastIndex = 0;
++      while ((m = tok.exec(l))) { o += esc(l.slice(i, m.index)); const w = m[0];
++        o += m[1] ? '<span class="c">' + esc(w) + '</span>' : m[2] ? '<span class="s">' + esc(w) + '</span>' : m[3] ? '<span class="n">' + w + '</span>'
++          : KW.test(w) ? '<span class="k">' + w + '</span>' : m[4] ? '<span class="f">' + w + '</span>' : esc(w);
++        i = m.index + w.length; }
++      o += esc(l.slice(i)); }
++    return n + 1 === line ? '<span class="hl" id="ae-line">' + o + '</span>' : o;
++  }).join('\\n');
++  return '<div class="code"><div class="ln">' + lines.map((_, i) => i + 1).join('\\n') + '</div><div class="src">' + html + '</div></div>';
++}
++// CSV / TSV as a table (quoted cells, the first row as the header, at most 5000 rows)
++function table(src, sep) {
++  const rows = []; let row = [], cell = '', q = false;
++  for (let i = 0; i < src.length; i++) { const ch = src[i];
++    if (q) { if (ch === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
++    if (ch === '"') q = true; else if (ch === sep) { row.push(cell); cell = ''; }
++    else if (ch === '\\n') { row.push(cell); rows.push(row); row = []; cell = ''; } else if (ch !== '\\r') cell += ch; }
++  if (cell || row.length) { row.push(cell); rows.push(row); }
++  const head = rows.shift() || [];
++  return '<table class="csv"><tr>' + head.map((c) => '<th>' + esc(c) + '</th>').join('') + '</tr>'
++    + rows.slice(0, 5000).map((r) => '<tr>' + r.map((c) => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table>';
++}
++const root = document.getElementById('ae-root');
++if (data.kind === 'md') root.innerHTML = md(data.text);
++else if (data.kind === 'code') root.innerHTML = code(data.text, data.line);
++else if (data.kind === 'txt') root.innerHTML = '<pre class="txt">' + esc(data.text) + '</pre>';
++else if (data.kind === 'csv') root.innerHTML = table(data.text, data.tsv ? '\\t' : ',');
++document.getElementById('ae-line')?.scrollIntoView({ block: 'center' });
++// zoom: Alt + wheel; pages start at 60%, text at 90%, pictures fit
++let z = data.zoom, bt;
++const html = document.documentElement, badge = document.getElementById('ae-badge'), img = document.querySelector('.img img');
++const lw = Math.round(innerWidth / Math.max(.3, data.zoom));
++const apply = () => {
++  if (img) Object.assign(img.style, z === 1 ? { width: '', maxWidth: '', maxHeight: '' } : { width: z * 100 + '%', maxWidth: 'none', maxHeight: 'none' });
++  else { html.style.zoom = z; html.style.minWidth = z > data.zoom ? lw + 'px' : ''; }
++};
++apply();
++addEventListener('wheel', (e) => {
++  if (!e.altKey) return;
++  e.preventDefault();
++  z = Math.min(3, Math.max(.3, Math.round((z + (e.deltaY < 0 ? .1 : -.1)) * 10) / 10)); apply();
++  badge.textContent = Math.round(z * 100) + '%'; badge.classList.add('on'); clearTimeout(bt); bt = setTimeout(() => badge.classList.remove('on'), 700);
++}, { passive: false });
++// move around: drag with the left button (a plain click still clicks) or hold the wheel
++addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
++addEventListener('pointerdown', (e) => {
++  if (e.button !== 0 && e.button !== 1) return;
++  const box = img ? document.querySelector('.img') : null;
++  let lx = e.clientX, ly = e.clientY, moved = false;
++  try { e.target.setPointerCapture(e.pointerId); } catch {}
++  const move = (m) => {
++    if (m.buttons === 0) return up();
++    if (!moved && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 4) return;
++    if (!moved) { moved = true; html.classList.add('panning'); getSelection()?.removeAllRanges(); }
++    const dx = lx - m.clientX, dy = ly - m.clientY; lx = m.clientX; ly = m.clientY;
++    if (box) { box.scrollLeft += dx; box.scrollTop += dy; } else scrollBy(dx / (img ? 1 : z), dy / (img ? 1 : z));
++  };
++  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('blur', up); html.classList.remove('panning');
++    if (moved) addEventListener('click', (c) => { c.preventDefault(); c.stopPropagation(); }, { capture: true, once: true }); };
++  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('blur', up);
++});
++})();`;
++
++// The picture viewer (in its own webview): wheel zoom at the pointer, drag to move, double-click to fit. The approved
++// design is tools/claude-code/file-popup/docs/mockups/image-viewer.html (its tool ring is not built yet).
++const PIC_CSS = `.pv{position:fixed;inset:0;overflow:hidden;background:conic-gradient(#171c26 25%,#12161f 0 50%,#171c26 0 75%,#12161f 0) 0 0/16px 16px}
++.pv-layer{position:absolute;left:0;top:0;transform-origin:0 0}.pv-layer img{display:block;max-width:none!important;max-height:none!important;box-shadow:0 4px 16px rgba(0,0,0,.5)}`;   /* the webview's own CSS caps img at 100% */
++
++const PIC_JS = String.raw`(() => {
++const view = document.querySelector('.pv'), layer = document.querySelector('.pv-layer'), img = layer.querySelector('img');
++const badge = document.getElementById('ae-badge'), html = document.documentElement;
++let z = 1, tx = 0, ty = 0, fitZ = 1, bt, own = false;   // own: the user zoomed or moved, so a resize keeps their view
++const apply = () => { layer.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + z + ')'; };
++const say = t => { badge.textContent = t; badge.classList.add('on'); clearTimeout(bt); bt = setTimeout(() => badge.classList.remove('on'), 700); };
++function fit() {
++  const W = innerWidth, H = innerHeight, w = img.naturalWidth, h = img.naturalHeight;
++  if (!w || !h) return;
++  if (W < 40 || H < 40) return;
++  fitZ = z = Math.min((W - 16) / w, (H - 16) / h, 1); tx = (W - w * z) / 2; ty = (H - h * z) / 2; own = false; apply();
++}
++function zoomAt(cx, cy, f) {
++  const nz = Math.min(8, Math.max(fitZ * 0.5, z * f));
++  tx = cx - (cx - tx) * (nz / z); ty = cy - (cy - ty) * (nz / z); z = nz; own = true; apply(); say(Math.round(z * 100) + '%');
++}
++img.complete ? fit() : img.addEventListener('load', fit);
++// the card gets its size after the page loads, and can be resized: the picture fits again until the user zooms or moves
++new ResizeObserver(() => { if (!own) fit(); }).observe(view);
++// wheel: zoom at the pointer; double-click: fit again
++addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
++addEventListener('dblclick', () => { fit(); say(Math.round(z * 100) + '%'); });
++// drag with the left button, or hold the wheel: move the picture
++addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
++let pan = null;
++view.addEventListener('pointerdown', e => {
++  if (e.button !== 0 && e.button !== 1) return;
++  pan = { x: e.clientX - tx, y: e.clientY - ty }; html.classList.add('panning'); view.setPointerCapture(e.pointerId); e.preventDefault();
++});
++view.addEventListener('pointermove', e => { if (pan) { tx = e.clientX - pan.x; ty = e.clientY - pan.y; own = true; apply(); } });
++const endPan = () => { pan = null; html.classList.remove('panning'); };
++view.addEventListener('pointerup', endPan);
++view.addEventListener('pointercancel', endPan);
++})()`;
++
++// The PDF viewer: pdf.js (Mozilla, Apache-2.0), shipped in the built-in file-popup extension's pdfjs folder. Pages fit
++// the card's width and draw when they scroll into view; Ctrl or Alt + wheel zooms, double-click fits again.
++const PDF_CSS = `body{margin:0;background:#12161f}.pdf{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0 40px}
++.pdf canvas{display:block;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.5)}.pdf .ph{background:#1c2330}
++.pdf-err{color:#c4ccd1;font:13px 'Segoe UI',sans-serif;padding:20px}`;
++const PDF_JS = String.raw`(async () => {
++const data = JSON.parse(document.getElementById('ae-data').textContent), root = document.getElementById('ae-root');
++const badge = document.getElementById('ae-badge'); let bt;
++const say = t => { badge.textContent = t; badge.classList.add('on'); clearTimeout(bt); bt = setTimeout(() => badge.classList.remove('on'), 700); };
++try {
++  const text = async u => (await fetch(u)).text();
++  const lib = await import(URL.createObjectURL(new Blob([await text(data.lib + '/pdf.min.mjs')], { type: 'text/javascript' })));
++  lib.GlobalWorkerOptions.workerPort = new Worker(URL.createObjectURL(new Blob([await text(data.lib + '/pdf.worker.min.mjs')], { type: 'text/javascript' })), { type: 'module' });
++  const bytes = new Uint8Array(await (await fetch(data.src)).arrayBuffer());
++  const doc = await lib.getDocument({ data: bytes }).promise;
++  root.className = 'pdf';
++  let z = 1;
++  const pages = [];
++  for (let n = 1; n <= doc.numPages; n++) {
++    const page = await doc.getPage(n), vp = page.getViewport({ scale: 1 }), c = document.createElement('canvas');
++    c.className = 'ph'; root.appendChild(c); pages.push({ page, vp, c, drawn: 0 });
++  }
++  const width = () => Math.max(100, (innerWidth - 24) * z);
++  const size = p => { const w = width(); p.c.style.width = w + 'px'; p.c.style.height = (w * p.vp.height / p.vp.width) + 'px'; };
++  const draw = async p => {
++    const w = width(); if (p.drawn === w) return; p.drawn = w;
++    const scale = w / p.vp.width * devicePixelRatio, v = p.page.getViewport({ scale });
++    const c = document.createElement('canvas'); c.width = v.width; c.height = v.height;
++    await p.page.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
++    if (p.drawn !== w) return;
++    p.c.width = c.width; p.c.height = c.height; p.c.getContext('2d').drawImage(c, 0, 0); p.c.classList.remove('ph');
++  };
++  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) draw(pages.find(p => p.c === e.target)); }), { rootMargin: '600px 0px' });
++  const layout = () => { pages.forEach(p => { size(p); p.drawn = 0; }); pages.forEach(p => { io.unobserve(p.c); io.observe(p.c); }); };
++  pages.forEach(p => size(p)); pages.forEach(p => io.observe(p.c));
++  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(layout, 150); });
++  addEventListener('wheel', e => {
++    if (!e.ctrlKey && !e.altKey) return;
++    e.preventDefault();
++    const before = scrollY / Math.max(1, document.documentElement.scrollHeight);
++    z = Math.min(4, Math.max(0.3, z * Math.exp(-e.deltaY * 0.0015))); say(Math.round(z * 100) + '%');
++    pages.forEach(p => size(p)); scrollTo(scrollX, before * document.documentElement.scrollHeight);
++    clearTimeout(rt); rt = setTimeout(layout, 200);
++  }, { passive: false });
++  addEventListener('dblclick', () => { z = 1; layout(); say('100%'); });
++  say(doc.numPages + (doc.numPages === 1 ? ' page' : ' pages'));
++} catch (err) {
++  root.innerHTML = '<div class="pdf-err">This PDF could not be shown: ' + String(err && err.message || err).replace(/[<&]/g, '') + '</div>';
++}
++})()`;
++
++// The video player: the editor's own controls instead of Chromium's (play, a seek bar with what is loaded, time,
++// sound, speed), in a bar that fades out while the video plays and the pointer rests. Click or Space plays and pauses,
++// the arrow keys jump 5 s.
++const VIDEO_CSS = `body{margin:0;background:#0b0e14;overflow:hidden}.vp{position:fixed;inset:0;display:grid;place-items:center}
++.vp video{max-width:100%;max-height:100%;display:block;cursor:pointer}
++.vp-bar{position:fixed;left:10px;right:10px;bottom:10px;display:flex;align-items:center;gap:10px;padding:6px 10px;background:rgba(18,22,31,.82);
++backdrop-filter:blur(10px);box-shadow:0 0 0 1px rgba(124,200,234,.16),0 8px 24px rgba(0,0,0,.5);font:11px Consolas,monospace;color:#c4ccd1;
++transition:opacity .25s ease-out,transform .25s ease-out}
++.vp.idle .vp-bar{opacity:0;transform:translateY(6px);pointer-events:none}.vp.idle{cursor:none}
++.vp-bar button{all:unset;display:grid;place-items:center;width:24px;height:24px;color:#c4ccd1;cursor:pointer;transition:color .12s,background .12s}
++.vp-bar button:hover{color:#fff;background:rgba(200,215,225,.08)}.vp-bar svg{width:14px;height:14px}
++.vp-bar .speed{width:auto;padding:0 6px;font:11px Consolas,monospace}
++.vp-seek{position:relative;flex:1;height:16px;cursor:pointer}.vp-seek i{position:absolute;left:0;top:7px;height:2px;transition:top .12s,height .12s}
++.vp-seek .all{right:0;background:rgba(200,215,225,.14)}.vp-seek .buf{background:rgba(200,215,225,.26)}.vp-seek .fill{background:#7cc8ea}
++.vp-seek:hover i{top:6px;height:4px}.vp-seek b{position:absolute;top:4px;width:8px;height:8px;margin-left:-4px;background:#e6edf2;box-shadow:0 0 0 2px #7cc8ea;opacity:0;transition:opacity .12s}
++.vp-seek:hover b{opacity:1}.vp-time{min-width:84px;text-align:center;color:#9aa6ac}.vp-big{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
++.vp-big span{display:grid;place-items:center;width:56px;height:56px;background:rgba(18,22,31,.7);box-shadow:0 0 0 1px rgba(124,200,234,.25);color:#e6edf2;opacity:0;transform:scale(.9);transition:opacity .2s,transform .2s}
++.vp-big span.on{opacity:1;transform:none}.vp-big svg{width:22px;height:22px}`;
++const VIDEO_JS = String.raw`(() => {
++const vp = document.querySelector('.vp'), v = vp.querySelector('video'), bar = vp.querySelector('.vp-bar');
++const NS = 'http://www.w3.org/2000/svg';
++const ICONS = { play: 'M8 5v14l11-7z', pause: 'M7 5h4v14H7zM13 5h4v14h-4z', sound: 'M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12', mute: 'M4 9h4l5-4v14l-5-4H4zM16 9l6 6M22 9l-6 6' };
++const icon = (el, name, fill) => { const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); const p = document.createElementNS(NS, 'path'); p.setAttribute('d', ICONS[name]);
++  if (fill) p.setAttribute('fill', 'currentColor'); else { p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2'); p.setAttribute('stroke-linejoin', 'round'); }
++  svg.appendChild(p); el.replaceChildren(svg); };
++const play = bar.querySelector('.play'), mute = bar.querySelector('.mute'), speed = bar.querySelector('.speed'), seek = bar.querySelector('.vp-seek');
++const fill = seek.querySelector('.fill'), buf = seek.querySelector('.buf'), knob = seek.querySelector('b'), time = bar.querySelector('.vp-time'), big = document.querySelector('.vp-big span');
++const fmt = t => { t = Math.max(0, Math.floor(t || 0)); const m = Math.floor(t / 60), s = t % 60; return m + ':' + (s < 10 ? '0' : '') + s; };
++const paint = () => {
++  const d = v.duration || 0, f = d ? v.currentTime / d : 0;
++  fill.style.width = f * 100 + '%'; knob.style.left = f * 100 + '%'; time.textContent = fmt(v.currentTime) + ' / ' + fmt(d);
++  const b = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0; buf.style.width = (d ? b / d : 0) * 100 + '%';
++};
++const state = () => { icon(play, v.paused ? 'play' : 'pause', true); icon(mute, v.muted || v.volume === 0 ? 'mute' : 'sound'); };
++let bt;
++const flash = () => { icon(big, v.paused ? 'pause' : 'play', true); big.classList.add('on'); clearTimeout(bt); bt = setTimeout(() => big.classList.remove('on'), 380); };
++const toggle = () => { v.paused ? v.play() : v.pause(); flash(); };
++['play', 'pause', 'volumechange'].forEach(e => v.addEventListener(e, state));
++['timeupdate', 'durationchange', 'progress', 'loadedmetadata'].forEach(e => v.addEventListener(e, paint));
++v.addEventListener('click', toggle); play.addEventListener('click', toggle);
++mute.addEventListener('click', () => { v.muted = !v.muted; });
++const RATES = [1, 1.5, 2, 0.5];
++speed.addEventListener('click', () => { v.playbackRate = RATES[(RATES.indexOf(v.playbackRate) + 1) % RATES.length]; speed.textContent = v.playbackRate + 'x'; });
++const seekTo = e => { const r = seek.getBoundingClientRect(); if (v.duration) v.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * v.duration; paint(); };
++seek.addEventListener('pointerdown', e => { seek.setPointerCapture(e.pointerId); seekTo(e); const mv = m => seekTo(m), up = () => { seek.removeEventListener('pointermove', mv); seek.removeEventListener('pointerup', up); }; seek.addEventListener('pointermove', mv); seek.addEventListener('pointerup', up); });
++addEventListener('keydown', e => {
++  if (e.key === ' ' || e.key === 'k') { e.preventDefault(); toggle(); }
++  else if (e.key === 'ArrowRight') v.currentTime = Math.min(v.duration || 0, v.currentTime + 5);
++  else if (e.key === 'ArrowLeft') v.currentTime = Math.max(0, v.currentTime - 5);
++  else if (e.key === 'm') v.muted = !v.muted;
++});
++// the bar fades while the video plays and the pointer rests (2 s); any move brings it back
++let it; const wake = () => { vp.classList.remove('idle'); clearTimeout(it); it = setTimeout(() => { if (!v.paused && !bar.matches(':hover')) vp.classList.add('idle'); }, 2000); };
++addEventListener('pointermove', wake); v.addEventListener('play', wake); v.addEventListener('pause', () => vp.classList.remove('idle'));
++state(); paint(); wake();
++})()`;
++
++interface Card {
++	readonly el: HTMLElement;
++	readonly webview: IWebviewElement;
++	readonly store: DisposableStore;
++	docked: { session?: string } | undefined;
++	max: { left: number; top: number; width: number; height: number; docked: { session?: string } | undefined } | undefined;
++}
++
++class FilePanels extends Disposable implements IWorkbenchContribution {
++	static readonly ID = 'workbench.contrib.agentEditorFilePanels';
++
++	private readonly layer: HTMLElement;
++	private readonly cards = new Map<string, Card>();
++	private lastPointer = { x: 0, y: 0 };
++	private zTop = 1;
++
++	constructor(
++		@IWebviewService private readonly webviews: IWebviewService,
++		@IFileService private readonly files: IFileService,
++		@IEditorGroupsService private readonly groups: IEditorGroupsService,
++		@IWorkbenchLayoutService private readonly layout: IWorkbenchLayoutService,
++		@IExtensionService private readonly extensions: IExtensionService,
++	) {
++		super();
++		this.layer = $('.agent-file-layer');
++		this.layout.mainContainer.appendChild(this.layer);
++		this._register({ dispose: () => { this.cards.forEach((_, k) => this.close(k)); this.layer.remove(); } });
++		// where the last click was: a picture opens next to it (a pin note button, a path in an agent's output)
++		this._register(addDisposableListener(mainWindow, 'pointerdown', e => { this.lastPointer = { x: e.clientX, y: e.clientY }; }, true));
++		this._register(this.layout.onDidLayoutMainContainer(() => this.relayout()));
++		this._register(CommandsRegistry.registerCommand('agentEditor.filePanel.open', (_accessor, path: string, session?: string, line?: number) =>
++			this.open(path, session, line).catch(err => { console.error('[file panel] could not open', path, err); return false; })));
++		// agentEditor.filePanel.place(where, path?): put a file window (the one in front without a path) at a named place
++		this._register(CommandsRegistry.registerCommand('agentEditor.filePanel.place', (_accessor, where: NamedPlace, path?: string) => this.placeCard(where, path)));
++	}
++
++	private async open(path: string, session?: string, line?: number): Promise<boolean> {
++		if (!path) {
++			return false;
++		}
++		// a path from an agent's output is often WSL's (/mnt/c/..., or \\mnt\\c\\... once a link made it a Windows path)
++		const wsl = /^[\\/]mnt[\\/]([a-z])(?:[\\/](.*))?$/i.exec(path);
++		if (wsl) {
++			path = `${wsl[1].toUpperCase()}:\\${(wsl[2] ?? '').replace(/\//g, '\\')}`;
++		}
++		const uri = /^[a-z][\w+.-]+:\/\//i.test(path) && !/^[a-z]:/i.test(path) ? URI.parse(path) : URI.file(path);
++		const key = uri.toString();
++		const name = basename(uri), kind = kindOf(name), media = kind === 'img' || kind === 'video' || kind === 'pdf';   // media: never read as text
++		const have = this.cards.get(key);
++		if (have) {
++			have.el.style.zIndex = String(++this.zTop);
++			if (!have.max) {
++				this.clampTo(have.el, ...this.nearClick());
++			}
++			if (line) {
++				await this.render(have, uri, kind, line);
++			}
++			return true;
++		}
++		let text = '';
++		if (!media) {
++			try {
++				text = (await this.files.readFile(uri)).value.toString();
++			} catch (err) {
++				console.warn('[file panel] cannot read', uri.toString(), err);
++				return false;
++			}
++		} else if (!(await this.files.exists(uri))) {
++			console.warn('[file panel] no such picture', uri.toString());
++			return false;
++		}
++		const store = new DisposableStore();
++		const expand = $('span'), shut = $('span');
++		setIcon(expand, ICON.expand);
++		expand.dataset.act = 'expand';
++		expand.title = 'Expand over the editor (or double-click the bar)';
++		setIcon(shut, ICON.close);
++		shut.dataset.act = 'close';
++		shut.title = 'Close';
++		const title = $('span.afc-title');
++		title.textContent = name;
++		const el = $('.agent-file-card', undefined, $('.afc-bar', undefined, title, $('span.afc-acts', undefined, expand, shut)), $('.afc-body'),
++			...EDGES.map(d => { const edge = $(`i.afc-edge.${d}`); edge.dataset.edge = d; return edge; }));
++		this.layer.appendChild(el);
++		const webview = store.add(this.webviews.createWebviewElement({
++			providedViewType: 'agentEditor.filePanel',
++			title: name,
++			options: { retainContextWhenHidden: true },
++			contentOptions: { allowScripts: true, localResourceRoots: [dirname(uri), ...(kind === 'pdf' ? [await this.pdfLib()].filter((u): u is URI => !!u) : [])] },
++			extension: undefined,
++		}));
++		const card: Card = { el, webview, store, docked: undefined, max: undefined };
++		this.cards.set(key, card);
++		el.style.zIndex = String(++this.zTop);
++		// next to the click, at the size the user last gave a card (800 x 520 until then), inside the editor area
++		const r = this.editorRect(), size = this.cardSize();
++		el.style.width = `${Math.round(Math.min(size.width, r.width * 0.92))}px`;
++		el.style.height = `${Math.round(Math.min(size.height, r.height * 0.9))}px`;
++		this.clampTo(el, ...this.nearClick());
++		webview.mountTo(el.querySelector('.afc-body') as HTMLElement, getWindow(el));
++		await this.render(card, uri, kind, line, text);
++		this.wire(key, card);
++		return true;
++	}
++
++	private async render(card: Card, uri: URI, kind: Kind, line?: number, text?: string): Promise<void> {
++		if (text === undefined && kind !== 'img' && kind !== 'video') {
++			try {
++				text = (await this.files.readFile(uri)).value.toString();
++			} catch {
++				text = '';
++			}
++		}
++		const dir = asWebviewUri(dirname(uri)).toString(true);
++		const data = JSON.stringify({ kind, tsv: /\.tsv$/i.test(uri.path), text: kind === 'html' ? '' : text, line, zoom: kind === 'html' ? 0.6 : kind === 'img' || kind === 'video' ? 1 : 0.9 }).replace(/</g, '\\u003c');
++		const ours = `<style>${BASE_CSS}${kind === 'html' ? '' : READ_CSS}</style><script type="application/json" id="ae-data">${data}</script>`;
++		if (kind === 'pdf') {
++			const lib = await this.pdfLib();
++			const pdf = JSON.stringify({ src: asWebviewUri(uri).toString(true), lib: lib ? asWebviewUri(lib).toString(true) : '' }).replace(/</g, '\\u003c');
++			card.webview.setHtml(`<!doctype html><html><head><meta charset="utf-8"><style>${BASE_CSS}${PDF_CSS}</style><script type="application/json" id="ae-data">${pdf}</script></head>`
++				+ `<body><div id="ae-root"></div><div id="ae-badge"></div><script>${PDF_JS}</script></body></html>`);
++			return;
++		}
++		if (kind === 'img') {
++			const src = asWebviewUri(uri).toString(true);
++			card.webview.setHtml(`<!doctype html><html><head><meta charset="utf-8"><style>${BASE_CSS}${PIC_CSS}</style></head>`
++				+ `<body><div class="pv"><div class="pv-layer"><img src="${src}" alt=""></div></div>`
++				+ `<div id="ae-badge"></div><script>${PIC_JS}</script></body></html>`);
++			return;
++		}
++		const tail = `<div id="ae-badge"></div><script>${kind === 'video' ? VIDEO_JS : VIEW_JS}</script>`;
++		if (kind !== 'html') {
++			const src = asWebviewUri(uri).toString(true);
++			const body = kind === 'img' ? `<div class="img"><img src="${src}" alt=""></div>`
++				: kind === 'video' ? `<style>${VIDEO_CSS}</style><div class="vp"><video src="${src}" autoplay preload="metadata"></video>`
++					+ '<div class="vp-bar"><button class="play" title="Play / pause (Space)"></button><span class="vp-time">0:00 / 0:00</span>'
++					+ '<div class="vp-seek"><i class="all"></i><i class="buf"></i><i class="fill"></i><b></b></div>'
++					+ '<button class="speed" title="Speed">1x</button><button class="mute" title="Sound (M)"></button></div></div><div class="vp-big"><span></span></div>'
++					: '<div id="ae-root"></div>';
++			card.webview.setHtml(`<!doctype html><html><head><meta charset="utf-8">${ours}</head><body>${body}${tail}</body></html>`);
++			return;
++		}
++		let page = text ?? '';
++		const inject = `<base href="${dir}/">${ours}`;
++		const headTag = /<head[^>]*>/i.exec(page), doctype = /^\s*<!doctype[^>]*>/i.exec(page);
++		page = headTag ? page.replace(headTag[0], () => headTag[0] + inject)   // a function: the text may hold $ patterns
++			: doctype ? doctype[0] + inject + page.slice(doctype[0].length) : inject + page;
++		page = /<\/body>/i.test(page) ? page.replace(/<\/body>/i, () => `${tail}</body>`) : page + tail;
++		card.webview.setHtml(page);
++	}
++
++	private wire(key: string, card: Card): void {
++		const { el, store } = card;
++		const expandBtn = el.querySelector('[data-act=expand]') as HTMLElement;
++		const drag = (e: PointerEvent, onMove: (dx: number, dy: number) => void, onEnd?: () => void) => {
++			const sx = e.clientX, sy = e.clientY;
++			let moved = false, ended = false;
++			el.classList.add('afc-busy');
++			this.layer.classList.add('afc-dragging');
++			// Pages (webviews) swallow pointer events, and a release over one never reached us: the card stuck to the
++			// mouse (2026-11-29). A transparent catcher over the whole window takes every move and the release.
++			const catcher = $('.afc-catcher');
++			catcher.style.cursor = getWindow(el).getComputedStyle(e.target as HTMLElement).cursor || 'grabbing';
++			this.layer.appendChild(catcher);
++			const win = getWindow(el);
++			const move = (m: PointerEvent) => {
++				if (m.buttons === 0) {   // released somewhere we did not hear about
++					up();
++					return;
++				}
++				if (!moved && Math.hypot(m.clientX - sx, m.clientY - sy) < 3) {
++					return;
++				}
++				moved = true;
++				onMove(m.clientX - sx, m.clientY - sy);
++			};
++			const up = () => {
++				if (ended) {
++					return;
++				}
++				ended = true;
++				catcher.remove();
++				win.removeEventListener('blur', up);
++				win.removeEventListener('pointermove', move, true);
++				win.removeEventListener('pointerup', up, true);
++				win.removeEventListener('pointercancel', up, true);
++				el.classList.remove('afc-busy');
++				this.layer.classList.remove('afc-dragging');
++				onEnd?.();
++			};
++			win.addEventListener('pointermove', move, true);
++			win.addEventListener('pointerup', up, true);
++			win.addEventListener('pointercancel', up, true);
++			win.addEventListener('blur', up);
++		};
++		const unmax = () => {
++			if (card.max) {
++				card.max = undefined;
++				el.classList.remove('afc-max');
++				setIcon(expandBtn, ICON.expand);
++			}
++		};
++		store.add(addDisposableListener(el, 'pointerdown', (e: PointerEvent) => {
++			el.style.zIndex = String(++this.zTop);
++			if (e.button !== 0 || (e.target as HTMLElement).closest('[data-act]')) {
++				return;
++			}
++			const edge = (e.target as HTMLElement).closest<HTMLElement>('[data-edge]')?.dataset.edge;
++			if (edge) {
++				e.preventDefault();
++				card.docked = undefined;
++				unmax();
++				const x0 = el.offsetLeft, y0 = el.offsetTop, w0 = el.offsetWidth, h0 = el.offsetHeight;
++				const W = this.layer.clientWidth, H = this.layer.clientHeight;
++				el.classList.add('afc-sizing');
++				drag(e, (dx, dy) => {
++					let x = x0, y = y0, w = w0, h = h0;
++					if (edge.includes('e')) { w = Math.min(W - x0, Math.max(200, w0 + dx)); }
++					if (edge.includes('s')) { h = Math.min(H - y0, Math.max(120, h0 + dy)); }
++					if (edge.includes('w')) { w = Math.max(200, Math.min(w0 - dx, x0 + w0)); x = x0 + w0 - w; }
++					if (edge.includes('n')) { h = Math.max(120, Math.min(h0 - dy, y0 + h0)); y = y0 + h0 - h; }
++					this.place(el, { left: x, top: y, width: w, height: h });
++				}, () => { el.classList.remove('afc-sizing'); this.rememberSize(el); });
++				return;
++			}
++			if ((e.target as HTMLElement).closest('.afc-bar')) {
++				const ox = el.offsetLeft, oy = el.offsetTop;
++				drag(e, (dx, dy) => {
++					card.docked = undefined;
++					unmax();
++					this.clampTo(el, ox + dx, oy + dy);
++				});
++			}
++		}));
++		store.add(addDisposableListener(el, 'click', e => {
++			const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
++			if (act === 'close') {
++				this.close(key);
++			} else if (act === 'expand') {
++				this.toggleExpand(card);
++			}
++		}));
++		store.add(addDisposableListener(el.querySelector('.afc-bar') as HTMLElement, 'dblclick', e => {
++			if (!(e.target as HTMLElement).closest('[data-act]')) {
++				this.toggleExpand(card);
++			}
++		}));
++	}
++
++	private placeCard(where: NamedPlace, path?: string): boolean {
++		const front = (c: Card) => Number(c.el.style.zIndex) || 0;
++		const key = path ? (/^[a-z][\w+.-]+:\/\//i.test(path) && !/^[a-z]:/i.test(path) ? URI.parse(path) : URI.file(path)).toString() : undefined;
++		const card = key ? this.cards.get(key) : [...this.cards.values()].sort((a, b) => front(b) - front(a))[0];
++		const place = card && resolvePlace(where, this.editorRect());
++		if (!card || !place) {
++			return false;
++		}
++		if ((place === 'maximize') !== !!card.max) {
++			this.toggleExpand(card);   // into or out of the full editor area, with its glide
++		}
++		if (typeof place === 'object') {
++			card.docked = undefined;
++			this.place(card.el, place);
++		} else if (place === 'restore' && card.docked) {
++			this.place(card.el, this.dockRect(card.docked.session));
++		}
++		card.el.style.zIndex = String(++this.zTop);
++		return true;
++	}
++
++	private toggleExpand(card: Card): void {
++		const { el } = card;
++		// glide between the two places (left/top/width/height animate; the page inside follows each frame)
++		el.classList.add('afc-anim');
++		clearTimeout((el as HTMLElement & { animTimer?: number }).animTimer);
++		(el as HTMLElement & { animTimer?: number }).animTimer = getWindow(el).setTimeout(() => el.classList.remove('afc-anim'), 280);
++		const btn = el.querySelector('[data-act=expand]') as HTMLElement;
++		if (card.max) {
++			const m = card.max;
++			card.max = undefined;
++			el.classList.remove('afc-max');
++			card.docked = m.docked;
++			this.place(el, m.docked ? this.dockRect(m.docked.session) : m);
++			setIcon(btn, ICON.expand);
++		} else {
++			card.max = { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight, docked: card.docked };
++			card.docked = undefined;
++			el.classList.add('afc-max');
++			el.style.zIndex = String(++this.zTop);
++			const r = this.editorRect();
++			this.place(el, { left: r.left + 10, top: r.top + 10, width: r.width - 20, height: r.height - 20 });
++			setIcon(btn, ICON.restore);
++		}
++	}
++
++	/** The size the user last gave a card by resizing it (kept across restarts), else 800 x 520. */
++	private cardSize(): { width: number; height: number } {
++		try {
++			const s = JSON.parse(mainWindow.localStorage.getItem(SIZE_KEY) ?? 'null');
++			if (s && s.width >= 200 && s.height >= 120) {
++				return s;
++			}
++		} catch { /* no saved size */ }
++		return { width: 800, height: 520 };
++	}
++
++	private rememberSize(el: HTMLElement): void {
++		try {
++			mainWindow.localStorage.setItem(SIZE_KEY, JSON.stringify({ width: el.offsetWidth, height: el.offsetHeight }));
++		} catch { /* storage full or off: the default size stays */ }
++	}
++
++	/** pdf.js, in the built-in file-popup extension (its pdfjs folder). */
++	private async pdfLib(): Promise<URI | undefined> {
++		const ext = await this.extensions.getExtension('local.file-popup');
++		return ext ? joinPath(ext.extensionLocation, 'pdfjs') : undefined;
++	}
++
++	private close(key: string): void {
++		const card = this.cards.get(key);
++		if (card) {
++			this.cards.delete(key);
++			card.store.dispose();
++			card.el.remove();
++		}
++	}
++
++	private relayout(): void {
++		for (const card of this.cards.values()) {
++			if (card.docked) {
++				this.place(card.el, this.dockRect(card.docked.session));
++			} else if (card.max) {
++				const r = this.editorRect();
++				this.place(card.el, { left: r.left + 10, top: r.top + 10, width: r.width - 20, height: r.height - 20 });
++			} else {
++				this.clampTo(card.el, card.el.offsetLeft, card.el.offsetTop);
++			}
++		}
++	}
++
++	// ---- geometry: the layer covers the window; everything is in its pixels --------------------------------------
++
++	private editorRect(): { left: number; top: number; width: number; height: number } {
++		const part = this.layout.getContainer(mainWindow, Parts.EDITOR_PART), r = part?.getBoundingClientRect(), l = this.layer.getBoundingClientRect();
++		return r && r.width ? { left: r.left - l.left, top: r.top - l.top, width: r.width, height: r.height } : { left: 0, top: 0, width: l.width, height: l.height };
++	}
++
++	// Under the agent's pin note: the right 40% of its window, below the pin strip (its top rows), to the bottom.
++	// No agent window (or no session): the right 40% of the editor area.
++	private dockRect(session?: string): { left: number; top: number; width: number; height: number } {
++		const l = this.layer.getBoundingClientRect();
++		const found = session ? this.terminalOf(session) : undefined;
++		if (found) {
++			const r = found.element.getBoundingClientRect(), rows = found.instance.rows || 0;
++			const strip = rows > 8 ? (r.height / rows) * 6 : 0;   // the pin strip: 4 rows, its border, and a row of air
++			const w = Math.round(r.width * 0.4);
++			return { left: r.right - l.left - w - 10, top: r.top - l.top + strip + 8, width: w, height: Math.max(160, r.height - strip - 34) };
++		}
++		const e = this.editorRect(), w = Math.round(e.width * 0.4);
++		return { left: e.left + e.width - w - 10, top: e.top + 40, width: w, height: e.height - 60 };
++	}
++
++	private terminalOf(session: string): { instance: ITerminalInstance; element: HTMLElement } | undefined {
++		for (const group of this.groups.groups) {
++			const editor = group.activeEditor;
++			if (editor instanceof TerminalEditorInput && editor.terminalInstance) {
++				const t = editor.terminalInstance, args = t.shellLaunchConfig.args;
++				const attach = /tmux attach -t '([\w.-]+)'/.exec(Array.isArray(args) ? args.join(' ') : args ?? '');
++				if ((t.title || attach?.[1]) === session) {
++					const groupEl = (group as unknown as { element: HTMLElement }).element;
++					const element = groupEl?.querySelector<HTMLElement>(':scope > .editor-container') ?? groupEl;
++					if (element) {
++						return { instance: t, element };
++					}
++				}
++			}
++		}
++		return undefined;
++	}
++
++	private nearClick(): [number, number] {
++		const l = this.layer.getBoundingClientRect();
++		return [this.lastPointer.x - l.left + 14, this.lastPointer.y - l.top + 14];
++	}
++
++	private place(el: HTMLElement, r: { left: number; top: number; width: number; height: number }): void {
++		el.style.left = `${Math.round(r.left)}px`;
++		el.style.top = `${Math.round(r.top)}px`;
++		el.style.width = `${Math.round(r.width)}px`;
++		el.style.height = `${Math.round(r.height)}px`;
++	}
++
++	private clampTo(el: HTMLElement, x: number, y: number): void {
++		const l = this.layer.getBoundingClientRect();
++		el.style.left = `${Math.round(Math.max(0, Math.min(x, l.width - el.offsetWidth)))}px`;
++		el.style.top = `${Math.round(Math.max(0, Math.min(y, l.height - el.offsetHeight)))}px`;
++	}
++}
++
++registerWorkbenchContribution2(FilePanels.ID, FilePanels, WorkbenchPhase.AfterRestored);
++
+diff --git a/src/vs/workbench/contrib/agentEditor/browser/media/agentCanvas.css b/src/vs/workbench/contrib/agentEditor/browser/media/agentCanvas.css
+new file mode 100644
+index 00000000..0df5f10c
+--- /dev/null
++++ b/src/vs/workbench/contrib/agentEditor/browser/media/agentCanvas.css
+@@ -0,0 +1,287 @@
++/*---------------------------------------------------------------------------------------------
++ *  Copyright (c) Microsoft Corporation. All rights reserved.
++ *  Licensed under the MIT License. See License.txt in the project root for license information.
++ *--------------------------------------------------------------------------------------------*/
++
++/* The view button shows where a click takes you: four tiles (the canvas) in the column view, three columns on
++   the canvas. The shape is one box plus three box-shadow copies, so the tiles morph into columns (and back) by
++   sliding and stretching, in step with the lift-off. One motion, the cards' ease and duration. */
++.codicon.codicon-agent-canvas {
++	position: relative;
++	width: 16px;
++	height: 16px;
++	top: 3.2px;   /* centred on the window buttons beside it (measured on screen: glyph rows 9-20, centre 14.5 px) */
++}
++.codicon.codicon-agent-canvas::before {
++	content: '';
++	position: absolute;
++	left: 2px;
++	top: 2px;
++	width: 5px;
++	height: 5px;
++	border-radius: 1px;
++	background: currentColor;
++	opacity: .85;
++	box-shadow: 7px 0 0 currentColor, 0 7px 0 currentColor, 7px 7px 0 currentColor;
++	transition: all .6s cubic-bezier(.55, 0, .25, 1);   /* back to tiles: the cards' landing timing */
++}
++/* no hover box: the button is the moving icon alone */
++.monaco-workbench .action-label.codicon-agent-canvas:hover,
++.monaco-workbench .action-item:hover .action-label.codicon-agent-canvas {
++	background: none !important;
++	outline: none !important;
++}
++/* on the canvas: three columns (the fourth copy rides on the third). The class is set on the click, so the morph
++   runs with the lift-off; the button itself may be redrawn when the transition ends. */
++.agent-canvas-on .codicon.codicon-agent-canvas::before {
++	left: 1.5px; top: 2.5px; width: 3.2px; height: 11px;
++	box-shadow: 5px 0 0 currentColor, 10px 0 0 currentColor, 10px 0 0 currentColor;
++	transition: all .64s cubic-bezier(.4, 0, .2, 1) .12s;   /* to the canvas: the cards' take-off timing (they leave ~120 ms after the click) */
++}
++
++/* During the lift-off the canvas is see-through: its wallpaper fades in on a layer under it instead.
++   With the black hole on it stays see-through, the black hole layer under it is the background. */
++.agent-canvas.ac-nowall,
++.agent-canvas.ac-bh {
++	background-image: none !important;
++	background-color: transparent !important;
++}
++
++/* The terminal's sticky command line sits at its box's top edge, which in a card is not where it is in the column:
++   during the flights it would draw over the first line. Hidden while the cards fly; back once they rest. */
++.agent-canvas.ac-nowall .terminal-sticky-scroll {
++	visibility: hidden !important;
++}
++
++/* Column tabs look like the canvas labels (agent-canvas.js .ac-chip): small dark tabs with rounded tops that sit
++   on their column, mascot, name in the agent's colour (--agent-tab, set per agent tab), small grey version. No
++   outline and no gap between them. The open tab is plainly the open one: full strength, in the card's colour and
++   joined to its card; the others are faded back. */
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab {
++	align-self: flex-end;
++	height: 20px !important;
++	margin: 0 !important;
++	padding-left: 10px !important;   /* the name sits a little in from the tab's edge */
++	border: none !important;
++	border-radius: 4px 4px 0 0;
++	background: #1d1916 !important;
++	font: 12px/1 ui-monospace, Consolas, monospace;
++	color: #d9ccbf;
++	opacity: .5;
++	transition: background .12s, opacity .12s;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab:hover {
++	opacity: .8;
++}
++/* a tab behind the open one (two agents in one window) has its own softer outline in its agent's colour */
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab:not(.active) {
++	box-shadow: inset 1px 0 0 color-mix(in srgb, var(--agent-tab, #8f8174) 50%, #161312),
++		inset -1px 0 0 color-mix(in srgb, var(--agent-tab, #8f8174) 50%, #161312),
++		inset 0 1px 0 color-mix(in srgb, var(--agent-tab, #8f8174) 50%, #161312);
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab.active {
++	opacity: 1;
++	background: var(--vscode-terminal-background, #161519) !important;   /* the window's own background: tab and window one piece */
++	box-shadow: inset 1px 0 0 var(--edge), inset -1px 0 0 var(--edge), inset 0 1px 0 var(--edge);   /* the card's edge, one piece with it */
++}
++/* other columns are dimmed (the window's ::after below, #0a0807 at 35%): their open tab takes the same shade, so tab and
++   window keep one background there too */
++.monaco-workbench .part.editor > .content .editor-group-container:not(.active) > .title .tabs-container > .tab.active {
++	background: color-mix(in srgb, var(--vscode-terminal-background, #161519) 65%, #0a0807) !important;
++}
++/* a tab that is not the open one stops one pixel above the window's top line (the open tab's last row, see
++   agent-borders.js): drawn at half strength over that row, it made the line under it half as bright as beside it */
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab:not(.active) {
++	height: 19px !important;
++	margin-bottom: 1px !important;
++}
++/* the window's top line (agent-borders.js) runs in the open tab's last row, under the tab, so tab and window are one
++   outline (a folder tab) */
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container,
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab,
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .monaco-icon-label,
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .tab-actions {
++	line-height: 20px !important;
++	height: 20px;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .label-name {
++	font-size: 12px;
++	display: inline-flex;
++	align-items: center;   /* an agent's drawn name sits on the same middle as plain tab names */
++	height: 20px;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .label-name::after {
++	margin-left: .45em;   /* the version's leading space is dropped in a flex box */
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .monaco-icon-label {
++	align-items: center;
++}
++/* the theme's own active-tab lines and the dividers between tabs (nested, not direct children of the tab) */
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .tab-border-top-container,
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .tab-border-bottom-container,
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .tab-divider {
++	display: none !important;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .monaco-icon-label::before {
++	align-self: center;
++	height: 16px !important;
++	line-height: 16px !important;
++}
++
++/* Columns drawn like the Agent Canvas cards (agent-canvas.js .ac-card): each editor sits in a card, 3 px padding
++   and a 1 px border (box-shadow, outside the pane editorGroupView.ts lays out), on the canvas background with a
++   4 px gap between cards (tighter than the canvas: the columns use every pixel). The focused column's card takes the canvas's focus colour. Tabs sit on the card's top. */
++.monaco-workbench .part.editor > .content .editor-group-container,
++.monaco-workbench .part.editor > .content .editor-group-container > .title,
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-and-actions-container {
++	background-color: #15110f !important;
++}
++/* One outline per column, card and open tab alike, in its agent's colour (--agent-card, set per agent by AgentTabs;
++   neutral for a column without an agent): softer in the other columns, stronger with a glow where you are. */
++.monaco-workbench .part.editor > .content .editor-group-container {
++	--edge: color-mix(in srgb, var(--agent-card, #8f8174) 45%, #161312);
++}
++.monaco-workbench .part.editor > .content .editor-group-container.active {
++	--edge: color-mix(in srgb, var(--agent-card, #cdbcab) 70%, #161312);
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title {
++	position: relative;
++	z-index: 2;   /* the open tab's bottom covers the card's top line */
++	background-color: transparent !important;   /* only the tabs cover the line: beside them the window's top edge shows */
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-and-actions-container {
++	background-color: transparent !important;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .editor-container {
++	background-color: var(--vscode-terminal-background, #161519);
++	box-shadow: 0 0 0 1px var(--edge);
++	z-index: 0;   /* its own layer: the window's edge (agent-borders.js, z 51 inside) stays under the open tab (title, z 2) */
++}
++.monaco-workbench .part.editor > .content .editor-group-container.active > .editor-container {
++	box-shadow: 0 0 0 1px var(--edge), 0 0 16px 1px color-mix(in srgb, var(--agent-card, #cdbcab) 30%, transparent);
++	z-index: 1;
++}
++/* Page tabs (Dictations, Voice Library, Agents) are webviews drawn in an overlay layer outside the editor part. Its root
++   is a stacking context (clip-path) at level 0, so the focused card above (z-index 1, solid background) hid the page:
++   it opened blank (2026-11-27). Level 2 puts pages over their card and still under the dim of unfocused columns (z50). */
++.monaco-workbench > div:has(> .webview-overlay-content) {
++	z-index: 2;
++}
++/* Where you are, without a bright outline: the focused column glows softly in its agent's colour (--agent-card,
++   set per agent by AgentTabs) and the other columns are dimmed a little. */
++.monaco-workbench .part.editor > .content .editor-group-container > .editor-container {
++	position: relative;
++	transition: box-shadow .2s ease;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .editor-container::after {
++	content: '';
++	position: absolute;
++	inset: 0;
++	z-index: 50;   /* over the terminal's own layers (up to 35) */
++	pointer-events: none;
++	background: #0a0807;
++	opacity: .35;
++	transition: opacity .2s ease;
++}
++/* While the canvas is open the dim would sit over the black hole (z37) and leave the column gaps as light strips. */
++.monaco-workbench.agent-canvas-on .part.editor > .content .editor-group-container > .editor-container::after {
++	display: none !important;
++}
++.monaco-workbench .part.editor > .content .editor-group-container.active > .editor-container::after {
++	opacity: 0;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container {
++	padding-left: 2px;   /* the first tab starts where the window's frame is (editorGroupView.ts GAP): one straight outline */
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-and-actions-container::after,
++.monaco-workbench .part.editor > .content .editor-group-container > .title::after {
++	display: none !important;
++}
++
++/* Dragging a tab or a column: the drop target lights up like a canvas card being snapped to (warm outline, faint
++   fill) instead of the theme's flat block; between tabs, a warm insertion line. */
++#monaco-workbench-editor-drop-overlay > .editor-group-overlay-indicator {
++	background-color: #f0c88a14 !important;
++	outline: 1px solid #e9c48f;
++	outline-offset: -1px;
++	box-shadow: inset 0 0 18px #f0c88a30, 0 0 14px #e9c48f30;
++	border-radius: 3px;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab.drop-target-left::after,
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab.drop-target-right::before {
++	background-color: #e9c48f !important;
++	width: 1px !important;   /* a slim warm line between tabs where the dragged tab lands */
++	box-shadow: 0 0 4px #e9c48f66;
++}
++
++/* Dividers (between columns, beside the side bar, above a panel, between stacked editors): a thin warm line that
++   glows softly while hovered or dragged, instead of the theme's blue. Between columns it starts where the cards
++   start, under the tab row. */
++.monaco-workbench .monaco-sash.vertical::before {
++	width: 2px !important;
++	left: calc(50% - 1px) !important;
++}
++.monaco-workbench .monaco-sash.horizontal::before {
++	height: 2px !important;
++	top: calc(50% - 1px) !important;
++}
++.monaco-workbench .monaco-sash::before {
++	border-radius: 1px;
++	background: transparent;
++	transition: background .15s ease, box-shadow .15s ease !important;
++}
++.monaco-workbench .monaco-sash.hover::before,
++.monaco-workbench .monaco-sash.active::before {
++	background: #a8916f !important;
++	box-shadow: 0 0 6px #e9c48f40;
++}
++.monaco-workbench .part.editor .monaco-sash.vertical::before {
++	top: 28px !important;
++	height: calc(100% - 30px) !important;
++}
++
++/* The tab's close ×: small, no highlight square on hover (it only brightens), centred on the name (the user, 2026-12-06) */
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .tab-actions .action-label {
++	width: 14px !important;
++	height: 14px !important;
++	font-size: 11px !important;
++	background: transparent !important;
++	outline: none !important;
++	color: #7d7469;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .tab-actions .action-label:hover {
++	background: transparent !important;
++	color: #e6dcd2;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .tab-actions {
++	display: flex;
++	align-items: center;
++	margin-right: 0;
++}
++/* the × close to the tab's right edge: its box only as wide as the × (the editor reserves 28 px) */
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab.tab-actions-right {
++	padding-right: 5px !important;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab.tab-actions-right > .tab-actions {
++	width: 16px !important;
++	min-width: 16px !important;
++	flex: 0 0 16px !important;
++	margin: 0 !important;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .tab-actions .action-item {
++	margin: 0 !important;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab .tab-actions .action-label {
++	padding: 0 !important;
++}
++
++
++/* A new chat's start card (startCard.ts): over the chat's first rows, in the terminal's own font and background. */
++.agent-start-card { position: absolute; left: 0; right: 0; z-index: 7; pointer-events: none; box-sizing: border-box; overflow: hidden; color: #d7d7d7; white-space: nowrap; }
++.agent-start-card .box { position: relative; display: inline-block; min-width: 44ch; border: 1px solid #3d4049; padding: 0.6em 2ch 0.3em; }
++.agent-start-card .label { position: absolute; left: 1.5ch; padding: 0 1ch; background: inherit; color: #ece6e1; }
++.agent-start-card .box { background: inherit; }
++.agent-start-card small { font-size: inherit; color: #7d828c; }
++.agent-start-card .row i { display: inline-block; width: 11ch; font-style: normal; color: #555a63; }
++.agent-start-card .keys { margin-top: 0.3em; padding-top: 0.2em; border-top: 1px solid #2c2f37; color: #7d828c; }
++.agent-start-card kbd { font: inherit; color: #e6e0da; background: none; border: 0; box-shadow: none; padding: 0; }
+diff --git a/src/vs/workbench/contrib/agentEditor/browser/media/filePanel.css b/src/vs/workbench/contrib/agentEditor/browser/media/filePanel.css
+new file mode 100644
+index 00000000..d469ff96
+--- /dev/null
++++ b/src/vs/workbench/contrib/agentEditor/browser/media/filePanel.css
+@@ -0,0 +1,33 @@
++/* Agent Editor file panel (filePanel.ts): a sharp card above every agent window, a faint cyan ring and a deep
++   shadow, the bar a shade lighter with a hairline of light on top; over a resize zone the ring warms to the accent. */
++.agent-file-layer { position: absolute; inset: 0; pointer-events: none; z-index: 60; }   /* above the project outlines (51) */
++.agent-file-card { --ring: rgba(124, 200, 234, .16); position: absolute; display: flex; flex-direction: column; min-width: 200px; min-height: 120px;
++	pointer-events: auto; background: #12161f; box-shadow: 0 0 0 1px var(--ring), 0 22px 48px -12px rgba(0, 0, 0, .75), 0 6px 16px rgba(0, 0, 0, .35);
++	transition: box-shadow .18s ease-out; animation: agent-file-in .16s ease-out; }
++.agent-file-card:hover { --ring: rgba(124, 200, 234, .24); }
++.agent-file-card:has(.afc-edge:hover), .agent-file-card.afc-sizing { --ring: rgba(124, 200, 234, .6); }
++@keyframes agent-file-in { from { opacity: 0; transform: translateY(4px); } }
++.afc-bar { height: 24px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 2px 0 9px; cursor: grab; user-select: none;
++	border-bottom: 1px solid rgba(200, 215, 225, .07); background: linear-gradient(#1a202b, #161b25); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
++	font: 11px Consolas, 'Cascadia Mono', monospace; color: #c4ccd1; }
++.agent-file-card.afc-busy .afc-bar { cursor: grabbing; }
++.afc-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++.afc-acts { display: flex; }
++.afc-btn { display: grid; place-items: center; width: 22px; height: 22px; color: #7f8a93; cursor: pointer; transition: background .12s, color .12s; }
++.afc-btn svg { width: 11px; height: 11px; }
++.afc-btn:hover { background: rgba(200, 215, 225, .08); color: #e6edf2; }
++.afc-body { flex: 1; min-height: 0; position: relative; overflow: hidden; }
++.afc-body > * { position: absolute; inset: 0; width: 100%; height: 100%; }
++.agent-file-card.afc-busy iframe, .agent-file-card.afc-busy .webview { pointer-events: none; }
++.agent-file-card.afc-sizing, .agent-file-card.afc-sizing * { user-select: none; }
++.afc-edge { position: absolute; z-index: 3; }
++.afc-edge.n, .afc-edge.s { left: 12px; right: 12px; height: 8px; cursor: ns-resize; } .afc-edge.n { top: -5px; } .afc-edge.s { bottom: -5px; }
++.afc-edge.e, .afc-edge.w { top: 12px; bottom: 12px; width: 8px; cursor: ew-resize; } .afc-edge.e { right: -5px; } .afc-edge.w { left: -5px; }
++.afc-edge.ne, .afc-edge.nw, .afc-edge.se, .afc-edge.sw { width: 16px; height: 16px; }
++.afc-edge.ne { top: -6px; right: -6px; cursor: nesw-resize; } .afc-edge.sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
++.afc-edge.nw { top: -6px; left: -6px; cursor: nwse-resize; } .afc-edge.se { bottom: -6px; right: -6px; cursor: nwse-resize; }
++.agent-file-layer.afc-dragging iframe, .agent-file-layer.afc-dragging .webview { pointer-events: none; }
++.afc-catcher { position: fixed; inset: 0; z-index: 2147483000; pointer-events: auto; background: transparent; }
++/* expand / restore: the card glides between its two places */
++.agent-file-card.afc-anim { transition: left .26s cubic-bezier(.2, .8, .2, 1), top .26s cubic-bezier(.2, .8, .2, 1), width .26s cubic-bezier(.2, .8, .2, 1),
++	height .26s cubic-bezier(.2, .8, .2, 1), box-shadow .18s ease-out; }
+diff --git a/src/vs/workbench/contrib/agentEditor/browser/startCard.ts b/src/vs/workbench/contrib/agentEditor/browser/startCard.ts
+new file mode 100644
+index 00000000..7fa824aa
+--- /dev/null
++++ b/src/vs/workbench/contrib/agentEditor/browser/startCard.ts
+@@ -0,0 +1,148 @@
++/*---------------------------------------------------------------------------------------------
++ *  Copyright (c) Microsoft Corporation. All rights reserved.
++ *  Licensed under the MIT License. See License.txt in the project root for license information.
++ *--------------------------------------------------------------------------------------------*/
++
++// Agent Editor: a new chat's start card. While an agent's chat has no message yet, a card at the top of the chat
++// says what the chat runs on: harness and version, model and effort, account. The picker's launcher writes one
++// entry per new chat into ~/.claude/agent-files/start.json, keyed by the chat's tmux session (its terminal's
++// title), with the text the chat's first rows held when it was ready ("fresh"). The card shows as long as those
++// rows still hold that text, so it goes with the first message and never covers a conversation.
++
++import { mainWindow } from '../../../../base/browser/window.js';
++import { Emitter } from '../../../../base/common/event.js';
++import { Disposable, DisposableStore } from '../../../../base/common/lifecycle.js';
++import { joinPath } from '../../../../base/common/resources.js';
++import { localize } from '../../../../nls.js';
++import { IFileService } from '../../../../platform/files/common/files.js';
++import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
++import { IPathService } from '../../../services/path/common/pathService.js';
++import { ITerminalInstance, ITerminalService } from '../../terminal/browser/terminal.js';
++import { agentLooks, onDidChangeAgentLooks } from '../../terminal/browser/terminalCanvasHost.js';
++import { findStripEdge } from './chatEdge.js';
++
++const ROWS = 9;   // chat rows the card covers, and the rows "fresh" was read from
++
++interface StartInfo { tool?: string; ver?: string; model?: string; ctx?: string; effort?: string; account?: string; fresh?: string }
++
++const bare = (text: string) => text.replace(/\s+/g, '');
++
++class StartCard extends Disposable implements IWorkbenchContribution {
++
++	private cards = new Map<string, StartInfo>();
++	private readonly changed = this._register(new Emitter<void>());
++
++	constructor(@ITerminalService terminals: ITerminalService, @IFileService private readonly files: IFileService, @IPathService private readonly paths: IPathService) {
++		super();
++		this.paths.userHome().then(home => {
++			if (this._store.isDisposed) {
++				return;
++			}
++			const file = joinPath(home, '.claude', 'agent-files', 'start.json');
++			let soon: ReturnType<typeof setTimeout> | undefined;
++			const load = async () => {
++				try {
++					this.cards = new Map(Object.entries(JSON.parse((await this.files.readFile(file)).value.toString())));
++				} catch {
++					this.cards = new Map();   // no file: no chat was started from the picker yet
++				}
++				this.changed.fire();
++			};
++			this._register(this.files.watch(file));
++			this._register(this.files.onDidFilesChange(e => {
++				if (e.contains(file)) {
++					clearTimeout(soon);
++					soon = setTimeout(load, 100);
++				}
++			}));
++			load();
++		}, () => { /* no home folder: no cards */ });
++		for (const instance of terminals.instances) {
++			this.watch(instance);
++		}
++		this._register(terminals.onDidCreateInstance(instance => this.watch(instance)));
++	}
++
++	private async watch(instance: ITerminalInstance): Promise<void> {
++		const raw = (await instance.xtermReadyPromise)?.raw;
++		if (!raw || instance.isDisposed) {
++			return;
++		}
++		const store = new DisposableStore();
++		this._register(store);
++		store.add(instance.onDisposed(() => store.dispose()));
++		let card: HTMLElement | undefined, drawn = '';
++
++		const update = () => {
++			const info = this.cards.get(instance.title), screen = raw.element?.querySelector<HTMLElement>('.xterm-screen');
++			const edge = info && screen ? findStripEdge(raw, ROWS) : -1;
++			let fresh = edge >= 0;
++			if (fresh) {
++				const buffer = raw.buffer.active;
++				let text = '';
++				for (let y = 0; y < ROWS; y++) {
++					text += buffer.getLine(buffer.viewportY + edge + y)?.translateToString(true) ?? '';
++				}
++				fresh = bare(text) === bare(info!.fresh ?? '');
++			}
++			if (!fresh || !info || !screen) {
++				card?.remove();
++				card = undefined;
++				drawn = '';
++				return;
++			}
++			const look = agentLooks.get(instance.title), ch = screen.clientHeight / raw.rows, cw = screen.clientWidth / raw.cols;
++			const key = JSON.stringify([info, look?.name, look?.version, edge, ch, cw, raw.options.fontSize, raw.options.fontFamily]);
++			if (card && card.parentElement === screen && key === drawn) {
++				return;
++			}
++			drawn = key;
++			card?.remove();
++			const doc = screen.ownerDocument, el = (tag: string, cls: string, text?: string) => {
++				const e = doc.createElement(tag);
++				e.className = cls;
++				e.textContent = text ?? '';
++				return e;
++			};
++			card = el('div', 'agent-start-card');
++			const win = doc.defaultView ?? mainWindow;
++			card.style.cssText = `top:${edge * ch}px;height:${ROWS * ch}px;padding:${ch}px 0 0 ${2 * cw}px;line-height:${ch}px;font-size:${raw.options.fontSize ?? 13}px;font-family:${raw.options.fontFamily ?? 'monospace'};`
++				+ `background:${raw.options.theme?.background ?? win.getComputedStyle(raw.element!.querySelector('.xterm-viewport') ?? raw.element!).backgroundColor}`;
++			const box = card.appendChild(el('div', 'box'));
++			const label = box.appendChild(el('span', 'label', look?.name ?? instance.title));
++			label.style.top = `${-ch / 2}px`;
++			label.appendChild(el('small', '', ` ${look?.version ? look.version + ' · ' : ''}${localize('agentStartCard.new', "new chat")}`));
++			const row = (name: string, parts: (string | undefined)[]) => {
++				const shown = parts.filter(p => !!p) as string[];
++				if (shown.length) {
++					const line = box.appendChild(el('div', 'row'));
++					line.appendChild(el('i', '', name));
++					shown.forEach((part, i) => line.appendChild(el(i % 2 ? 'small' : 'span', '', (i ? ' ' : '') + part)));
++				}
++			};
++			row(localize('agentStartCard.harness', "harness"), [info.tool, info.ver]);
++			row(localize('agentStartCard.model', "model"), [info.model, [info.ctx && `· ${info.ctx}`, info.effort && '·'].filter(p => !!p).join(' ') || undefined,
++			info.effort && localize('agentStartCard.effort', "{0} effort", info.effort)]);
++			row(localize('agentStartCard.account', "account"), [info.account]);
++			const keys = box.appendChild(el('div', 'keys'));
++			keys.appendChild(el('kbd', '', 'Esc'));
++			keys.appendChild(doc.createTextNode(' ' + localize('agentStartCard.stop', "stop what it is doing") + ' · '));
++			keys.appendChild(el('kbd', '', 'Shift+Tab'));
++			keys.appendChild(doc.createTextNode(' ' + localize('agentStartCard.mode', "change mode")));
++			screen.appendChild(card);
++		};
++		store.add(raw.onRender(e => {
++			if (this.cards.has(instance.title) && (card || e.start < 24)) {
++				update();
++			}
++		}));
++		store.add(raw.onResize(update));
++		store.add(instance.onTitleChanged(update));
++		store.add(this.changed.event(update));
++		store.add(onDidChangeAgentLooks.event(update));
++		store.add({ dispose: () => card?.remove() });
++		update();
++	}
++}
++
++registerWorkbenchContribution2('agentEditor.startCard', StartCard, WorkbenchPhase.AfterRestored);
+diff --git a/src/vs/workbench/contrib/terminal/browser/terminalCanvasHost.ts b/src/vs/workbench/contrib/terminal/browser/terminalCanvasHost.ts
+new file mode 100644
+index 00000000..982d2b97
+--- /dev/null
++++ b/src/vs/workbench/contrib/terminal/browser/terminalCanvasHost.ts
+@@ -0,0 +1,25 @@
++/*---------------------------------------------------------------------------------------------
++ *  Copyright (c) Microsoft Corporation. All rights reserved.
++ *  Licensed under the MIT License. See License.txt in the project root for license information.
++ *--------------------------------------------------------------------------------------------*/
++
++// Agent Editor: terminals the Agent Canvas shows in its cards. Their editor tabs leave them alone
++// until the canvas closes, then take them back.
++
++import { Emitter } from '../../../../base/common/event.js';
++import type { URI } from '../../../../base/common/uri.js';
++import type { ITerminalInstance } from './terminal.js';
++
++export const canvasTerminals = new Set<ITerminalInstance>();
++export const onDidReleaseCanvasTerminals = new Emitter<void>();
++
++// Agent Editor: how a terminal tab shows the agent running in it (name, version, colour, mascot), keyed by the
++// terminal's own title (its tmux session). Only the tab's label changes; the terminal keeps its name.
++export interface AgentLook {
++	readonly name: string;
++	readonly version: string;
++	readonly icon?: URI;
++	readonly cls: string;   // a class the Agent Canvas styles with the agent's colour and version
++}
++export const agentLooks = new Map<string, AgentLook>();
++export const onDidChangeAgentLooks = new Emitter<void>();
+diff --git a/src/vs/workbench/contrib/terminal/browser/terminalEditor.ts b/src/vs/workbench/contrib/terminal/browser/terminalEditor.ts
+index 8b40d469..7966091f 100644
+--- a/src/vs/workbench/contrib/terminal/browser/terminalEditor.ts
++++ b/src/vs/workbench/contrib/terminal/browser/terminalEditor.ts
+@@ -24,6 +24,7 @@ import { getTerminalActionBarArgs } from './terminalMenus.js';
+ import { ITerminalProfileResolverService, ITerminalProfileService, TerminalCommandId } from '../common/terminal.js';
+ import { IEditorGroup } from '../../../services/editor/common/editorGroupsService.js';
+ import { openContextMenu } from './terminalContextMenu.js';
++import { canvasTerminals, onDidReleaseCanvasTerminals } from './terminalCanvasHost.js';
+ import { ACTIVE_GROUP } from '../../../services/editor/common/editorService.js';
+ import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
+ import { IBaseActionViewItemOptions } from '../../../../base/browser/ui/actionbar/actionViewItems.js';
+@@ -71,13 +72,23 @@ export class TerminalEditor extends EditorPane {
+ 		this._dropdownMenu = this._register(menuService.createMenu(MenuId.TerminalNewDropdownContext, contextKeyService));
+ 		this._instanceMenu = this._register(menuService.createMenu(MenuId.TerminalInstanceContext, contextKeyService));
+ 		this._register(this._terminalProfileService.onDidChangeAvailableProfiles(profiles => this._updateTabActionBar(profiles)));
++		// The Agent Canvas closed: show this tab's terminal here again.
++		this._register(onDidReleaseCanvasTerminals.event(() => {
++			const instance = this._editorInput?.terminalInstance;
++			if (instance && this._lastDimension) {
++				this.layout(this._lastDimension);
++				instance.setVisible(this.isVisible() && this._workbenchLayoutService.isVisible(Parts.EDITOR_PART, this.window));
++			}
++		}));
+ 	}
+ 
+ 	override async setInput(newInput: TerminalEditorInput, options: IEditorOptions | undefined, context: IEditorOpenContext, token: CancellationToken) {
+ 		this._editorInput?.terminalInstance?.detachFromElement();
+ 		this._editorInput = newInput;
+ 		await super.setInput(newInput, options, context, token);
+-		this._editorInput.terminalInstance?.attachToElement(this._overflowGuardElement!);
++		if (this._editorInput.terminalInstance && !canvasTerminals.has(this._editorInput.terminalInstance)) {
++			this._editorInput.terminalInstance.attachToElement(this._overflowGuardElement!);
++		}
+ 		if (this._lastDimension) {
+ 			this.layout(this._lastDimension);
+ 		}
+@@ -162,7 +173,7 @@ export class TerminalEditor extends EditorPane {
+ 
+ 	layout(dimension: dom.Dimension): void {
+ 		const instance = this._editorInput?.terminalInstance;
+-		if (instance) {
++		if (instance && !canvasTerminals.has(instance)) {
+ 			instance.attachToElement(this._overflowGuardElement!);
+ 			instance.layout(dimension);
+ 		}
+diff --git a/src/vs/workbench/contrib/terminal/browser/terminalEditorInput.ts b/src/vs/workbench/contrib/terminal/browser/terminalEditorInput.ts
+index f7ce1dab..7f05f89a 100644
+--- a/src/vs/workbench/contrib/terminal/browser/terminalEditorInput.ts
++++ b/src/vs/workbench/contrib/terminal/browser/terminalEditorInput.ts
+@@ -3,6 +3,7 @@
+  *  Licensed under the MIT License. See License.txt in the project root for license information.
+  *--------------------------------------------------------------------------------------------*/
+ 
++import { agentLooks, onDidChangeAgentLooks } from './terminalCanvasHost.js';
+ import { localize } from '../../../../nls.js';
+ import Severity from '../../../../base/common/severity.js';
+ import { dispose, toDisposable } from '../../../../base/common/lifecycle.js';
+@@ -160,6 +161,7 @@ export class TerminalEditorInput extends EditorInput implements IEditorCloseHand
+ 			instance.onDisposed(() => this.dispose()),
+ 			instance.onTitleChanged(() => this._onDidChangeLabel.fire()),
+ 			instance.onIconChanged(() => this._onDidChangeLabel.fire()),
++			onDidChangeAgentLooks.event(() => this._onDidChangeLabel.fire()),
+ 			instanceOnDidFocusListener,
+ 			instanceOnDidBlurListener,
+ 			instance.statusList.onDidChangePrimaryStatus(() => this._onDidChangeLabel.fire())
+@@ -192,10 +194,16 @@ export class TerminalEditorInput extends EditorInput implements IEditorCloseHand
+ 	}
+ 
+ 	override getName() {
++		// stays the terminal's own title: extensions read it as the tab's label (agent-tabs saves and restores
++		// tmux sessions by it). The agent's name is drawn over it by CSS (see AgentTabs in agentCanvas.ts).
+ 		return this._terminalInstance?.title || this.resource.fragment;
+ 	}
+ 
+-	override getIcon(): ThemeIcon | undefined {
++	override getIcon(): ThemeIcon | URI | undefined {
++		const look = this._terminalInstance && agentLooks.get(this._terminalInstance.title);
++		if (look?.icon) {
++			return look.icon;   // the agent's mascot
++		}
+ 		if (!this._terminalInstance || !ThemeIcon.isThemeIcon(this._terminalInstance.icon)) {
+ 			return undefined;
+ 		}
+@@ -207,6 +215,10 @@ export class TerminalEditorInput extends EditorInput implements IEditorCloseHand
+ 			return [];
+ 		}
+ 		const extraClasses: string[] = ['terminal-tab', 'predefined-file-icon'];
++		const look = agentLooks.get(this._terminalInstance.title);
++		if (look) {
++			extraClasses.push('agent-tab', look.cls);
++		}
+ 		const colorClass = getColorClass(this._terminalInstance);
+ 		if (colorClass) {
+ 			extraClasses.push(colorClass);
+diff --git a/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLink.ts b/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLink.ts
+index aef7d87a..775bff7c 100644
+--- a/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLink.ts
++++ b/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLink.ts
+@@ -135,6 +135,11 @@ export class TerminalLink extends Disposable implements ILink {
+ 	}
+ 
+ 	private _isModifierDown(event: MouseEvent | KeyboardEvent): boolean {
++		// Agent Editor: an extension's link (a file an agent's chat names) opens with a plain click, so it looks
++		// clickable under the pointer without a modifier
++		if (typeof this._type === 'object') {
++			return true;
++		}
+ 		const multiCursorModifier = this._configurationService.getValue<'ctrlCmd' | 'alt'>('editor.multiCursorModifier');
+ 		if (multiCursorModifier === 'ctrlCmd') {
+ 			return !!event.altKey;
+diff --git a/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkManager.ts b/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkManager.ts
+index 9b0622dd..0832c8e5 100644
+--- a/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkManager.ts
++++ b/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkManager.ts
+@@ -202,8 +202,9 @@ export class TerminalLinkManager extends DisposableStore {
+ 		this.add(detectorAdapter.onDidActivateLink(e => {
+ 			// Prevent default electron link handling so Alt+Click mode works normally
+ 			e.event?.preventDefault();
+-			// Require correct modifier on click unless event is coming from linkQuickPick selection
+-			if (e.event && !(e.event instanceof TerminalLinkQuickPickEvent) && !this._isLinkActivationModifierDown(e.event)) {
++			// Require correct modifier on click unless event is coming from linkQuickPick selection. Agent Editor: links
++			// an extension adds (the files, pictures and recordings an agent's chat names) open with a plain click.
++			if (e.event && !(e.event instanceof TerminalLinkQuickPickEvent) && !isExternal && !this._isLinkActivationModifierDown(e.event)) {
+ 				return;
+ 			}
+ 			// Just call the handler if there is no before listener
+@@ -392,7 +393,7 @@ export class TerminalLinkManager extends DisposableStore {
+ 			terminalDimensions,
+ 			modifierDownCallback,
+ 			modifierUpCallback
+-		}, this._getLinkHoverString(link.text, link.label), link.actions, (text) => link.activate(undefined, text), link);
++		}, this._getLinkHoverString(link.text, link.label, typeof link.type === 'object'), link.actions, (text) => link.activate(undefined, text), link);
+ 	}
+ 
+ 	private _showHover(
+@@ -460,7 +461,7 @@ export class TerminalLinkManager extends DisposableStore {
+ 		return isMacintosh ? event.metaKey : event.ctrlKey;
+ 	}
+ 
+-	private _getLinkHoverString(uri: string, label: string | undefined): IMarkdownString {
++	private _getLinkHoverString(uri: string, label: string | undefined, plainClick = false): IMarkdownString {
+ 		const editorConf = this._configurationService.getValue<{ multiCursorModifier: 'ctrlCmd' | 'alt' }>('editor');
+ 
+ 		let clickLabel = '';
+@@ -506,7 +507,8 @@ export class TerminalLinkManager extends DisposableStore {
+ 			uri = nls.localize('followLinkUrl', 'Link');
+ 		}
+ 
+-		return markdown.appendLink(uri, label).appendMarkdown(` (${clickLabel})`);
++		// Agent Editor: an extension's link opens with a plain click, so its tip names no modifier
++		return plainClick ? markdown.appendLink(uri, label) : markdown.appendLink(uri, label).appendMarkdown(` (${clickLabel})`);
+ 	}
+ }
+ 
+diff --git a/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts b/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts
+--- a/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts
++++ b/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts
+@@ -8,6 +8,8 @@
+ // services as in src/vs/sessions).
+ 
+ import { localize } from '../../../../nls.js';
++import { mainWindow } from '../../../../base/browser/window.js';
++import { CommandsRegistry } from '../../../../platform/commands/common/commands.js';
+ import { MenuId, MenuRegistry } from '../../../../platform/actions/common/actions.js';
+ import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
+ import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
+@@ -24,6 +26,9 @@
+ import './evenColumns.js';
+ import './maximizePages.js';
+ import './agentBrowser.js';
++import './agentCanvas.js';
++import './columnsPan.js';
++import './filePanel.js';
+ 
+ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerDefaultConfigurations([{
+ 	overrides: {
+@@ -54,3 +59,9 @@
+ registerSingleton(ITestService, NullTestService, InstantiationType.Delayed);
+ registerSingleton(ITestProfileService, NullTestProfileService, InstantiationType.Delayed);
+ registerSingleton(ITestResultService, NullTestResultService, InstantiationType.Delayed);
++
++// The Agent Sessions row carry: a drag out of a webview sends the workbench no events (electron#18226), so the side bar
++// tracks the press itself and sends each pointer position through its extension to this command; the renderer script
++// agent-drop.js draws the carried mascot and the drop light (window.AgentCarry). Returns whether a drop landed on a window.
++CommandsRegistry.registerCommand('agentEditor.carry', (_accessor, msg: unknown) =>
++	(mainWindow as unknown as { AgentCarry?(m: unknown): boolean }).AgentCarry?.(msg) ?? false);
+diff --git a/src/vs/workbench/contrib/agentEditor/browser/evenColumns.ts b/src/vs/workbench/contrib/agentEditor/browser/evenColumns.ts
+--- a/src/vs/workbench/contrib/agentEditor/browser/evenColumns.ts
++++ b/src/vs/workbench/contrib/agentEditor/browser/evenColumns.ts
+@@ -8,7 +8,7 @@
+ import { getActiveWindow } from '../../../../base/browser/dom.js';
+ import { ThemeIcon } from '../../../../base/common/themables.js';
+ import { localize2 } from '../../../../nls.js';
+-import { Action2, MenuId, registerAction2 } from '../../../../platform/actions/common/actions.js';
++import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
+ import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
+ import { GroupOrientation, GroupsArrangement, GroupsOrder, IEditorGroup, IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
+ import './media/evenColumns.css';
+@@ -22,8 +22,7 @@
+ 			id: 'agentEditor.evenColumns',
+ 			title: localize2('evenColumns', "Even Columns"),
+ 			icon: ThemeIcon.fromId('agent-even-columns'),
+-			f1: true,
+-			menu: { id: MenuId.TitleBar, group: 'navigation', order: 0 }
++			f1: true,   // the title-bar button is the Agent Canvas toggle now; back to columns evens them
+ 		});
+ 	}
+ 
+diff --git a/src/vs/workbench/browser/parts/editor/editorPart.ts b/src/vs/workbench/browser/parts/editor/editorPart.ts
+--- a/src/vs/workbench/browser/parts/editor/editorPart.ts
++++ b/src/vs/workbench/browser/parts/editor/editorPart.ts
+@@ -199,6 +199,17 @@
+ 		this._register(this.configurationService.onDidChangeConfiguration(e => this.onConfigurationUpdated(e)));
+ 		this._register(this.themeService.onDidFileIconThemeChange(() => this.handleChangedPartOptions()));
+ 		this._register(this.onDidChangeMementoValue(StorageScope.WORKSPACE, this._store)(e => this.onDidChangeMementoState(e)));
++		// Agent Editor: a column more or less changes how wide the row of columns is
++		const relayout = () => {
++			if (this._contentDimension) {
++				this.doLayout(this._contentDimension);
++				if (this.columnsOverflow) {
++					this.arrangeGroups(GroupsArrangement.EVEN);   // past COLUMNS_VISIBLE every column gets the same width
++				}
++			}
++		};
++		this._register(this.onDidAddGroup(relayout));
++		this._register(this.onDidRemoveGroup(relayout));
+ 	}
+ 
+ 	private onConfigurationUpdated(event: IConfigurationChangeEvent): void {
+@@ -1486,11 +1497,28 @@
+ 		this.doLayout(Dimension.lift(contentAreaSize), top, left);
+ 	}
+ 
++	// Agent Editor: at most COLUMNS_VISIBLE columns share the width. With more, every column keeps that width, the
++	// row of columns is wider than the editor area and pans sideways (contrib/agentEditor/browser/columnsPan.ts).
++	static readonly COLUMNS_VISIBLE = 4;
++	private columnsWidth = 0;
++	private columnsX = 0;
++	get columnsOverflow(): number { return Math.max(0, this.columnsWidth - (this._contentDimension?.width ?? 0)); }
++	get columnsPan(): number { return this.columnsX; }
++	panColumns(x: number): void {
++		this.columnsX = Math.round(Math.max(0, Math.min(this.columnsOverflow, x)));
++		this.gridWidgetView.element.style.transform = this.columnsX ? `translateX(${-this.columnsX}px)` : '';
++	}
++
+ 	private doLayout(dimension: Dimension, top = this.top, left = this.left): void {
+ 		this._contentDimension = dimension;
+ 
+ 		// Layout Grid
+-		this.centeredLayoutWidget.layout(this._contentDimension.width, this._contentDimension.height, top, left);
++		const root = this.gridWidget?.orientation === Orientation.HORIZONTAL ? this.gridWidget.getViews() : undefined;
++		const columns = root && !this.centeredLayoutWidget.isActive() ? root.children.length : 1;
++		this.columnsWidth = Math.max(dimension.width, Math.floor(columns * dimension.width / EditorPart.COLUMNS_VISIBLE));
++		this.gridWidgetView.element.style.width = this.columnsWidth > dimension.width ? `${this.columnsWidth}px` : '';   // its box clips the grid
++		this.centeredLayoutWidget.layout(this.columnsWidth, this._contentDimension.height, top, left);
++		this.panColumns(this.columnsX);
+ 
+ 		// Event
+ 		this._onDidLayout.fire(dimension);
+diff --git a/src/vs/workbench/contrib/agentEditor/browser/media/evenColumns.css b/src/vs/workbench/contrib/agentEditor/browser/media/evenColumns.css
+--- a/src/vs/workbench/contrib/agentEditor/browser/media/evenColumns.css
++++ b/src/vs/workbench/contrib/agentEditor/browser/media/evenColumns.css
+@@ -12,3 +12,9 @@
+ 	background-color: currentColor;
+ 	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.2'%3E%3Crect x='1.5' y='3.5' width='3.5' height='9' rx='.6'/%3E%3Crect x='6.25' y='3.5' width='3.5' height='9' rx='.6'/%3E%3Crect x='11' y='3.5' width='3.5' height='9' rx='.6'/%3E%3C/svg%3E") center / 16px no-repeat;
+ }
++
++/* columns panned with the middle mouse button (columnsPan.ts) */
++.agent-columns-dragging,
++.agent-columns-dragging * {
++	cursor: grabbing !important;
++}
+diff --git a/src/vs/workbench/contrib/terminal/browser/terminalResizeDebouncer.ts b/src/vs/workbench/contrib/terminal/browser/terminalResizeDebouncer.ts
+--- a/src/vs/workbench/contrib/terminal/browser/terminalResizeDebouncer.ts
++++ b/src/vs/workbench/contrib/terminal/browser/terminalResizeDebouncer.ts
+@@ -16,6 +16,25 @@
+ 	ResizeThrottleDelay = 100,
+ }
+ 
++/**
++ * Agent Editor: while a column divider is dragged the terminals keep their size (their column clips them) and take
++ * the final size once, on release, instead of reflowing during the drag (agentEditor/browser/columnsPan.ts sets it).
++ */
++export const terminalResizeHold = new class {
++	private on = false;
++	private readonly waiting = new Map<object, () => void>();
++	get held(): boolean { return this.on; }
++	wait(owner: object, apply: () => void): void { this.waiting.set(owner, apply); }
++	set(on: boolean): void {
++		this.on = on;
++		if (!on) {
++			const apply = [...this.waiting.values()];
++			this.waiting.clear();
++			apply.forEach(f => f());
++		}
++	}
++};
++
+ export class TerminalResizeDebouncer extends Disposable {
+ 	private _latestX: number = 0;
+ 	private _latestY: number = 0;
+@@ -48,6 +67,10 @@
+ 		}
+ 		this._latestX = cols;
+ 		this._latestY = rows;
++		if (terminalResizeHold.held && !immediate) {
++			terminalResizeHold.wait(this, () => this.resize(this._latestX, this._latestY, true));
++			return;
++		}
+ 
+ 		// Agent Editor: the terminal already has this size (a page switch lays every terminal out again at the same
+ 		// size): nothing to resize, so no pty resize and no redraw of the program inside, for every terminal.
+diff --git a/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkOpeners.ts b/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkOpeners.ts
+--- a/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkOpeners.ts
++++ b/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkOpeners.ts
+@@ -30,6 +30,7 @@
+ export class TerminalLocalFileLinkOpener implements ITerminalLinkOpener {
+ 	constructor(
+ 		@IEditorService private readonly _editorService: IEditorService,
++		@ICommandService private readonly _commandService: ICommandService,
+ 	) {
+ 	}
+ 
+@@ -47,7 +48,12 @@
+ 				endColumn: linkSuffix.colEnd
+ 			};
+ 		}
+-		// Agent Editor: files from terminal links open in the floating window
++		// Agent Editor: files from terminal links open in the file panel (agentEditor/browser/filePanel.ts), docked under
++		// the pin note of the agent whose window the link is in; a file it cannot show opens in the floating window
++		const session = (this._editorService.activeEditor as { terminalInstance?: { title?: string } } | undefined)?.terminalInstance?.title;
++		if (link.uri.scheme === 'file' && await this._commandService.executeCommand<boolean>('agentEditor.filePanel.open', link.uri.fsPath, session, selection?.startLineNumber)) {
++			return;
++		}
+ 		await this._editorService.openEditor({
+ 			resource: link.uri,
+ 			options: { pinned: true, selection, revealIfOpened: true, modal: { floating: true } }

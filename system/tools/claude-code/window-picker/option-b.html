@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Window picker</title>
+<style>
+  :root { --bg: #14161c; --card: #1b1d24; --line: #6b5a3e; --text: #d7d7d7; --muted: #7d828c; --faint: #4d525b; --hi: #e0a43c;
+    --mono: "Cascadia Mono", Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px var(--mono); padding: 40px 16px; display: grid; place-items: center; }
+  .card { position: relative; width: min(420px, 100%); height: 220px; background: var(--card); border: 1px solid var(--line); }
+  .bar { display: flex; align-items: center; gap: 7px; height: 24px; padding: 0 8px; color: var(--muted); font-size: 11px; }
+  .bar i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted); }
+  .bar b { margin-left: auto; font-weight: 400; }
+  /* the menu in a thin box, as Claude Code draws its own pickers */
+  .box { margin: 10px 14px; width: 220px; border: 1px solid #3d4049; padding: 8px 10px 6px; }
+  .box h1 { margin: 0 0 6px; font-size: 12px; font-weight: 400; color: var(--muted); }
+  button { all: unset; cursor: pointer; display: block; padding: 3px 0; color: var(--muted); }
+  button::before { content: '  '; white-space: pre; }
+  button.on { color: var(--text); }
+  button.on::before { content: '❯ '; color: var(--hi); }
+  /* the terminal is not an agent: the two agents sit under a hairline */
+  .sep { height: 1px; margin: 6px 0 4px 18px; background: #34373f; }
+  .hint { margin-top: 6px; padding-top: 5px; border-top: 1px solid #2a2d35; color: var(--faint); font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="bar"><i></i>New window<b>×</b></div>
+  <div class="box">
+    <h1>Open in this window</h1>
+    <div id="m">
+      <button>terminal</button>
+      <div class="sep"></div>
+      <button class="on">claude</button>
+      <button>codex</button>
+    </div>
+    <div class="hint">↑ ↓ Enter · Esc terminal</div>
+  </div>
+</div>
+<script>
+  const bs = [...document.querySelectorAll('#m button')];
+  let at = 1;
+  const mark = i => { at = (i + bs.length) % bs.length; bs.forEach((b, j) => b.classList.toggle('on', j === at)); };
+  bs.forEach((b, i) => b.onmouseenter = () => mark(i));
+  addEventListener('keydown', e => { if (e.key === 'ArrowDown') mark(at + 1); if (e.key === 'ArrowUp') mark(at - 1); });
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Mascot wheel · smoother</title>
+<style>
+  body { margin: 0; background: #1b1a1f; color: #c9cbd1; font: 14px Consolas, monospace; }
+  .monaco-workbench { position: fixed; inset: 0; }
+  header { position: absolute; left: 40px; top: 24px; right: 40px; }
+  header h1 { font-size: 15px; margin: 0 0 6px; color: #f4f1ec; }
+  header p { margin: 4px 0; color: #8b8d97; max-width: 860px; line-height: 1.5; }
+  .pick { display: inline-flex; gap: 0; margin-top: 10px; border: 1px solid #34353d; }
+  .pick a { padding: 5px 14px; color: #8b8d97; text-decoration: none; }
+  .pick a.on { background: #2a2b33; color: #f4f1ec; }
+  #term { position: absolute; left: 40px; top: 260px; width: 900px; height: 470px; background: #141317; border: 1px solid #2c2d33; overflow: hidden; }
+  #noise { position: absolute; left: 10px; top: 70px; right: 10px; color: #3d3f4a; white-space: pre; line-height: 1.35; font-size: 13px; }
+  #mascot { position: absolute; left: 14px; top: 10px; cursor: grab; }
+  #label { position: absolute; left: 110px; top: 12px; line-height: 1.35; }
+  #label .nm { font-weight: 700; } #label .ver { color: #6c6e78; }
+  #log { position: absolute; left: 40px; top: 746px; color: #6c6e78; white-space: pre; }
+</style></head>
+<body><div class="monaco-workbench">
+<header>
+  <h1>Mascot wheel: smoother motion and the voice landing</h1>
+  <p>Press the mascot in the box below and drag toward a wedge, then let go. Try all four, scroll through the pickers, and press Esc to cancel. Nothing here changes a real agent.</p>
+  <p>New: the wheel grows out of the mascot and stays sharp while it grows; the four icons come in one after another; wedges light up and fade instead of switching; picker items grow out and fly back in; the middle mascot cross-fades between previews; everything fades out together.</p>
+  <p>Pick a voice (drag up, scroll, then Enter or click the middle one): the mascot pops and the blue waves with the chime play, the same as dropping a voice on an agent in the Agent Sessions panel. Turn your sound on.</p>
+  <div class="pick"><a id="new" href="?v=new">New</a><a id="now" href="?v=now">Now (installed)</a></div>
+</header>
+<div id="term"><canvas id="mascot"></canvas><div id="label"><span class="nm" id="nm"></span> <span class="ver" id="ver"></span><div id="sub"></div></div><div id="noise"></div></div>
+<div id="log"></div></div>
+<script src="../../spec/voices/pool.js"></script>
+<script>
+const V = new URLSearchParams(location.search).get('v') === 'now' ? 'now' : 'new';
+document.getElementById(V).className = 'on';
+document.write('<script src="' + (V === 'now' ? 'mascot-wheel-now.js' : 'mascot-wheel.js') + '"><\/script>');
+</script>
+<script>
+const words = 'Read 4 files ran 2 shell commands const wheel = open(agent) await apply(change) PASS strip colour picked tmux list-panes -s'.split(' ');
+let t = ''; for (let i = 0; i < 26; i++) { let line = ''; while (line.length < 110) line += words[(i * 7 + line.length) % words.length] + ' '; t += line + '\n'; }
+document.getElementById('noise').textContent = t;   // terminal text behind the wheel, to see that nothing shows through
+const agent = { name: 'Testbird', version: 'v1', subline: 'a fake agent for the wheel', color: 'steel', mascot: 'chicken' };
+const mc = document.getElementById('mascot');
+function draw() {
+  MascotWheel.paintMascot(mc, agent.mascot, MascotWheel.COLORS[agent.color], 4);
+  document.getElementById('nm').textContent = agent.name; document.getElementById('nm').style.color = MascotWheel.COLORS[agent.color];
+  document.getElementById('ver').textContent = agent.version; document.getElementById('sub').textContent = agent.subline;
+}
+draw();
+const api = {
+  voices: async () => window.POOL,
+  apply: async ch => { await new Promise(r => setTimeout(r, 400)); if (!ch.voice) Object.assign(agent, ch); draw(); document.getElementById('log').textContent = 'applied ' + JSON.stringify(ch); return { ok: true }; },
+};
+const load = () => new Promise(r => setTimeout(() => r({ ok: true, ...agent, names: ['Orin', 'Vela', 'Juno', 'Sable'], sublines: ['mascot wheel', 'smoother wheel motion'] }), 60));
+let down = null;
+mc.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; e.preventDefault(); });
+addEventListener('pointermove', e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 6) return;
+  const r = mc.getBoundingClientRect(), l = document.getElementById('nm').getBoundingClientRect();
+  down = null;
+  MascotWheel.open({ x: r.left + r.width / 2, y: r.top + r.height / 2, agent: load(), api, font: 'Consolas, monospace', fontSize: 14,
+    mascotRect: { left: r.left, top: r.top, width: r.width, height: r.height }, labelRect: { left: l.left, top: l.top } });
+  dispatchEvent(new PointerEvent('pointermove', { clientX: e.clientX, clientY: e.clientY }));
+});
+addEventListener('pointerup', () => { down = null; });
+</script></body></html>

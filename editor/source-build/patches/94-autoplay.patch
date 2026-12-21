@@ -1,0 +1,13 @@
+diff --git a/src/vs/platform/windows/electron-main/windows.ts b/src/vs/platform/windows/electron-main/windows.ts
+index fed0318c..6ebc179b 100644
+--- a/src/vs/platform/windows/electron-main/windows.ts
++++ b/src/vs/platform/windows/electron-main/windows.ts
+@@ -153,7 +153,7 @@ export function defaultBrowserWindowOptions(accessor: ServicesAccessor, windowSt
+ 			...webPreferences,
+ 			spellcheck: false,
+ 			zoomFactor: zoomLevelToZoomFactor(windowState.zoomLevel ?? windowSettings?.zoomLevel),
+-			autoplayPolicy: 'user-gesture-required',
++			autoplayPolicy: 'no-user-gesture-required', // Agent Editor: webview sounds play before the first click
+ 			// Enable experimental css highlight api https://chromestatus.com/feature/5436441440026624
+ 			// Refs https://github.com/microsoft/vscode/issues/140098
+ 			enableBlinkFeatures: 'HighlightAPI',

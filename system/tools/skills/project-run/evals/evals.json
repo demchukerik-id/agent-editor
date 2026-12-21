@@ -1,0 +1,45 @@
+{
+  "skill_name": "project-run",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "hey claude here is a new idea. i want a small vs code panel that shows how many reminders each agent has open, with their mascots. lay it out first so i can see how it looks",
+      "expected_output": "The agent sets up a project folder with PROJECT.md, spawns a dedicated pinned agent for it, and that agent builds an HTML mockup, screenshots it itself, then asks short Q# questions with defaults before building anything.",
+      "files": [],
+      "expectations": [
+        "scripts/init_project.sh was run and PROJECT.md exists in the project folder",
+        "A dedicated agent was spawned with agent-spawn and --context-file PROJECT.md",
+        "The project agent called the pin tool with a name, version and subline",
+        "A mockup HTML was written and screenshotted with scripts/screenshot_html.sh before Erik saw it",
+        "Questions were listed as Q# with a default for each",
+        "No production code was written before Erik answered"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "go ahead build it. make sure the architecture is the most optimized, think through different architectures, use subagents to research, and test it end to end",
+      "expected_output": "The project agent launches 2-4 research subagents in parallel from the agents/ briefs, writes a plan with a numeric budget into PROJECT.md, builds in measured steps and reports with the fixed template, separating tested from not tested.",
+      "files": [],
+      "expectations": [
+        "At least two subagents were launched in the same message, using briefs based on agents/*.md",
+        "The architecture brief compared at least three options",
+        "PROJECT.md records the chosen architecture and a budget with time and memory numbers",
+        "scripts/measure.sh was run on real data",
+        "The final report has Tested, Not tested, Files and Open lines and ends with Erik's next action"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "is the system light on my pc? did you actually test it? yes or no. and clean up everything we don't need",
+      "expected_output": "The agent answers yes or no first, backs it with measured numbers and the test rungs reached, then cleans up and runs the inventory check.",
+      "files": [],
+      "expectations": [
+        "The reply starts with yes or no",
+        "The reply gives time and peak memory numbers from a real run",
+        "Untested parts are named as not tested",
+        "scripts/inventory.py was run with the agent name and project folder",
+        "Test files and unused mockups were deleted, and paths outside the project folder are listed in PROJECT.md"
+      ]
+    }
+  ]
+}

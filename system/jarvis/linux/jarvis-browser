@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""jarvis-browser '<place>': put the editor's browser window at a place: a word editor-browser knows (left-half, ...) or
+{"x","y","w","h"} in pixels of the editor. Goes through the recorder's queue, like editor-browser."""
+import json, os, shutil, sys
+sys.path.insert(0, os.path.dirname(os.path.realpath(shutil.which('editor-browser') or os.path.expanduser('~/.local/bin/editor-browser'))))
+import rec
+a = sys.argv[1] if len(sys.argv) > 1 else ''
+who = rec.me()
+res = rec.request('browser', place=json.loads(a) if a.startswith('{') else a or None, session=who['tmux'], label=who['label'])
+print(json.dumps(res)); sys.exit(0 if res.get('ok') else 1)

@@ -1,0 +1,29 @@
+{
+  "aid": "261128081935-d007",
+  "at": "2026-11-28",
+  "by": "Fjord v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "",
+  "what": "agent-dispatch skill + tool (~/agent-skills/agent-dispatch, linked for Claude and Codex, ~/.local/bin/agent-dispatch via install.sh): ranks sessions, prints evidence cards, the asking agent picks, --open messages/resumes/starts with a brief",
+  "why": "Erik asks agents to find or open an agent for an issue often; Lark did it by hand (agent-files who, pin, stats); blind tests: tool alone 21/30, agent judging cards 26/30",
+  "files": [
+    "~/agent-editor/tools/skills/agent-dispatch",
+    "~/agent-editor/tools/skills/install.sh",
+    "~/agent-editor/tools/skills/project-run/references/lessons.md",
+    "~/agent-editor/tools/skills"
+  ],
+  "predicted": [
+    "an agent asked 'find me an agent for X' loads the skill, runs agent-dispatch, picks from the cards and opens it in one or two commands; ranking under 1 s; no issue typed into a prompt or a user's draft"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "skill listed in this session and used blind by a fresh agent; Codex chat ran the command with its own pane; blind accuracy 26/30 with the agent judging cards, ranking 0.37 s"
+    ],
+    "missed": [
+      "blind accuracy 87%, under the 90% target; Codex shows a hook-review screen at start that swallows the kickoff until the user approves the new hook"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

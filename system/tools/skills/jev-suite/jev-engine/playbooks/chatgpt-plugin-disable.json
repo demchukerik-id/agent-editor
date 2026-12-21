@@ -1,0 +1,84 @@
+{
+  "name": "chatgpt-plugin-disable",
+  "description": "Disable one plugin on the OpenAI Admin Console > Plugins > Public tab (MyMagicHealer workspace, ops@ / MMH - OPS Leadership, erik@ bridge profile). Search plugins -> wait for the row -> 'Manage availability for <plugin>. Currently enabled.' (runner) -> 'Disable plugin' menu item (Jev) -> wait for the confirm dialog 'Disable app in plugin?' -> 'Disable' (Jev) -> wait until the button reads 'Currently disabled.'. Skips cleanly if the plugin is already disabled. Never touches the MyMagicHealer tab. Built 2026-10-09 from the browser-agent trace (WPVibe). Runs in its own background Chrome window (own_window), never brought to the front: attaching to the admin tab in Erik's work window made the runner call Page.bringToFront whenever he switched tabs (2026-10-09).",
+  "start_url": "https://admin.openai.com/workspace/4499c307-0bba-4b92-b088-973307267b15/plugins?scope=GLOBAL&workspace=mymagichealer",
+  "params": [
+    "plugin"
+  ],
+  "private": true,
+  "popups": false,
+  "steps": [
+    {
+      "action": "goto",
+      "url": "https://admin.openai.com/workspace/4499c307-0bba-4b92-b088-973307267b15/plugins?scope=GLOBAL&workspace=mymagichealer",
+      "skip_if": "location.href.includes('/plugins?scope=GLOBAL')",
+      "expect_after": "the Plugins page (Public tab) is loading"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const open = document.querySelector('[role=menu], [role=dialog], [role=alertdialog]'); if (!open) return true; if (!window.__jevEsc || Date.now() - window.__jevEsc > 1000) { (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true})); window.__jevEsc = Date.now(); } return false; })()",
+      "timeout": 10,
+      "expect_after": "no menu or dialog is open (Escape closes one left open by a failed run). Never closes a 'Disable app in plugin?' dialog mid-save: a run only reaches this step at its start"
+    },
+    {
+      "action": "wait_until",
+      "js": "((() => { const t = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'Try again'); if (t && /Unable to load plugins/.test(document.body.innerText)) { if (!window.__jevRetry || Date.now() - window.__jevRetry > 5000) { t.click(); window.__jevRetry = Date.now(); } return true; } return false; })()) ? false : (!!document.querySelector('input[name=\"plugin-search\"]') && !document.querySelector('[role=dialog], [role=alertdialog], [role=menu]'))",
+      "timeout": 60,
+      "expect_after": "the Plugins page is up with the Search plugins box and no dialog or menu open. Presses 'Try again' when the page shows 'Unable to load plugins' (happened once on 2026-10-09, a reload fixed it)"
+    },
+    {
+      "action": "type",
+      "target": "Search plugins",
+      "text": "{plugin}",
+      "expect_after": "the Search plugins box holds {plugin}"
+    },
+    {
+      "action": "wait_until",
+      "js": "[...document.querySelectorAll('button[aria-label^=\"Manage availability for \"]')].some(b => b.getAttribute('aria-label') === `Manage availability for {plugin}. Currently enabled.` || b.getAttribute('aria-label') === `Manage availability for {plugin}. Currently disabled.`)",
+      "timeout": 20,
+      "expect_after": "the filtered table shows the row for {plugin} with its availability loaded (the column is a skeleton for 1-2 s after typing)"
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('button[aria-label]')].find(b => b.getAttribute('aria-label') === `Manage availability for {plugin}. Currently enabled.`)",
+      "skip_if": "[...document.querySelectorAll('button[aria-label]')].some(b => b.getAttribute('aria-label') === `Manage availability for {plugin}. Currently disabled.`)",
+      "done_if": "[...document.querySelectorAll('[role=menuitem]')].some(m => m.innerText.trim() === 'Disable plugin')",
+      "expect_after": "the availability menu for {plugin} is open with the one item Disable plugin. Matched by exact aria-label: visible text 'Enabled' or the plugin name would also hit 'Edit installation policy for {plugin}'"
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(m => m.innerText.trim() === 'Disable plugin')",
+      "skip_if": "[...document.querySelectorAll('button[aria-label]')].some(b => b.getAttribute('aria-label') === `Manage availability for {plugin}. Currently disabled.`)",
+      "done_if": "!!document.querySelector('[role=dialog], [role=alertdialog]')",
+      "expect_after": "a dialog opened: first '{plugin} configuration' with Loading availability, then 'Disable app in plugin?'. Runner click: 'Disable plugin' is role=menuitem, which Jev's element collector (buttons, links, inputs) does not list (2026-10-09)"
+    },
+    {
+      "action": "wait_until",
+      "js": "[...document.querySelectorAll('[role=dialog], [role=alertdialog]')].some(d => d.innerText.includes('Disable app in plugin?') && d.innerText.includes(`{plugin}`) && [...d.querySelectorAll('button')].some(b => b.innerText.trim() === 'Disable' && !b.disabled))",
+      "skip_if": "[...document.querySelectorAll('button[aria-label]')].some(b => b.getAttribute('aria-label') === `Manage availability for {plugin}. Currently disabled.`)",
+      "timeout": 45,
+      "expect_after": "the confirm dialog 'Disable app in plugin?' is open, names {plugin}, and its Disable button is enabled. Never click Cancel on the loading dialog before it. Some plugins (Vercel, Klaviyo, SharePoint, Outlook Calendar, GitHub on 2026-10-09) stay on 'Loading app configuration...' with Disable greyed out; the batch then skips them"
+    },
+    {
+      "action": "click",
+      "target": "Disable",
+      "scope": "[role=dialog], [role=alertdialog]",
+      "skip_if": "[...document.querySelectorAll('button[aria-label]')].some(b => b.getAttribute('aria-label') === `Manage availability for {plugin}. Currently disabled.`)",
+      "done_if": "[...document.querySelectorAll('[role=dialog] button, [role=alertdialog] button')].every(b => b.disabled) || !document.querySelector('[role=dialog], [role=alertdialog]')",
+      "reclick": false,
+      "expect_after": "Disable was clicked: the dialog buttons are greyed out while it saves, or the dialog already closed"
+    },
+    {
+      "action": "wait_until",
+      "js": "([...document.querySelectorAll('[role=dialog], [role=alertdialog]')].some(x => /Could not update plugin availability/.test(x.innerText))) || (!document.querySelector('[role=dialog], [role=alertdialog]') && ![...document.querySelectorAll('button[aria-label]')].some(b => b.getAttribute('aria-label') === `Manage availability for {plugin}. Currently enabled.`))",
+      "timeout": 40,
+      "expect_after": "the dialog closed and {plugin} is no longer enabled: it reads Unavailable / Disabled, or (on the status=enabled filtered list) its row is gone. Saving takes 5-9 s. Ends early when the dialog shows 'Could not update plugin availability.' (Firecrawl, 2026-10-09); the next step reports it"
+    },
+    {
+      "action": "extract",
+      "js": "(() => { const d = [...document.querySelectorAll('[role=dialog], [role=alertdialog]')].find(x => /Could not update plugin availability/.test(x.innerText)); if (!d) return JSON.stringify({ok: true}); const c = [...d.querySelectorAll('button')].find(b => b.innerText.trim() === 'Cancel'); if (c) c.click(); return JSON.stringify({error: 'SKIP: OpenAI said Could not update plugin availability for {plugin}'}); })()",
+      "expect_after": "not used"
+    }
+  ],
+  "own_window": true
+}

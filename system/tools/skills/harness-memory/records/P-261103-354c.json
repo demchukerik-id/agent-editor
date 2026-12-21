@@ -1,0 +1,10 @@
+{
+  "id": "P-261103-354c",
+  "name": "starting a VS Code extension earlier made tabs slower",
+  "opened": "2026-11-03",
+  "status": "closed",
+  "domain": "project process",
+  "notes": [
+    "2026-11-29 closed: attempt 1 fixed, nothing missed"
+  ]
+}

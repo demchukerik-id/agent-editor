@@ -1,0 +1,7 @@
+{
+  "id": "P-261220-80fa",
+  "name": "Agent Files indexer: argv_writes did not know the folder form here = os.path.dirname(os.path.abspath(__file__)), so a file written beside its build script was not recorded",
+  "opened": "2026-12-20",
+  "status": "open",
+  "domain": "agent-files"
+}

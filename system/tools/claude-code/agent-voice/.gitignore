@@ -1,0 +1,5 @@
+__pycache__/
+# built or fetched, rebuilt by voice-picker/build.sh and docs/speaking-anim/build.py
+voice-picker/voice-picker.html
+voice-picker/voices.json
+docs/speaking-anim/mockup.html

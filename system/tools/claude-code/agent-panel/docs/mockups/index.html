@@ -1,0 +1,126 @@
+<!-- Side panel mockup: the browser agent drawn exactly like an agent tab in Agent Editor
+     (Burgundy Cream Light terminal, pinned-buddy header, Claude Code transcript look). -->
+<title>agent-panel mockup</title>
+<style>
+  :root {
+    --bg: #F1E2D1;        /* terminal.background */
+    --fg: #541A1A;        /* terminal.foreground */
+    --tabs: #DCC3AA;      /* editorGroupHeader.tabsBackground */
+    --title: #810B38;     /* titleBar.activeBackground */
+    --dim: #8A6A5E;
+    --block: #3B3B3B;     /* Claude Code highlight for incoming messages */
+    --block-fg: #F4ECE4;
+    --box: #A07A6E;
+    --ok: #3E7B3E;
+    --mono: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow-wrap: anywhere; background: var(--tabs); font: 13px/1.38 var(--mono); color: var(--fg); }
+  .panel { width: 100%; height: 100vh; background: var(--bg); display: flex; flex-direction: column; border-left: 1px solid #cdb39a; }
+  .chrome { height: 34px; background: #fff; border-bottom: 1px solid #ddd; display: flex; align-items: center; gap: 8px; padding: 0 10px; font: 12px "Segoe UI", sans-serif; color: #333; }
+  .chrome b { font-weight: 600; }
+  .chrome .x { margin-left: auto; color: #777; }
+  .head { display: flex; gap: 14px; align-items: center; padding: 14px 16px 18px; }
+  .head canvas { image-rendering: pixelated; width: 66px; height: 36px; }
+  .head .name { font-weight: 700; }
+  .head .ver { color: var(--dim); font-weight: 400; }
+  .log { flex: 1; overflow: auto; padding: 4px 16px 10px; }
+  .meta { color: var(--dim); margin: 16px 0 10px; }
+  .meta .star { color: var(--fg); }
+  .in { background: var(--block); color: var(--block-fg); padding: 4px 8px 4px 8px; margin: 10px -8px; white-space: pre-wrap; }
+  .in::before { content: "> "; }
+  .tool { margin: 10px 0 2px; overflow-wrap: anywhere; }
+  .tool::before { content: "● "; color: var(--ok); }
+  .tool b { font-weight: 700; }
+  .out { color: var(--dim); padding-left: 18px; white-space: pre-wrap; }
+  .out::before { content: "⎿  "; margin-left: -18px; }
+  .shot { margin: 6px 0 0 18px; width: 220px; border: 1px solid #cdb39a; display: block; }
+  .say { margin: 12px 0; white-space: pre-wrap; }
+  .say::before { content: "● "; }
+  .reply { border: 1px solid var(--box); color: #7A4A42; padding: 6px 9px; margin: 12px 0; white-space: pre-wrap; }
+  .ask { border: 1px solid var(--title); padding: 8px 10px; margin: 12px 0; }
+  .ask .q { font-weight: 700; margin-bottom: 6px; }
+  .ask .opt { margin-left: 2px; white-space: pre-wrap; }
+  .ask .opt.sel { color: var(--title); font-weight: 700; }
+  .foot { border-top: 1px solid #cdb39a; padding: 6px 16px 8px; }
+  .prompt { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px solid #cdb39a; }
+  .prompt span { font-weight: 700; }
+  .prompt input { flex: 1; border: 0; background: transparent; font: inherit; color: var(--fg); outline: none; }
+  .status { color: var(--dim); margin-top: 6px; display: flex; gap: 6px; }
+  .status .on { color: var(--title); }
+  .status .stop { margin-left: auto; color: var(--title); }
+  .working { color: var(--title); margin: 12px 0; }
+  .spin { display: inline-block; animation: s 1.2s steps(6) infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+</style>
+
+<div class="panel">
+  <div class="chrome"><b>agent-panel</b> · /ap1 <span class="x">✕</span></div>
+  <div class="head">
+    <canvas id="sprite" width="22" height="12"></canvas>
+    <div>
+      <div class="name">ap1 <span class="ver">browser agent</span></div>
+      <div>for claude-pane-362 · Sonnet 5.5</div>
+    </div>
+  </div>
+
+  <div class="log">
+    <div class="meta"><span class="star">✻</span> connected · 11:02 PM</div>
+
+    <div class="in">[browser-bridge from:claude-pane-362] Open the Katana sales orders page and tell me how many orders are still open.</div>
+
+    <div class="tool"><b>Navigate</b>(factory.katanamrp.com/salesorders)</div>
+    <div class="out">loaded in 1.2 s · Katana — Sales orders</div>
+
+    <div class="tool"><b>Screenshot</b></div>
+    <div class="out">1280×800</div>
+    <svg class="shot" viewBox="0 0 220 138" xmlns="http://www.w3.org/2000/svg">
+      <rect width="220" height="138" fill="#fff"/><rect width="220" height="16" fill="#1f2a44"/>
+      <rect x="8" y="24" width="90" height="8" fill="#d9dee8"/>
+      <g fill="#eef1f6"><rect x="8" y="40" width="204" height="10"/><rect x="8" y="54" width="204" height="10"/><rect x="8" y="68" width="204" height="10"/><rect x="8" y="82" width="204" height="10"/><rect x="8" y="96" width="204" height="10"/></g>
+      <g fill="#4caf50"><rect x="180" y="42" width="26" height="6"/><rect x="180" y="70" width="26" height="6"/></g>
+    </svg>
+
+    <div class="tool"><b>Find</b>("status column, Open filter")</div>
+    <div class="out">3 matches · used the Open filter chip</div>
+
+    <div class="tool"><b>Click</b>(Open filter)</div>
+    <div class="out">table shows 14 rows</div>
+
+    <div class="say">There are 14 open sales orders. The oldest is SO-10422 from Oct 28.</div>
+
+    <div class="reply">Sent to claude-pane-362: 14 open sales orders, oldest SO-10422 (Oct 28).</div>
+
+    <div class="meta"><span class="star">✻</span> Worked for 18s · done 11:03 PM</div>
+
+    <div class="in">[browser-bridge from:claude-pane-362] Close SO-10422.</div>
+
+    <div class="ask">
+      <div class="q">Allow: close sales order SO-10422 on katanamrp.com?</div>
+      <div class="opt sel">❯ 1. Yes</div>
+      <div class="opt">  2. Yes, and allow this site for this task</div>
+      <div class="opt">  3. No, tell the agent what to do instead</div>
+    </div>
+
+    <div class="working"><span class="spin">✻</span> Waiting for your OK… (0:07)</div>
+  </div>
+
+  <div class="foot">
+    <div class="prompt"><span>❯</span><input placeholder="Type to the agent…"></div>
+    <div class="status"><span class="on">⏵⏵ relay on</span> · replies to claude-pane-362 · <span class="stop">■ stop</span></div>
+  </div>
+</div>
+
+<script>
+  // puff mascot from pinned-buddy sprites.ts, plum (#7E4A6E), drawn 1 px per sprite pixel and scaled by CSS
+  const rows = ['....bbbbbb....', '.bbbbbbbbdbbb.', 'bbbbbbbbbbbbbb', 'bbbbbbbbbbbbbb', '.bbbbbbbbbbbb.', '....bbbbbb....'];
+  const eyes = [[5, 3], [8, 3]];
+  const ctx = document.getElementById('sprite').getContext('2d');
+  rows.forEach((r, y) => [...r].forEach((c, x) => {
+    if (c === '.') return;
+    ctx.fillStyle = c === 'd' ? '#5E3452' : '#7E4A6E';
+    ctx.fillRect(x + 4, y * 2, 1, 2);
+  }));
+  ctx.fillStyle = '#000';
+  eyes.forEach(([x, y]) => ctx.fillRect(x + 4, y * 2, 1, 2));
+</script>

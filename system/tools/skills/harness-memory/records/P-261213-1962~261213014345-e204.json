@@ -1,0 +1,27 @@
+{
+  "aid": "261213014345-e204",
+  "at": "2026-12-13",
+  "by": "demch",
+  "model": "",
+  "domain": "hooks",
+  "what": "~/.local/bin/sim and agent-orient line 22 now point at ~/.claude/skills/harness-memory/scripts/sim.py",
+  "why": "Erik 2026-12-13 asked to check that sim works across agents; the command failed with 'No such file'",
+  "files": [
+    "~/.local/bin/sim",
+    "~/agent-editor/claude/scripts/agent-orient"
+  ],
+  "predicted": [
+    "'sim due' runs from PATH in any agent; a new session's start digest shows the waiting-results line again"
+  ],
+  "observed": {
+    "at": "2026-12-13",
+    "fixed": [
+      "sim due and sim list run from PATH (30 waiting, 69 problems); agent-orient digest prints 'Harness records waiting for an observed result: 30' again"
+    ],
+    "missed": [
+      "test_sim.py still names ~/agent-skills in 13 places and stops at t_review; not fixed"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

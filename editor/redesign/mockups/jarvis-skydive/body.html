@@ -1,0 +1,172 @@
+<div class="wrap" id="prototype">
+<main id="console">
+  <div id="buddy">
+    <button type="button" id="launcher" title="Double-click for controls" aria-label="Jarvis controls" aria-expanded="false" aria-controls="wheel"><svg id="mascot" viewBox="0 0 70 45" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="currentColor" d="M21 0h42v9h7v9h-7v9H7V9h14zM0 27h63v9H0z"/>
+      <path fill="var(--steelLow)" d="M7 18h14v9H7zm42 0h14v9H49zM7 36h49v9H7z"/>
+      <path class="eyes" fill="#040302" d="M28 9h3v9h-3zm11 0h3v9h-3z"/>
+    </svg></button>
+    <div id="wheel" role="group" aria-label="Mascot controls" inert>
+      <svg class="arc" viewBox="0 0 144 80" aria-hidden="true">
+        <path d="M18 32 Q72 94 126 32" fill="none" stroke="#927b56"/>
+      </svg>
+      <a id="camera" class="left" download="jarvis-preview.svg" aria-label="Save preview image" title="Save preview image">
+        <svg viewBox="-13 -13 26 26" aria-hidden="true"><path d="M-8-6H1Q3.5-6 3.5-3.5V3.5Q3.5 6 1 6H-8Q-10 6-10 4V-4Q-10-6-8-6Z M3.5-2L10-5.5V5.5L3.5 2Z M-6.5-2.5H-4"/></svg>
+      </a>
+      <button type="button" id="choose" class="center" aria-label="Change mascot" title="Change mascot">
+        <svg viewBox="-13 -13 26 26" aria-hidden="true"><path d="M-10.5 1.5Q-10.5-9.5 0-9.5Q10.5-9.5 10.5 1.5Z M-4.5 1.5V7Q-4.5 9.5-2 9.5H2Q4.5 9.5 4.5 7V1.5 M-3.5-3.5h.01 M3.5-3.5h.01"/></svg>
+      </button>
+      <button type="button" id="listen" class="right" aria-label="Stop listening" title="Stop listening">
+        <svg viewBox="-13 -13 26 26" aria-hidden="true"><path d="M-6-6H6V6H-6Z"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="dock">
+    <div class="stat">
+      <span id="dot"></span><b id="status">Listening</b>
+      <span id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    </div>
+    <span id="detail" aria-live="polite">“Make this look like a station clock.”</span>
+  </div>
+</main>
+</div>
+
+<script>
+(()=>{
+  const $ = id => document.getElementById(id)
+  const launcher = $('launcher'), wheel = $('wheel'), camera = $('camera')
+  const choose = $('choose'), listen = $('listen')
+  const original = $('mascot').cloneNode(true), phrase = $('detail').textContent
+  const ns = 'http://www.w3.org/2000/svg'
+  // Sprite rows and eyes from pinned-buddy.
+  const MASCOTS = {"morel":{"rows":["....dd....","...dbbd...","..bbdbbb..",".dbbbbbbd.","ddbbbbbbdd","...bbbb..."],"eyes":[[3,3],[6,3]]},"inkcap":{"rows":[".....bbbb.....","...bbbbbbbb...",".bbbbbbbbbbbb.","bbbbbbbbbbbbbb","k.k.k.ll.k.k.k","......ll......"],"eyes":[[5,2],[8,2]]},"puff":{"rows":["....bbbbbb....",".bbbbbbbbdbbb.","bbbbbbbbbbbbbb","bbbbbbbbbbbbbb",".bbbbbbbbbbbb.","....bbbbbb...."],"eyes":[[5,3],[8,3]]},"chanty":{"rows":[".bbb...bbb...bbb.","bbbbbbbbbbbbbbbbb","...bbbbbbbbbbb...",".....bbbbbbb.....",".......bbb.......","........b........"],"eyes":[[7,2],[9,2]]},"enoki":{"rows":["......bbbbbb......",".bbb..bbbbbb..bbb.","..w.....ww.....w..","...wbb..ww..bbw...","....w.w.ww.w.w....",".....wwwwwwww....."],"eyes":[[7,1],[10,1]]},"deathcap":{"rows":["...bbbbbb...",".bbbbbbbbbb.","bbbbbbbbbbbb","....wwww....","..wwwwwwww..","...wwwwww..."],"eyes":[[4,1],[7,1]]},"parasol":{"rows":["..bbbdbbbbbdbb..","bbbbbbbbbbbbbbbb",".....wwwwww.....","....wwwwwwww....","......wwww......","......wwww......"],"eyes":[[6,2],[9,2]]},"chicken":{"rows":["....................","......bbbbbbbbbbbb..","..bbbbbbbbbbbbbbbbbb","..ddddbbbbbbbbdddd..","bbbbbbbbbbbbbbbbbb..","..dddddddddddddd...."],"eyes":[[8,2],[11,2]]},"sakura":{"rows":["...llbbbb...",".llbbbbbbbd.","lbbbbbbbbbdd",".bbdbbbbddd.",".....kk.....","....kkkk...."],"eyes":[[4,2],[7,2]]}};
+  const names = Object.keys(MASCOTS)
+  let selected = names.indexOf('chicken'), cursor = selected, picking = false
+  const symbols = [camera, choose, listen].map(el => el.querySelector('path').getAttribute('d'))
+
+  function drawMascot(index) {
+    const sprite = original.cloneNode(true)
+    const name = names[index]
+    if (name !== 'chicken') {
+      const {rows, eyes} = MASCOTS[name]
+      const colors = {b:'#4c5a6a', d:'#343e49', l:'#5b6c7f', k:'#17161c', w:'#cbbba6'}
+      sprite.replaceChildren()
+      sprite.setAttribute('viewBox', '0 0 '+rows[0].length*4+' '+rows.length*8)
+      function dot(x,y,fill) {
+        const rect = document.createElementNS(ns,'rect')
+        for (const [k,v] of Object.entries({x:x*4,y:y*8,width:4,height:8,fill})) rect.setAttribute(k,v)
+        sprite.append(rect)
+      }
+      rows.forEach((row,y) => [...row].forEach((c,x) => {if (colors[c]) dot(x,y,colors[c])}))
+      eyes.forEach(([x,y]) => dot(x,y,'#040302'))
+    }
+    launcher.replaceChildren(sprite)
+    choose.title = 'Use '+name
+    choose.setAttribute('aria-label',choose.title)
+  }
+
+  function icon(el, label, path) {
+    el.title = label
+    el.setAttribute('aria-label',label)
+    el.querySelector('path').setAttribute('d',path)
+  }
+  function step(amount) {
+    cursor = (cursor+amount+names.length)%names.length
+    drawMascot(cursor)
+  }
+  function controls() {
+    picking = false
+    if (cursor !== selected) {cursor = selected; drawMascot(selected)}
+    icon(camera,'Save preview image',symbols[0])
+    icon(choose,'Change mascot',symbols[1])
+    const stopped = $('console').classList.contains('stopped')
+    icon(listen,stopped?'Start listening':'Stop listening',stopped?'M-5-8L8 0L-5 8Z':symbols[2])
+    camera.href = previewImage()
+  }
+  function toggle(open) {
+    if (open) controls()
+    else if (picking) controls()
+    wheel.toggleAttribute('inert', !open)
+    launcher.setAttribute('aria-expanded',String(open))
+    launcher.title = open?'Close controls':'Double-click for controls'
+    if (!open && wheel.contains(document.activeElement)) launcher.focus({preventScroll:true})
+  }
+
+  // A second click in a closing gesture must not reopen the controls.
+  let closedOnFirstClick = false
+  launcher.onclick = e => {
+    if (e.detail === 0) toggle(wheel.hasAttribute('inert'))
+    if (e.detail === 1) {
+      closedOnFirstClick = !wheel.hasAttribute('inert')
+      if (closedOnFirstClick) toggle(false)
+    }
+  }
+  launcher.ondblclick = () => {
+    if (!closedOnFirstClick) toggle(wheel.hasAttribute('inert'))
+    closedOnFirstClick = false
+  }
+  choose.onclick = () => {
+    if (picking) {
+      selected = cursor
+      toggle(false)
+      return
+    }
+    picking = true
+    icon(camera,'Previous mascot','M4-8L-4 0L4 8')
+    icon(choose,'Use mascot','M-8 0L-2 6L9-6')
+    icon(listen,'Next mascot','M-4-8L4 0L-4 8')
+    step(1)
+    choose.focus({preventScroll:true})
+  }
+  camera.onclick = e => {
+    if (picking) {e.preventDefault(); step(-1)}
+  }
+  listen.onclick = () => {
+    if (picking) return step(1)
+    const stopped = $('console').classList.toggle('stopped')
+    $('status').textContent = stopped?'Stopped':'Listening'
+    $('detail').textContent = stopped?'Listening stopped.':phrase
+    toggle(false)
+  }
+  document.addEventListener('keydown', e => {
+    if (wheel.hasAttribute('inert')) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      if (picking) {controls(); choose.focus()}
+      else {toggle(false); launcher.focus()}
+    } else if (picking && ['ArrowLeft','ArrowRight'].includes(e.key)) {
+      e.preventDefault()
+      step(e.key === 'ArrowLeft'?-1:1)
+    }
+  })
+  function dismiss(e) {
+    if (!wheel.hasAttribute('inert') && !$('buddy').contains(e.target)) toggle(false)
+  }
+  document.addEventListener('pointerdown',dismiss)
+  document.addEventListener('focusin',dismiss)
+
+  // Only export the preview, without the controls.
+  function previewImage() {
+    const svg = document.createElementNS(ns,'svg')
+    svg.setAttribute('width','600')
+    svg.setAttribute('height','189')
+    function add(tag, attrs, text) {
+      const el = document.createElementNS(ns,tag)
+      for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v)
+      if (text) el.textContent = text
+      svg.append(el)
+    }
+    add('rect',{width:'100%',height:'100%',fill:'#161519'})
+    const sprite = $('mascot').cloneNode(true)
+    for (const [k,v] of Object.entries({x:265,y:22,width:70,height:45,color:'#4c5a6a'})) sprite.setAttribute(k,v)
+    sprite.querySelector('[fill="var(--steelLow)"]')?.setAttribute('fill','#333c46')
+    svg.append(sprite)
+    add('rect',{x:20,y:94,width:560,height:62,stroke:'#61646e',fill:'none'})
+    add('rect',{x:31,y:84,width:102,height:20,fill:'#161519'})
+    const text = (y,value,fill) => add('text',{x:39,y,'font-family':'monospace','font-size':14,fill},value)
+    text(99,$('status').textContent,$('console').classList.contains('stopped')?'#a3a5b1':'#a4c2df')
+    text(130,$('detail').textContent,'#d7d8d6')
+    return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg))
+  }
+})()
+</script>

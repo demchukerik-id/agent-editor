@@ -1,0 +1,7 @@
+{
+  "id": "P-261129-9139",
+  "name": "agent-peer-intro tells a Codex chat the wrong pane (%1174 for %1331): it reads $TMUX_PANE, but Codex runs hooks under its managed app-server daemon, whose TMUX_PANE is the pane it was first started from",
+  "opened": "2026-11-29",
+  "status": "closed",
+  "domain": "hooks"
+}

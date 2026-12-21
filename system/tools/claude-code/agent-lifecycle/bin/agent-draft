@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""agent-draft: write into an agent's chat input box without sending it (no Enter), and check that it arrived.
+
+  agent-draft <agent> "<text>"                  type the text into that agent's input box
+  agent-draft <agent> --image <png> ["<text>"]  paste a picture there too (it shows as [Image #N]), after the text
+  agent-draft me "<text>"                       your own input box
+
+<agent> is a name as the agent board shows it ("Delta" or "Delta v1.0"), a tmux pane (%0) or a tmux session name.
+Text the user already has in that box stays; the new text goes after it. Prints one line: where it went and what the
+box holds now. Exit 1 when the agent is not found or the text did not show up in the box.
+To send a message instead (with Enter), use tmux-bridge message.
+"""
+import json, os, re, subprocess, sys, time
+from pathlib import Path
+
+PINS = Path.home() / '.local/state/pinned-buddy'
+PROMPT = re.compile(r'^\s*[❯›>]\s?(.*)$')   # Claude Code and Codex input lines
+
+
+def tmux(*a):
+    return subprocess.run(['tmux', *a], capture_output=True, text=True).stdout
+
+
+def agents():
+    """{pane: 'Name vX'} from the newest open pin of each live pane."""
+    live = set(tmux('list-panes', '-a', '-F', '#{pane_id}').split())
+    names = {}
+    for f in sorted(PINS.glob('*.json'), key=lambda p: p.stat().st_mtime):
+        try:
+            d = json.loads(f.read_text())
+        except ValueError:
+            continue
+        if d.get('pane') in live and not d.get('closed') and d.get('name'):
+            names[d['pane']] = f"{d['name']} {d.get('version', '')}".strip()
+    return names
+
+
+def find(who):
+    names = agents()
+    if who == 'me':
+        pane = os.environ.get('TMUX_PANE')
+        return (pane, names.get(pane, 'you')) if pane else (None, None)
+    if re.fullmatch(r'%\d+', who):
+        return (who, names.get(who, who)) if who in tmux('list-panes', '-a', '-F', '#{pane_id}').split() else (None, None)
+    low = who.lower()
+    hits = [(p, n) for p, n in names.items() if n.lower() == low or n.lower().split()[0] == low]
+    if not hits:   # a tmux session name: its agent pane (the one running claude or codex)
+        for line in tmux('list-panes', '-a', '-F', '#{session_name}\t#{pane_id}\t#{pane_current_command}').splitlines():
+            s, p, cmd = line.split('\t')
+            if s == who and (cmd in ('claude', 'codex', 'node') or p in names):
+                hits.append((p, names.get(p, who)))
+    return hits[0] if hits else (None, None)
+
+
+def input_line(pane):
+    """The text in the agent's input box (the last prompt line on its screen)."""
+    for line in reversed(tmux('capture-pane', '-p', '-t', pane).splitlines()):
+        m = PROMPT.match(line)
+        if m:
+            return m.group(1).rstrip()
+    return None
+
+
+def claude_images(pane):
+    """How many pictures this pane's Claude Code chat has saved; Claude Code writes each pasted one at once to
+    /tmp/claude-<uid>/<project>/<chat id>/images/, so a new file proves the paste landed. None when not Claude Code."""
+    sid = None
+    for f in (Path.home() / '.claude/sessions').glob('*.json'):
+        if f.stem.isdigit() and Path(f'/proc/{f.stem}').exists():
+            try:
+                d = json.loads(f.read_text())
+            except ValueError:
+                continue
+            if str(d.get('tmux', '')).endswith('.' + pane):
+                sid = d.get('sessionId') or sid
+    if not sid:
+        return None
+    return sum(len(list(d.iterdir())) for d in Path(f'/tmp/claude-{os.getuid()}').glob(f'*/{sid}/images') if d.is_dir())
+
+
+def paste_image(pane, png):
+    """Paste the picture into the pane's input box; True when it landed."""
+    lad = subprocess.run(['cmd.exe', '/c', 'echo %LOCALAPPDATA%'], capture_output=True, text=True, cwd='/mnt/c').stdout.strip()
+    exe = subprocess.run(['wslpath', '-u', lad], capture_output=True, text=True).stdout.strip() + '/AgentEditor/tools/screen/ScreenCapture.exe'
+    win = png if re.match(r'^[A-Za-z]:\\', png) else subprocess.run(['wslpath', '-w', os.path.abspath(png)], capture_output=True, text=True).stdout.strip()
+    prev = json.loads(subprocess.run([exe, 'clip', '--in', win], capture_output=True, text=True).stdout or '{}').get('previous_text', '')
+    files = claude_images(pane)
+    chips = (input_line(pane) or '').count('[Image #')
+    tmux('send-keys', '-t', pane, 'C-v')
+    ok = False
+    for _ in range(60):   # up to 6 s; the screen can redraw late, the saved file does not
+        time.sleep(0.1)
+        ok = claude_images(pane) > files if files is not None else (input_line(pane) or '').count('[Image #') > chips
+        if ok:
+            break
+    if prev:
+        subprocess.run([exe, 'clip', '--text', prev], capture_output=True)
+    return ok
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ('-h', '--help'):
+        print(__doc__); return
+    image = None
+    if '--image' in a:
+        i = a.index('--image'); image = a[i + 1]; del a[i:i + 2]
+    who, text = a[0], ' '.join(a[1:])
+    pane, name = find(who)
+    if not pane:
+        sys.exit(f"agent-draft: no live agent called {who!r} (names: {', '.join(sorted(agents().values()))})")
+    before = input_line(pane)
+    if before is None:
+        sys.exit(f'agent-draft: {name} ({pane}) shows no input box right now (a dialog or a menu is open?)')
+    if text:
+        tmux('send-keys', '-t', pane, '-l', (' ' if before else '') + text + (' ' if image else ''))
+    pasted = paste_image(pane, image) if image else True
+    for _ in range(20):
+        now = input_line(pane) or ''
+        if (not text or text[-20:] in now) and pasted:
+            print(f"{name}'s input box (not sent): {now}")
+            return
+        time.sleep(0.05)
+    if not pasted:
+        sys.exit(f"agent-draft: the picture did not reach {name}'s input box within 6 s (do not paste it again)")
+    sys.exit(f"agent-draft: typed into {name} ({pane}), but the input box shows: {input_line(pane)!r}")
+
+
+if __name__ == '__main__':
+    main()

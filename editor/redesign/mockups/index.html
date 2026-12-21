@@ -1,0 +1,125 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Agent Editor · five directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&family=Geist+Mono&display=swap" rel="stylesheet">
+<style>
+:root { --ink: #e9e3d8; --mute: #9c9488; --faint: #625c53; --line: rgba(233, 227, 216, .12); }
+* { box-sizing: border-box; }
+body { margin: 0; background: #141210; color: var(--ink); font: 14px/1.55 'Geist', system-ui, sans-serif; }
+.wrap { max-width: 1480px; margin: 0 auto; padding: 48px 32px 80px; }
+.label { font: 500 10px/1 'Geist', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--mute); }
+header { display: grid; grid-template-columns: 1fr 420px; gap: 48px; padding-bottom: 36px; border-bottom: 1px solid var(--line); }
+h1 { font: 300 44px/1.05 'Geist', sans-serif; margin: 14px 0 16px; letter-spacing: -.01em; }
+header p { color: var(--mute); max-width: 640px; margin: 0; }
+.rules { list-style: none; margin: 14px 0 0; padding: 0; font-size: 13px; color: var(--mute); }
+.rules li { padding: 7px 0; border-top: 1px solid var(--line); }
+.rules b { color: var(--ink); font-weight: 500; }
+nav.jump { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 22px; }
+nav.jump a { color: var(--ink); text-decoration: none; border: 1px solid var(--line); padding: 6px 12px; border-radius: 7px; font-size: 13px; }
+nav.jump a:hover { background: rgba(233,227,216,.06); }
+nav.jump b { font: 11px 'Geist Mono', monospace; color: var(--mute); margin-right: 6px; }
+.dir { display: grid; grid-template-columns: 300px 1fr; gap: 40px; padding: 48px 0; border-bottom: 1px solid var(--line); }
+.meta { position: sticky; top: 24px; align-self: start; }
+.letter { font: 300 72px/1 'Geist', sans-serif; color: var(--faint); }
+.meta h2 { font: 400 26px/1.1 'Geist', sans-serif; margin: 6px 0 12px; }
+.meta p { color: var(--mute); margin: 0 0 16px; font-size: 13.5px; }
+.meta dl { margin: 0 0 18px; font-size: 12.5px; display: grid; grid-template-columns: 64px 1fr; row-gap: 6px; }
+.meta dt { font: 500 9.5px/1.9 'Geist', sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--faint); }
+.meta dd { margin: 0; }
+.open { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+.open a { font-size: 12.5px; color: var(--ink); text-decoration: none; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); }
+.open a.main { background: var(--ink); color: #1a1714; border-color: var(--ink); }
+.open a:hover { border-color: rgba(233,227,216,.3); }
+.refs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.refs a { display: block; aspect-ratio: 1; border-radius: 5px; overflow: hidden; border: 1px solid var(--line); }
+.refs img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s; }
+.refs a:hover img { transform: scale(1.06); }
+.shot { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #0d0c0b; }
+.shot img { width: 100%; display: block; }
+.pick { padding: 40px 0 0; color: var(--mute); }
+.pick b { color: var(--ink); font-weight: 500; }
+</style>
+<div class="wrap">
+  <header>
+    <div>
+      <span class="label">Agent Editor redesign · round 1</span>
+      <h1>Five directions for the editor's own UI</h1>
+      <p>Each direction shows the same screens with the same data: the Agent Sessions panel, the Dictations, Voice Library and Agents pages, the Dictation settings dialog, the session hover card, and the small controls. Open one to click through it: the page tabs switch pages and the gear on Dictations opens the settings.</p>
+      <nav class="jump">
+        <a href="#a"><b>A</b>Field Station</a><a href="#b"><b>B</b>Bracket</a><a href="#c"><b>C</b>Plum Pixel</a><a href="#d"><b>D</b>Field Manual</a><a href="#e"><b>E</b>Signal</a>
+      </nav>
+    </div>
+    <div>
+      <span class="label">Rules all five share</span>
+      <ul class="rules">
+        <li><b>Warm and quiet.</b> No navy, no pure black, at most one accent. Agent colors are the only bright color.</li>
+        <li><b>Lines, not boxes.</b> Hairlines, brackets, ticks or dots carry the structure. Fill marks only the selected thing.</li>
+        <li><b>Labels small and tracked, numbers in mono.</b> The value comes first and its caption sits under it.</li>
+        <li><b>Custom 16px line icons</b> throughout. Motion stays short, and only the voice wave and the live dot loop.</li>
+      </ul>
+    </div>
+  </header>
+
+  <section class="dir" id="a">
+    <div class="meta">
+      <div class="letter">A</div><h2>Field Station</h2>
+      <p>Translucent dark glass panels over a warm dusk ground, so the black hole or canvas shows through softly. Icons sit in rounded wells, and a status strip uses dot separators.</p>
+      <dl><dt>Ground</dt><dd>Warm umber, grain</dd><dt>Type</dt><dd>Geist, Geist Mono</dd><dt>Accent</dt><dd>None (sage only for live)</dd></dl>
+      <div class="open"><a class="main" href="a-field-station.html">Open</a><a href="a-field-station.html#voices">Voices</a><a href="a-field-station.html#agents">Agents</a><a href="a-field-station.html#dialog">Settings</a></div>
+      <span class="label">From</span>
+      <div class="refs"><a href="../references/erik/3a2b9ea98c587bdb7044adf89dbaf7a1.jpg"><img src="../references/erik/3a2b9ea98c587bdb7044adf89dbaf7a1.jpg"></a><a href="../references/pinterest/a07-perks-screen.jpg"><img src="../references/pinterest/a07-perks-screen.jpg"></a><a href="../references/pinterest/b01-share-modal.png"><img src="../references/pinterest/b01-share-modal.png"></a></div>
+    </div>
+    <a class="shot" href="a-field-station.html"><img src="shots/a-field-station.png"></a>
+  </section>
+
+  <section class="dir" id="b">
+    <div class="meta">
+      <div class="letter">B</div><h2>Bracket</h2>
+      <p>No boxes, only corner brackets. A tick ruler sits under each title, and the context meter is a tick ruler too. Pale mint is the one accent, on a slate blue-grey ground.</p>
+      <dl><dt>Ground</dt><dd>Slate, soft cloud light</dd><dt>Type</dt><dd>IBM Plex Sans, Condensed, Mono</dd><dt>Accent</dt><dd>Pale mint</dd></dl>
+      <div class="open"><a class="main" href="b-bracket.html">Open</a><a href="b-bracket.html#voices">Voices</a><a href="b-bracket.html#agents">Agents</a><a href="b-bracket.html#dialog">Settings</a></div>
+      <span class="label">From</span>
+      <div class="refs"><a href="../references/erik/0b67f624a4812855863ad0cad719840b.jpg"><img src="../references/erik/0b67f624a4812855863ad0cad719840b.jpg"></a><a href="../references/pinterest/a08-circuit-select.jpg"><img src="../references/pinterest/a08-circuit-select.jpg"></a><a href="../references/pinterest/b09-shortcuts-modal.png"><img src="../references/pinterest/b09-shortcuts-modal.png"></a></div>
+    </div>
+    <a class="shot" href="b-bracket.html"><img src="shots/b-bracket.png"></a>
+  </section>
+
+  <section class="dir" id="c">
+    <div class="meta">
+      <div class="letter">C</div><h2>Plum Pixel</h2>
+      <p>Built around the sprites. It uses a pixel font for labels and titles, notched pixel frames and block meters on a plum night with stars. The active row and tab get a game-menu cursor, and motion is stepped.</p>
+      <dl><dt>Ground</dt><dd>Deep plum, starfield</dd><dt>Type</dt><dd>Silkscreen, Fragment Mono</dd><dt>Accent</dt><dd>Pale green, cream</dd></dl>
+      <div class="open"><a class="main" href="c-plum-pixel.html">Open</a><a href="c-plum-pixel.html#voices">Voices</a><a href="c-plum-pixel.html#agents">Agents</a><a href="c-plum-pixel.html#dialog">Settings</a></div>
+      <span class="label">From</span>
+      <div class="refs"><a href="../references/erik/9a2f1c6f026149450365f8a8d06ab9b8.gif"><img src="../references/erik/9a2f1c6f026149450365f8a8d06ab9b8.gif"></a><a href="../references/pinterest/a12-pacific-drive.jpg"><img src="../references/pinterest/a12-pacific-drive.jpg"></a><a href="../references/pinterest/b10-mono-tabs.png"><img src="../references/pinterest/b10-mono-tabs.png"></a></div>
+    </div>
+    <a class="shot" href="c-plum-pixel.html"><img src="shots/c-plum-pixel.png"></a>
+  </section>
+
+  <section class="dir" id="d">
+    <div class="meta">
+      <div class="letter">D</div><h2>Field Manual</h2>
+      <p>A light option on warm ruled paper. The active row is inverted, and serif titles sit over a double rule. A hint bar at the bottom says what the mouse does, and the dialog has a hard offset shadow.</p>
+      <dl><dt>Ground</dt><dd>Khaki paper, ruled</dd><dt>Type</dt><dd>Instrument Serif, Sans, Spline Mono</dd><dt>Accent</dt><dd>Ink only</dd></dl>
+      <div class="open"><a class="main" href="d-field-manual.html">Open</a><a href="d-field-manual.html#voices">Voices</a><a href="d-field-manual.html#agents">Agents</a><a href="d-field-manual.html#dialog">Settings</a></div>
+      <span class="label">From</span>
+      <div class="refs"><a href="../references/pinterest/a05-home-status.png"><img src="../references/pinterest/a05-home-status.png"></a><a href="../references/pinterest/a03-tape-cutter.png"><img src="../references/pinterest/a03-tape-cutter.png"></a><a href="../references/pinterest/b12-type-pairing.jpg"><img src="../references/pinterest/b12-type-pairing.jpg"></a></div>
+    </div>
+    <a class="shot" href="d-field-manual.html"><img src="shots/d-field-manual.png"></a>
+  </section>
+
+  <section class="dir" id="e">
+    <div class="meta">
+      <div class="letter">E</div><h2>Signal</h2>
+      <p>The black hole's family: near-black with a faint field of code characters behind the UI. Frames, rules and meters are drawn in dots, and the one accent is the amber of the horizon ring, used as a glow.</p>
+      <dl><dt>Ground</dt><dd>Near-black, ASCII field</dd><dt>Type</dt><dd>Hanken Grotesk, JetBrains Mono</dd><dt>Accent</dt><dd>Horizon amber</dd></dl>
+      <div class="open"><a class="main" href="e-signal.html">Open</a><a href="e-signal.html#voices">Voices</a><a href="e-signal.html#agents">Agents</a><a href="e-signal.html#dialog">Settings</a></div>
+      <span class="label">From</span>
+      <div class="refs"><a href="../references/erik/d256bb6c333f1a586116b6224aed9a4e.jpg"><img src="../references/erik/d256bb6c333f1a586116b6224aed9a4e.jpg"></a><a href="../references/pinterest/b02-connecting-dialog.jpg"><img src="../references/pinterest/b02-connecting-dialog.jpg"></a><a href="../references/pinterest/b06-toggles.jpg"><img src="../references/pinterest/b06-toggles.jpg"></a></div>
+    </div>
+    <a class="shot" href="e-signal.html"><img src="shots/e-signal.png"></a>
+  </section>
+
+  <p class="pick">To choose, name a letter, or mix two, for example <b>"A's panel with D's dialog"</b> or <b>"B, but warmer"</b>. The next round turns the pick into 3-4 close variants side by side.</p>
+</div>

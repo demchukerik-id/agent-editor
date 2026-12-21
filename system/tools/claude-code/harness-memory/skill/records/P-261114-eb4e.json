@@ -1,0 +1,24 @@
+{
+  "id": "P-261114-eb4e",
+  "name": "70 passing tests and 9 review rounds, and a real run still found the bug",
+  "opened": "2026-11-14",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-14",
+      "by": "Guts v1",
+      "model": "",
+      "domain": "project process",
+      "what": "when code talks to a real program (tmux, cron, the editor), add one test that calls the real thing on a throwaway object the test creates and removes, and do one real end-to-end run after every change to that path. A dry fake proves the logic, not the call.",
+      "why": "Colony's engine faked tmux in dry mode, so every test and every reviewer script passed while the real `tmux display-message -t =<name>` printed an empty line on tmux 3.4: the watchdog could not close a run that went over its limit. Only a real two-minute run showed it.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

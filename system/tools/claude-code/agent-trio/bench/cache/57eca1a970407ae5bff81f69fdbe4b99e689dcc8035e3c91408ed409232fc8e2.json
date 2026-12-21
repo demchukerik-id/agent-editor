@@ -1,0 +1,70 @@
+{
+ "task": "ledger",
+ "arm": "trio",
+ "brief": false,
+ "quality": 1.0,
+ "passed": 21,
+ "total": 21,
+ "cost_usd": 0.7216,
+ "wall_s": 119.3,
+ "tokens": {
+  "claude-fable-5-2": {
+   "inputTokens": 8,
+   "outputTokens": 5499,
+   "cacheReadInputTokens": 40392,
+   "cacheCreationInputTokens": 10771
+  },
+  "claude-opus-5-5": {
+   "inputTokens": 18,
+   "outputTokens": 7381,
+   "cacheReadInputTokens": 96514,
+   "cacheCreationInputTokens": 19268
+  }
+ },
+ "calls": 3,
+ "steps": [
+  {
+   "id": "plan",
+   "model": "claude-fable-5-2",
+   "cost_usd": 0.4004,
+   "wall_s": 51.5,
+   "turns": 7,
+   "tokens": {
+    "in": 8,
+    "out": 5499,
+    "cache_write": 10771,
+    "cache_read": 40392
+   }
+  },
+  {
+   "id": "build",
+   "task": "T1",
+   "owner": "opus",
+   "model": "claude-opus-5-5",
+   "cost_usd": 0.1916,
+   "wall_s": 39.2,
+   "turns": 4,
+   "tokens": {
+    "in": 8,
+    "out": 4608,
+    "cache_write": 11355,
+    "cache_read": 42854
+   }
+  },
+  {
+   "id": "review",
+   "model": "claude-opus-5-5",
+   "cost_usd": 0.1295,
+   "wall_s": 28.6,
+   "turns": 5,
+   "tokens": {
+    "in": 10,
+    "out": 2773,
+    "cache_write": 7913,
+    "cache_read": 53660
+   }
+  }
+ ],
+ "error": "",
+ "key": "57eca1a970407ae5bff81f69fdbe4b99e689dcc8035e3c91408ed409232fc8e2"
+}

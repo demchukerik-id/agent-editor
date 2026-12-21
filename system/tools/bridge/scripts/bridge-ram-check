@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Check Windows available RAM before opening a browser agent.
+
+Usage: bridge-ram-check [task-name]
+Exit 0: >=3 GiB available, no output.
+Exit 1: low memory, plain popup message on stdout.
+Exit 2: measurement failed, plain popup message on stdout, fail closed.
+The open-panel caller displays nonzero messages through bridge-notify.
+GB in the user message means GiB, matching the approved 3 GiB gate.
+This is a fresh check, not a memory reservation for concurrent opens.
+"""
+import argparse
+import sys
+
+from _bridge_load import admission, available_bytes
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("name", nargs="?", default="browser agent")
+    args = parser.parse_args()
+    name = " ".join(args.name.split())[:80] or "browser agent"
+    try:
+        code, message = admission(available_bytes(), name)
+    except Exception:
+        code = 2
+        message = f"Can't start {name}: couldn't check PC memory. Try again."
+    if message:
+        print(message)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

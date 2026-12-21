@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New window picker</title>
+<style>
+  :root {
+    --bg: #14161c; --card: #1b1d24; --line: #6b5a3e; --line-hi: #d9b36a; --text: #d7d7d7; --muted: #8a8f98;
+    --term: #9cc4ff; --claude: #e0a43c; --codex: #a7c7e7; --mono: "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 14px var(--mono);
+    display: grid; place-items: center; padding: 24px 16px; overflow: hidden; }
+  /* the canvas behind the cards: a quiet field of glyphs like the editor's background */
+  #field { position: fixed; inset: 0; z-index: 0; opacity: .5; font: 11px var(--mono); line-height: 13px;
+    white-space: pre; overflow: hidden; color: #5b2f63; pointer-events: none; }
+  .stage { position: relative; z-index: 1; width: min(640px, 100%); }
+  .note { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+  .card { position: relative; background: var(--card); border: 1px solid var(--line); height: 320px; overflow: hidden; }
+  .card::after { content: ''; position: absolute; right: 2px; bottom: 2px; width: 8px; height: 8px;
+    border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .bar { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; color: var(--muted); font-size: 12px; }
+  .bar .dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--muted); }
+  .bar .x { margin-left: auto; width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid #3a3d46; color: var(--muted); }
+  /* the picker */
+  .pick { padding: 18px 22px 0; }
+  .pick h1 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--text); }
+  .pick p { margin: 0 0 16px; color: var(--muted); font-size: 12px; }
+  .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .opt { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 16px 8px 12px; border: 1px solid #2c2f38; background: #1f2129; text-align: center;
+    transition: border-color .12s, background .12s, transform .12s; }
+  .opt:hover { background: #242731; }
+  .opt.on { border-color: var(--line-hi); background: #262830; transform: translateY(-1px); }
+  .opt b { font-size: 13px; }
+  .opt small { color: var(--muted); font-size: 11px; line-height: 1.4; }
+  .opt kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid #3a3d46; padding: 0 5px; }
+  .icon { width: 44px; height: 30px; image-rendering: pixelated; }
+  .foot { position: absolute; left: 22px; right: 22px; bottom: 12px; display: flex; justify-content: space-between;
+    color: var(--muted); font-size: 11px; gap: 12px; flex-wrap: wrap; }
+  /* what each choice opens */
+  .open { display: none; padding: 4px 14px 0; height: calc(100% - 26px); flex-direction: column; }
+  .open.show { display: flex; }
+  .strip { display: flex; align-items: center; gap: 12px; height: 46px; }
+  .strip b { font-size: 13px; } .strip span { color: var(--muted); }
+  .spacer { flex: 1; }
+  .rule { border-top: 1px solid #808080; }
+  .prompt { padding: 4px 0; }
+  .mode { padding: 4px 2px 10px; font-size: 12px; color: #9a9a9a; }
+  .ps { color: var(--text); padding-top: 6px; }
+  .back { position: absolute; right: 30px; top: 4px; all: unset; cursor: pointer; color: var(--muted); font-size: 11px;
+    border: 1px solid #3a3d46; padding: 1px 6px; }
+  .back { position: absolute; right: 32px; top: 4px; }
+  .cursor { display: inline-block; width: 8px; height: 15px; background: #e05a5a; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .facts { margin-top: 14px; display: grid; gap: 6px; font-size: 12px; color: var(--muted); }
+  .facts b { color: var(--text); font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="field"></div>
+<div class="stage">
+  <p class="note">Mockup: a new window in Agent Editor opens on this picker. Click a choice, or press 1, 2 or 3, or the arrows and Enter.</p>
+  <div class="card">
+    <div class="bar"><span class="dot"></span><span id="title">New window</span><span class="x">×</span></div>
+
+    <div class="pick" id="pick">
+      <h1>What should this window run?</h1>
+      <p>Opens in C:\Users\demch\OneDrive\Desktop</p>
+      <div class="opts">
+        <button class="opt" data-k="terminal"><canvas class="icon" data-art="terminal"></canvas><b>Terminal</b><small>PowerShell<br>in this folder</small><kbd>1</kbd></button>
+        <button class="opt on" data-k="claude"><canvas class="icon" data-art="claude"></canvas><b>Claude</b><small>new agent, auto mode<br>its own mascot</small><kbd>2</kbd></button>
+        <button class="opt" data-k="codex"><canvas class="icon" data-art="codex"></canvas><b>Codex</b><small>new agent, auto mode<br>its own mascot</small><kbd>3</kbd></button>
+      </div>
+      <div class="foot"><span>Enter opens the highlighted one · Esc gives a plain terminal</span><span>Updates install in the background, never as a question</span></div>
+    </div>
+
+    <div class="open" id="open">
+      <button class="back" id="back">← back to the picker</button>
+      <div id="body"></div>
+    </div>
+  </div>
+  <div class="facts">
+    <div><b>Remembered:</b> the highlighted choice is the one you picked last time.</div>
+    <div><b>No update prompts:</b> Claude updates itself in the background, Codex's start-up update screen is off (our patched Codex is updated by an agent), and PowerShell's "new version available" banner is turned off.</div>
+    <div><b>Claude and Codex:</b> the chat opens straight away with our mascot, its name and v1.0, no Claude or Codex logo first.</div>
+  </div>
+</div>
+<script>
+  // background glyph field
+  const f = document.getElementById('field'), chars = '(){}[]<>/\\=+-*:;.,ffbE#%@qp';
+  const cols = Math.ceil(innerWidth / 6.6), rows = Math.ceil(innerHeight / 13);
+  f.textContent = Array.from({ length: rows }, () => Array.from({ length: cols }, () => Math.random() < .35 ? chars[Math.random() * chars.length | 0] : ' ').join('')).join('\n');
+
+  // pixel icons, two pixel rows per text row as in the pin strip (pixels twice as tall as wide)
+  const ART = {
+    terminal: { c: '#9cc4ff', rows: ['..........', '.bb.......', '..bb......', '...bb.....', '..bb......', '.bb..bbbb.'] },
+    claude: { c: '#e0a43c', rows: ['...bbbb...', '.bbbbbbbb.', 'bbkbbbbkbb', 'bbbbbbbbbb', '...wwww...', '...wwww...'] },
+    codex: { c: '#a7c7e7', rows: ['..bbbbbb..', '.bbbbbbbb.', 'bbbkbbkbbb', '.bbbbbbbb.', '....ww....', '....ww....'] },
+  };
+  for (const cv of document.querySelectorAll('canvas[data-art]')) {
+    const a = ART[cv.dataset.art], g = cv.getContext('2d');
+    cv.width = 10; cv.height = 12;
+    a.rows.forEach((r, y) => [...r].forEach((ch, x) => {
+      if (ch === '.') return;
+      g.fillStyle = ch === 'k' ? '#111' : ch === 'w' ? '#cbbba6' : a.c;
+      g.fillRect(x, y * 2, 1, 2);
+    }));
+  }
+
+  const opts = [...document.querySelectorAll('.opt')];
+  let at = 1;
+  const mark = i => { at = (i + 3) % 3; opts.forEach((o, j) => o.classList.toggle('on', j === at)); };
+  const open = k => {
+    document.getElementById('pick').style.display = 'none';
+    const o = document.getElementById('open'), b = document.getElementById('body');
+    o.classList.add('show');
+    document.getElementById('title').textContent = k === 'terminal' ? 'PowerShell' : k === 'claude' ? 'claude-pane-981' : 'codex-pane-982';
+    if (k === 'terminal') {
+      b.innerHTML = '<div class="ps">PS C:\\Users\\demch\\OneDrive\\Desktop&gt; <span class="cursor"></span></div>';
+      return;
+    }
+    const name = k === 'claude' ? 'claude-pane-981' : 'codex-pane-982';
+    b.innerHTML = `<div class="strip"><canvas class="icon" id="pin"></canvas><div><b>${name}</b> <span>v1.0</span><br><span>&nbsp;</span></div></div>
+      <div class="spacer"></div><div class="rule"></div><div class="prompt">❯ <span class="cursor"></span></div><div class="rule"></div>
+      <div class="mode"><span style="color:#ffd700">⏵⏵ auto mode on</span> (shift+tab to cycle)</div>`;
+    const src = document.querySelector(`canvas[data-art="${k}"]`), pin = document.getElementById('pin');
+    pin.width = src.width; pin.height = src.height; pin.getContext('2d').drawImage(src, 0, 0);
+  };
+  const back = () => { document.getElementById('open').classList.remove('show'); document.getElementById('pick').style.display = ''; document.getElementById('title').textContent = 'New window'; };
+  opts.forEach((o, i) => { o.onclick = () => { mark(i); open(o.dataset.k); }; o.onmouseenter = () => mark(i); });
+  document.getElementById('back').onclick = back;
+  addEventListener('keydown', e => {
+    if (document.getElementById('open').classList.contains('show')) { if (e.key === 'Escape') back(); return; }
+    if (e.key >= '1' && e.key <= '3') { mark(+e.key - 1); open(opts[at].dataset.k); }
+    else if (e.key === 'ArrowRight') mark(at + 1);
+    else if (e.key === 'ArrowLeft') mark(at - 1);
+    else if (e.key === 'Enter') open(opts[at].dataset.k);
+    else if (e.key === 'Escape') open('terminal');
+  });
+</script>
+</body>
+</html>

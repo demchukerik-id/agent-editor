@@ -1,0 +1,919 @@
+#!/usr/bin/env python3
+"""agent-dispatch: find the best agent session for an issue, or start a prepared new one.
+
+  agent-dispatch "<issue>" [--files F ...] [--dir D]     rank sessions, print the top 5 and a decision
+  agent-dispatch "<issue>" --open [--brief FILE]         carry the decision out:
+        message  an open session: the brief goes to a file, one line through tmux-bridge points at it
+        resume   a closed session: agent-spawn --resume (brief, kickoff, index, confirmed tab)
+        new      agent-spawn claude|codex with the app's starter brief plus the issue brief
+  --to "<Name vX>"   use that session instead of the top pick     --new   always start a new session
+  --codex            a new session runs Codex (default Claude)    --json  machine-readable ranking
+  --report-user      the brief tells the agent to report to the user itself (default: to you)
+  --no-tab           tmux only (tests)                            --dry   rank only, never act
+
+Rules (decided with the user 2026-11-28):
+  health   0-1 compaction and context up to about half: good. 2 compactions: only when the session
+           clearly owns the issue. More than 2: never (a new session gets a pointer to its transcript).
+  busy     a session working right now gets the issue (queued) when it clearly owns it, or when no free
+           session fits nearly as well (80% of its fit); otherwise the free one gets it.
+  place    a new or resumed tab opens under the asking agent's tab, found by tab name.
+Signals: files the session wrote (Agent Files index), file names in the issue, the words of its
+paths, the user's own messages to it, its subline, name and project, its folder. Read-only, under 1 s.
+"""
+import functools, glob, json, math, os, re, sqlite3, subprocess, sys, time
+
+HOME = os.path.expanduser('~')
+HERE = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(HERE)
+PINS = os.path.join(HOME, '.local/state/pinned-buddy')
+STATS = os.path.join(HOME, '.cache/agent-files/stats')
+LOOKUP = os.environ.get('AGENT_LOOKUP_DIR') or os.path.join(HOME, '.local/state/agent-lookup')
+STATE = os.environ.get('AGENT_DISPATCH_STATE') or os.path.join(HOME, '.local/state/agent-dispatch')
+BRIEFS = os.path.join(STATE, 'briefs')
+# Starter briefs per app: assets/starters in the skill copy, starters/ in the project folder.
+STARTERS = next((d for d in (os.path.join(ROOT, 'assets', 'starters'), os.path.join(ROOT, 'starters')) if os.path.isdir(d)),
+                os.path.join(ROOT, 'starters'))
+BRIEF_DAYS, BRIEF_MAX = 14, 200
+
+# Thresholds (tuned on tests/eval-cases.json; see tests/eval.py).
+MIN_REL = 0.15        # below this nobody fits: new session
+OWN_REL = 0.25        # "clearly owns": this relevance and a lead over the next session
+OWN_LEAD = 1.4
+PROJ_OWN = 0.30       # match of the issue's project folder x the agent's share of its files
+CTX_GOOD = 0.55       # "about half done"
+CTX_MAX = 0.75        # over this the session nears its auto-compaction: treated like 2 compactions
+BUSY_RIVAL = 0.8      # a working non-owner is passed over for a free session with this share of its fit
+CLOSE = 0.85          # second pick within this ratio of the first: a close call, ask the user
+
+STOP = set('''the a an and or but for to of in on at by with from into onto over under is are was were be been
+being it its this that these those there here what which who whom whose when where why how can could should
+would will shall may might must do does did done doing have has had having not no yes you your yours me my mine
+we our ours they them their i he she his her him if then else than so too very just also only some any all each
+every more most other such own same few both new old now again once still even get got make made use used using
+let lets like want need needs please find issue problem fix fixed thing things built build builds
+work working one two see look show shows shown way also about after before because while again into out up down
+off back right wrong good bad much many way something anything nothing really already open opens opened
+claude codex chat chats'''.split())
+# Path words that every agent's paths share: no signal.
+PATH_STOP = set('mnt users demch onedrive desktop home claude code local share state cache bin src lib tmp json md '
+                'js ts py sh txt html css png jsonl log new test tests out dist build node_modules vscode wsl '
+                'localhost ubuntu c'.split())
+
+
+@functools.lru_cache(maxsize=65536)
+def _words(text):
+    return tuple(_split(text))
+
+
+def words(text):
+    return list(_words(text))
+
+
+def _split(text):
+    out = []
+    for w in re.findall(r'[a-z0-9][a-z0-9]+', text.lower().replace('_', ' ')):
+        if w in STOP or w in PATH_STOP or w.isdigit() or len(w) < 3:
+            continue
+        out.append(stem(w))
+    return out
+
+
+def stem(w):
+    for suf in ('ing', 'ies', 'es', 's', 'ed'):
+        if w.endswith(suf) and len(w) - len(suf) >= 4:
+            return w[:-len(suf)] + ('y' if suf == 'ies' else '')
+    return w
+
+
+def posix(p):
+    """A WSL path in its real case: index.json holds Windows forms (C:\\..., \\\\wsl.localhost\\<distro>\\...)."""
+    p = p.strip().strip('"').replace('\\', '/')
+    if p.lower().startswith(('//wsl.localhost/', '//wsl$/')):
+        p = '/' + p.split('/', 4)[4] if p.count('/') >= 4 else p
+    elif len(p) > 2 and p[1] == ':' and p[2] == '/':
+        p = f'/mnt/{p[0].lower()}{p[2:]}'
+    return p.rstrip('/')
+
+
+REAL = {}   # canon path -> real-case path, for opening files on case-sensitive ext4
+
+
+def canon(p):
+    """One spelling for comparing paths (lowercase)."""
+    real = posix(p)
+    c = real.lower()
+    REAL.setdefault(c, real)
+    return c
+
+
+def load_json(path, default=None):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def indexer_dir():
+    exe = subprocess.run(['bash', '-c', 'command -v agent-files'], capture_output=True, text=True).stdout.strip()
+    return os.path.dirname(os.path.realpath(exe)) if exe else ''
+
+
+def tmux(*args):
+    try:
+        return subprocess.run(['tmux', *args], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+# --- the sessions -------------------------------------------------------------------------------
+
+def live_panes():
+    """chat id -> {pane, session, state, attached} for each pane that runs an agent now."""
+    out = {}
+    for line in tmux('list-panes', '-a', '-F',
+                     '#{pane_id}\t#{session_name}\t#{@chat}\t#{@tmax-agent}\t#{session_attached}\t#{pane_current_command}\t#{pane_pid}').splitlines():
+        parts = line.split('\t')
+        if len(parts) < 7 or not parts[2]:
+            continue
+        pane, session, chat, status, attached, cmd, pid = parts
+        # The pin strip pane, or a shell left after the agent ended, is not open. An agent started by a
+        # wrapper (bash -lc 'claude --resume ID; exec bash', as setup-restore does) shows as bash: look
+        # at the shell's children.
+        if not is_agent(cmd) and not agent_below(pid):
+            continue
+        try:
+            state = json.loads(status).get('state', '') if status else ''
+        except ValueError:
+            state = ''
+        out[chat] = {'pane': pane, 'session': session, 'state': state, 'attached': attached not in ('', '0')}
+    return out
+
+
+AGENT_CMD = re.compile(r'^(claude|codex|node|bun|\d+\.\d+\.\d+)$')   # claude's binary is versions/<x.y.z>
+
+
+def is_agent(name):
+    return bool(AGENT_CMD.match(name or ''))
+
+
+def agent_below(pid, depth=3):
+    """Whether an agent process runs under this pid (a few levels down)."""
+    todo, seen = [pid], 0
+    while todo and seen < 50:
+        p = todo.pop()
+        seen += 1
+        try:
+            kids = open(f'/proc/{p}/task/{p}/children').read().split()
+        except OSError:
+            continue
+        for k in kids:
+            try:
+                name = open(f'/proc/{k}/comm').read().strip()
+            except OSError:
+                continue
+            if is_agent(name):
+                return True
+            if depth > 1:
+                todo.append(k)
+        depth -= 1
+    return False
+
+
+def load_sessions(index):
+    """One candidate per named agent (index name), from its newest chat."""
+    models = load_json(os.path.join(STATS, 'models.json'), {}) or {}
+    by_sid = {}
+    for name, a in index.items():
+        for sid in a.get('sessions', []):
+            by_sid[sid] = name
+    cands = {}
+    for path in glob.glob(os.path.join(PINS, '*.json')):
+        sid = os.path.basename(path)[:-5]
+        if sid.startswith('pending-'):
+            continue
+        pin = load_json(path, {}) or {}
+        if not pin.get('name'):
+            continue
+        name = by_sid.get(sid) or ' '.join(x for x in (pin.get('name'), pin.get('version')) if x)
+        st = load_json(os.path.join(STATS, sid + '.json'))
+        if not st or not st.get('days'):
+            continue
+        days = st['days']
+        # The newest day that has a context: a day with no reply yet can store none.
+        last_day = next((d for d in sorted(days, reverse=True) if days[d].get('context')), max(days))
+        ctx = days[last_day].get('context') or 0
+        model = days[last_day].get('model') or st.get('model') or ''
+        win = days[last_day].get('window') or (1_000_000 if ('[1m]' in model or models.get(model, 0) > 200_000) else 200_000)
+        comp = sum(len(d.get('compactions') or []) for d in days.values())
+        last = max((s[1] for d in days.values() for s in d.get('spans') or [] if len(s) > 1), default=0)
+        codex = any(f.startswith('rollout-') for f in (st.get('files') or {}))
+        c = {'name': name, 'sid': sid, 'subline': pin.get('subline') or '', 'tmux': pin.get('tmux') or '',
+             'ctx': ctx, 'window': win, 'ctx_pct': ctx / win if win else 0, 'compactions': comp, 'last': last,
+             'kind': 'codex' if codex else 'claude', 'model': model}
+        old = cands.get(name)
+        if not old or c['last'] > old['last']:
+            cands[name] = c
+    return cands
+
+
+def projects_of(cands):
+    """chat id -> project name, from agent-projects.json members."""
+    data = load_json(os.path.join(win_home(), '.claude/agent-projects.json'), {}) or {}
+    out = {}
+    for pname, p in (data.get('projects') or {}).items():
+        for m in p.get('members') or []:
+            if m.get('chat'):
+                out[m['chat']] = pname
+    return out
+
+
+def win_home():
+    env = os.path.join(HOME, '.config/pc-link/editor.env')
+    try:
+        for line in open(env):
+            if line.startswith('WSL_USERPROFILE='):
+                return line.split('=', 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return '/mnt/c/Users/' + os.path.basename(HOME)
+
+
+# --- relevance ----------------------------------------------------------------------------------
+
+def idf_table(docs, terms):
+    n = max(len(docs), 1)
+    return {t: math.log(1 + n / (1 + sum(1 for d in docs.values() if t in d))) for t in terms}
+
+
+def coverage(doc, terms, idf):
+    total = sum(idf[t] for t in terms) or 1
+    return sum(idf[t] for t in terms if t in doc) / total, [t for t in terms if t in doc]
+
+
+NOISE = re.compile(r'/appdata/local/temp/|/tmp/|/\.local/state/pinned-buddy/|/backup/|site-packages/|node_modules/|/\.venv/|'
+                   r'\.(png|jpg|log|before[^/]*)$')
+
+
+@functools.lru_cache(maxsize=None)
+def noisy(p):
+    return NOISE.search(p) is not None
+
+
+def path_words(paths, now):
+    """word -> weight: 1 for a file written in the last week, down to 0.4 after six weeks."""
+    bag = {}
+    for p, when in paths:
+        if noisy(p):
+            continue
+        rec = max(0.4, 1 - max(0, now - when - 7 * 86400) / (35 * 86400))
+        for w in words(re.sub(r'\.[a-z0-9]+$', '', p.rsplit('/', 1)[-1]) + ' ' + ' '.join(p.split('/')[-4:-1])):
+            bag[w] = max(bag.get(w, 0), rec)
+    return bag
+
+
+def read_project(p, cache):
+    """(words of its title and goal or description, the agent it names) for a PROJECT.md or SKILL.md,
+    cached by mtime and re-checked at most every 10 minutes: these files sit on /mnt/c, 4 ms a look."""
+    hit = cache.get(p)
+    if hit and len(hit) > 3 and time.time() - hit[2] < 600:
+        return set(hit[1]), hit[3]
+    real = next((x for x in (REAL.get(p), p) if x and os.path.exists(x)), None)
+    if not real:
+        return set(), ''
+    try:
+        m = os.path.getmtime(real)
+    except OSError:
+        return set(), ''
+    if hit and len(hit) > 3 and hit[0] == m:
+        hit[2] = time.time()
+    else:
+        try:
+            head = open(real, encoding='utf-8', errors='ignore').read(2000)
+        except OSError:
+            return set(), ''
+        goal = re.search(r'## Goal\s*\n(.*?)(\n## |$)', head, re.S) or re.search(r'description:(.*?)\n', head)
+        text = head.split('\n', 1)[0] + ' ' + (goal.group(1)[:600] if goal else '')
+        agent = re.search(r'^Agent:\s*([^·\n]+?)\s*(?:·|$)', head, re.M)
+        hit = cache[p] = [m, sorted(set(words(text))), time.time(), agent.group(1).strip() if agent else '']
+    cache['_dirty'] = 1
+    return set(hit[1]), hit[3]
+
+
+def project_words(paths, cache):
+    """Words of the title and goal of each PROJECT.md the agent wrote."""
+    out = set()
+    for p, _ in paths:
+        if p.endswith('/project.md') and not noisy(p):
+            out |= read_project(p, cache)[0]
+    return out
+
+
+def files_given(files):
+    return [f for f in files if f]
+
+
+def project_owners(terms, info, cache, files=(), floor=0.25):
+    """The project folders (a PROJECT.md or SKILL.md marks one) the issue is about, and for each agent its
+    share of the files written there; the agent a PROJECT.md names counts as at least 60%.
+    Returns {agent: (score, why)}."""
+    roots = {}
+    for n, i in info.items():
+        for p, _ in i['paths']:
+            if p.endswith(('/project.md', '/skill.md', '/readme.md')) and not noisy(p):
+                d = p.rsplit('/', 1)[0]
+                if d not in roots or not p.endswith('/readme.md'):
+                    roots[d] = p
+    if not roots or not (terms or files):
+        return {}
+    given = files_given(files)
+    now = time.time()
+    files = {d: {} for d in roots}
+    weight = {}   # (agent, path) -> 1 for a write in the last week, down to 0.3 after six weeks
+    for n, i in info.items():
+        for p, w in i['paths']:
+            weight[n, p] = max(0.3, 1 - max(0, now - w - 7 * 86400) / (35 * 86400))
+        for p, _ in i['paths']:
+            if noisy(p):
+                continue
+            parts = p.split('/')
+            for k in range(len(parts) - 1, 2, -1):
+                d = '/'.join(parts[:k])
+                if d in files:
+                    files[d].setdefault(n, set()).add(p)
+                    break
+    docs, docs_extra = {}, {}
+    for d, marker in roots.items():
+        pw, agent = read_project(marker, cache) if marker else (set(), '')
+        docs[d] = (pw | set(words(d.rsplit('/', 1)[-1])), agent)
+    idf = idf_table({d: v[0] for d, v in docs.items()}, terms)
+    total_idf = sum(idf[t] for t in terms) or 1
+    docs_list = docs
+    named = set()
+    for f in given:
+        d = max((d for d in files if f.startswith(d + '/')), key=len, default='')
+        if d:
+            # A repo of several parts (pinned-buddy/colony, pinned-buddy/agent-files): the part is the area.
+            sub = d + '/' + f[len(d) + 1:].split('/')[0]
+            if sub != f and sub not in files and any(r.startswith(d + '/') for r in roots):
+                files[sub] = {}
+                for n, i in info.items():
+                    mine = {p for p, _ in i['paths'] if p.startswith(sub + '/') and not noisy(p)}  # noqa
+                    if mine:
+                        files[sub][n] = mine
+                docs_extra[sub] = (set(words(sub.rsplit('/', 1)[-1])), '')
+                d = sub
+            named.add(d)
+    docs_list.update(docs_extra)
+    out = {}
+    for d, (doc, agent) in docs_list.items():
+        match = 1.0 if d in named else sum(idf[t] for t in terms if t in doc) / total_idf
+        if match < floor or not files[d]:
+            continue
+        everyone = set().union(*files[d].values())
+        best = {}
+        for n, mine in files[d].items():
+            for p in mine:
+                best[p] = max(best.get(p, 0), weight.get((n, p), 0.3))
+        total = sum(best.values()) or 1
+        for n, mine in files[d].items():
+            share = sum(weight.get((n, p), 0.3) for p in mine) / total
+            if agent and n.lower().startswith(agent.lower()):
+                share = max(share, 0.6)
+            score = match * share
+            if score > out.get(n, (0, ''))[0]:
+                out[n] = (score, f"built {len(mine)}/{len(everyone)} files of {d.rsplit('/', 1)[-1]}"
+                                 + (' (its PROJECT.md agent)' if agent and n.lower().startswith(agent.lower()) else ''))
+        if agent:
+            for n in info:
+                if n.lower().startswith(agent.lower()) and n not in files[d]:
+                    out[n] = max(out.get(n, (0, '')), (match * 0.6, f"named agent of {d.rsplit('/', 1)[-1]}"))
+    return out
+
+
+def user_words(terms, names_by_sid):
+    """agent name -> set of issue terms the user wrote in its chats (FTS db + the hook's inbox)."""
+    out = {}
+    db = os.path.join(LOOKUP, 'prompts.sqlite')
+    if os.path.exists(db) and terms:
+        try:
+            c = sqlite3.connect(f'file:{db}?mode=ro', uri=True, timeout=2)
+            for t in terms:
+                for (sid,) in c.execute('select distinct sid from msg where msg match ?', (f'"{t}"*',)):
+                    n = names_by_sid.get(sid)
+                    if n:
+                        out.setdefault(n, set()).add(t)
+            c.close()
+        except sqlite3.Error:
+            pass
+    try:
+        with open(os.path.join(LOOKUP, 'inbox.jsonl'), encoding='utf-8') as f:
+            for line in f:
+                try:
+                    r = json.loads(line).get('in') or {}
+                except ValueError:
+                    continue
+                n = names_by_sid.get(r.get('session_id'))
+                if n:
+                    have = set(words(r.get('prompt') or ''))
+                    for t in terms:
+                        if t in have:
+                            out.setdefault(n, set()).add(t)
+    except OSError:
+        pass
+    return out
+
+
+# The request around the issue ("find me an agent for this", "or open a new session") is not the issue.
+META = re.compile(r'\b(?:find|get|pick|open|start|give|send|which|what)\b(?:\s+(?:me|us|it|to|a|an|the|another|other|new|best|good|right|existing|one))*'
+                  r'\s+(?:agent|session|chat|claude|codex)s?\b(?:\s+(?:that|who|which|for|to))?', re.I)
+
+
+def rank(issue, files, folder, index, cands, asker_sid):
+    terms = list(dict.fromkeys(words(META.sub(' ', issue))))
+    mentioned = {m.lower() for m in re.findall(r'[\w.-]+\.(?:js|ts|tsx|py|sh|md|json|css|html|mjs|cs|toml|ps1)\b', issue)}
+    files = [canon(os.path.abspath(f) if os.path.exists(f) else f) for f in files]
+    folder = canon(folder) if folder else ''
+    names_by_sid = {sid: n for n, a in index.items() for sid in a.get('sessions', [])}
+    for c in cands.values():
+        names_by_sid.setdefault(c['sid'], c['name'])
+    said = user_words(terms, names_by_sid)
+
+    # Per agent: its paths, their words, and its text (subline, name, project).
+    projects = projects_of(cands)
+    now = time.time()
+    pcache = load_json(os.path.join(STATE, 'project-words.json'), {}) or {}
+    pdirty = [len(pcache)]
+    info = {}
+    for name, c in cands.items():
+        entries = index.get(name, {}).get('paths', [])
+        paths = [(canon(e['path']), e.get('when', 0)) for e in entries]
+        info[name] = {'paths': paths, 'pwords': path_words(paths, now),
+                      'text': set(words(' '.join([c['subline'], projects.get(c['sid'], '')]))),
+                      'proj': project_words(paths, pcache)}
+    idf_p = idf_table({n: i['pwords'] for n, i in info.items()}, terms)
+    idf_t = idf_table({n: i['text'] for n, i in info.items()}, terms)
+    idf_u = idf_table(said, terms)
+
+    # Files: the last writer of each named file owns it most.
+    file_score = {}
+    file_why = {}
+    for f in files:
+        writers = sorted(((w, n) for n, i in info.items() for p, w in i['paths'] if p == f), reverse=True)
+        seen = []
+        for w, n in writers:
+            if n in seen:
+                continue
+            seen.append(n)
+            s = 1.0 if len(seen) == 1 else 0.5
+            if s > file_score.get(n, 0):
+                file_score[n] = s
+                file_why[n] = f"{'last wrote' if s == 1 else 'wrote'} {f.rsplit('/', 1)[-1]} {time.strftime('%m-%d', time.localtime(w))}"
+    mention_score, mention_why = {}, {}
+    for m in mentioned:
+        writers = sorted(((w, n) for n, i in info.items() for p, w in i['paths'] if p.rsplit('/', 1)[-1] == m), reverse=True)
+        if writers:
+            # A name many agents wrote (MEMORY.md, settings.json, PROJECT.md) says little about who owns it.
+            k = len({n for _, n in writers})
+            top = 1.0 if k <= 2 else 0.6 if k <= 5 else 0.25
+            w, n = writers[0]
+            if top > mention_score.get(n, 0):
+                mention_score[n] = top
+                mention_why[n] = f"last wrote {m} {time.strftime('%m-%d', time.localtime(w))}"
+            for w2, n2 in writers[1:]:
+                mention_score.setdefault(n2, 0.4 * top)
+
+    # Files whose name is made of the issue's words (sessions.js for "Agent Sessions panel"): their last
+    # writer knows that code best, as `agent-files who <file>` would show.
+    tset = set(terms)
+    def base_words(p):
+        return words(re.sub(r'\.[a-z0-9]+$', '', p.rsplit('/', 1)[-1]))
+    bdf = {t: sum(1 for i in info.values() if any(t in base_words(p) for p, _ in i['paths'] if not noisy(p))) / max(len(info), 1)
+           for t in terms}
+    named = {}
+    for n, i in info.items():
+        for p, w in i['paths']:
+            base = p.rsplit('/', 1)[-1]
+            if noisy(p) or '.' not in base:
+                continue
+            bw = set(base_words(p))
+            if not bw or not bw <= tset or any(bdf[t] >= 0.25 for t in bw):
+                continue
+            # One word (background.js, editor.sh) names too many unrelated files; two say what it is.
+            if len(bw) >= 2 and (p not in named or w > named[p][0]):
+                named[p] = (w, n)
+    for p, (w, n) in named.items():
+        base = p.rsplit('/', 1)[-1]
+        if mention_score.get(n, 0) < 0.5:
+            mention_score[n] = 0.5
+            mention_why[n] = f"last wrote {base} {time.strftime('%m-%d', time.localtime(w))}"
+
+    owns_project = project_owners(terms, info, pcache, files)
+    dirty = pcache.pop('_dirty', None)
+    if dirty or len(pcache) != pdirty[0]:
+        try:
+            os.makedirs(STATE, exist_ok=True)
+            with open(os.path.join(STATE, 'project-words.json'), 'w') as f:
+                json.dump(pcache, f)
+        except OSError:
+            pass
+
+    rows = []
+    for name, c in cands.items():
+        if c['sid'] == asker_sid:
+            continue
+        i = info[name]
+        area_t = [t for t in terms if i['pwords'].get(t)]
+        area = sum(idf_p[t] * i['pwords'][t] for t in area_t) / (sum(idf_p[t] for t in terms) or 1)
+        # Sublines are short and hand-written: "lag" in one matches "laggy" in the issue.
+        tdoc = i['text'] | i['proj']
+        tdoc = tdoc | {t for t in terms if any(len(w) >= 3 and (t.startswith(w) or w.startswith(t)) for w in i['text'])}
+        text, text_t = coverage(tdoc, terms, idf_t) if terms else (0, [])
+        sub = i['text'] - {'agent', 'editor'}
+        if sub and terms:
+            text = 0.5 * text + 0.5 * sum(1 for w in sub if any(t.startswith(w) or w.startswith(t) for t in terms if len(w) >= 3)) / len(sub)
+        user, user_t = coverage(said.get(name, set()), terms, idf_u) if terms else (0, [])
+        here = 0.0
+        if folder and any(p.startswith(folder + '/') or p == folder for p, _ in i['paths']):
+            here = 1.0
+        proj, proj_why = owns_project.get(name, (0, ''))
+        rel = (0.45 * file_score.get(name, 0) + 0.30 * mention_score.get(name, 0) + 0.50 * proj
+               + 0.30 * area + 0.25 * text + 0.20 * user + 0.10 * here)
+        # Recent knowledge counts more than a chat last used weeks ago.
+        age_days = (time.time() - c['last']) / 86400 if c['last'] else 99
+        rel *= 1.0 if age_days < 7 else 0.93 if age_days < 21 else 0.85
+        why = [x for x in (proj_why, file_why.get(name), mention_why.get(name)) if x]
+        if area_t:
+            why.append('paths: ' + ', '.join(area_t[:4]))
+        if text_t:
+            why.append('subline/name: ' + ', '.join(text_t[:3]))
+        if user_t:
+            why.append('user said: ' + ', '.join(user_t[:4]))
+        if here:
+            why.append('works in ' + folder.rsplit('/', 1)[-1])
+        # The user's words alone are weak: a long chat holds almost every word.
+        evidence = bool(file_score.get(name) or mention_score.get(name) or proj or area >= 0.1 or text >= 0.1 or here)
+        rows.append(dict(c, rel=round(rel, 3), why=why, evidence=evidence, proj=proj, files_owned=bool(file_score.get(name) == 1 or mention_score.get(name) == 1)))
+    rows.sort(key=lambda r: -r['rel'])
+    return rows, terms
+
+
+# --- health, availability, decision ------------------------------------------------------------------
+
+def judge(rows, live):
+    """Adds owner / health / state / score to each row; returns (pick, decision, why, skipped)."""
+    top = rows[0]['rel'] if rows else 0
+    second = rows[1]['rel'] if len(rows) > 1 else 0
+    for k, r in enumerate(rows):
+        lead_ok = r['rel'] >= OWN_LEAD * (rows[1]['rel'] if k == 0 and len(rows) > 1 else top if k else 0)
+        r['owner'] = r['files_owned'] or r.get('proj', 0) >= PROJ_OWN or (k == 0 and r['rel'] >= OWN_REL and lead_ok)
+        lv = live.get(r['sid'])
+        r['open'] = bool(lv)
+        r['pane'] = lv['pane'] if lv else ''
+        r['session'] = lv['session'] if lv else ''
+        r['busy'] = bool(lv and lv['state'] == 'working')
+        r['attached'] = bool(lv and lv['attached'])
+        comp, pct = r['compactions'], r['ctx_pct']
+        if comp > 2:
+            r['health'], r['ok'] = f'{comp} compactions: never reused', False
+        elif comp == 2 or pct > CTX_MAX:
+            what = '2 compactions' if comp == 2 else f'context {pct:.0%}'
+            r['health'], r['ok'] = (f'{what}: owner, allowed', True) if r['owner'] else (f'{what}: only for its own issue', False)
+        else:
+            r['health'], r['ok'] = ('good' if pct <= CTX_GOOD else f'context {pct:.0%}'), True
+        if r['ok'] and r['busy'] and not r['owner']:
+            # Busy is a wait, not a wrong agent: pass it over only for one that fits nearly as well.
+            rival = max((o['rel'] for o in rows if o is not r and o['compactions'] <= 1 and o['ctx_pct'] <= CTX_MAX
+                         and o['rel'] >= MIN_REL and o.get('evidence', True)
+                         and not (o['sid'] in live and live[o['sid']]['state'] == 'working')), default=0)
+            if rival >= BUSY_RIVAL * r['rel']:
+                r['ok'], r['health'] = False, r['health'] + '; working now, not its issue'
+        h = 1.0 if comp == 0 else 0.92 if comp == 1 else 0.8
+        h *= 1.0 if pct <= CTX_GOOD else max(0.6, 1 - (pct - CTX_GOOD))
+        h *= 0.85 if r['busy'] else 1.0
+        r['score'] = round(r['rel'] * h, 3) if r['ok'] else 0.0
+    skipped = [r for r in rows[:5] if not r['ok'] and r['rel'] >= MIN_REL]
+    # The session that clearly owns the issue is unusable (over 2 compactions): a new session with a
+    # pointer to its transcript, not a weaker match.
+    if rows and rows[0]['owner'] and not rows[0]['ok'] and rows[0]['rel'] >= MIN_REL \
+            and not any(r['owner'] and r['ok'] and r['rel'] >= MIN_REL for r in rows[1:]):
+        return None, 'new', f"its owner {rows[0]['name']} is not usable ({rows[0]['health']})", [rows[0]] + [r for r in skipped if r is not rows[0]], False
+    usable = sorted((r for r in rows if r['ok'] and r['rel'] >= MIN_REL and r.get('evidence', True)), key=lambda r: -r['score'])
+    if not usable:
+        why = 'no session fits this issue' if not skipped else f"best fit {skipped[0]['name']} is not usable ({skipped[0]['health']})"
+        return None, 'new', why, skipped, False
+    # The session that clearly owns the issue gets it, even when a healthier one scores a little higher.
+    # Of two owners the healthy one: an owner past the health rule is used only when it is the only owner.
+    owners = sorted((r for r in usable if r['owner']), key=lambda r: -r['score'])
+    if owners and 'allowed' in owners[0]['health']:
+        healthy = [r for r in owners if 'allowed' not in r['health'] and r['rel'] >= 0.7 * owners[0]['rel']]
+        owners = healthy + owners
+    pick = owners[0] if owners else usable[0]
+    rest = [r for r in usable if r is not pick]
+    close = not pick['owner'] and bool(rest) and rest[0]['score'] >= CLOSE * pick['score']
+    if pick['open']:
+        why = f"open{', working (queued)' if pick['busy'] else ', idle'}; {pick['health']}"
+        return pick, 'message', why, skipped, close
+    return pick, 'resume', f"closed; {pick['health']}", skipped, close
+
+
+# --- output -----------------------------------------------------------------------------------------
+
+def age(ts):
+    if not ts:
+        return '-'
+    d = time.time() - ts
+    return f'{int(d / 60)}m' if d < 3600 else f'{int(d / 3600)}h' if d < 86400 else f'{int(d / 86400)}d'
+
+
+def cards(rows, index, n=5):
+    """An evidence card per candidate, for the asking agent to judge: what the session was for (subline, its
+    project's goal), what the user asked it first and last, and the files it worked on most recently."""
+    db = os.path.join(LOOKUP, 'prompts.sqlite')
+    try:
+        c = sqlite3.connect(f'file:{db}?mode=ro', uri=True, timeout=2)
+    except sqlite3.Error:
+        c = None
+    cache = load_json(os.path.join(STATE, 'project-words.json'), {}) or {}
+    out = []
+    for r in rows[:n]:
+        msgs = []
+        if c:
+            try:
+                q = 'select at, text from msg where sid = ? order by at {} limit 1'
+                first = c.execute(q.format('asc'), (r['sid'],)).fetchone()
+                last = c.execute(q.format('desc'), (r['sid'],)).fetchone()
+                msgs = [m for m in (first, last if last != first else None) if m]
+            except sqlite3.Error:
+                pass
+        paths = sorted(((w, canon(e['path'])) for e in index.get(r['name'], {}).get('paths', []) for w in [e.get('when', 0)]
+                        if not noisy(canon(e['path']))), reverse=True)
+        goal = ''
+        for _, p in paths:
+            if p.endswith('/project.md'):
+                hit = cache.get(p)
+                goal = p.rsplit('/', 2)[-2]
+                break
+        recent = []
+        for _, p in paths:
+            short = '/'.join(p.split('/')[-3:])
+            if short not in recent:
+                recent.append(short)
+            if len(recent) == 4:
+                break
+        out.append(f"[{r['name']}] {r['subline'] or '(no subline)'}" + (f" · project {goal}" if goal else ''))
+        for at, text in msgs:
+            out.append(f"   user {at[:10]}: {' '.join(text.split())[:160]}")
+        if recent:
+            out.append('   files: ' + ', '.join(recent))
+    if c:
+        c.close()
+    return out
+
+
+def show(issue, rows, pick, decision, why, skipped, close, kind):
+    print(f'agent-dispatch: "{issue[:90]}"')
+    print(f"{'#':>2}  {'session':<22} {'state':<9} {'ctx':>4} {'cmp':>3} {'last':>4} {'fit':>5}  why")
+    for k, r in enumerate(rows[:5], 1):
+        state = 'working' if r['busy'] else 'open' if r['open'] else 'closed'
+        mark = '' if r['ok'] else ' (x)'
+        print(f"{k:>2}  {r['name'][:22]:<22} {state:<9} {r['ctx_pct']:>4.0%} {r['compactions']:>3} {age(r['last']):>4} {r['rel']:>5.2f}  "
+              + ('; '.join(r['why']) or '-') + (f"  [{r['health']}]" if not r['ok'] else mark))
+    if skipped:
+        print('not usable: ' + '; '.join(f"{r['name']} ({r['health']})" for r in skipped))
+    if decision == 'new':
+        print(f'decision: new {kind} session ({why})')
+    else:
+        print(f"decision: {decision} {pick['name']} ({why})")
+    if close:
+        print('close call: the next session fits almost as well; ask the user which one, unless the brief settles it')
+
+
+# --- acting -----------------------------------------------------------------------------------------
+
+def asker():
+    pane = subprocess.run(['bash', '-c', 'tmux-bridge id 2>/dev/null || echo "${TMUX_PANE:-}"'], capture_output=True, text=True).stdout.strip()
+    info = {'pane': pane, 'session': '', 'chat': '', 'name': ''}
+    if pane:
+        out = tmux('display-message', '-p', '-t', pane, '#{session_name}\t#{@chat}').strip().split('\t')
+        if len(out) == 2:
+            info['session'], info['chat'] = out
+    if info['chat']:
+        pin = load_json(os.path.join(PINS, info['chat'] + '.json'), {}) or {}
+        info['name'] = ' '.join(x for x in (pin.get('name'), pin.get('version')) if x)
+    return info
+
+
+def prune_briefs(folder=None):
+    folder = folder or BRIEFS
+    try:
+        files = sorted((os.path.join(folder, f) for f in os.listdir(folder) if f.endswith('.md')), key=os.path.getmtime, reverse=True)
+    except OSError:
+        return 0
+    cut, gone = time.time() - BRIEF_DAYS * 86400, 0
+    for k, f in enumerate(files):
+        try:
+            if k >= BRIEF_MAX or os.path.getmtime(f) < cut:
+                os.remove(f)
+                gone += 1
+        except OSError:
+            pass
+    return gone
+
+
+def starter_for(issue, files, folder):
+    """The app starter whose paths or words match the issue (starters/apps.json), else None."""
+    apps = load_json(os.path.join(STARTERS, 'apps.json'), []) or []
+    text = issue.lower()
+    best, best_hits = None, 0
+    for app in apps:
+        roots = [canon(os.path.expanduser(p.replace('{win}', win_home()))) for p in app.get('paths', [])]
+        hits = sum(3 for f in files + ([folder] if folder else []) if any(canon(f).startswith(r) for r in roots))
+        hits += sum(1 for w in app.get('words', []) if w.lower() in text)
+        if hits > best_hits:
+            best, best_hits = app, hits
+    if best and best_hits >= best.get('min_hits', 1):
+        path = os.path.join(STARTERS, best['file'])
+        return best['app'], open(path, encoding='utf-8').read() if os.path.exists(path) else ''
+    return None, ''
+
+
+def compose_brief(issue, files, me, report_user, extra_context=''):
+    who = f"{me['name'] or 'the asking agent'} (tmux pane {me['pane'] or '?'})"
+    reply = f'tmux-bridge message {me["pane"]} "<text>"' if me['pane'] else 'tmux-bridge'
+    lines = [f"# Issue from {who}, {time.strftime('%Y-%m-%d %H:%M')}", '',
+             f'Objective: {issue.strip()}',
+             'Context: ' + ('; '.join(['files: ' + ', '.join(files)] if files else []) + (('; ' if files else '') + extra_context if extra_context else '') or 'see the objective; ask the sender for more if you need it'),
+             'Constraints: change only what the objective needs; never commit, push or publish without the user\'s OK; tests use only data you create.',
+             'Done when: the objective is verified with fresh evidence (run it, read the output or screenshot).',
+             f"Report to: {who} with {reply}" + ('; and report to the user yourself.' if report_user else '.')]
+    return '\n'.join(lines) + '\n'
+
+
+def write_brief(text, slug):
+    os.makedirs(BRIEFS, exist_ok=True)
+    prune_briefs()
+    path = os.path.join(BRIEFS, time.strftime('%Y%m%d-%H%M%S-') + re.sub(r'[^a-z0-9]+', '-', slug.lower())[:40].strip('-') + '.md')
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(text)
+    return path
+
+
+def transcript_dir(sid, kind):
+    """The folder a chat ran in, read from its transcript's first lines."""
+    pats = [os.path.join(HOME, '.codex/sessions/*/*/*', f'rollout-*-{sid}.jsonl')] if kind == 'codex' \
+        else [os.path.join(HOME, '.claude/projects/*', f'{sid}.jsonl')]
+    for pat in pats:
+        for path in glob.glob(pat):
+            try:
+                with open(path, encoding='utf-8', errors='ignore') as f:
+                    for k, line in enumerate(f):
+                        if k > 50:
+                            break
+                        try:
+                            r = json.loads(line)
+                        except ValueError:
+                            continue
+                        cwd = r.get('cwd') or (r.get('payload') or {}).get('cwd')
+                        if cwd:
+                            return cwd, path
+            except OSError:
+                pass
+            return '', path
+    return '', ''
+
+
+def run(cmd, env=None):
+    print('$ ' + ' '.join(cmd), flush=True)
+    p = subprocess.run(cmd, env=env, text=True)
+    return p.returncode
+
+
+def act(decision, pick, issue, files, folder, me, args, skipped):
+    env = dict(os.environ)
+    if me['pane']:
+        env['TMUX_PANE'] = me['pane']          # the parent agent-spawn records (Codex's own is wrong)
+    if me['session']:
+        env['AGENT_TAB_BELOW'] = me['session']  # D1: under the asker's tab, by name
+    brief_in = open(args['brief'], encoding='utf-8').read() if args['brief'] else ''
+    if decision == 'message':
+        body = brief_in or compose_brief(issue, files, me, args['report_user'])
+        path = write_brief(body, issue[:40])
+        state = subprocess.run(['agent-spawn', 'composer', pick['pane']], capture_output=True, text=True).stdout.strip()
+        if state == 'draft':
+            print(f"[warn] the user is typing in {pick['name']}'s input; not typing over it. Brief saved: {path}", file=sys.stderr)
+            return 4
+        msg = f"New issue for you{' from ' + me['name'] if me['name'] else ''}: read {path} and act on it" + \
+              (' after your current task' if pick['busy'] else '') + '.'
+        subprocess.run(['tmux-bridge', 'read', pick['pane'], '5'], env=env, capture_output=True)  # its read guard
+        rc = run(['tmux-bridge', 'message', pick['pane'], msg], env)
+        if rc != 0:
+            return rc
+        print(f"[ok] {pick['name']} got the issue (brief {path})")
+        if not pick['attached'] and not args['no_tab']:
+            return run(['agent-spawn', 'retab', pick['session']], env)
+        return 0
+    if decision == 'resume':
+        cwd, tpath = transcript_dir(pick['sid'], pick['kind'])
+        if not cwd or not os.path.isdir(cwd):
+            print(f"[warn] cannot find the folder {pick['name']} ran in ({tpath or 'no transcript'}); starting a new session instead", file=sys.stderr)
+            return act('new', None, issue, files, folder, me, args, skipped + [pick])
+        body = brief_in or compose_brief(issue, files, me, args['report_user'])
+        body = f"You are resumed ({pick['name']}) to take a new issue. Your own history is the context.\n\n" + body
+        path = write_brief(body, issue[:40])
+        cmd = ['agent-spawn', pick['kind'], cwd, '--resume', pick['sid'], '--context-file', path] + (['--no-tab'] if args['no_tab'] else [])
+        return run(cmd, env)
+    # new
+    kind = 'codex' if args['codex'] else 'claude'
+    app, starter = starter_for(issue, files, folder)
+    prior = [f"{r['name']} worked on this before ({r['health']}); its transcript: {transcript_dir(r['sid'], r['kind'])[1]} (read it with the extract-context skill only if you need its history)"
+             for r in skipped[:2]]
+    body = brief_in or compose_brief(issue, files, me, args['report_user'], '; '.join(prior))
+    if brief_in and prior:
+        body += '\nPrior work: ' + '; '.join(prior) + '\n'
+    text = (starter.split('\n## Your task')[0].rstrip() + '\n\n## Your task\n\n' if starter else '') + body
+    path = write_brief(text, issue[:40])
+    d = folder or (os.path.dirname(files[0]) if files else '') or os.getcwd()
+    if not os.path.isdir(d):
+        d = os.getcwd()
+    print(f"     starter: {app or 'none (no app matched)'}; brief {path}")
+    cmd = ['agent-spawn', kind, d, '--fresh', '--context-file', path] + (['--no-tab'] if args['no_tab'] else [])
+    return run(cmd, env)
+
+
+def parse(argv):
+    a = {'issue': [], 'files': [], 'dir': '', 'open': False, 'to': '', 'new': False, 'codex': False, 'json': False, 'cards': True,
+         'report_user': False, 'no_tab': False, 'dry': False, 'brief': ''}
+    it = iter(argv)
+    for x in it:
+        if x in ('-h', '--help'):
+            print(__doc__)
+            sys.exit(0)
+        elif x == '--files':
+            a['files'] += [f for f in next(it, '').split(',') if f]
+        elif x in ('--dir', '--to', '--brief'):
+            a[x[2:]] = next(it, '')
+        elif x in ('--open', '--new', '--codex', '--json', '--dry'):
+            a[x[2:]] = True
+        elif x == '--no-cards':
+            a['cards'] = False
+        elif x == '--report-user':
+            a['report_user'] = True
+        elif x == '--no-tab':
+            a['no_tab'] = True
+        elif x.startswith('--'):
+            sys.exit(f'agent-dispatch: unknown flag {x}')
+        else:
+            a['issue'].append(x)
+    a['issue'] = ' '.join(a['issue']).strip()
+    a['files'] = [os.path.abspath(posix(f)) for f in a['files']]
+    a['dir'] = os.path.abspath(posix(a['dir'])) if a['dir'] else ''
+    if a['brief'] and not os.path.isfile(a['brief']):
+        sys.exit(f"agent-dispatch: no brief file {a['brief']}")
+    if a['brief'] and not a['issue']:
+        a['issue'] = open(a['brief'], encoding='utf-8').read()[:600]
+    if not a['issue']:
+        print(__doc__)
+        sys.exit(2)
+    return a
+
+
+def main(argv):
+    a = parse(argv)
+    from_index = load_json(os.path.join(win_home(), '.claude/agent-files/index.json'), {}) or {}
+    index = from_index.get('agents', {})
+    cands = load_sessions(index)
+    live = live_panes()
+    me = asker() if not os.environ.get('AGENT_DISPATCH_ASKER_SID') else {'pane': '', 'session': '', 'chat': os.environ['AGENT_DISPATCH_ASKER_SID'], 'name': ''}
+    rows, _ = rank(a['issue'], a['files'], a['dir'], index, cands, me['chat'])
+    pick, decision, why, skipped, close = judge(rows, live)
+    if a['new']:
+        pick, decision, why = None, 'new', 'asked for a new session'
+    elif a['to']:
+        pick = next((r for r in rows if r['name'].lower() == a['to'].lower() or r['name'].lower().startswith(a['to'].lower() + ' ')), None)
+        if not pick:
+            sys.exit(f'agent-dispatch: no named session {a["to"]}')
+        decision, why = ('message' if pick['open'] else 'resume'), 'chosen with --to'
+    kind = 'codex' if a['codex'] else 'claude'
+    if a['json']:
+        keep = ('name', 'sid', 'kind', 'subline', 'rel', 'score', 'ok', 'owner', 'health', 'open', 'busy', 'pane', 'session',
+                'ctx_pct', 'compactions', 'last', 'why')
+        print(json.dumps({'decision': decision, 'pick': pick['name'] if pick else None, 'why': why, 'close_call': close,
+                          'candidates': [{k: r.get(k) for k in keep} for r in rows[:5]]}, indent=1))
+    else:
+        show(a['issue'], rows, pick, decision, why, skipped, close, kind)
+        if a['cards'] and not a['open']:
+            print('\nevidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):')
+            print('\n'.join(cards(rows, index)))
+    if not a['open'] or a['dry']:
+        if not a['json']:
+            print('act on it: add --open (or --to "<Name vX>" / --new, then --open)')
+        return 0
+    if a['json']:
+        sys.stdout.flush()
+        os.dup2(2, 1)   # progress after the JSON goes to stderr, so the JSON stays parseable
+    return act(decision, pick, a['issue'], a['files'], a['dir'], me, a, skipped)
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

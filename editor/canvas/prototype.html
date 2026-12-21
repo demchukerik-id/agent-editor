@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Agent Canvas prototype</title>
+<style>
+  html,body{margin:0;height:100%;background:#0e0d0c;overflow:hidden}
+  #canvas{position:fixed;inset:0}
+  .term{height:100%;margin:0;padding:6px 8px;box-sizing:border-box;overflow:auto;font:12px/1.45 ui-monospace,Consolas,monospace;
+    color:#d6cfc6;background:#161312;user-select:text}
+  .term b{color:#e0a96d;font-weight:normal}
+  .clock{height:100%;display:grid;place-items:center;font:700 64px/1 ui-monospace,Consolas,monospace;color:#e8e0d6;
+    background:#161312;letter-spacing:4px}
+  #help{position:fixed;left:10px;bottom:10px;font:11px ui-monospace,monospace;color:#cbbdb0a0;pointer-events:none;line-height:1.6}
+  #lab{position:fixed;right:14px;top:14px;width:250px;padding:12px 14px;background:#1b1714f2;border:1px solid #5a4c43;
+    font:12px/1.4 system-ui,sans-serif;color:#d9ccbf;z-index:99;border-radius:4px}
+  #lab h3{margin:0 0 6px;font:600 12px system-ui;letter-spacing:.06em;text-transform:uppercase;color:#cdbcab}
+  #lab .row{display:flex;align-items:center;gap:8px;padding:3px 0}
+  #lab .row label{flex:1;cursor:pointer}
+  #lab .row small{color:#9c8f84}
+  #lab button{font:11px system-ui;background:#2a2420;color:#e8dccf;border:1px solid #5a4c43;border-radius:3px;padding:2px 8px;cursor:pointer}
+  #lab button:hover{border-color:#cdbcab}
+  #lab hr{border:0;border-top:1px solid #3a322c;margin:10px 0}
+  #lab .pick{color:#f0c88a}
+</style>
+<div id="canvas"></div>
+<div id="help">Alt+drag = draw a new terminal · drag empty space or hold Space + drag = pan · drag a border or blank space in a card = move<br>
+cards glide onto their neighbours 10 px apart · corner grip = resize · wheel = pan · Ctrl+wheel = zoom<br>
+double-click card = 100% · double-click empty / Esc = overview · × on hover = close</div>
+<div id="lab"></div>
+<script src="agent-canvas.js"></script>
+<script>
+  const host = document.getElementById('canvas');
+  const c = AgentCanvas.mount(host, { storageKey: 'agent-canvas-proto-v6' });
+  let n = 0;
+  const term = (body, title) => {
+    body.innerHTML = `<pre class="term"><b>❯</b> ${title}\n${Array.from({ length: 30 }, (_, i) =>
+      `  line ${i + 1}  ` + '▪'.repeat(4 + (i * 7) % 26)).join('\n')}\n<b>❯</b> _</pre>`;
+  };
+  const clock = body => { body.innerHTML = '<div class="clock"></div>';
+    const t = () => body.firstChild.textContent = new Date().toTimeString().slice(0, 8); t(); setInterval(t, 1000); };
+  // a starting block like the video: tiles sitting edge to edge
+  const seed = [['clock', 'clock', 0, 0, 380, 150], ['quill', 'Quill · canvas', -530, -290, 520, 440],
+    ['forge', 'Forge · workbench', 0, -290, 460, 280], ['launch', 'launcher', -330, 160, 320, 260],
+    ['codex', 'codex · review', 0, 160, 380, 260]];
+  for (const [id, title, x, y, w, h] of seed) {
+    const body = c.addCard({ id, title, x, y, w, h });
+    id === 'clock' ? clock(body) : term(body, title);
+  }
+  // sample session info for the peek labels (the editor supplies the real name + mascot from the Sessions data)
+  const sprite = (rows, color) => { const cv = document.createElement('canvas'); cv.width = rows[0].length; cv.height = rows.length;
+    const g = cv.getContext('2d'); g.fillStyle = color; rows.forEach((r, y) => [...r].forEach((ch, x) => ch === '#' && g.fillRect(x, y, 1, 1)));
+    cv.style.cssText = 'width:16px;height:12px;image-rendering:pixelated'; return cv; };
+  const shroom = ['.######.', '########', '..#..#..', '...##...', '...##...', '..####..'];
+  const blob = ['..####..', '.######.', '##.##.##', '########', '########', '.##..##.'];
+  c.setCardInfo('quill', { name: 'Quill', color: '#e0c070', icon: sprite(shroom, '#e0c070'), working: true });
+  c.setCardInfo('forge', { name: 'Forge', color: '#b77fa8', icon: sprite(blob, '#b77fa8') });
+  c.setCardInfo('codex', { name: 'codex', sub: 'review', color: '#8fb3a0' });
+  c.setCardInfo('launch', { name: 'launcher', color: '#a3a3c8' });
+  c.on('create', r => { const id = 'term-' + Date.now() + '-' + (n++); term(c.addCard({ id, title: 'new terminal', ...r }), 'new terminal'); });
+  c.on('close', id => c.removeCard(id, { suck: true }));
+  if (!localStorage.getItem('agent-canvas-proto-v6-seen')) { localStorage.setItem('agent-canvas-proto-v6-seen', 1); c.overview(); }
+
+  // Snap lab: audition the snap sounds and seam glows, then try them by dragging cards together
+  (() => {
+    const SND = { goo: 'vyazko: sticky squelch, then the droplet', goothick: 'thicker, slower pull', goosoft: 'softer, mostly squelch',
+      droplet: 'the plain droplet (no goo)' };
+    const GLW = { spark: 'a light runs along the gap', pulse: 'line grows from the middle', ripple: 'soft ring spreads out',
+      breath: 'line fades in slowly', edges: 'the two borders warm up', none: 'no glow' };
+    let pick; try { pick = JSON.parse(localStorage.getItem('agent-canvas-lab3')) || {}; } catch { pick = {}; }
+    pick.sound ||= 'goo'; pick.glow ||= 'edges'; if (pick.hum === undefined) pick.hum = true;
+    const lab = document.getElementById('lab'), mk = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+    const status = mk('div', 'pick');
+    const save = () => { try { localStorage.setItem('agent-canvas-lab3', JSON.stringify(pick)); } catch {}
+      status.textContent = 'Your pick: ' + pick.sound + ' sound · ' + pick.glow + ' glow'; c.setOptions({ soundPreset: pick.sound, glow: pick.glow, gooDrag: pick.hum }); };
+    const group = (title, items, key, onPlay) => {
+      lab.append(mk('h3', '', title));
+      for (const [name, desc] of Object.entries(items)) {
+        const row = mk('div', 'row'), r = mk('input'), lb = mk('label'), b = mk('button', '', '▶');
+        r.type = 'radio'; r.name = key; r.id = key + '-' + name; r.checked = pick[key] === name;
+        r.onchange = () => { pick[key] = name; save(); onPlay(name); };
+        lb.htmlFor = r.id; lb.append(mk('span', '', name + ' '), mk('small', '', desc));
+        b.onclick = () => { onPlay(name); };
+        row.append(r, lb, b); lab.append(row);
+      }
+    };
+    group('Snap sound', SND, 'sound', n => c.playSound(n));
+    // the sticky hum while approaching: a toggle, and a slider to hear it get closer without dragging
+    lab.append(mk('hr'), mk('h3', '', 'Sticky hum while approaching'));
+    const hrow = mk('div', 'row'), hb = mk('input'), hl = mk('label', '', 'on (the goo sounds only)'); hb.type = 'checkbox'; hb.id = 'hum'; hb.checked = pick.hum;
+    hb.onchange = () => { pick.hum = hb.checked; save(); }; hl.htmlFor = 'hum'; hrow.append(hb, hl); lab.append(hrow);
+    const srow = mk('div', 'row'), sl = mk('input'), sb = mk('button', '', 'drop'); sl.type = 'range'; sl.min = 0; sl.max = 100; sl.value = 0; sl.style.flex = '1';
+    sl.oninput = () => c.gooPreview(sl.value / 100);
+    const end = () => { if (+sl.value >= 95 && c.gooLevel !== null) c.gooRelease(); else c.gooStop(); sl.value = 0; };
+    sl.onpointerup = end; sl.onkeyup = end; sb.onclick = () => { c.gooStop(); c.playSound(pick.sound); };
+    srow.append(mk('small', '', 'far'), sl, mk('small', '', 'stuck'), sb); lab.append(srow,
+      mk('small', '', 'Slide right to bring a window closer. Let go at the far right to hear it stick, anywhere else to hear it fade away.'));
+    if (false) group('Seam glow', GLW, 'glow', n => { c.setOptions({ glow: n }); c.flashSeams(); setTimeout(() => c.setOptions({ glow: pick.glow }), 1500); });
+    lab.append(mk('hr'), status, mk('small', '', 'Drag one card next to another and let go to feel your pick. Tell Quill which one you like.'));
+    save();
+  })();
+  host.focus();
+</script>

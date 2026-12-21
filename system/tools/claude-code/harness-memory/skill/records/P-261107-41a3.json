@@ -1,0 +1,24 @@
+{
+  "id": "P-261107-41a3",
+  "name": "freezing one cron block stopped an unrelated job",
+  "opened": "2026-11-07",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-07",
+      "by": "Keeper v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "give every scheduled job its own crontab block with its own markers. When you remove or freeze a system, list each line you remove and who owns it.",
+      "why": "agent-reaper's 5-minute cron line sat inside the pc-link crontab block. When pc-link was frozen, the whole block was removed and the reaper silently stopped; closed agents piled up until the PC froze (0.7 GB free). The reaper code was fine.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

@@ -1,0 +1,915 @@
+diff --git a/codex-rs/config/src/tui_rendering.rs b/codex-rs/config/src/tui_rendering.rs
+index 2580bc2..1c6651c 100644
+--- a/codex-rs/config/src/tui_rendering.rs
++++ b/codex-rs/config/src/tui_rendering.rs
+@@ -4,6 +4,17 @@ use schemars::JsonSchema;
+ use serde::Deserialize;
+ use serde::Serialize;
+ 
++/// How the composer and the bottom-pane surfaces are set apart from the transcript.
++#[derive(Serialize, Deserialize, Debug, Copy, Clone, PartialEq, Eq, Default, JsonSchema)]
++#[serde(rename_all = "kebab-case")]
++pub enum ComposerStyle {
++    /// A block filled with a tint of the terminal background.
++    #[default]
++    Fill,
++    /// A thin rule above and below, no fill.
++    Rules,
++}
++
+ /// Optional rich renderers. Disabled renderers preserve the original source.
+ #[derive(Serialize, Deserialize, Debug, Copy, Clone, PartialEq, Eq, JsonSchema)]
+ #[serde(default)]
+@@ -17,6 +28,8 @@ pub struct TuiRendering {
+     pub tables: bool,
+     /// Render Markdown bullets and task-list markers as Unicode symbols.
+     pub lists: bool,
++    /// Composer and bottom-pane surface: `fill` (default) or `rules`.
++    pub composer_style: ComposerStyle,
+ }
+ 
+ impl Default for TuiRendering {
+@@ -26,6 +39,7 @@ impl Default for TuiRendering {
+             math: true,
+             tables: true,
+             lists: true,
++            composer_style: ComposerStyle::Fill,
+         }
+     }
+ }
+diff --git a/codex-rs/config/src/types.rs b/codex-rs/config/src/types.rs
+index 177faa0..e44bd6c 100644
+--- a/codex-rs/config/src/types.rs
++++ b/codex-rs/config/src/types.rs
+@@ -51,6 +51,7 @@ pub use crate::tui_keymap::TuiPagerKeymap;
+ pub use crate::tui_keymap::TuiVimNormalKeymap;
+ pub use crate::tui_keymap::TuiVimOperatorKeymap;
+ pub use crate::tui_keymap::TuiVimSearchKeymap;
++pub use crate::tui_rendering::ComposerStyle;
+ pub use crate::tui_rendering::TuiRendering;
+ 
+ pub const DEFAULT_OTEL_ENVIRONMENT: &str = "dev";
+diff --git a/codex-rs/config/src/types_tests.rs b/codex-rs/config/src/types_tests.rs
+index 5a78075..8644ff1 100644
+--- a/codex-rs/config/src/types_tests.rs
++++ b/codex-rs/config/src/types_tests.rs
+@@ -198,6 +198,7 @@ fn rendering_preferences_default_individually_and_ignore_animation_switch() {
+                 math: key != "math",
+                 tables: key != "tables",
+                 lists: key != "lists",
++                ..Default::default()
+             }
+         );
+     }
+diff --git a/codex-rs/core/config.schema.json b/codex-rs/core/config.schema.json
+index 5f72e10..04467be 100644
+--- a/codex-rs/core/config.schema.json
++++ b/codex-rs/core/config.schema.json
+@@ -704,6 +704,25 @@
+       },
+       "type": "object"
+     },
++    "ComposerStyle": {
++      "description": "How the composer and the bottom-pane surfaces are set apart from the transcript.",
++      "oneOf": [
++        {
++          "description": "A block filled with a tint of the terminal background.",
++          "enum": [
++            "fill"
++          ],
++          "type": "string"
++        },
++        {
++          "description": "A thin rule above and below, no fill.",
++          "enum": [
++            "rules"
++          ],
++          "type": "string"
++        }
++      ]
++    },
+     "ComputerUseConfigToml": {
+       "additionalProperties": false,
+       "properties": {
+@@ -5590,6 +5609,7 @@
+             }
+           ],
+           "default": {
++            "composer_style": "fill",
+             "lists": true,
+             "math": true,
+             "mermaid": true,
+@@ -6949,6 +6969,15 @@
+       "additionalProperties": false,
+       "description": "Optional rich renderers. Disabled renderers preserve the original source.",
+       "properties": {
++        "composer_style": {
++          "allOf": [
++            {
++              "$ref": "#/definitions/ComposerStyle"
++            }
++          ],
++          "default": "fill",
++          "description": "Composer and bottom-pane surface: `fill` (default) or `rules`."
++        },
+         "lists": {
+           "default": true,
+           "description": "Render Markdown bullets and task-list markers as Unicode symbols.",
+diff --git a/codex-rs/tui/src/app/config_persistence.rs b/codex-rs/tui/src/app/config_persistence.rs
+index cb28791..47d2da4 100644
+--- a/codex-rs/tui/src/app/config_persistence.rs
++++ b/codex-rs/tui/src/app/config_persistence.rs
+@@ -345,13 +345,16 @@ impl App {
+                         .requested_permission_profiles
+                         .insert(thread_id, selection.clone());
+                 }
+-                self.chat_widget.add_info_message(
+-                    format!(
+-                        "Permission selection requested: {}",
+-                        selection.display_label
+-                    ),
+-                    /*hint*/ None,
+-                );
++                // Under `rules` the footer's mode line shows the change, as in Claude Code.
++                if !crate::style::composer_rules() {
++                    self.chat_widget.add_info_message(
++                        format!(
++                            "Permission selection requested: {}",
++                            selection.display_label
++                        ),
++                        /*hint*/ None,
++                    );
++                }
+                 self.chat_widget.submit_initial_user_message_if_pending();
+             }
+             Ok(false) => {
+diff --git a/codex-rs/tui/src/bottom_pane/app_link_view.rs b/codex-rs/tui/src/bottom_pane/app_link_view.rs
+index e78b2ff..32a9a92 100644
+--- a/codex-rs/tui/src/bottom_pane/app_link_view.rs
++++ b/codex-rs/tui/src/bottom_pane/app_link_view.rs
+@@ -33,7 +33,6 @@ use crate::keymap::ListAction;
+ use crate::keymap::ListKeymap;
+ use crate::render::Insets;
+ use crate::render::RectExt as _;
+-use crate::style::user_message_style;
+ use crate::wrapping::RtOptions;
+ use crate::wrapping::adaptive_wrap_lines;
+ 
+@@ -852,7 +851,7 @@ impl crate::render::renderable::Renderable for AppLinkView {
+         }
+ 
+         Block::default()
+-            .style(user_message_style())
++            .style(crate::style::surface_style())
+             .render(area, buf);
+ 
+         let actions_height = self.action_rows_height(area.width);
+diff --git a/codex-rs/tui/src/bottom_pane/chat_composer.rs b/codex-rs/tui/src/bottom_pane/chat_composer.rs
+index db3b79f..e069d80 100644
+--- a/codex-rs/tui/src/bottom_pane/chat_composer.rs
++++ b/codex-rs/tui/src/bottom_pane/chat_composer.rs
+@@ -392,7 +392,6 @@ use crate::render::Insets;
+ use crate::render::RectExt;
+ use crate::render::renderable::Renderable;
+ use crate::slash_command::SlashCommand;
+-use crate::style::user_message_style;
+ use codex_protocol::ThreadId;
+ use codex_protocol::user_input::ByteRange;
+ use codex_protocol::user_input::MAX_USER_INPUT_TEXT_CHARS;
+@@ -4756,7 +4755,9 @@ impl ChatComposer {
+                         footer_props.mode == FooterMode::ComposerEmpty && !self.is_in_paste_burst();
+                     let show_queue_hint = footer_props.mode == FooterMode::ComposerHasDraft
+                         && footer_props.is_task_running;
+-                    let status_line_active = self.footer.status_line_enabled;
++                    // Under `rules` the status row is not shown, so the mode leads the hint row (Claude Code).
++                    let status_line_active =
++                        self.footer.status_line_enabled && !crate::style::composer_rules();
+                     let left_mode_indicator = if status_line_active {
+                         None
+                     } else {
+@@ -4849,8 +4850,8 @@ impl ChatComposer {
+             selection.register(status.intersection(buf.area), changed);
+             selection.register(footer_rect.intersection(buf.area), changed);
+         }
+-        let style = user_message_style();
+-        Block::default().style(style).render(composer_rect, buf);
++        let style = crate::style::surface_style();
++        crate::style::render_padded_surface(composer_rect, buf);
+         if let Some(previews) = options.image_previews {
+             previews.render(
+                 thumbnails,
+@@ -4900,7 +4901,7 @@ impl ChatComposer {
+             buf.set_span(
+                 textarea_rect.x - LIVE_PREFIX_COLS,
+                 textarea_rect.y,
+-                &prompt,
++                &crate::style::composer_prompt(prompt),
+                 textarea_rect.width,
+             );
+         }
+@@ -4943,7 +4944,11 @@ impl ChatComposer {
+                 }
+             }
+         }
+-        if !options.unfocused && (!self.draft.input_enabled || textarea_is_empty) {
++        // Under `rules` an empty input stays empty, as in Claude Code.
++        if !options.unfocused
++            && (!self.draft.input_enabled
++                || (textarea_is_empty && !crate::style::composer_rules()))
++        {
+             let text = if self.draft.input_enabled {
+                 self.placeholder_text.as_str().to_string()
+             } else {
+@@ -5007,7 +5012,9 @@ impl ChatComposer {
+             self.cursor_pos_with_options(area, options),
+             buf,
+         );
+-        if options.unfocused {
++        if options.unfocused && crate::style::composer_rules() {
++            buf.set_style(composer_rect, Style::default().dim());
++        } else if options.unfocused {
+             buf.set_style(composer_rect, crate::style::quiet_workspace_style());
+         } else if options.footer.is_some_and(|footer| footer.is_interactive) {
+             buf.set_style(composer_rect, Style::default().dim());
+diff --git a/codex-rs/tui/src/bottom_pane/chat_composer/composer_layout.rs b/codex-rs/tui/src/bottom_pane/chat_composer/composer_layout.rs
+index 848a15c..a53b7f4 100644
+--- a/codex-rs/tui/src/bottom_pane/chat_composer/composer_layout.rs
++++ b/codex-rs/tui/src/bottom_pane/chat_composer/composer_layout.rs
+@@ -254,11 +254,16 @@ impl ChatComposer {
+             .footer
+             .is_some_and(|footer| footer.cursor_column.is_some());
+         let reserved_hints = wanted_hints.min(if find_active { 2 } else { 1 });
+-        let wanted_status = self.status_surface_height(
+-            width,
+-            available.min(cap).saturating_sub(reserved_hints),
+-            options,
+-        );
++        // Under `rules` the footer is one row, as in Claude Code: the hint row wins over the status row.
++        let wanted_status = if crate::style::composer_rules() && reserved_hints > 0 {
++            0
++        } else {
++            self.status_surface_height(
++                width,
++                available.min(cap).saturating_sub(reserved_hints),
++                options,
++            )
++        };
+         let basic = (reserved_hints + wanted_status.min(1)).min(2);
+         let above_input = above_input.min(available.saturating_sub(basic));
+         available -= above_input;
+diff --git a/codex-rs/tui/src/bottom_pane/chat_composer/inline_input.rs b/codex-rs/tui/src/bottom_pane/chat_composer/inline_input.rs
+index 69ce45d..992cafb 100644
+--- a/codex-rs/tui/src/bottom_pane/chat_composer/inline_input.rs
++++ b/codex-rs/tui/src/bottom_pane/chat_composer/inline_input.rs
+@@ -165,7 +165,7 @@ impl ChatComposer {
+         }
+         ratatui::widgets::Clear.render(area, buf);
+         Block::default()
+-            .style(Style::reset().patch(user_message_style()))
++            .style(Style::reset().patch(crate::style::surface_style()))
+             .render(area, buf);
+         let mut area = area;
+         if self.footer.flash_visible()
+diff --git a/codex-rs/tui/src/bottom_pane/chat_composer/native_status.rs b/codex-rs/tui/src/bottom_pane/chat_composer/native_status.rs
+index 80cb11f..22b54df 100644
+--- a/codex-rs/tui/src/bottom_pane/chat_composer/native_status.rs
++++ b/codex-rs/tui/src/bottom_pane/chat_composer/native_status.rs
+@@ -50,7 +50,8 @@ impl ChatComposer {
+         width: u16,
+     ) -> Option<Ref<'_, WrappedNativeStatus>> {
+         let (line, links) = content.native_parts()?;
+-        if width == 0 {
++        // Under `rules` the status stays one line, cut at the edge, as in Claude Code.
++        if width == 0 || crate::style::composer_rules() {
+             return None;
+         }
+         // The setter invalidates configured spans. The styled agent suffix can change independently.
+diff --git a/codex-rs/tui/src/bottom_pane/chat_composer/passive_hints.rs b/codex-rs/tui/src/bottom_pane/chat_composer/passive_hints.rs
+index 4aac82f..eb859be 100644
+--- a/codex-rs/tui/src/bottom_pane/chat_composer/passive_hints.rs
++++ b/codex-rs/tui/src/bottom_pane/chat_composer/passive_hints.rs
+@@ -15,6 +15,8 @@ use ratatui::style::Styled;
+ // Declaration order is the reading order within each side.
+ #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+ enum Kind {
++    /// Under `rules`: the Claude Code mode, first on the left.
++    Mode,
+     Agents,
+     Shortcuts,
+     Action,
+@@ -34,11 +36,11 @@ use Kind::*;
+ 
+ impl Kind {
+     fn is_input_mode(self) -> bool {
+-        matches!(self, Shell | Vim | Plan)
++        matches!(self, Mode | Shell | Vim | Plan)
+     }
+ 
+     fn left(self) -> bool {
+-        matches!(self, Agents | Shortcuts | Action | Side | SideNav)
++        matches!(self, Mode | Agents | Shortcuts | Action | Side | SideNav)
+     }
+ 
+     fn row(self, two_rows: bool) -> usize {
+@@ -141,6 +143,7 @@ impl Hints {
+         let mut p = self.placement(two);
+         for (kind, form) in [
+             (Shortcuts, None),
++            (Mode, Some(1)),
+             (Plan, Some(1)),
+             (Warning, Some(1)),
+             (Ide, Some(1)),
+@@ -176,7 +179,7 @@ impl Hints {
+             }
+         }
+         for kind in [
+-            Action, Side, Shell, Vim, Plan, Goal, Ide, Warning, Context, SideNav, AgentName,
++            Mode, Action, Side, Shell, Vim, Plan, Goal, Ide, Warning, Context, SideNav, AgentName,
+             Agents, Shortcuts,
+         ] {
+             if !overflow[kind.row(two)] {
+@@ -261,10 +264,11 @@ impl ChatComposer {
+         hints.add(Vim, self.vim_mode_indicator_span().map(Line::from));
+         let can_navigate = self.has_focus && self.draft.input_enabled && !self.popup_active();
+         let can_type = can_navigate && !self.blocks_direct_input;
+-        let show_cycle = can_type && !self.is_task_running;
++        let rules = crate::style::composer_rules();
++        let show_cycle = can_type && (rules || !self.is_task_running);
+         if let Some(plan) = self.footer.collaboration_mode_indicator {
+             hints.add(
+-                Plan,
++                if rules { Mode } else { Plan },
+                 [
+                     mode_indicator_line(Some(plan), show_cycle),
+                     mode_indicator_line(Some(plan), /*show_cycle_hint*/ false),
+diff --git a/codex-rs/tui/src/bottom_pane/chat_composer/snapshot_tests.rs b/codex-rs/tui/src/bottom_pane/chat_composer/snapshot_tests.rs
+index f15a360..819e49b 100644
+--- a/codex-rs/tui/src/bottom_pane/chat_composer/snapshot_tests.rs
++++ b/codex-rs/tui/src/bottom_pane/chat_composer/snapshot_tests.rs
+@@ -155,3 +155,39 @@ fn draft_and_voice_composer_snapshots() {
+         },
+     );
+ }
++
++#[test]
++fn rules_composer_snapshot() {
++    use crate::markdown_render::preferences;
++    use codex_config::types::ComposerStyle;
++    use codex_config::types::TuiRendering;
++
++    let original = preferences::current();
++    preferences::init(TuiRendering {
++        composer_style: ComposerStyle::Rules,
++        ..original
++    });
++    let (mut composer, _rx) = new_test_composer();
++    composer.set_text_content("Explore the night sky".to_string(), Vec::new(), Vec::new());
++    let width = 60;
++    let area = Rect::new(
++        /*x*/ 0,
++        /*y*/ 0,
++        width,
++        composer.desired_height(width),
++    );
++    let mut buffer = Buffer::empty(area);
++    composer.render(area, &mut buffer);
++    preferences::init(original);
++    let rows = buffer
++        .content
++        .chunks(usize::from(width))
++        .map(|row| {
++            row.iter()
++                .map(ratatui::buffer::Cell::symbol)
++                .collect::<String>()
++        })
++        .collect::<Vec<_>>()
++        .join("\n");
++    insta::assert_snapshot!("rules_composer", rows);
++}
+diff --git a/codex-rs/tui/src/bottom_pane/custom_prompt_view/picker.rs b/codex-rs/tui/src/bottom_pane/custom_prompt_view/picker.rs
+index 5d5f734..09966e1 100644
+--- a/codex-rs/tui/src/bottom_pane/custom_prompt_view/picker.rs
++++ b/codex-rs/tui/src/bottom_pane/custom_prompt_view/picker.rs
+@@ -2,7 +2,6 @@
+ 
+ use super::*;
+ use crate::style::accent_color;
+-use crate::style::user_message_style;
+ use ratatui::widgets::Block;
+ use ratatui::widgets::Wrap;
+ 
+@@ -73,7 +72,7 @@ impl CustomPromptView {
+         let areas = self.picker_areas(area);
+         Clear.render(area, buf);
+         Block::default()
+-            .style(user_message_style())
++            .style(crate::style::surface_style())
+             .render(areas.panel, buf);
+         self.picker_header().render(areas.header, buf);
+         if !areas.input.is_empty() {
+diff --git a/codex-rs/tui/src/bottom_pane/effort_ignition.rs b/codex-rs/tui/src/bottom_pane/effort_ignition.rs
+index 56658fc..9bceb77 100644
+--- a/codex-rs/tui/src/bottom_pane/effort_ignition.rs
++++ b/codex-rs/tui/src/bottom_pane/effort_ignition.rs
+@@ -235,7 +235,11 @@ impl EffortIgnition {
+             area,
+             protected,
+             buf,
+-            band_rgb: user_message_bg_rgb(term_bg),
++            band_rgb: if crate::style::composer_rules() {
++                term_bg
++            } else {
++                user_message_bg_rgb(term_bg)
++            },
+             color_level,
+         };
+         paint_style(
+diff --git a/codex-rs/tui/src/bottom_pane/experimental_features_view.rs b/codex-rs/tui/src/bottom_pane/experimental_features_view.rs
+index 681698d..a91a94d 100644
+--- a/codex-rs/tui/src/bottom_pane/experimental_features_view.rs
++++ b/codex-rs/tui/src/bottom_pane/experimental_features_view.rs
+@@ -34,7 +34,6 @@ use crate::keymap::ListAction;
+ use crate::keymap::ListKeymap;
+ use crate::render::renderable::ColumnRenderable;
+ use crate::render::renderable::Renderable;
+-use crate::style::user_message_style;
+ 
+ use super::CancellationEvent;
+ use super::bottom_pane_view::BottomPaneView;
+@@ -396,7 +395,7 @@ impl Renderable for ExperimentalFeaturesView {
+         .areas(area);
+ 
+         Block::default()
+-            .style(user_message_style())
++            .style(crate::style::surface_style())
+             .render(content_area, buf);
+ 
+         let header = self.header(content_area.width.saturating_sub(4));
+diff --git a/codex-rs/tui/src/bottom_pane/footer.rs b/codex-rs/tui/src/bottom_pane/footer.rs
+index e0fa990..b33ded7 100644
+--- a/codex-rs/tui/src/bottom_pane/footer.rs
++++ b/codex-rs/tui/src/bottom_pane/footer.rs
+@@ -38,6 +38,8 @@ use crate::ui_consts::FOOTER_INDENT_COLS;
+ use crossterm::event::KeyCode;
+ use ratatui::buffer::Buffer;
+ use ratatui::layout::Rect;
++use ratatui::style::Color;
++use ratatui::style::Style;
+ use ratatui::style::Styled;
+ use ratatui::style::Stylize;
+ use ratatui::text::Line;
+@@ -77,6 +79,11 @@ pub(crate) struct FooterProps {
+ #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+ pub(crate) enum CollaborationModeIndicator {
+     Plan,
++    /// Claude Code's modes, shown only under `composer_style = "rules"` (see `chatwidget::claude_modes`).
++    Manual,
++    AcceptEdits,
++    Auto,
++    Bypass,
+ }
+ 
+ #[derive(Clone, Debug, Eq, PartialEq)]
+@@ -141,10 +148,35 @@ impl CollaborationModeIndicator {
+         };
+         match self {
+             CollaborationModeIndicator::Plan => format!("Plan mode{suffix}"),
++            CollaborationModeIndicator::Manual => "⏸ manual mode on".to_string(),
++            CollaborationModeIndicator::AcceptEdits => format!("⏵⏵ accept edits on{suffix}"),
++            CollaborationModeIndicator::Auto => format!("⏵⏵ auto mode on{suffix}"),
++            CollaborationModeIndicator::Bypass => format!("⏵⏵ bypass permissions on{suffix}"),
+         }
+     }
+ 
++    /// Claude Code's mode line: the label in the mode's colour, the rest in grey (256-colour indexes as Claude
++    /// Code 2.1.325 draws them; bypass's red is not measured).
++    fn claude_line(self, show_cycle_hint: bool) -> Line<'static> {
++        let grey = Style::default().fg(Color::Indexed(246));
++        let (label, color) = match self {
++            CollaborationModeIndicator::Manual => return Line::from("⏸ manual mode on".set_style(grey)),
++            CollaborationModeIndicator::Plan => ("⏸ plan mode on", 73),
++            CollaborationModeIndicator::AcceptEdits => ("⏵⏵ accept edits on", 147),
++            CollaborationModeIndicator::Auto => ("⏵⏵ auto mode on", 220),
++            CollaborationModeIndicator::Bypass => ("⏵⏵ bypass permissions on", 203),
++        };
++        let mut line = Line::from(label.set_style(Style::default().fg(Color::Indexed(color))));
++        if show_cycle_hint {
++            line.push_span(" (shift+tab to cycle)".set_style(grey));
++        }
++        line
++    }
++
+     fn styled_line(self, show_cycle_hint: bool) -> Line<'static> {
++        if crate::style::composer_rules() {
++            return self.claude_line(show_cycle_hint);
++        }
+         let mut line = Line::from(self.label(/*show_cycle_hint*/ false).magenta());
+         if show_cycle_hint {
+             line.push_span(" (".set_style(secondary_text_style()));
+@@ -303,6 +335,14 @@ fn left_side_line(
+     key_hints: FooterKeyHints,
+ ) -> Line<'static> {
+     let mut line = Line::from("");
++    // Under `rules` the mode leads the row, as in Claude Code.
++    let lead = crate::style::composer_rules();
++    if lead && let Some(indicator) = collaboration_mode_indicator {
++        line.extend(indicator.styled_line(state.show_cycle_hint).spans);
++        if !matches!(state.hint, SummaryHintKind::None) {
++            line.push_span(" · ".set_style(Style::default().fg(Color::Indexed(246))));
++        }
++    }
+     match state.hint {
+         SummaryHintKind::None => {}
+         SummaryHintKind::Shortcuts => {
+@@ -333,7 +373,7 @@ fn left_side_line(
+         }
+     };
+ 
+-    if let Some(collaboration_mode_indicator) = collaboration_mode_indicator {
++    if !lead && let Some(collaboration_mode_indicator) = collaboration_mode_indicator {
+         if !matches!(state.hint, SummaryHintKind::None) {
+             line.push_span(" · ".set_style(secondary_text_style()));
+         }
+diff --git a/codex-rs/tui/src/bottom_pane/list_selection_view.rs b/codex-rs/tui/src/bottom_pane/list_selection_view.rs
+index 5b10995..2cb3dd6 100644
+--- a/codex-rs/tui/src/bottom_pane/list_selection_view.rs
++++ b/codex-rs/tui/src/bottom_pane/list_selection_view.rs
+@@ -1661,7 +1661,7 @@ impl Renderable for ListSelectionView {
+         Self::clear_to_terminal_bg(buf, outer_content_area);
+         if self.picker_surface == PickerSurface::Panel {
+             ratatui::widgets::Block::default()
+-                .style(crate::style::user_message_style())
++                .style(crate::style::surface_style())
+                 .render(outer_content_area, buf);
+         }
+         // The list owns its vertical spacer rows so hints remain adjacent
+diff --git a/codex-rs/tui/src/bottom_pane/memories_settings_view.rs b/codex-rs/tui/src/bottom_pane/memories_settings_view.rs
+index 5cc3862..fb47929 100644
+--- a/codex-rs/tui/src/bottom_pane/memories_settings_view.rs
++++ b/codex-rs/tui/src/bottom_pane/memories_settings_view.rs
+@@ -23,7 +23,6 @@ use crate::render::Insets;
+ use crate::render::RectExt as _;
+ use crate::render::renderable::ColumnRenderable;
+ use crate::render::renderable::Renderable;
+-use crate::style::user_message_style;
+ 
+ use super::CancellationEvent;
+ use super::bottom_pane_view::BottomPaneView;
+@@ -370,7 +369,7 @@ impl Renderable for MemoriesSettingsView {
+         .areas(area);
+ 
+         Block::default()
+-            .style(user_message_style())
++            .style(crate::style::surface_style())
+             .render(content_area, buf);
+ 
+         let header = if self.reset_confirmation.is_some() {
+diff --git a/codex-rs/tui/src/bottom_pane/multi_select_picker.rs b/codex-rs/tui/src/bottom_pane/multi_select_picker.rs
+index 738f391..8395d12 100644
+--- a/codex-rs/tui/src/bottom_pane/multi_select_picker.rs
++++ b/codex-rs/tui/src/bottom_pane/multi_select_picker.rs
+@@ -80,7 +80,6 @@ use crate::render::Insets;
+ use crate::render::RectExt;
+ use crate::render::renderable::ColumnRenderable;
+ use crate::render::renderable::Renderable;
+-use crate::style::user_message_style;
+ use crate::text_formatting::truncate_text;
+ 
+ /// Maximum display length for item names before truncation.
+@@ -581,7 +580,7 @@ impl Renderable for MultiSelectPicker {
+             Layout::vertical([Constraint::Fill(1), Constraint::Length(footer_height)]).areas(area);
+ 
+         Block::default()
+-            .style(user_message_style())
++            .style(crate::style::surface_style())
+             .render(content_area, buf);
+ 
+         let header_height = self
+diff --git a/codex-rs/tui/src/bottom_pane/selection_popup_common.rs b/codex-rs/tui/src/bottom_pane/selection_popup_common.rs
+index b223430..3665bd5 100644
+--- a/codex-rs/tui/src/bottom_pane/selection_popup_common.rs
++++ b/codex-rs/tui/src/bottom_pane/selection_popup_common.rs
+@@ -7,7 +7,6 @@ use ratatui::style::Style;
+ use ratatui::style::Stylize;
+ use ratatui::text::Line;
+ use ratatui::text::Span;
+-use ratatui::widgets::Block;
+ use ratatui::widgets::Widget;
+ 
+ use crate::key_hint::ShortcutHint;
+@@ -16,7 +15,6 @@ use crate::line_truncation::truncate_line_with_ellipsis_if_overflow;
+ use crate::render::Insets;
+ use crate::render::RectExt as _;
+ use crate::style::accent_style;
+-use crate::style::user_message_style;
+ 
+ use super::scroll_state::ScrollState;
+ use super::selection_row_layout::SelectionDescriptionLayout;
+@@ -115,9 +113,7 @@ pub(crate) fn render_menu_surface(area: Rect, buf: &mut Buffer) -> Rect {
+     if area.is_empty() {
+         return area;
+     }
+-    Block::default()
+-        .style(user_message_style())
+-        .render(area, buf);
++    crate::style::render_padded_surface(area, buf);
+     menu_surface_inset(area)
+ }
+ 
+diff --git a/codex-rs/tui/src/bottom_pane/skills_toggle_view.rs b/codex-rs/tui/src/bottom_pane/skills_toggle_view.rs
+index dbffb75..8d788a6 100644
+--- a/codex-rs/tui/src/bottom_pane/skills_toggle_view.rs
++++ b/codex-rs/tui/src/bottom_pane/skills_toggle_view.rs
+@@ -24,7 +24,6 @@ use crate::keymap::ListKeymap;
+ use crate::render::renderable::ColumnRenderable;
+ use crate::render::renderable::Renderable;
+ use crate::skills_helpers::match_skill;
+-use crate::style::user_message_style;
+ use codex_utils_path_uri::PathUri;
+ 
+ use super::CancellationEvent;
+@@ -296,7 +295,7 @@ impl Renderable for SkillsToggleView {
+         .areas(area);
+ 
+         Block::default()
+-            .style(user_message_style())
++            .style(crate::style::surface_style())
+             .render(content_area, buf);
+ 
+         let header_height = self
+diff --git a/codex-rs/tui/src/chatwidget.rs b/codex-rs/tui/src/chatwidget.rs
+index e748352..2c19089 100644
+--- a/codex-rs/tui/src/chatwidget.rs
++++ b/codex-rs/tui/src/chatwidget.rs
+@@ -335,6 +335,7 @@ mod session_model_selection;
+ use self::notifications::Notification;
+ pub(crate) use self::session_model_selection::AstraModelPickerAction;
+ mod permission_discovery;
++mod claude_modes;
+ mod permission_popups;
+ mod permission_shortcuts;
+ mod permissions_menu;
+diff --git a/codex-rs/tui/src/chatwidget/interaction.rs b/codex-rs/tui/src/chatwidget/interaction.rs
+index db5d2d8..483225b 100644
+--- a/codex-rs/tui/src/chatwidget/interaction.rs
++++ b/codex-rs/tui/src/chatwidget/interaction.rs
+@@ -332,16 +332,19 @@ impl ChatWidget {
+         }
+ 
+         match key_event {
++            // Under `rules` the mode switches while a turn runs too, as in Claude Code.
+             KeyEvent {
+                 code: KeyCode::BackTab,
+                 kind: KeyEventKind::Press,
+                 ..
+-            } if self.collaboration_modes_enabled()
+-                && !self.bottom_pane.is_task_running()
++            } if (self.collaboration_modes_enabled() || crate::style::composer_rules())
++                && (crate::style::composer_rules() || !self.bottom_pane.is_task_running())
+                 && self.bottom_pane.no_modal_or_popup_active() =>
+             {
+                 if self.blocks_direct_input {
+                     self.add_error_message(PARENT_OWNED_INPUT_MESSAGE.to_string());
++                } else if crate::style::composer_rules() {
++                    self.cycle_claude_mode();
+                 } else {
+                     self.cycle_collaboration_mode();
+                 }
+diff --git a/codex-rs/tui/src/chatwidget/settings.rs b/codex-rs/tui/src/chatwidget/settings.rs
+index bc61ae5..ade99a4 100644
+--- a/codex-rs/tui/src/chatwidget/settings.rs
++++ b/codex-rs/tui/src/chatwidget/settings.rs
+@@ -663,6 +663,9 @@ impl ChatWidget {
+     }
+ 
+     fn collaboration_mode_indicator(&self) -> Option<CollaborationModeIndicator> {
++        if crate::style::composer_rules() {
++            return Some(self.claude_mode().indicator());
++        }
+         if !self.collaboration_modes_enabled() {
+             return None;
+         }
+@@ -771,6 +774,7 @@ impl ChatWidget {
+         let next_effort = self.effective_reasoning_effort();
+         if previous_mode != next_mode
+             && (previous_model != next_model || previous_effort != next_effort)
++            && !crate::style::composer_rules()
+         {
+             let mut message = format!("Model changed to {next_model}");
+             if !next_model.starts_with("codex-auto-") {
+diff --git a/codex-rs/tui/src/chatwidget/status_surfaces.rs b/codex-rs/tui/src/chatwidget/status_surfaces.rs
+index c7109c6..12c62fa 100644
+--- a/codex-rs/tui/src/chatwidget/status_surfaces.rs
++++ b/codex-rs/tui/src/chatwidget/status_surfaces.rs
+@@ -296,6 +296,9 @@ impl ChatWidget {
+     /// warnings once, synchronizes shared cached state (such as git-branch
+     /// lookup), then renders each surface from that shared snapshot.
+     pub(crate) fn refresh_status_surfaces(&mut self) {
++        if crate::style::composer_rules() {
++            self.update_collaboration_mode_indicator(); // the Claude mode follows permission changes
++        }
+         self.bottom_pane
+             .set_luna_reserve_active(self.current_model() == LUNA_RESERVE_MODEL);
+         let selections = self.status_surface_selections();
+diff --git a/codex-rs/tui/src/style.rs b/codex-rs/tui/src/style.rs
+index 170ad57..d5e148f 100644
+--- a/codex-rs/tui/src/style.rs
++++ b/codex-rs/tui/src/style.rs
+@@ -13,9 +13,13 @@ use crate::terminal_palette::effective_stdout_color_level;
+ use crate::terminal_palette::indexed_color;
+ use crate::terminal_palette::rgb_color;
+ use crate::terminal_palette::stdout_color_level;
++use ratatui::buffer::Buffer;
++use ratatui::layout::Rect;
+ use ratatui::style::Color;
+ use ratatui::style::Modifier;
+ use ratatui::style::Style;
++use ratatui::widgets::Block;
++use ratatui::widgets::Widget as _;
+ 
+ const LIGHT_BG_ACCENT_RGB: (u8, u8, u8) = (28, 100, 200);
+ 
+@@ -84,6 +88,42 @@ pub fn user_message_style() -> Style {
+     user_message_style_for(default_bg())
+ }
+ 
++/// True under `[tui.rendering] composer_style = "rules"`.
++pub(crate) fn composer_rules() -> bool {
++    crate::markdown_render::preferences::current().composer_style
++        == codex_config::types::ComposerStyle::Rules
++}
++
++/// The composer's and the bottom-pane surfaces' style: the tinted fill, or nothing under `rules`.
++pub(crate) fn surface_style() -> Style {
++    if composer_rules() {
++        Style::default()
++    } else {
++        user_message_style()
++    }
++}
++
++/// Paint a surface whose first and last rows are padding: under `rules` they carry the rules.
++/// The prompt arrow becomes `❯` under `rules` too (see `composer_prompt`), matching Claude Code.
++pub(crate) fn render_padded_surface(area: Rect, buf: &mut Buffer) {
++    Block::default().style(surface_style()).render(area, buf);
++    if composer_rules() && area.height >= 3 {
++        let rule = "─".repeat(usize::from(area.width));
++        for y in [area.y, area.bottom() - 1] {
++            buf.set_string(area.x, y, &rule, Style::default().fg(Color::Indexed(244)));   // Claude Code's rule grey
++        }
++    }
++}
++
++/// The composer's prompt arrow: `❯` under `rules` (as in Claude Code), keeping its colour; else unchanged.
++pub(crate) fn composer_prompt(prompt: ratatui::text::Span<'static>) -> ratatui::text::Span<'static> {
++    if composer_rules() && prompt.content == "›" {
++        ratatui::text::Span::styled("❯", prompt.style.remove_modifier(Modifier::BOLD))
++    } else {
++        prompt
++    }
++}
++
+ /// Blend the floating HUD slightly away from the terminal background in either theme.
+ const SHORTCUT_HUD_TINT: f32 = 0.052;
+ 
+diff --git a/codex-rs/tui/src/bottom_pane/chat_composer/snapshots/codex_tui__bottom_pane__chat_composer__snapshot_tests__rules_composer.snap b/codex-rs/tui/src/bottom_pane/chat_composer/snapshots/codex_tui__bottom_pane__chat_composer__snapshot_tests__rules_composer.snap
+new file mode 100644
+index 0000000..63871a7
+--- /dev/null
++++ b/codex-rs/tui/src/bottom_pane/chat_composer/snapshots/codex_tui__bottom_pane__chat_composer__snapshot_tests__rules_composer.snap
+@@ -0,0 +1,8 @@
++---
++source: tui/src/bottom_pane/chat_composer/snapshot_tests.rs
++expression: rows
++---
++────────────────────────────────────────────────────────────
++❯ Explore the night sky                                     
++────────────────────────────────────────────────────────────
++                                         100% context left
+diff --git a/codex-rs/tui/src/chatwidget/claude_modes.rs b/codex-rs/tui/src/chatwidget/claude_modes.rs
+new file mode 100644
+index 0000000..ace6a74
+--- /dev/null
++++ b/codex-rs/tui/src/chatwidget/claude_modes.rs
+@@ -0,0 +1,121 @@
++//! Claude Code's permission modes for Codex, under `[tui.rendering] composer_style = "rules"`.
++//!
++//! Shift+Tab cycles auto -> manual -> accept edits -> plan (-> bypass permissions, only in a session that has
++//! been in full access, as Claude offers bypass only when started with it), each mapped onto a real Codex
++//! setting rather than a label: manual = Read Only, accept edits = Default (workspace write), auto = Default with
++//! the auto-review reviewer answering approval requests, plan = Plan collaboration mode, bypass = Full Access.
++//! The mode shown is read back from those settings, so a change made through /permissions shows too.
++
++use std::sync::atomic::AtomicBool;
++use std::sync::atomic::Ordering;
++
++use super::*;
++use crate::bottom_pane::CollaborationModeIndicator;
++
++/// Set once this process has run in full access: bypass permissions then stays in the cycle.
++static BYPASS_ALLOWED: AtomicBool = AtomicBool::new(false);
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) enum ClaudeMode {
++    Manual,
++    AcceptEdits,
++    Plan,
++    Auto,
++    Bypass,
++}
++
++impl ClaudeMode {
++    pub(crate) fn indicator(self) -> CollaborationModeIndicator {
++        match self {
++            ClaudeMode::Manual => CollaborationModeIndicator::Manual,
++            ClaudeMode::AcceptEdits => CollaborationModeIndicator::AcceptEdits,
++            ClaudeMode::Plan => CollaborationModeIndicator::Plan,
++            ClaudeMode::Auto => CollaborationModeIndicator::Auto,
++            ClaudeMode::Bypass => CollaborationModeIndicator::Bypass,
++        }
++    }
++}
++
++impl ChatWidget {
++    /// The Claude mode the current Codex settings amount to.
++    pub(super) fn claude_mode(&self) -> ClaudeMode {
++        if self.collaboration_modes_enabled() && self.active_mode_kind() == ModeKind::Plan {
++            return ClaudeMode::Plan;
++        }
++        let approval = AskForApproval::from(self.config.permissions.approval_policy.value());
++        let profile = self.config.permissions.permission_profile().clone();
++        let matches = |id: &str| {
++            builtin_approval_presets().iter().any(|preset| {
++                preset.id == id
++                    && Self::preset_matches_current(approval, &profile, self.config.cwd.as_path(), preset)
++            })
++        };
++        if matches("full-access") {
++            BYPASS_ALLOWED.store(true, Ordering::Relaxed);
++            ClaudeMode::Bypass
++        } else if matches("auto") {
++            if self.config.approvals_reviewer == ApprovalsReviewer::AutoReview {
++                ClaudeMode::Auto
++            } else {
++                ClaudeMode::AcceptEdits
++            }
++        } else {
++            ClaudeMode::Manual
++        }
++    }
++
++    /// Shift+Tab under `rules`: switch to the next Claude mode and apply its Codex settings.
++    pub(super) fn cycle_claude_mode(&mut self) {
++        let auto = self.config.features.enabled(Feature::GuardianApproval);
++        let bypass = BYPASS_ALLOWED.load(Ordering::Relaxed);
++        let next = match self.claude_mode() {
++            ClaudeMode::Auto => ClaudeMode::Manual,
++            ClaudeMode::Manual => ClaudeMode::AcceptEdits,
++            ClaudeMode::AcceptEdits => ClaudeMode::Plan,
++            ClaudeMode::Plan if bypass => ClaudeMode::Bypass,
++            ClaudeMode::Plan | ClaudeMode::Bypass if auto => ClaudeMode::Auto,
++            ClaudeMode::Plan | ClaudeMode::Bypass => ClaudeMode::Manual,
++        };
++        let plan = next == ClaudeMode::Plan;
++        if self.collaboration_modes_enabled()
++            && (self.active_mode_kind() == ModeKind::Plan) != plan
++            && let Some(mask) = collaboration_modes::mask_for_kind(
++                self.model_catalog.as_ref(),
++                if plan { ModeKind::Plan } else { ModeKind::Default },
++            )
++        {
++            self.set_collaboration_mask_from_user_action(mask);
++        }
++        let (preset_id, reviewer) = match next {
++            ClaudeMode::Plan => return self.update_collaboration_mode_indicator(), // keeps the permissions it had
++            ClaudeMode::Manual => ("read-only", ApprovalsReviewer::User),
++            ClaudeMode::AcceptEdits => ("auto", ApprovalsReviewer::User),
++            ClaudeMode::Auto => ("auto", ApprovalsReviewer::AutoReview),
++            ClaudeMode::Bypass => ("full-access", ApprovalsReviewer::User),
++        };
++        let Some(preset) = builtin_approval_presets().into_iter().find(|p| p.id == preset_id) else {
++            return;
++        };
++        // Applied directly, as Claude does: no picker, and no full-access confirmation (bypass is only in the
++        // cycle once this session has run in full access).
++        let actions = match self.thread_id {
++            Some(_) => Self::permission_profile_selection_actions(PermissionProfileSelection {
++                profile_id: preset.active_permission_profile.id.clone(),
++                approval_policy: Some(AskForApproval::from(preset.approval)),
++                approvals_reviewer: Some(reviewer),
++                display_label: preset.label.to_string(),
++            }),
++            None => Self::approval_preset_actions(
++                AskForApproval::from(preset.approval),
++                preset.permission_profile.clone(),
++                preset.active_permission_profile.clone(),
++                preset.label.to_string(),
++                reviewer,
++            ),
++        };
++        for action in actions {
++            action(&self.app_event_tx);
++        }
++        self.update_collaboration_mode_indicator();
++    }
++}

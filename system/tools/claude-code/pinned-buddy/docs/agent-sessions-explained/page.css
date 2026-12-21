@@ -1,0 +1,50 @@
+  /* section 3: one card per number, a small picture over 1-2 sentences */
+  .how { display: grid; grid-template-columns: repeat(2, 1fr); border: 1px solid var(--line); background: var(--bg-panel); }
+  .how .card { padding: 16px 18px; border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+  .how .card:nth-child(2n) { border-right: none; }
+  .how .card:nth-last-child(-n+2) { border-bottom: none; }
+  .how .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .how .top b { color: var(--hi); font-size: 13px; }
+  .how .eg { font-size: 18px; font-weight: 600; color: var(--violet); }
+  .how p { margin: 10px 0 0; color: var(--txt-dim); font-size: 11.5px; line-height: 1.55; }
+  .viz { width: 100%; height: 74px; display: block; }
+  .viz .axis { stroke: var(--line); stroke-width: 1; }
+  .viz .work { fill: var(--violet-a); stroke: var(--violet); }
+  .viz .sub { fill: var(--cyan-a); stroke: var(--cyan); }
+  .viz .idle { stroke: var(--txt-faint); stroke-dasharray: 4 4; stroke-width: 2; }
+  .viz .dots circle { fill: var(--violet); }
+  .viz .t { font: 10px var(--mono); fill: var(--txt-dim); }
+  .viz .t.dim { fill: var(--txt-faint); }
+  .viz .t.hi { fill: var(--violet); font-weight: 600; }
+  .viz .line { fill: var(--bg); stroke: var(--line); }
+  .viz .brace { fill: none; stroke: var(--violet); stroke-width: 1.5; }
+  .viz .once { fill: var(--violet-a); stroke: var(--violet); }
+  .bar-demo { display: flex; align-items: center; height: 40px; }
+  .bar-demo .pip { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--txt-dim); margin-right: 4px; }
+  .bar-demo .bar { flex: 1; height: 8px; margin-left: 4px; background: var(--line-soft); }
+  .bar-demo .bar i { display: block; height: 100%; background: var(--cyan); }
+  .bar-lab { display: flex; justify-content: space-between; font-size: 10px; color: var(--txt-dim); }
+  .stack { display: flex; height: 40px; margin-top: 4px; border: 1px solid var(--line); font-size: 10px; }
+  .stack span { display: flex; align-items: center; padding: 0 8px; overflow: hidden; white-space: nowrap; }
+  .stack .m { background: var(--violet-a); color: var(--violet); }
+  .stack .s2 { background: var(--cyan-a); color: var(--cyan); border-left: 1px solid var(--line); }
+  /* section 4: four big numbers */
+  .nums { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); background: var(--bg-panel); }
+  .nums div { padding: 18px 16px; border-right: 1px solid var(--line-soft); }
+  .nums div:last-child { border-right: none; }
+  .nums b { display: block; font-size: 24px; color: var(--violet); font-weight: 600; margin-bottom: 4px; }
+  .nums span { font-size: 11px; color: var(--txt-dim); }
+  @media (max-width: 760px) { .how, .nums { grid-template-columns: 1fr; } .how .card, .nums div { border-right: none; } }
+  /* yellow highlighter: what changed on 2026-10-31 */
+  mark.new { background: linear-gradient(transparent 12%, #ffe866 12%, #ffe866 88%, transparent 88%); color: inherit; padding: 0 2px; }
+  :root:not([data-theme="light"]) mark.new { background: linear-gradient(transparent 12%, rgba(255,226,80,.35) 12%, rgba(255,226,80,.35) 88%, transparent 88%); }
+  .newkey { margin: 14px 0 0; font-size: 11.5px; color: var(--txt-dim); }
+  .nums .isnew { box-shadow: inset 0 3px 0 #ffd400; }
+  /* section 6: live checks */
+  .tests { border: 1px solid var(--line); background: var(--bg-panel); }
+  .tests div { display: grid; grid-template-columns: 26px 210px 1fr; gap: 10px; align-items: baseline; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+  .tests div:last-child { border-bottom: none; }
+  .tests b { color: var(--hi); }
+  .tests span:last-child { color: var(--txt-dim); }
+  .tests .mk { color: var(--cyan); font-weight: 700; }
+  @media (max-width: 760px) { .tests div { grid-template-columns: 26px 1fr; } .tests span:last-child { grid-column: 2; } }

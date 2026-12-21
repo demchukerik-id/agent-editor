@@ -1,0 +1,7 @@
+{
+  "id": "P-261219-9777",
+  "name": "Agents re-speak information another agent already told Erik (Kestrel re-spoke Yew's 'test queued, starts after 30 s idle', 2026-12-19); the VOICE: - rule in the prompt instruction is advice only, nothing enforces it",
+  "opened": "2026-12-19",
+  "status": "open",
+  "domain": "voice"
+}

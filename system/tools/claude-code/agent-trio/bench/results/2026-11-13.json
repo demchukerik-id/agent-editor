@@ -1,0 +1,246 @@
+{
+ "round": "2026-11-13",
+ "started": "2026-11-13T12:20:24",
+ "tasks": [
+  "converters",
+  "ledger",
+  "logparse",
+  "scheduler"
+ ],
+ "arms": [
+  "single",
+  "trio"
+ ],
+ "dry": false,
+ "complete": true,
+ "runs": [
+  {
+   "seq": 0,
+   "task": "converters",
+   "arm": "single",
+   "quality": 1.0,
+   "passed": 27,
+   "total": 27,
+   "cost_usd": 1.1358,
+   "wall_s": 76.2,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 6,
+     "outputTokens": 6396,
+     "cacheReadInputTokens": 94306,
+     "cacheCreationInputTokens": 53813
+    }
+   },
+   "calls": 1,
+   "error": ""
+  },
+  {
+   "seq": 1,
+   "task": "converters",
+   "arm": "trio",
+   "quality": 1.0,
+   "passed": 27,
+   "total": 27,
+   "cost_usd": 4.2864,
+   "wall_s": 365.4,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 22,
+     "outputTokens": 18976,
+     "cacheReadInputTokens": 530025,
+     "cacheCreationInputTokens": 99450
+    },
+    "claude-sonnet-5-5": {
+     "inputTokens": 6,
+     "outputTokens": 3669,
+     "cacheReadInputTokens": 109791,
+     "cacheCreationInputTokens": 43172
+    },
+    "claude-opus-5-5": {
+     "inputTokens": 28,
+     "outputTokens": 11733,
+     "cacheReadInputTokens": 626409,
+     "cacheCreationInputTokens": 156189
+    }
+   },
+   "calls": 6,
+   "error": ""
+  },
+  {
+   "seq": 2,
+   "task": "ledger",
+   "arm": "trio",
+   "quality": 1.0,
+   "passed": 21,
+   "total": 21,
+   "cost_usd": 3.5403,
+   "wall_s": 297.5,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 18,
+     "outputTokens": 15563,
+     "cacheReadInputTokens": 394809,
+     "cacheCreationInputTokens": 91551
+    },
+    "claude-sonnet-5-5": {
+     "inputTokens": 10,
+     "outputTokens": 7563,
+     "cacheReadInputTokens": 225729,
+     "cacheCreationInputTokens": 47006
+    },
+    "claude-opus-5-5": {
+     "inputTokens": 26,
+     "outputTokens": 9438,
+     "cacheReadInputTokens": 629693,
+     "cacheCreationInputTokens": 96598
+    }
+   },
+   "calls": 5,
+   "error": ""
+  },
+  {
+   "seq": 3,
+   "task": "ledger",
+   "arm": "single",
+   "quality": 1.0,
+   "passed": 21,
+   "total": 21,
+   "cost_usd": 0.8537,
+   "wall_s": 60.4,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 6,
+     "outputTokens": 4950,
+     "cacheReadInputTokens": 106155,
+     "cacheCreationInputTokens": 39649
+    }
+   },
+   "calls": 1,
+   "error": ""
+  },
+  {
+   "seq": 4,
+   "task": "logparse",
+   "arm": "single",
+   "quality": 1.0,
+   "passed": 22,
+   "total": 22,
+   "cost_usd": 0.9042,
+   "wall_s": 60.1,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 6,
+     "outputTokens": 5602,
+     "cacheReadInputTokens": 106207,
+     "cacheCreationInputTokens": 41175
+    }
+   },
+   "calls": 1,
+   "error": ""
+  },
+  {
+   "seq": 5,
+   "task": "logparse",
+   "arm": "trio",
+   "quality": 1.0,
+   "passed": 22,
+   "total": 22,
+   "cost_usd": 3.6243,
+   "wall_s": 342.1,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 22,
+     "outputTokens": 16997,
+     "cacheReadInputTokens": 515796,
+     "cacheCreationInputTokens": 92349
+    },
+    "claude-sonnet-5-5": {
+     "inputTokens": 8,
+     "outputTokens": 8871,
+     "cacheReadInputTokens": 172471,
+     "cacheCreationInputTokens": 49438
+    },
+    "claude-opus-5-5": {
+     "inputTokens": 22,
+     "outputTokens": 9773,
+     "cacheReadInputTokens": 514263,
+     "cacheCreationInputTokens": 95173
+    }
+   },
+   "calls": 5,
+   "error": ""
+  },
+  {
+   "seq": 6,
+   "task": "scheduler",
+   "arm": "trio",
+   "quality": 1.0,
+   "passed": 27,
+   "total": 27,
+   "cost_usd": 3.6163,
+   "wall_s": 370.2,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 18,
+     "outputTokens": 14099,
+     "cacheReadInputTokens": 398037,
+     "cacheCreationInputTokens": 96742
+    },
+    "claude-sonnet-5-5": {
+     "inputTokens": 10,
+     "outputTokens": 9742,
+     "cacheReadInputTokens": 231505,
+     "cacheCreationInputTokens": 49320
+    },
+    "claude-opus-5-5": {
+     "inputTokens": 28,
+     "outputTokens": 8288,
+     "cacheReadInputTokens": 628217,
+     "cacheCreationInputTokens": 101921
+    }
+   },
+   "calls": 5,
+   "error": ""
+  },
+  {
+   "seq": 7,
+   "task": "scheduler",
+   "arm": "single",
+   "quality": 1.0,
+   "passed": 27,
+   "total": 27,
+   "cost_usd": 0.8896,
+   "wall_s": 60.7,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 6,
+     "outputTokens": 5639,
+     "cacheReadInputTokens": 106169,
+     "cacheCreationInputTokens": 40173
+    }
+   },
+   "calls": 1,
+   "error": ""
+  }
+ ],
+ "summary": {
+  "single": {
+   "n": 4,
+   "mean_quality": 1.0,
+   "cost_usd": 3.7833,
+   "wall_s": 257.4
+  },
+  "trio": {
+   "n": 4,
+   "mean_quality": 1.0,
+   "cost_usd": 15.0673,
+   "wall_s": 1375.2
+  }
+ },
+ "gain": {
+  "quality_points": 0.0,
+  "cost_ratio": 3.983,
+  "time_ratio": 5.343,
+  "value_ratio": 0.251
+ }
+}

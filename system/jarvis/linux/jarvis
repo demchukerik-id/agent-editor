@@ -1,0 +1,12 @@
+#!/bin/bash
+# "Hey Jarvis" listener for our DeskDive: jarvis on | off | status | log | folder (where new agents start)
+S=$(dirname "$(readlink -f "$0")"); at() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get(sys.argv[2]) or "")' "$S/where.json" "$1"; }
+[ "$1" = folder ] && { d=$(at folder); echo "${d:-$HOME}"; exit; }
+J=$(at windows); cd "$J" || exit 1
+case "$1" in
+ on) (setsid ./venv/Scripts/pythonw.exe guard.py </dev/null >/dev/null 2>&1 &); (setsid ./venv/Scripts/pythonw.exe jarvis.py </dev/null >/dev/null 2>&1 &); for i in $(seq 1 15); do sleep 1; tail -1 jarvis.log 2>/dev/null | grep -q 'listening on' && break; done; tail -1 jarvis.log;;
+ off) cmd.exe /c stop-jarvis.cmd; p=$(cat "$S/agent.pid" 2>/dev/null) && grep -aq claude /proc/$p/cmdline 2>/dev/null && kill -9 $p; rm -f "$S/agent.pid"; taskkill.exe /F /IM deskdive.exe >/dev/null 2>&1; echo off;;
+ status) powershell.exe -NoProfile -Command "if (Get-CimInstance Win32_Process | ? {\$_.CommandLine -like '*jarvis.py*' -and \$_.Name -like 'python*'}) {'on'} else {'off'}"; tail -1 jarvis.log;;
+ log) tail -${2:-30} jarvis.log;;
+ *) sed -n 2p "$0";;
+esac

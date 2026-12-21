@@ -1,0 +1,147 @@
+{
+ "prompts": {
+  "do-all": "Do the task in TASK.md in this folder. Work only in this folder. Stop when it is done and checked.",
+  "plan-tasks": "Read TASK.md. Write only tasks.json: {\"interfaces\": \"<shared interfaces, names and signatures the pieces must agree on>\", \"tasks\": [{id, owner: opus|sonnet, title, files, detail}]}. Each detail must be complete on its own and point at the TASK.md sections it covers. Hard pieces to opus, bulk pieces to sonnet, no file in two tasks. Write no other file.",
+  "build-task": "Read TASK.md. Shared interfaces: {interfaces}\nDo only this task: {task_json}. Touch only its files.",
+  "review-built": "Read TASK.md. Review everything built in this folder ({files}) against it: fix what is wrong or missing, run what can be run. Do not rewrite what works.",
+  "plan-notes": "Read TASK.md. Write only {notes_file}, at most 60 lines: the decisions the task leaves open (state the choice made), the edge cases and failure cases to handle, and the interfaces the pieces must agree on. No code. Do not restate anything TASK.md already says. Write no other file.",
+  "build-notes": "Read TASK.md and {notes_file}. Do the task in this folder, following the decisions in {notes_file}. Work only in this folder. Stop when it is done and checked.",
+  "review-notes": "Read TASK.md and {notes_file}. Review everything built in this folder against them: fix what is wrong or missing, run what can be run. Do not rewrite what works."
+ },
+ "arms": {
+  "single": {
+   "profile": "full",
+   "steps": [
+    {
+     "id": "build",
+     "model": "claude-fable-5-2",
+     "prompt": "do-all"
+    }
+   ]
+  },
+  "solo-fable": {
+   "profile": "lean",
+   "steps": [
+    {
+     "id": "build",
+     "model": "claude-fable-5-2",
+     "prompt": "do-all"
+    }
+   ]
+  },
+  "solo-opus": {
+   "profile": "lean",
+   "steps": [
+    {
+     "id": "build",
+     "model": "claude-opus-5-5",
+     "prompt": "do-all"
+    }
+   ]
+  },
+  "solo-sonnet": {
+   "profile": "lean",
+   "steps": [
+    {
+     "id": "build",
+     "model": "claude-sonnet-5-5",
+     "prompt": "do-all"
+    }
+   ]
+  },
+  "trio": {
+   "profile": "lean",
+   "steps": [
+    {
+     "id": "plan",
+     "model": "claude-fable-5-2",
+     "prompt": "plan-tasks",
+     "writes": "tasks"
+    },
+    {
+     "id": "build",
+     "model": "owner",
+     "prompt": "build-task",
+     "each": "task"
+    },
+    {
+     "id": "review",
+     "model": "claude-opus-5-5",
+     "prompt": "review-built",
+     "when": "always"
+    }
+   ]
+  },
+  "trio-noreview": {
+   "profile": "lean",
+   "steps": [
+    {
+     "id": "plan",
+     "model": "claude-fable-5-2",
+     "prompt": "plan-tasks",
+     "writes": "tasks"
+    },
+    {
+     "id": "build",
+     "model": "owner",
+     "prompt": "build-task",
+     "each": "task"
+    }
+   ]
+  },
+  "notes-sonnet": {
+   "profile": "lean",
+   "steps": [
+    {
+     "id": "plan",
+     "model": "claude-fable-5-2",
+     "prompt": "plan-notes",
+     "writes": "notes"
+    },
+    {
+     "id": "build",
+     "model": "claude-sonnet-5-5",
+     "prompt": "build-notes"
+    }
+   ]
+  },
+  "notes-sonnet-review": {
+   "profile": "lean",
+   "steps": [
+    {
+     "id": "plan",
+     "model": "claude-fable-5-2",
+     "prompt": "plan-notes",
+     "writes": "notes"
+    },
+    {
+     "id": "build",
+     "model": "claude-sonnet-5-5",
+     "prompt": "build-notes"
+    },
+    {
+     "id": "review",
+     "model": "claude-opus-5-5",
+     "prompt": "review-notes",
+     "when": "always"
+    }
+   ]
+  },
+  "notes-opus": {
+   "profile": "lean",
+   "steps": [
+    {
+     "id": "plan",
+     "model": "claude-fable-5-2",
+     "prompt": "plan-notes",
+     "writes": "notes"
+    },
+    {
+     "id": "build",
+     "model": "claude-opus-5-5",
+     "prompt": "build-notes"
+    }
+   ]
+  }
+ }
+}

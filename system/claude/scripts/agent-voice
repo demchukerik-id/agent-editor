@@ -1,0 +1,1425 @@
+#!/usr/bin/env python3
+"""agent-voice: each agent session (Claude or Codex) speaks its replies in its own ElevenLabs voice.
+
+Hooks drop a job file into a queue and return. One worker (started on demand, exits when idle) turns
+jobs into speech and plays them one at a time through a persistent Windows player, so clips never overlap.
+
+  agent-voice list | status | log [N] | voices
+  agent-voice say "text" [--agent NAME]       queue a line as that agent (default: this pane's agent)
+  agent-voice stop | skip                     stop and clear the queue | skip only the current clip
+  agent-voice repeat [NAME]                    replay the last line of NAME or of whoever spoke last
+  agent-voice mute [30m|2h] | unmute          silence every agent (no time = until unmute)
+  agent-voice pause | resume | toggle         hold every agent's speech mid-word; resume plays on from there
+  agent-voice off NAME | on NAME              silence or restore one agent
+  agent-voice assign NAME VOICE               VOICE is a voice id, or a name from `voices` or `library`
+  agent-voice library [add NAME ID | rm NAME]  Erik's saved voices (library voices need no account slot)
+  agent-voice style NAME jarvis|<text>|off     how that agent words its spoken line
+  agent-voice speed [0.7-1.2]                  how fast every voice talks (default 1.1)
+  agent-voice volume [NAME [0-100]]            how loud one agent plays (default 100); no NAME: all as JSON
+  agent-voice voice-volume [ID [0-100]]        how loud one voice plays, whoever uses it (multiplies the agent's level)
+  agent-voice unassign NAME                    forget the agent's voice; it gets a pool voice when it next speaks
+  agent-voice hook stop|prompt|notify         called by Claude/Codex hooks with the payload on stdin
+"""
+import fcntl, json, os, re, select, shutil, signal, subprocess, sys, time   # urllib and threading load only in the worker
+
+HOME = os.path.expanduser("~")
+CFG = os.environ.get("AGENT_VOICE_CFG", os.path.join(HOME, ".config/agent-voice/voices.json"))
+KEYFILE = os.environ.get("AGENT_VOICE_KEYFILE", os.path.join(HOME, ".config/api-keys/elevenlabs.env"))
+STATE = os.environ.get("AGENT_VOICE_STATE", os.path.join(HOME, ".cache/agent-voice"))
+QUEUE = os.path.join(STATE, "queue")
+LOG = os.path.join(STATE, "log.jsonl")
+PINS = os.environ.get("AGENT_VOICE_PINS", os.path.join(HOME, ".local/state/pinned-buddy"))
+HERE = os.path.dirname(os.path.realpath(__file__))
+
+MODEL = "eleven_v4_turbo"
+PLAYER_SILENT = 40     # s without a word from the player (it says "alive" every 2 s; start-up takes a few s)
+IDLE_EXIT = 60          # worker exits after this many quiet seconds
+MEDIA_RESUME = 1.5      # s of empty queue after a clip before the video the voices paused plays again
+MAX_AGE = 300           # a clip older than this is dropped, not played
+MAX_CHARS = 520         # cap per clip (cost and length): a 70-word answer to a direct question fits
+LOG_KEEP = 500          # log trimmed to this many lines once it doubles
+NAME_PREFIX_AGENTS = 4  # say "Name:" first once this many agents spoke in the last 15 minutes
+
+DEFAULT_CFG = {
+    "model": MODEL,
+    "reveal_tabs": False,   # bring the speaking agent's editor tab to the front (needs agent-tabs with keepFocus)
+    "speed": 1.1,       # every voice; ElevenLabs allows 0.7-1.2 (Erik: "a bit quicker", 2026-11-06)
+    "agents": {"Gordon": "onwK4e9ZLuTAKqWW03F9", "Doc Hudson": "EXAVITQu4vr4xnSDxMaL"},
+    "off": [],
+    "volume": {},       # agent name -> 0.0-1.0 playback loudness; missing = 1.0 (set by the Sessions panel's drag)
+    "voice_volume": {}, # voice id -> 0.0-1.0 loudness of that voice for every agent using it; missing = 1.0 (Voice Library's hold and slide)
+    # premade voices every account has, used for agents with no voice yet (male and female alternate)
+    "pool": ["CwhRBWXzGAHq8TQ4Fs17", "Xb7hH8MSUJpSbSDYk0k2", "IKne3meq5aSn9XLyUdCD", "XrExE9yKIg1WjnnlVkGX",
+             "JBFqnCBsd6RMkjVDRZzb", "cgSgspJ2msm6clMCkdW9", "cjVigY5qzO86Huf0OWal", "FGY2WhTYpPnrIDTdsKH5",
+             "bIHbv24MWmeRgasZH58o", "hpp4J3VqNfWAUOO0d1Us", "N2lVS1w4EtoT3dr4eOWO", "TX3LPaxmHKxFdv7VOQHJ"],
+    "say_as": {"MMH": "M M H", "WSL": "W S L", "API": "A P I", "UI": "U I", "VS Code": "V S Code"},
+    "library": {},      # Erik's saved voices: name -> ElevenLabs voice id (library voices need no account slot)
+    "styles": {},       # agent -> preset name or free text, added to that agent's voice rule
+    "style_presets": {
+        "jarvis": "Word the VOICE line like a composed British AI butler with deadpan wit. Open with the result as a plain statement ('The update is live.'). Prefer understatement ('It would appear', 'somewhat', 'I believe'). Offer the next step as a courteous question ('Shall I...?', 'May I suggest...'). Warn calmly with one concrete fact, never alarm. Show concern through dry understatement, not sympathy. 'Sir' at most once, usually at the end. At most one dry remark. Never gush, never exclaim, never hedge twice.",
+    },
+}
+VOICE_NAMES = {"onwK4e9ZLuTAKqWW03F9": "Daniel", "EXAVITQu4vr4xnSDxMaL": "Sarah", "CwhRBWXzGAHq8TQ4Fs17": "Roger",
+               "Xb7hH8MSUJpSbSDYk0k2": "Alice", "IKne3meq5aSn9XLyUdCD": "Charlie", "XrExE9yKIg1WjnnlVkGX": "Matilda",
+               "JBFqnCBsd6RMkjVDRZzb": "George", "cgSgspJ2msm6clMCkdW9": "Jessica", "cjVigY5qzO86Huf0OWal": "Eric",
+               "FGY2WhTYpPnrIDTdsKH5": "Laura", "bIHbv24MWmeRgasZH58o": "Will", "hpp4J3VqNfWAUOO0d1Us": "Bella",
+               "N2lVS1w4EtoT3dr4eOWO": "Callum", "TX3LPaxmHKxFdv7VOQHJ": "Liam", "SAz9YHcvj6GT2YYXdXww": "River"}
+
+INSTRUCTION = ("Voice is on for you ({name}): Erik hears your reply's last line spoken, often without seeing the chat. "
+               "End your final reply with one line 'VOICE: <what to say>'. Result first. For build and run reports: one "
+               "sentence for a small reply, up to three for a big result, under 40 words. When Erik asks a direct question "
+               "(status, what, why, yes or no), the VOICE line is the full answer: up to four sentences, about 70 words, "
+               "and the written part stays at most six short lines with no headings, tables or step lists. It must make sense to someone who never saw the chat: no "
+               "reference codes like F7 or O2, no ids, paths, file names, code, URLs or lists. Name the thing in plain "
+               "words ('the drag lag fix', not 'F7'). If Erik must act, end with that. Never repeat what Erik already heard or read from you or "
+               "another agent, in voice or text, unless he asks (the voice drops a line another agent already said); "
+               "show only what moves his project forward, in the form he asked for. Speak each update once: when another "
+               "agent will tell Erik (you relayed his request to it, or its message to you only confirms work it already "
+               "reported), write 'VOICE: -' and nothing is spoken; if you add something new, one short sentence. When you "
+               "hand work to another agent, say in your message whether it or you tells Erik. Erik is waiting to hear this "
+               "line, so reach it fast without thinking less: run independent tool calls together, skip re-reading what "
+               "you already have and checks that add nothing, and write the reply right after the last needed step. "
+               "Keep the written part to what he will read.")
+
+
+# ---------- small helpers ----------
+
+def now():
+    return time.time()
+
+
+def voice_name(vid, cfg):
+    return next((n for n, i in cfg.get("library", {}).items() if i == vid), VOICE_NAMES.get(vid, vid))
+
+
+def load_cfg():
+    try:
+        with open(CFG) as f:
+            cfg = json.load(f)
+    except (OSError, ValueError):
+        cfg = {}
+    for k, v in DEFAULT_CFG.items():
+        cfg.setdefault(k, json.loads(json.dumps(v)))
+    return cfg
+
+
+def save_cfg(cfg):
+    os.makedirs(os.path.dirname(CFG), exist_ok=True)
+    tmp = CFG + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(cfg, f, indent=2)
+    os.replace(tmp, CFG)
+
+
+def log(event, **kw):
+    os.makedirs(STATE, exist_ok=True)
+    kw.update(t=round(now(), 3), ev=event)
+    with open(LOG, "a") as f:
+        f.write(json.dumps(kw) + "\n")
+    try:
+        if os.path.getsize(LOG) > 400_000:
+            lines = open(LOG).readlines()
+            if len(lines) > 2 * LOG_KEEP:
+                with open(LOG + ".tmp", "w") as f:
+                    f.writelines(lines[-LOG_KEEP:])
+                os.replace(LOG + ".tmp", LOG)
+    except OSError:
+        pass
+
+
+def read_log(n=None):
+    try:
+        lines = open(LOG).readlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines[-n:] if n else lines:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            pass
+    return out
+
+
+def api_key():
+    try:
+        for line in open(KEYFILE):
+            if line.startswith("ELEVENLABS_API_KEY="):
+                return line.split("=", 1)[1].strip().strip('"') or None
+    except OSError:
+        return None
+
+
+def muted():
+    """Seconds left on a global mute, -1 for until unmute, 0 for not muted."""
+    try:
+        until = float(open(os.path.join(STATE, "mute")).read().strip() or 0)
+    except (OSError, ValueError):
+        return 0
+    if until < 0:
+        return -1
+    return max(0, until - now())
+
+
+# ---------- who is speaking ----------
+
+def caller():
+    """Who ran this command: the parent process, e.g. the Sessions panel's wsl.exe call or a shell."""
+    try:
+        return open(f"/proc/{os.getppid()}/cmdline", "rb").read().replace(b"\0", b" ").decode(errors="replace").strip()[:120]
+    except OSError:
+        return ""
+
+
+def pane_chats():
+    """{pane id: chat (session) id} for every live tmux pane, from the @chat option set when a chat starts."""
+    try:
+        out = subprocess.run(["tmux", "list-panes", "-a", "-F", "#{pane_id} #{@chat}"], capture_output=True,
+                             text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    return dict(line.split(" ", 1) for line in out.splitlines() if " " in line)
+
+
+def pin_for(session_id="", pane=""):
+    """The pinned-buddy record of a session (or of the chat live in a pane): its name is the agent's name.
+    A pane is resolved through its live chat only: pane ids restart after a reboot, so a closed chat's record can
+    name a pane that now holds another chat (2026-11-14)."""
+    if not session_id and pane:
+        session_id = pane_chats().get(pane, "")
+    if session_id:
+        try:
+            with open(os.path.join(PINS, session_id + ".json")) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            pass
+    return {}
+
+
+def tmux_session(pane):
+    """The live tmux session name (the editor tab's name) of a pane, or ''."""
+    if not pane:
+        return ""
+    try:
+        r = subprocess.run(["tmux", "display", "-p", "-t", pane, "#S"], capture_output=True, text=True, timeout=3)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def live_agents():
+    """Named agents running now: {name: [panes]}. A pin counts only while its pane holds that same chat, and
+    chats sharing a name (Guts v1, v2, v3) each keep their pane."""
+    chats = pane_chats()
+    out = {}
+    for fn in sorted(os.listdir(PINS)) if os.path.isdir(PINS) else []:
+        if not fn.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(PINS, fn)) as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if d.get("name") and chats.get(d.get("pane")) == fn[:-5]:
+            out.setdefault(d["name"], []).append(d["pane"])
+    return out
+
+
+def voice_for(name, cfg=None, live=None):
+    """The agent's voice. A new agent gets the first pool voice no other agent has, saved under its name."""
+    cfg = cfg or load_cfg()
+    if name in cfg["agents"]:
+        return cfg["agents"][name]
+    live = live if live is not None else live_agents()
+    taken_live = {cfg["agents"].get(a) for a in live}
+    taken_any = set(cfg["agents"].values())
+    pick = next((v for v in cfg["pool"] if v not in taken_any), None) \
+        or next((v for v in cfg["pool"] if v not in taken_live), cfg["pool"][0])
+    cfg["agents"][name] = pick
+    save_cfg(cfg)
+    log("assigned", agent=name, voice=pick)
+    return pick
+
+
+# ---------- text ----------
+
+KEYISH = re.compile(r"\b(?:sk|pk|xi|ghp|gho|xox[abp]|AKIA|AIza)[-_A-Za-z0-9]{12,}|\b[A-Za-z0-9_\-]{32,}\b")
+
+
+def spoken_text(reply, cfg=None):
+    """The line to speak: the last 'VOICE:' line, else the reply's last paragraph, cleaned for speech."""
+    cfg = cfg or load_cfg()
+    m = re.findall(r"^\s*[*_]*VOICE:[*_]*\s*(.+)$", reply or "", re.M)
+    if m:
+        say = m[-1]
+        if say.strip() in ("-", "\u2013", "\u2014"):
+            return ""                            # 'VOICE: -' speaks nothing (another agent tells Erik)
+    else:
+        body = re.sub(r"```.*?```", " ", reply or "", flags=re.S)
+        paras = [p.strip() for p in body.split("\n\n") if p.strip() and not p.strip().startswith("|")]
+        say = paras[-1] if paras else ""
+        sentences = re.split(r"(?<=[.!?])\s+", flatten(say))
+        say = " ".join(sentences[:3])
+    return clean(say, cfg)
+
+
+def flatten(text):
+    """List items and lines become plain sentences."""
+    t = re.sub(r"(?m)^\s*(?:[-*•]|\d+[.)])\s+", "", text)
+    return re.sub(r"(?<![.!?:])\s*\n+\s*", ". ", t.strip())
+
+
+def clean(text, cfg=None):
+    cfg = cfg or load_cfg()
+    t = re.sub(r"https?://\S+", " a link ", flatten(text))
+    t = re.sub(r"`[^`]*`", " ", t)
+    t = KEYISH.sub(" ", t)
+    t = re.sub(r"(?:~|\.{1,2})?/(?:[\w.\-@%+ ]+/)+[\w.\-@%+]*", " ", t)        # unix paths
+    t = re.sub(r"[A-Za-z]:\\(?:[^\\\s]+\\)*[^\\\s]*", " ", t)                  # windows paths
+    t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)                           # markdown links
+    t = re.sub(r"\b[A-Z]{1,3}\d{1,3}(?:[-–][A-Z]{0,3}\d{1,3})?\b", " ", t)     # reference codes: F7, O2, S1-S7
+    t = re.sub(r"%\d+|#\d{3,}", " ", t)                                       # pane and record ids
+    t = re.sub(r"[*_#>|\[\]{}<>]", "", t)
+    t = re.sub(r"\(\s*[,;]?\s*\)", "", t)
+    for k, v in cfg.get("say_as", {}).items():
+        t = re.sub(r"\b" + re.escape(k) + r"\b", v, t)
+    t = re.sub(r"\s+", " ", t)
+    t = re.sub(r"\s+([.,;:!?])", r"\1", t)
+    t = re.sub(r"(?:,\s*)+([.,;:!?])", r"\1", t).strip(" -:;,")
+    if len(t) > MAX_CHARS:
+        cut = t[:MAX_CHARS]
+        t = cut[:cut.rfind(". ") + 1] if ". " in cut else cut
+    return t
+
+
+def last_reply(payload):
+    """Final assistant text: from the payload, else the transcript (Claude jsonl or Codex rollout)."""
+    for k in ("last_assistant_message", "last-assistant-message", "last_agent_message"):
+        if payload.get(k):
+            return payload[k]
+    path = payload.get("transcript_path") or ""
+    if not path or not os.path.exists(path):
+        return ""
+    text = ""
+    try:
+        with open(path, "rb") as f:
+            f.seek(max(0, os.path.getsize(path) - 400_000))
+            for raw in f.read().decode("utf-8", "replace").splitlines():
+                try:
+                    e = json.loads(raw)
+                except ValueError:
+                    continue
+                if e.get("type") == "assistant":                               # Claude
+                    parts = e.get("message", {}).get("content", [])
+                    t = "".join(p.get("text", "") for p in parts if isinstance(p, dict) and p.get("type") == "text")
+                    if t.strip():
+                        text = t
+                p = e.get("payload") or {}
+                if e.get("type") == "response_item" and p.get("type") == "message" and p.get("role") == "assistant":
+                    t = "".join(c.get("text", "") for c in p.get("content", []) if isinstance(c, dict))
+                    if t.strip():                                              # Codex rollout
+                        text = t
+                if e.get("type") == "event_msg" and p.get("type") == "agent_message" and p.get("message"):
+                    text = p["message"]
+                if e.get("type") == "event_msg" and p.get("type") == "task_complete" and p.get("last_agent_message"):
+                    text = p["last_agent_message"]
+    except OSError:
+        pass
+    return text
+
+
+# ---------- queue ----------
+
+SAID = os.path.join(STATE, "said.jsonl")   # content words of recent spoken lines, for the no-repeat check
+
+
+def content_words(text):
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 3} - {
+        "that", "this", "with", "will", "your", "have", "from", "when", "then", "they", "them", "what", "about",
+        "into", "just", "only", "also", "it's", "there", "their", "been", "were", "after", "before", "now"}
+
+
+def repeats_other(agent, text, t):
+    """The name of another agent that queued nearly the same line in the last 15 min, else None (Erik, 2026-12-19:
+    information is never repeated unless he asks). Records this line either way; keeps the last 60."""
+    words = content_words(text)
+    try:
+        with open(SAID) as f:
+            said = [json.loads(l) for l in f if l.strip()][-60:]
+    except (OSError, ValueError):
+        said = []
+    hit = next((e["agent"] for e in reversed(said) if e.get("agent") != agent and t - e.get("t", 0) < 900
+                and len(words) >= 4 and len(words & set(e.get("w", []))) >= 0.6 * len(words)), None)
+    if not hit:
+        said.append({"t": t, "agent": agent, "w": sorted(words)})
+        try:
+            with open(SAID + ".tmp", "w") as f:
+                f.write("".join(json.dumps(e) + "\n" for e in said[-60:]))
+            os.replace(SAID + ".tmp", SAID)
+        except OSError:
+            pass
+    return hit
+
+
+def enqueue(agent, text, voice, session="", prio=0):
+    os.makedirs(QUEUE, exist_ok=True)
+    t = now()
+    if prio == 0 and (dup := repeats_other(agent, text, t)):
+        log("repeat-skipped", agent=agent, like=dup, words=len(text.split()))
+        return
+    recent = {e.get("agent") for e in read_log(300) if e.get("ev") == "queued" and t - e.get("t", 0) < 900}
+    if prio == 0 and len(recent | {agent}) >= NAME_PREFIX_AGENTS:
+        text = f"{agent} here. {text}"           # many agents talking: say who it is
+    job = {"t": t, "agent": agent, "voice": voice, "text": text, "session": session, "prio": prio}
+    name = f"{9 - prio}-{t:.6f}-{os.getpid()}.json"
+    tmp = os.path.join(QUEUE, "." + name)
+    with open(tmp, "w") as f:
+        json.dump(job, f)
+    os.replace(tmp, os.path.join(QUEUE, name))
+    log("queued", agent=agent, words=len(text.split()), chars=len(text), prio=prio)
+    start_worker()
+
+
+LAST = os.path.join(STATE, "last")    # each agent's last spoken clip, one file per agent, overwritten
+REPEAT_WORDS = {"repeat", "repeat that", "repeat it", "say that again", "say it again", "again", "come again",
+                "what did you say", "repeat please", "please repeat", "repeat the last one"}
+
+
+def is_repeat(said):
+    """A short prompt that only asks to hear the last line again ('repeat', 'can you repeat it?',
+    'could you say that again please'). Anything longer or with other content goes to the agent."""
+    words = said.split()
+    if not words or len(words) > 7:
+        return False
+    core = " ".join(w for w in words if w not in {"can", "could", "would", "you", "please", "pls", "just", "one",
+                                                   "more", "time", "once", "the", "last", "line", "me", "for", "it",
+                                                   "that", "again", "hey", "gordon", "sorry"})
+    return said in REPEAT_WORDS or core in ("repeat", "say", "come", "what did say") or \
+        (core == "" and "again" in words)
+
+
+def last_clip(agent):
+    """(kind, path) of the agent's last spoken clip, or None."""
+    base = os.path.join(LAST, re.sub(r"[^\w.-]+", "_", agent))
+    for kind, ext in (("mp3", ".mp3"), ("say", ".txt")):
+        if os.path.exists(base + ext):
+            return kind, base + ext
+    return None
+
+
+def keep_last(agent, files, lin):
+    """Store what was just played for `voice repeat`: the mp3 parts joined (no new speech made), or the text."""
+    os.makedirs(LAST, exist_ok=True)
+    base = os.path.join(LAST, re.sub(r"[^\w.-]+", "_", agent))
+    if all(k == "mp3" for k, f in files):
+        data = b""
+        for k, f in files:
+            b = open(os.path.join(lin, f), "rb").read()
+            if b[:3] == b"ID3":
+                b = b[10 + ((b[6] & 127) << 21 | (b[7] & 127) << 14 | (b[8] & 127) << 7 | (b[9] & 127)):]
+            data += b
+        keep, drop_ext = (base + ".mp3", data), base + ".txt"
+    else:
+        text = " ".join(open(os.path.join(lin, f), encoding="utf-8").read() for k, f in files if k == "say")
+        keep, drop_ext = (base + ".txt", text.encode()), base + ".mp3"
+    with open(keep[0] + ".tmp", "wb") as f:
+        f.write(keep[1])
+    os.replace(keep[0] + ".tmp", keep[0])
+    if os.path.exists(drop_ext):
+        os.remove(drop_ext)
+
+
+def enqueue_repeat(agent):
+    """Replay the agent's last clip at once: no new speech, ahead of normal clips."""
+    if not last_clip(agent):
+        return False
+    os.makedirs(QUEUE, exist_ok=True)
+    t = now()
+    name = f"8-{t:.6f}-{os.getpid()}.json"
+    with open(os.path.join(QUEUE, "." + name), "w") as f:
+        json.dump({"t": t, "agent": agent, "voice": "", "text": "", "session": "", "prio": 1, "repeat": True}, f)
+    os.replace(os.path.join(QUEUE, "." + name), os.path.join(QUEUE, name))
+    log("queued", agent=agent, repeat=True, prio=1)
+    start_worker()
+    return True
+
+
+def last_speaker():
+    return next((e["agent"] for e in reversed(read_log(300)) if e.get("ev") == "played"), None)
+
+
+def jobs():
+    out = []
+    for fn in sorted(os.listdir(QUEUE)) if os.path.isdir(QUEUE) else []:
+        if fn.endswith(".json") and not fn.startswith("."):
+            try:
+                with open(os.path.join(QUEUE, fn)) as f:
+                    out.append((fn, json.load(f)))
+            except (OSError, ValueError):
+                try:
+                    os.remove(os.path.join(QUEUE, fn))
+                except OSError:
+                    pass
+    return out
+
+
+def drop(fn, why, job=None):
+    try:
+        os.remove(os.path.join(QUEUE, fn))
+    except OSError:
+        return
+    log("dropped", why=why, agent=(job or {}).get("agent"))
+
+
+def clear_queue(why, session=None, agent=None):
+    for fn, j in jobs():
+        if (session is None and agent is None) or (session and j.get("session") == session) \
+                or (agent and j.get("agent") == agent):
+            drop(fn, why, j)
+
+
+def start_worker():
+    lock = os.path.join(STATE, "worker.lock")
+    try:
+        fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return                                   # a worker is running and will pick the job up
+    fcntl.flock(fd, fcntl.LOCK_UN)
+    os.close(fd)
+    # Own cgroup (systemd scope), so the worker isn't counted as part of the agent pane that happened to start
+    # it: work-group freezing pauses idle panes by cgroup (Rudius, 2026-11-07). Plain start where systemd isn't.
+    # After a PC restart the user's systemd can be absent (no /run/user/<uid>/bus): systemd-run then fails with
+    # "Failed to connect to bus" and no worker ever starts (2026-11-14), so it is used only when its bus exists.
+    cmd = [sys.executable, os.path.realpath(__file__), "worker"]
+    bus = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "bus")
+    if shutil.which("systemd-run") and os.path.exists(bus):
+        cmd = ["systemd-run", "--user", "--scope", "--quiet", "--collect"] + cmd
+    subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=open(os.path.join(STATE, "worker.err"), "a"),
+                     start_new_session=True, close_fds=True)
+
+
+# ---------- worker ----------
+
+def win_exe(name, where):
+    """A Windows program, by its full path when the Windows folders are not on PATH: a worker started from such a
+    shell crashed on 'powershell.exe' not found and the queue waited, unheard, for the next reply (2026-11-25)."""
+    return shutil.which(name) or os.path.join("/mnt/c/Windows/System32", where, name)
+
+
+def win_dir():
+    """Windows temp folder shared with the player, as (wsl path, windows path); cached."""
+    cache = os.path.join(STATE, "windir")
+    try:
+        w = open(cache).read().strip()
+    except OSError:
+        w = subprocess.run([win_exe("cmd.exe", ""), "/c", "echo %TEMP%"], capture_output=True, text=True, timeout=10,
+                           cwd="/mnt/c").stdout.strip() + "\\agent-voice"
+        open(cache, "w").write(w)
+    lin = subprocess.run(["wslpath", "-u", w], capture_output=True, text=True).stdout.strip()
+    os.makedirs(lin, exist_ok=True)
+    return lin, w
+
+
+class Player:
+    """One powershell.exe that stays open while the worker runs, so only the first clip pays its start-up."""
+
+    def __init__(self, lin, win):
+        src = os.path.join(HERE, "..", "win", "player.ps1")
+        if not os.path.exists(src):
+            src = os.path.join(HERE, "agent-voice-player.ps1")
+        dst = os.path.join(lin, "player.ps1")
+        data = open(src, "rb").read()
+        if not os.path.exists(dst) or open(dst, "rb").read() != data:
+            open(dst, "wb").write(data)
+        self.p = subprocess.Popen([win_exe("powershell.exe", "WindowsPowerShell/v1.0"), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                                   win + "\\player.ps1", win], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  bufsize=0, cwd="/mnt/c")
+        self.buf = b""
+
+    def cmd(self, line, agent="", follow=None):
+        """Send one command, return the player's answer lines until 'ended', 'stopped' or 'error'.
+        A 'holding <why>' line (paused, dictation, wispr) is logged as it comes, so a long wait shows its cause."""
+        self.p.stdin.write((line + "\n").encode())
+        out = []
+        while True:
+            while b"\n" not in self.buf:
+                # The player says "alive" every 2 s while it holds or plays; silence this long means its Windows side
+                # is gone while the WSL relay keeps the pipe open (2026-11-22: the worker waited 3 days on one clip).
+                if not select.select([self.p.stdout], [], [], PLAYER_SILENT)[0]:
+                    self.p.kill()
+                    return out + ["error player-silent"]
+                chunk = os.read(self.p.stdout.fileno(), 4096)
+                if not chunk:
+                    return out + ["error player-exited"]
+                self.buf += chunk
+            r, self.buf = self.buf.split(b"\n", 1)
+            r = r.decode("utf-8", "replace").strip()
+            if r == "alive":
+                continue
+            if follow and r.split(" ")[0] in ("holding", "started", "resumed"):
+                follow(r)
+            if r.startswith("holding "):
+                log("holding", agent=agent, why=r.split(" ", 1)[1])
+                continue
+            if r.startswith("media-"):   # the player paused the user's video for a clip, or played it again after
+                log(r.split(" ")[0], agent=agent, sessions=int(r.split(" ")[1]) if r[6:].count(" ") else 0)
+                continue
+            out.append(r)
+            if r.split(" ")[0] in ("ended", "stopped", "error"):
+                return out
+
+    def idle(self):
+        """The queue ran empty: media the player paused for the voices plays again. Its answer is read with the next clip."""
+        try:
+            self.p.stdin.write(b"idle\n")
+            self.p.stdin.flush()
+        except Exception:
+            pass
+        return True
+
+    def close(self):
+        try:
+            self.p.stdin.write(b"quit\n")
+            self.p.wait(timeout=5)
+        except Exception:
+            self.p.kill()
+
+
+def local_synth(text, clone, path):
+    """Voice id 'local:<clone>': a cloned voice made on this PC by bin/voice-clone-server (started here on demand,
+    with the clone's own python from ~/.config/agent-voice/clones/<clone>/settings.json). No word times."""
+    import urllib.request, subprocess
+    port = os.environ.get("AGENT_VOICE_CLONE_PORT", "7791")
+    url = f"http://127.0.0.1:{port}"
+    def call():
+        req = urllib.request.Request(url + "/synth", data=json.dumps({"clone": clone, "text": text}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=90) as r:
+            return r.read()
+    try:
+        data = call()
+    except urllib.error.URLError as e:
+        if not isinstance(getattr(e, "reason", None), ConnectionRefusedError):
+            raise
+        start_clone_server(clone)
+        for _ in range(90):                       # model load takes ~20-40 s the first time
+            time.sleep(1)
+            try:
+                urllib.request.urlopen(url + "/health", timeout=2)
+                break
+            except Exception:
+                pass
+        data = call()
+    with open(path, "wb") as f:
+        f.write(data)
+    return []
+
+
+def prewarm(clone):
+    """Start the clone server if it is not running; returns at once (the model loads in the background)."""
+    import urllib.request, subprocess
+    try:
+        urllib.request.urlopen(f"http://127.0.0.1:{os.environ.get('AGENT_VOICE_CLONE_PORT', '7791')}/health", timeout=0.3)
+    except urllib.error.URLError as e:
+        if isinstance(getattr(e, "reason", None), ConnectionRefusedError):
+            start_clone_server(clone)
+    except Exception:
+        pass
+
+
+def start_clone_server(clone):
+    import subprocess
+    st = json.load(open(os.path.expanduser(f"~/.config/agent-voice/clones/{clone}/settings.json")))
+    server = os.path.join(os.path.dirname(os.path.realpath(__file__)), "voice-clone-server")
+    subprocess.Popen([os.path.expanduser(st.get("python", "python3")), server, clone], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def synth(text, voice, key, cfg, path, before="", after=""):
+    """Make the clip at `path`; return the start time (s) of each word in it, for resuming at a word."""
+    if voice.startswith("local:"):
+        return local_synth(text, voice[6:], path)
+    import base64, urllib.request
+    body = {"text": text, "model_id": cfg.get("model", MODEL), "voice_settings": {"speed": cfg.get("speed", 1.0)}}
+    if before:
+        body["previous_text"] = before          # keeps the tone continuous across split parts
+    if after:
+        body["next_text"] = after
+    req = urllib.request.Request(
+        f"https://api.elevenlabs.io/v1/text-to-speech/{voice}/with-timestamps?output_format=mp3_44100_128",
+        data=json.dumps(body).encode(), headers={"xi-api-key": key, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        d = json.load(r)
+    with open(path, "wb") as f:
+        f.write(base64.b64decode(d["audio_base64"]))
+    a = d.get("alignment") or {}
+    chars, times = a.get("characters") or [], a.get("character_start_times_seconds") or []
+    # Word starts: after a pause for dictation, playback resumes at the word that was being spoken (Erik, 2026-11-06).
+    return [times[i] for i in range(min(len(chars), len(times))) if chars[i] != " " and (i == 0 or chars[i - 1] == " ")]
+
+
+def lead_silence():
+    """200 ms of silent mp3 (44.1 kHz mono, as ElevenLabs sends), made once. Bluetooth and USB headsets that sleep
+    when idle take 100-250 ms to wake when a stream opens and swallow the first syllable ('ixed' for 'Fixed',
+    Erik's Bose, 2026-11-06), so every part starts with it. Empty bytes if ffmpeg is missing."""
+    path = os.path.join(STATE, "lead-200ms.mp3")
+    if not os.path.exists(path):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-t", "0.2", "-i", "anullsrc=r=44100:cl=mono",
+                        "-c:a", "libmp3lame", "-b:a", "128k", "-write_xing", "0", "-id3v2_version", "0", path],
+                       capture_output=True, timeout=20)
+    try:
+        return open(path, "rb").read()
+    except OSError:
+        return b""
+
+
+def with_lead(path, lead):
+    """Put the silence in front of a clip. mp3 frames join end to end once the clip's ID3 tag is cut off."""
+    if not lead:
+        return
+    data = open(path, "rb").read()
+    if data[:3] == b"ID3":
+        data = data[10 + ((data[6] & 127) << 21 | (data[7] & 127) << 14 | (data[8] & 127) << 7 | (data[9] & 127)):]
+    with open(path, "wb") as f:
+        f.write(lead + data)
+
+
+TARGET_LUFS = -16.0   # ElevenLabs clips came at -18.7 to -25.4 LUFS, 5-11 dB under a video (about -14)
+
+
+def normalize(path):
+    """Bring a clip to TARGET_LUFS (a limiter keeps peaks under full scale), so every voice is about as loud as
+    a playing video. About 0.1-0.3 s per part; the clip is left as it was if ffmpeg is missing or fails."""
+    try:
+        out = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-af", "ebur128", "-f", "null", "-"],
+                             capture_output=True, text=True, timeout=20).stderr
+        lufs = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", out)[-1])
+        gain = max(-12.0, min(20.0, TARGET_LUFS - lufs))
+        if abs(gain) < 0.5:
+            return
+        tmp = path + ".norm.mp3"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-af", f"volume={gain:.1f}dB,alimiter=limit=0.95",
+                        "-c:a", "libmp3lame", "-b:a", "128k", "-write_xing", "0", "-id3v2_version", "0", tmp],
+                       capture_output=True, timeout=20, check=True)
+        os.replace(tmp, path)
+    except (OSError, IndexError, ValueError, subprocess.SubprocessError):
+        pass
+
+
+def play_level(agent_level, voice_level):
+    """The player's volume (linear, 0-1) for the levels set in the panels. The square root makes the scale gentle:
+    40% plays about 4 dB quieter, not 8 dB, so a lowered voice stays clearly audible over a video."""
+    return (agent_level * voice_level) ** 0.5
+
+
+ENV_STEP = 0.04   # loudness is measured every 40 ms for the Agent Sessions panel's voice bars
+
+
+def loudness(path):
+    """The clip's loudness every ENV_STEP seconds, 0 to 1, so the panel's bars follow the real voice. About 0.1 s
+    for a 10 s clip (ffmpeg decodes at 8 kHz, audioop measures); [] if ffmpeg or audioop is missing."""
+    try:
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            import audioop
+        pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+                             capture_output=True, timeout=20).stdout
+    except (ImportError, OSError, subprocess.SubprocessError):
+        return []
+    n = int(8000 * ENV_STEP) * 2
+    levels = [audioop.rms(pcm[i:i + n], 2) for i in range(0, len(pcm) - n + 1, n)]
+    top = sorted(levels)[int(len(levels) * 0.95)] if levels else 0
+    return [round(min(1.0, v / top), 2) if top else 0 for v in levels]
+
+
+def split_parts(text, each=False):
+    """First sentence alone (it is ready fast, so sound starts sooner), the rest as one part. each=True (local cloned
+    voices, which make a clip about as fast as it plays): every sentence its own part, fragments under 12 characters
+    joined to the next (one-word openers), so each part is made while the one before it plays."""
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    if each:
+        parts = []
+        for s in sentences:
+            if parts and len(parts[-1]) < 12:
+                parts[-1] += " " + s
+            else:
+                parts.append(s)
+        return [p for p in parts if p.strip()] or [text]
+    if len(text) < 90 or len(sentences) < 2:
+        return [text]
+    return [sentences[0], " ".join(sentences[1:])]
+
+
+def tab_of(session):
+    """The agent's editor tab name: its tmux session name (agent-spawn names tabs after it)."""
+    return tmux_session(pin_for(session).get("pane") if session else "")
+
+
+GATE_LOG = os.path.join(HOME, ".cache/agent-audit/gate.log")
+
+
+def gate_blocked(job):
+    """True when Argus's proof-gate Stop hook sent this same reply back (the agent keeps working, so the reply is
+    not final and must not be spoken). The gate runs beside our Stop hook, so give it 300 ms to log its decision.
+    Its log line: {"at": <int seconds>, "sid": ..., "block": true, "mode": "block"}."""
+    if not job.get("session") or job.get("prio", 0) or not os.path.exists(GATE_LOG):
+        return False
+    wait = job["t"] + 0.3 - now()
+    if wait > 0:
+        time.sleep(wait)
+    try:
+        with open(GATE_LOG, "rb") as f:
+            f.seek(max(0, os.path.getsize(GATE_LOG) - 8192))
+            tail = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return False
+    for line in tail:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if e.get("sid") == job["session"] and e.get("block") and e.get("mode") == "block" \
+                and int(job["t"]) - 1 <= e.get("at", 0) <= job["t"] + 3:
+            return True
+    return False
+
+
+SPEAKING = os.path.join(STATE, "speaking.json")   # read by pinned-buddy's header strip (plugin/strip/strip.py)
+
+
+def signal_strips(session=None):
+    """SIGURG to the pinned-buddy strips drawing this chat's header (every strip when None): they reread SPEAKING.
+    A strip names its pin file in its arguments; a Codex chat's strip keeps the name of its placeholder
+    (pending-<pane>.json), a link to the thread's own file, so the link is followed."""
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                args = f.read().decode(errors="replace").split("\0")
+            if not any(a.endswith("strip.py") for a in args):
+                continue
+            if session is None or any(a.endswith(".json") and os.path.basename(os.path.realpath(a)) == session + ".json"
+                                      for a in args):
+                os.kill(int(pid), signal.SIGURG)
+        except OSError:
+            pass
+
+
+def front_panes(lin):
+    """tmux panes of the agent tabs in front in the editor (agent-tabs writes state/tabs*.json per window)."""
+    import glob
+    panes = []
+    for f in glob.glob(os.path.join(lin.split("/AppData/")[0], ".claude", "agent-tabs", "state", "tabs*.json")):
+        try:
+            if now() - os.path.getmtime(f) > 3600:
+                continue
+            for t in json.load(open(f)).get("tabs", []):
+                if t.get("active") and t.get("label"):
+                    panes += subprocess.run(["tmux", "list-panes", "-t", t["label"], "-F", "#{pane_id}"], capture_output=True,
+                                            text=True, timeout=2).stdout.split()
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    return sorted(set(panes))
+
+
+def draft_watch(lin):
+    """No agent starts talking while the user has unsent text in the input line of an agent tab in front, typing or
+    not (the user, 2026-12-03: "my entering is still within the chat... I want it not to start speaking"). Keeps the
+    player's 'draft' file fresh while that is so; the player ignores one older than 3 s, so a stopped worker can't hold
+    the voices. The input line is read by agent-spawn's composer check (one reader for both)."""
+    flag, spawn = os.path.join(lin, "draft"), shutil.which("agent-spawn")
+    while spawn:
+        try:
+            on = any(subprocess.run([spawn, "composer", p], capture_output=True, text=True, timeout=3).stdout.strip() == "draft"
+                     for p in front_panes(lin))
+            if on:
+                open(flag, "a").close(); os.utime(flag)
+            elif os.path.exists(flag):
+                os.remove(flag)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        time.sleep(0.4)
+
+
+def worker():
+    import threading
+    os.makedirs(QUEUE, exist_ok=True)
+    fd = os.open(os.path.join(STATE, "worker.lock"), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return
+    lin, win = win_dir()
+    for fn in os.listdir(lin):                    # clips left by a crash, and a stale stop press
+        p = os.path.join(lin, fn)
+        if fn == "stop" or (fn.endswith((".mp3", ".txt")) and now() - os.path.getmtime(p) > 3600):
+            os.remove(p)
+    if os.path.isdir(LAST):
+        names = set()
+        for f in os.listdir(PINS) if os.path.isdir(PINS) else []:
+            try:
+                names.add(re.sub(r"[^\w.-]+", "_", json.load(open(os.path.join(PINS, f))).get("name") or ""))
+            except (OSError, ValueError, AttributeError):
+                pass
+        for f in os.listdir(LAST):
+            if os.path.splitext(f)[0] not in names:
+                os.remove(os.path.join(LAST, f))
+    key, cfg, lead = api_key(), load_cfg(), lead_silence()
+    # Who is speaking, for the Agent Sessions panel's voice animation. It lives in the folder the panel watches
+    # (beside audits.json): %USERPROFILE%\.claude\agent-files\agent-voice-speaking.json
+    speaking = os.path.join(lin.split("/AppData/")[0], ".claude", "agent-files", "agent-voice-speaking.json")
+
+    told = [""]                                   # the chat whose header strip was last told about its clip
+
+    def write(path, who):
+        try:
+            if who is None:
+                os.remove(path)
+            else:
+                with open(path + ".tmp", "w") as f:
+                    json.dump(who, f)
+                os.replace(path + ".tmp", path)
+        except OSError:
+            pass
+
+    def say_who(job, env=None, t=None, panel=True):
+        """Who is speaking, and the loudness of the part playing (env, one value per ENV_STEP from t). Written for
+        the Agent Sessions panel (Windows side) and for the speaking chat's pinned-buddy strip (SPEAKING, plus a
+        signal to that strip, which animates its header while the sound plays). panel=False: the strip only."""
+        who = job and {"agent": job["agent"], "session": job.get("session", ""), "t": round(t or now(), 2),
+                       "step": ENV_STEP, "env": env or []}
+        for path in (speaking, SPEAKING) if panel else (SPEAKING,):
+            write(path, who)
+        session = (job or {}).get("session", "")
+        for sid in {told[0], session} - {""}:
+            signal_strips(sid)
+        told[0] = session
+    say_who(None)                                 # left by a crash
+    signal_strips()                               # a strip still animating a crashed worker's clip stops
+    speak_lock = threading.Lock()                 # the speaking file is written by the play loop and the loudness thread
+    code_mtime = os.path.getmtime(os.path.realpath(__file__))   # an install restarts the worker between clips
+    player, idle_since, ahead, holds, idle_told = None, now(), {}, [], True   # ahead: queue file -> clip being made
+    warned = False
+    threading.Thread(target=draft_watch, args=(lin,), daemon=True).start()
+
+    def prepare(fn, job):
+        """Start making a job's clip files part by part in a thread (runs ahead while the previous clip plays).
+        parts[i] becomes ("mp3"|"say", file), or stays None after a failed part, and ready[i] is set when known."""
+        local = job.get("voice", "").startswith("local:")
+        texts = [""] if job.get("repeat") else split_parts(job["text"], each=local)
+        res = {"parts": [None] * len(texts), "ready": [threading.Event() for _ in texts], "starts": [""] * len(texts),
+               "env": [[] for _ in texts]}
+
+        job_cfg = load_cfg()
+
+        def run():
+            if job_cfg.get("reveal_tabs"):
+                res["tab"] = tab_of(job.get("session", ""))
+            base = fn[:-5]
+            if job.get("repeat"):
+                found = last_clip(job["agent"])
+                if found:
+                    name = f"{base}-0{os.path.splitext(found[1])[1]}"
+                    with open(found[1], "rb") as src, open(os.path.join(lin, name), "wb") as dst:
+                        dst.write(src.read())
+                    res["parts"][0] = (found[0], name, "repeat")
+                res["ready"][0].set()
+                return
+            for i, part in enumerate(texts):
+                name = f"{base}-{i}.mp3"
+                try:
+                    starts = synth(part, job["voice"], key, job_cfg, os.path.join(lin, name), " ".join(texts[:i]),
+                                   " ".join(texts[i + 1:])) or []
+                    if not local:                         # a local clip comes already at TARGET_LUFS
+                        normalize(os.path.join(lin, name))
+                    part_lead = lead if (i == 0 or not local) else b""   # the headset is awake after part 0
+                    with_lead(os.path.join(lin, name), part_lead)
+                    shift = 0.2 if part_lead else 0.0             # the silence in front moves every sentence
+                    res["starts"][i] = ",".join(f"{t + shift:.2f}" for t in starts)
+                    res["parts"][i] = ("mp3", name)
+                except Exception as e:            # no credit, offline, bad key: Windows' own voice says the rest
+                    name = f"{base}-{i}.txt"
+                    with open(os.path.join(lin, name), "w", encoding="utf-8") as f:
+                        f.write(" ".join(texts[i:]))
+                    res["parts"][i] = ("say", name, str(e)[:200])
+                    for ev in res["ready"][i:]:
+                        ev.set()
+                    return
+                res["ready"][i].set()
+                # Loudness for the panel's bars, after the part is ready so it never delays the sound; if the part
+                # is already playing, the speaking file is updated with it.
+                res["env"][i] = loudness(os.path.join(lin, name))
+                with speak_lock:
+                    if res.get("playing") == i:
+                        say_who(job, res["env"][i], res["t"])
+
+        res["thread"] = threading.Thread(target=run, daemon=True)
+        res["thread"].start()
+        return res
+
+    def discard(fn):
+        """Forget a job's clip being made ahead, and its files."""
+        res = ahead.pop(fn, None)
+        if res:
+            res["thread"].join(25)
+            for c in res["parts"]:
+                if c:
+                    try:
+                        os.remove(os.path.join(lin, c[1]))
+                    except OSError:
+                        pass
+
+    def skip_reason(fn, job, pending):
+        """Why a job should not play (or be made) now, or None."""
+        if job.get("prio", 0) == 0 and any(j.get("agent") == job.get("agent") and j.get("prio", 0) == 0
+                                           for f2, j in pending if f2 > fn):
+            return "superseded"
+        if now() - job["t"] - sum(h for end, h in holds if end > job["t"]) > MAX_AGE:   # dictation/video waits don't count
+            return "too-old"
+        if muted() or job.get("agent") in load_cfg().get("off", []):
+            return "muted"
+        if gate_blocked(job):
+            return "gate-blocked"
+        return None
+
+    while True:
+        try:
+            if os.path.getmtime(os.path.realpath(__file__)) != code_mtime:
+                log("restart", why="new code installed")
+                break                                    # the exit path below starts a fresh worker for waiting jobs
+        except OSError:
+            pass
+        pending = jobs()
+        for f2 in [f for f in ahead if f not in {p[0] for p in pending}]:   # cleared by a prompt, stop or mute
+            discard(f2)
+        if not pending:
+            if now() - idle_since > IDLE_EXIT:
+                break
+            if player and not idle_told and now() - idle_since > MEDIA_RESUME:
+                idle_told = player.idle()             # the voices are done: the player plays the paused video again
+            time.sleep(0.05)                           # a new clip is picked up within 50 ms
+            continue
+        fn, job = pending[0]
+        why = skip_reason(fn, job, pending)
+        if why:
+            drop(fn, why, job)
+            discard(fn)
+            continue
+        stop = os.path.join(lin, "stop")              # Ctrl+Alt+M or `agent-voice stop`: clear the queue
+        try:
+            fresh = now() - os.path.getmtime(stop) < 5
+            os.remove(stop)
+        except OSError:
+            fresh = False
+        if fresh:
+            clear_queue("stop")
+            continue
+        # make this clip, and the next one if it would play, while this one plays
+        for f2, j2 in pending[:2]:
+            if f2 not in ahead and (f2 == fn or not skip_reason(f2, j2, pending)):
+                ahead[f2] = prepare(f2, j2)
+        res = ahead[fn]
+        if player is None:
+            player = Player(lin, win)                  # starts Windows-side while the first clip is being made
+        res["ready"][0].wait(25)
+        try:
+            os.remove(os.path.join(QUEUE, fn))        # claimed; a prompt that cleared it meanwhile wins
+        except FileNotFoundError:
+            discard(fn)
+            continue
+        text, t0, started, result, kinds, held, resumed = job["text"], now(), None, "error not-ready", [], 0.0, []
+        for i, ready in enumerate(res["ready"]):
+            if not ready.wait(25):
+                result = "error part-not-ready"
+                break
+            clip = res["parts"][i]
+            if clip is None:                           # an earlier part failed and spoke the rest
+                break
+            if clip[0] == "say" and len(clip) > 2 and clip[2] != "repeat" and not warned:
+                log("fallback", agent=job["agent"], why=clip[2])
+                warned = True
+            if i == 0:
+                t0 = now()
+            env = res["env"][i] if len(clip) < 3 or clip[2] != "repeat" else loudness(os.path.join(lin, clip[1]))
+            with speak_lock:
+                res["playing"], res["t"] = i, now() + 0.15    # the player starts sound about 0.15 s after the command
+                say_who(job, env if clip[0] == "mp3" else [], res["t"])
+            tab = res.get("tab", "") if i == 0 else ""      # reveal once, when the first part starts
+            cfg_now = load_cfg()                                # read per part, so a drag mid-reply applies to the next part
+            vol = play_level(cfg_now["volume"].get(job["agent"], 1.0), cfg_now["voice_volume"].get(job.get("voice") or "", 1.0))
+            def follow(r, job=job, i=i):
+                """The header animates only while sound comes out: off while the player holds, back on (with the
+                clip's clock) when it starts or resumes."""
+                with speak_lock:
+                    if r.startswith("holding"):
+                        say_who(None, panel=False)
+                    elif r.startswith(("started", "resumed")):
+                        at = float(r.split("->")[-1]) if r.startswith("resumed") else 0.0
+                        say_who(job, res["env"][i], now() - at, panel=False)
+            out = player.cmd(("play " if clip[0] == "mp3" else "say ") + win + "\\" + clip[1] + "\t" + tab + "\t" + res["starts"][i] + "\t" + f"{vol:.2f}",
+                             job["agent"], follow)
+            kinds.append(clip[0])
+            held += sum(float(x.split()[1].replace(",", "")) for x in out if x.startswith("held "))   # "1,064.0" from older players
+            resumed += [x.split()[1] for x in out if x.startswith("resumed ")]
+            if i == 0:
+                started = next((float(x.split()[1].replace(",", "")) for x in out if x.startswith("started")), None)
+            result = out[-1]
+            if result.startswith("error player-"):     # start a new player for the next clip
+                player.close()
+                player = None
+            if result != "ended":
+                break
+        if kinds and not job.get("repeat") and result in ("ended", "stopped"):
+            try:
+                keep_last(job["agent"], [c[:2] for c in res["parts"] if c], lin)
+            except OSError:
+                pass
+        with speak_lock:
+            res["playing"] = None
+            say_who(None)
+        discard(fn)
+        if held:
+            holds.append((now(), held))
+            del holds[:-50]
+        log("played", agent=job["agent"], voice=job["voice"], words=len(text.split()), parts=len(kinds), held=round(held, 1),
+            **({"resumed": resumed} if resumed else {}),
+            wait=round(t0 - job["t"], 2), start=started, result=result, kind="+".join(kinds), text=text[:200])
+        idle_since, idle_told = now(), False
+    if player:
+        player.close()
+    for f2 in list(ahead):
+        discard(f2)
+    for fn in os.listdir(lin):
+        if fn.endswith((".mp3", ".txt")):
+            try:
+                os.remove(os.path.join(lin, fn))
+            except OSError:
+                pass
+    fcntl.flock(fd, fcntl.LOCK_UN)                     # a job queued while shutting down saw the lock held:
+    os.close(fd)
+    if jobs():                                         # start a fresh worker for it
+        start_worker()
+
+
+def resume_pause(why):
+    """Ends the user's pause. Runs on every prompt, so it starts no process: the Windows folder comes from the
+    worker's cached name (C:\\...\\agent-voice -> /mnt/c/.../agent-voice); no cache, no worker ever ran, no pause."""
+    try:
+        w = open(os.path.join(STATE, "windir")).read().strip()
+        os.remove(os.path.join("/mnt", w[0].lower(), *w[3:].split("\\"), "paused"))
+        log("unpaused", why=why)
+    except (OSError, IndexError):
+        pass
+
+
+# ---------- hooks ----------
+
+def hook(kind):
+    try:
+        payload = json.load(sys.stdin)
+    except ValueError:
+        payload = {}
+    session = payload.get("session_id") or payload.get("session-id") or ""
+    if payload.get("agent_id"):
+        return                                   # a subagent or teammate inside a session, not the session itself
+    # by session only: a `codex exec` or `claude -p` run inside a named agent's pane must not speak as that agent
+    pin = pin_for(session) if session else pin_for("", os.environ.get("TMUX_PANE", ""))
+    if not api_key():
+        return                                   # PCs with no key stay silent
+    # Every new chat gets a bare pin at start (pinned-buddy); until the agent names itself it speaks under its tab
+    # name, read live from tmux (the pin's saved 'tmux' lags a rename), so voice is on for every session from its
+    # first reply (Erik, 2026-11-07). A pin turned off ({"off": true}) is still an interactive chat in this pane.
+    name = pin.get("name") or ""
+    if not name and pin:
+        name = tmux_session(pin.get("pane") or os.environ.get("TMUX_PANE", "")) or pin.get("tmux") or ""
+    if not name:
+        # No pin yet (the pin is attached a moment after start): give an agent pane the rule anyway.
+        if kind == "prompt" and os.environ.get("TMUX_PANE"):
+            print(INSTRUCTION.format(name="this agent"))
+        return                                   # subagents, headless runs, `codex exec`
+    cfg = load_cfg()
+    # A voice belongs to the chat: when its name changes (it names itself, or its tab is renamed), it keeps the voice.
+    sessions = cfg.setdefault("sessions", {})
+    was = sessions.get(session)
+    if session and was != name:
+        if was in cfg["agents"] and name not in cfg["agents"]:
+            cfg["agents"][name] = cfg["agents"].pop(was)
+            log("renamed", agent=name, was=was)
+        sessions[session] = name
+        if len(sessions) > 300:                  # forget chats whose pin is gone (pinned-buddy prunes old pins)
+            for sid in [k for k in sessions if not os.path.exists(os.path.join(PINS, k + ".json"))]:
+                del sessions[sid]
+        save_cfg(cfg)
+    # Several live chats can share a pin name (an old planner and its successor): they share the voice, and
+    # 'speaker' names the chat that used it last, so Agent Sessions shows the voice on that chat's row only.
+    if session and cfg.setdefault("speaker", {}).get(name) != session:
+        cfg["speaker"][name] = session
+        save_cfg(cfg)
+    if kind == "prompt" and cfg["agents"].get(name, "").startswith("local:"):
+        prewarm(cfg["agents"][name][6:])         # load the clone model while the agent works, not after it answers
+    if kind == "prompt":
+        said = re.sub(r"[^a-z ]", "", (payload.get("prompt") or "").lower()).strip()
+        if is_repeat(said) and enqueue_repeat(name):
+            print(json.dumps({"decision": "block", "reason": f"Repeating {name}'s last spoken line."}))
+            return
+        clear_queue("new-prompt", session=session)
+        # The user writing to an agent ends their pause (a click on the voice bars stayed on for 7 hours and every
+        # reply was dropped unheard, 2026-11-25). Messages agents send each other don't count.
+        if not re.match(r"\[(\w+-bridge from:|[\U0001F916\U00100000-\U0010FFFD])", (payload.get("prompt") or "").lstrip()):  # tmux-bridge: [<mascot or robot> Name]
+            resume_pause("prompt")
+        if name in cfg.get("off", []):
+            return
+        voice_for(name, cfg)
+        style = cfg.get("styles", {}).get(name, "")
+        print(INSTRUCTION.format(name=name) + (" " + cfg["style_presets"].get(style, style) if style else ""))
+        return
+    if name in cfg.get("off", []) or muted():
+        return
+    if kind == "stop":
+        text = spoken_text(last_reply(payload), cfg)
+        if text:
+            enqueue(name, text, voice_for(name, cfg), session)
+    elif kind == "notify":
+        ntype = payload.get("notification_type") or payload.get("hook_event_name") or ""
+        if ntype in ("idle_prompt", "auth_success"):
+            return
+        last = [e for e in read_log(100) if e.get("ev") == "queued" and e.get("agent") == name and e.get("prio") == 1
+                and not e.get("repeat")]
+        if last and now() - last[-1]["t"] < 30:
+            return
+        pane = os.environ.get("TMUX_PANE", "")
+        if ntype == "PermissionRequest" and pane:
+            # Codex raises a permission request even when auto mode approves it a moment later, and the agent
+            # works on: "needs you" was spoken while nothing waited. Look at the pane a few seconds later instead.
+            subprocess.Popen([sys.executable, os.path.abspath(__file__), "notify-late", name, session, pane],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            return
+        enqueue(name, f"{name} needs you.", voice_for(name, cfg), session, prio=1)
+
+
+ASKING = re.compile(r"(?i)\b(allow|approve|approval|do you want|would you like|yes, |proceed\?)")
+
+
+def pane_waits(text):
+    """True when the pane shows a question to the user, False when the agent is plainly working, None if unclear."""
+    tail = "\n".join([l for l in text.splitlines() if l.strip()][-30:])   # a pane that is not full ends in blank lines
+    if ASKING.search(tail):
+        return True
+    if "esc to interrupt" in tail:
+        return False
+    return None
+
+
+def notify_late(name, session, pane, delay=6.0):
+    """Speak 'needs you' for a permission request only if the agent still waits after a few seconds."""
+    time.sleep(delay)
+    try:
+        r = subprocess.run(["tmux", "capture-pane", "-p", "-t", pane], capture_output=True, text=True, timeout=3)
+        text = r.stdout if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        text = ""
+    waits = pane_waits(text)
+    if waits is False:
+        log("notify-skipped", agent=name, why="working", pane=pane)
+        return
+    cfg = load_cfg()
+    if name in cfg.get("off", []) or muted():
+        return
+    log("notify-late", agent=name, pane=pane, waits=waits, tail=" | ".join(l.strip() for l in text.splitlines()[-4:] if l.strip())[:200])
+    enqueue(name, f"{name} needs you.", voice_for(name, cfg), session, prio=1)
+
+
+# ---------- commands ----------
+
+def duration(s):
+    m = re.fullmatch(r"(\d+)\s*([smh]?)", s or "")
+    if not m:
+        raise SystemExit("time looks like 30m, 2h or 90s")
+    return int(m.group(1)) * {"": 60, "s": 1, "m": 60, "h": 3600}[m.group(2)]
+
+
+def press(flag):
+    """'stop' cuts the clip and clears the queue (same as Ctrl+Alt+M); 'skip' cuts only the clip."""
+    try:
+        lin, _ = win_dir()
+        open(os.path.join(lin, flag), "w").close()
+    except Exception:
+        pass
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    cmd, rest = argv[0], argv[1:]
+    os.makedirs(STATE, exist_ok=True)
+    if cmd == "hook":
+        hook(rest[0] if rest else "stop")
+    elif cmd == "worker":
+        worker()
+    elif cmd == "notify-late" and len(rest) >= 3:
+        notify_late(rest[0], rest[1], rest[2])
+    elif cmd == "say":
+        agent = rest[rest.index("--agent") + 1] if "--agent" in rest else \
+            pin_for("", os.environ.get("TMUX_PANE", "")).get("name") or "Gordon"
+        words = [w for i, w in enumerate(rest) if w not in ("--agent", "--now") and (i == 0 or rest[i - 1] != "--agent")]
+        text = clean(" ".join(words))
+        if text:
+            enqueue(agent, text, voice_for(agent), prio=1 if "--now" in rest else 0)
+    elif cmd in ("stop", "skip"):
+        if cmd == "stop":
+            clear_queue("stop")
+        press(cmd)
+        print("stopped" if cmd == "stop" else "skipped")
+    elif cmd == "mute":
+        secs = duration(rest[0]) if rest else -1
+        open(os.path.join(STATE, "mute"), "w").write(str(now() + secs if secs > 0 else -1))
+        clear_queue("muted")
+        press("stop")
+        print("muted " + (rest[0] if rest else "until `agent-voice unmute`"))
+    elif cmd in ("pause", "resume", "toggle"):
+        # A file the Windows player checks like dictation: the clip stops mid-word and the queue waits, until
+        # resume (the user, 2026-11-19: agents talking broke his thinking). Agent Sessions' header writes the same file.
+        flag = os.path.join(win_dir()[0], "paused")
+        on = cmd == "pause" or (cmd == "toggle" and not os.path.exists(flag))
+        if on:
+            open(flag, "w").close()
+        elif os.path.exists(flag):
+            os.remove(flag)
+        print("paused" if on else "resumed")
+    elif cmd == "unmute":
+        try:
+            os.remove(os.path.join(STATE, "mute"))
+        except OSError:
+            pass
+        print("unmuted")
+    elif cmd in ("off", "on"):
+        if not rest:
+            raise SystemExit("usage: agent-voice off|on NAME")
+        name, cfg = " ".join(rest), load_cfg()
+        off = set(cfg["off"])
+        (off.add if cmd == "off" else off.discard)(name)
+        cfg["off"] = sorted(off)
+        save_cfg(cfg)
+        if cmd == "off":
+            clear_queue("off", agent=name)
+        print(f"{name}: voice {cmd}")
+    elif cmd == "assign":
+        if len(rest) < 2:
+            raise SystemExit("usage: agent-voice assign NAME VOICE")
+        name, v = " ".join(rest[:-1]), rest[-1]
+        cfg = load_cfg()
+        ids = {n.lower(): i for i, n in {**VOICE_NAMES, **{i: n for n, i in cfg["library"].items()}}.items()}
+        vid = ids.get(v.lower(), v)
+        cfg["agents"][name] = vid
+        save_cfg(cfg)
+        print(f"{name} -> {voice_name(vid, cfg)}")
+    elif cmd == "library":                          # library add NAME ID | library rm NAME | library
+        cfg = load_cfg()
+        if rest[:1] == ["add"] and len(rest) >= 3:
+            cfg["library"][" ".join(rest[1:-1])] = rest[-1]
+        elif rest[:1] == ["rm"] and len(rest) >= 2:
+            cfg["library"].pop(" ".join(rest[1:]), None)
+        save_cfg(cfg)
+        used = {v: a for a, v in cfg["agents"].items()}
+        for n, i in cfg["library"].items():
+            print(f"  {n:22} {i}  {used.get(i, '')}")
+    elif cmd == "repeat-if":                        # repeat-if SESSION TEXT: the voice-box plugin asks; exit 0 = replayed
+        name = pin_for(rest[0]).get("name") if rest else None
+        said = re.sub(r"[^a-z ]", "", " ".join(rest[1:]).lower()).strip()
+        return 0 if name and is_repeat(said) and enqueue_repeat(name) else 1
+    elif cmd == "repeat":                           # repeat [NAME]: replay the last clip (default: whoever spoke last)
+        agent = " ".join(rest) or last_speaker()
+        print(f"repeating {agent}" if agent and enqueue_repeat(agent) else "nothing to repeat yet")
+    elif cmd == "speed":                            # speed [0.7-1.2]: how fast every voice talks
+        cfg = load_cfg()
+        if rest:
+            v = float(rest[0])
+            if not 0.7 <= v <= 1.2:
+                raise SystemExit("speed is 0.7 to 1.2 (1.0 is normal)")
+            cfg["speed"] = v
+            save_cfg(cfg)
+        print(f"speed {cfg['speed']}")
+    elif cmd == "volume":                           # volume [NAME [0-100]]: how loud one agent plays
+        cfg = load_cfg()
+        if not rest:
+            print(json.dumps(cfg["volume"]))
+            return
+        name, v = (" ".join(rest[:-1]), rest[-1]) if re.fullmatch(r"\d{1,3}", rest[-1]) else (" ".join(rest), None)
+        if v is not None:
+            if not 0 <= int(v) <= 100:
+                raise SystemExit("volume is 0 to 100")
+            was = cfg["volume"].get(name, 1.0)
+            cfg["volume"][name] = int(v) / 100
+            if int(v) == 100:
+                del cfg["volume"][name]
+            save_cfg(cfg)
+            log("volume", agent=name, level=int(v), was=round(was * 100), by=caller())   # so a change can be traced
+        print(f"{name}: volume {round(cfg['volume'].get(name, 1.0) * 100)}")
+    elif cmd == "voice-volume":                     # voice-volume [ID [0-100]]: how loud one voice plays, whoever uses it
+        cfg = load_cfg()
+        if not rest:
+            print(json.dumps(cfg["voice_volume"]))
+            return
+        vid = rest[0]
+        if len(rest) > 1:
+            if not re.fullmatch(r"\d{1,3}", rest[1]) or int(rest[1]) > 100:
+                raise SystemExit("volume is 0 to 100")
+            log("voice-volume", voice=vid, level=int(rest[1]), was=round(cfg["voice_volume"].get(vid, 1.0) * 100), by=caller())
+            cfg["voice_volume"][vid] = int(rest[1]) / 100
+            if int(rest[1]) == 100:
+                del cfg["voice_volume"][vid]
+            save_cfg(cfg)
+        print(f"{vid}: volume {round(cfg['voice_volume'].get(vid, 1.0) * 100)}")
+    elif cmd == "unassign":                         # unassign NAME: forget the agent's voice (a pool voice when it next speaks)
+        cfg, name = load_cfg(), " ".join(rest)
+        if cfg["agents"].pop(name, None) is not None:
+            save_cfg(cfg)
+        print(f"{name}: no voice")
+    elif cmd == "style":                            # style NAME PRESET|text|off
+        if len(rest) < 2:
+            raise SystemExit("usage: agent-voice style NAME jarvis|<text>|off  (presets: " + ", ".join(load_cfg()["style_presets"]) + ")")
+        cfg = load_cfg()
+        name, st = rest[0], " ".join(rest[1:])
+        if st == "off":
+            cfg["styles"].pop(name, None)
+        else:
+            cfg["styles"][name] = st
+        save_cfg(cfg)
+        print(f"{name}: style {st}")
+    elif cmd == "voices":
+        cfg = load_cfg()
+        used = {v: a for a, v in cfg["agents"].items()}
+        for vid in dict.fromkeys(list(cfg["agents"].values()) + cfg["pool"]):
+            print(f"{VOICE_NAMES.get(vid, '?'):10} {vid}  {used.get(vid, '')}")
+    elif cmd in ("list", "status"):
+        cfg, live = load_cfg(), live_agents()
+        m = muted()
+        print("mute: " + ("off" if not m else "until unmute" if m < 0 else f"{int(m // 60)}m{int(m % 60)}s left"))
+        print("pause: " + ("on" if os.path.exists(os.path.join(win_dir()[0], "paused")) else "off"))
+        print(f"queue: {len(jobs())} waiting · key: {'yes' if api_key() else 'missing'} · model: {cfg.get('model')}")
+        for a in sorted(set(live) | set(cfg["agents"])):
+            vid = cfg["agents"].get(a)
+            state = "off" if a in cfg["off"] else ("live " + " ".join(live[a]) if a in live else "not running")
+            if a in cfg["volume"]:
+                state += f"  volume {round(cfg['volume'][a] * 100)}%"
+            style = cfg["styles"].get(a, "")
+            print(f"  {a:16} {voice_name(vid, cfg) if vid else 'gets a voice on first reply':22} {state}" + (f"  style: {style[:20]}" if style else ""))
+    elif cmd == "log":
+        for e in read_log(int(rest[0]) if rest else 15):
+            ts = time.strftime("%H:%M:%S", time.localtime(e.get("t", 0)))
+            extra = " ".join(f"{k}={v}" for k, v in e.items() if k not in ("t", "ev", "text"))
+            print(f"{ts} {e.get('ev'):9} {extra}" + (f"  \"{e['text'][:60]}\"" if e.get("text") else ""))
+    else:
+        print(__doc__.strip())
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

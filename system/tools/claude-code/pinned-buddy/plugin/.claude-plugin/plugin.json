@@ -1,0 +1,10 @@
+{
+  "name": "pinned-buddy",
+  "version": "0.3.31",
+  "description": "Pins a pixel mushroom mascot with a name, version, subline and link at the top of each chat",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Erik"
+  },
+  "license": "MIT"
+}

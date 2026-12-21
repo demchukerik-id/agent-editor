@@ -1,0 +1,27 @@
+{
+  "aid": "261205222108-ccfb",
+  "at": "2026-12-05",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "rest of the Linux home grouped (Erik 'do it now'): agent-editor-build→agent-editor/build; codex-src+codex-deps→tools/codex-custom; venvs→tools/venvs; tmax, agent-bridge-kit, asset-studio, pc-link→tools/; backups (one-app backup, skills tgz, old patch)→agent-editor/backups; motion-study, jev-ultrafast, jev-traces, cosyvoice-src, repos, scratch, launch-agents.sh→~/projects; a relative symlink at every old name",
+  "why": "one place for the app, one for other projects; links keep the build loop, voice venvs, asset-studio service, restore-kit and jev skills working",
+  "files": [
+    "~/agent-editor",
+    "~/projects"
+  ],
+  "predicted": [
+    "nothing breaks; verified: build tree, pc-link memory, both voice venvs, asset-studio files and running service, codex, backup tar all resolve"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "build tree ~/agent-editor/build/work/vscodium/vscode present; venvs/f5 python runs; asset-studio service WorkingDirectory=%h/agent-editor/tools/asset-studio, processes running with cwd there; codex-src under tools/codex-custom"
+    ],
+    "missed": [
+      "~/.claude.json (left unswitched) still has mcpServers.studio command /home/demch/asset-studio/mcp/bin/studio-mcp: studio MCP fails ENOENT in sessions today (file exists at tools/asset-studio/mcp/bin); ~/projects holds only launch-agents.sh and scratch: motion-study, jev-ultrafast, jev-traces, cosyvoice-src, repos not found under ~ (depth 4); only one venv (f5) in tools/venvs, not two"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

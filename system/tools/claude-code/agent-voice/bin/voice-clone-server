@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Local voice-clone server for agent-voice: keeps a cloned voice model loaded on the GPU and turns text into mp3.
+
+Voices live in ~/.config/agent-voice/clones/<name>/: ref.wav (a clean recording of the speaker), ref.txt (what it
+says) and settings.json (engine "f5", python, ckpt, vocab, speed, nfe_step, seed, stress_marks, eq_match).
+agent-voice starts this server on demand (voice id "local:<name>") with that clone's python; it exits after
+IDLE_EXIT seconds without a request, which frees the GPU memory.
+
+  POST /synth  {"clone": "g", "text": "..."}   -> audio/mpeg
+  GET  /health                                   -> {"ok": true, "loaded": [...]}
+"""
+import json, os, sys, time, threading, subprocess, tempfile, re
+from http.server import HTTPServer, BaseHTTPRequestHandler
+
+PORT = int(os.environ.get("AGENT_VOICE_CLONE_PORT", "7791"))
+ROOT = os.path.expanduser("~/.config/agent-voice/clones")
+LOG = os.path.expanduser("~/.cache/agent-voice/clone-server.log")
+IDLE_EXIT = 3 * 3600                         # stays warm through a working session; ~1 GB GPU memory
+last_use = time.time()
+lock = threading.Lock()
+models = {}                                  # clone name -> (tts, accent, settings, eq target)
+
+
+def log(msg):
+    os.makedirs(os.path.dirname(LOG), exist_ok=True)
+    if os.path.exists(LOG) and os.path.getsize(LOG) > 256_000:   # keep the newest half
+        data = open(LOG, encoding="utf-8", errors="replace").read()
+        open(LOG, "w", encoding="utf-8").write(data[len(data) // 2:])
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+
+
+def ltas(y, n=2048):
+    import numpy as np, librosa
+    S = np.abs(librosa.stft(y, n_fft=n)) ** 2
+    e = S.sum(0)
+    return S[:, e > np.percentile(e, 30)].mean(1)
+
+
+def load(name):
+    if name in models:
+        return models[name]
+    d = os.path.join(ROOT, name)
+    st = json.load(open(os.path.join(d, "settings.json")))
+    import librosa
+    from f5_tts.api import F5TTS
+    tts = F5TTS(model="F5TTS_v1_Base", ckpt_file=os.path.expanduser(st["ckpt"]), vocab_file=os.path.expanduser(st["vocab"]),
+                device="cuda" if __import__("torch").cuda.is_available() else "cpu")
+    acc = None
+    if st.get("stress_marks"):
+        from ruaccent import RUAccent
+        acc = RUAccent(); acc.load(omograph_model_size=st.get("stress_model", "turbo3.1"), use_dictionary=True)
+    target = ltas(librosa.load(os.path.join(d, "ref.wav"), sr=24000)[0]) if st.get("eq_match") else None
+    ref_text = open(os.path.join(d, "ref.txt"), encoding="utf-8").read().strip()
+    models[name] = (tts, acc, st, target, os.path.join(d, "ref.wav"), acc.process_all(ref_text) if acc else ref_text)
+    # The first synthesis after loading pays the GPU's one-time setup (~12 s); do it now, not on the user's reply.
+    t0 = time.time()
+    tts.infer(ref_file=os.path.join(d, "ref.wav"), ref_text=models[name][5], gen_text="Раз, два, три.", nfe_step=st.get("nfe_step", 32),
+              seed=st.get("seed"), remove_silence=False)
+    log(f"loaded {name} (warm-up {time.time() - t0:.1f}s)")
+    return models[name]
+
+
+def eq(y, target):
+    """Match the clip's long-term spectrum and loudness to the speaker's recording (at most +-12 dB)."""
+    import numpy as np, librosa
+    from scipy.ndimage import uniform_filter1d
+    g = np.sqrt(target / (ltas(y) + 1e-12))
+    g = np.exp(uniform_filter1d(np.log(g + 1e-9), 24))
+    g = np.clip(g / np.median(g[20:400]), 0.25, 4.0)
+    out = librosa.istft(librosa.stft(y, n_fft=2048) * g[:, None], length=len(y))
+    return np.clip(out, -0.98, 0.98)
+
+
+def duration(st, ref, text):
+    """Length the line should take: the speaker's measured rule (base + per syllable + per extra sentence), so short
+    and long lines keep his own pace instead of one fixed speed. None when the clone has no rule."""
+    r = st.get("rate")
+    if not r:
+        return None
+    import soundfile as sf
+    syl = len(re.findall("[аеёиоуыэюяaeiouy]", text.lower()))
+    sents = max(1, len(re.findall(r"[.!?—]", text)))
+    # 10 % + 0.4 s of room: at the exact budget the model ran out of time mid-word on long, name-heavy sentences
+    # ("Балабанова" fell 24 dB in 30 ms, the user heard it cut off, 2026-12-02); dead air is trimmed afterwards.
+    return sf.info(ref).duration + (r["base"] + r["per_syl"] * syl + r["per_sent"] * (sents - 1)) * 1.1 + 0.4
+
+
+def clean(y, sr, strength=0.6):
+    """Remove the steady hiss the clone copies from the speaker's recording (gentle, so the voice keeps its tone),
+    fade the leftover hiss down in the pauses between words, cut dead air at both ends and fade the voice in
+    (40 ms) and out (80 ms), so a clip starts softly instead of switching on. The user, 2026-12-02."""
+    import numpy as np, librosa, noisereduce as nr
+    y = nr.reduce_noise(y=y, sr=sr, stationary=True, prop_decrease=strength, n_fft=1024, time_mask_smooth_ms=64,
+                        freq_mask_smooth_hz=300)
+    rms = librosa.feature.rms(y=y, frame_length=1024, hop_length=256)[0]
+    db = 20 * np.log10(rms + 1e-9); top = np.percentile(db, 95)
+    g_db = np.convolve(np.clip((db - (top - 38)) * 1.5, -18, 0), np.ones(9) / 9, mode="same")
+    y = y * np.interp(np.arange(len(y)), np.arange(len(g_db)) * 256 + 512, 10 ** (g_db / 20))
+    # Ends keep the fading tail of the last word (soft Russian endings sit 35-45 dB under the peak; a tight cut
+    # clipped them, "it just cuts off", the user 2026-12-02): cut 45 dB down, keep 0.35 s after, fade out 150 ms.
+    on = np.where(db > top - 45)[0]
+    if len(on):
+        y = y[max(0, on[0] * 256 - int(0.03 * sr)): min(len(y), on[-1] * 256 + 1024 + int(0.35 * sr))]
+    fi, fo = min(int(0.04 * sr), len(y) // 4), min(int(0.15 * sr), len(y) // 4)
+    y[:fi] *= 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, fi)); y[len(y) - fo:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, fo))
+    return y
+
+
+def cut_off(y, sr):
+    """True when the clip still has voice in its last 80 ms (the model ran out of time inside a word)."""
+    import numpy as np
+    n = int(0.08 * sr)
+    if len(y) < 4 * n:
+        return False
+    peak = np.percentile(np.abs(y), 99) + 1e-9
+    return float(np.sqrt(np.mean(y[-n:] ** 2))) / peak > 10 ** (-32 / 20)
+
+
+def level(y, sr, lufs=-16.0):
+    """Bring the clip to the loudness agent-voice plays every voice at (so the worker need not re-encode it)."""
+    try:
+        import pyloudnorm, numpy as np
+        y = pyloudnorm.normalize.loudness(y, pyloudnorm.Meter(sr).integrated_loudness(y), lufs)
+        return np.clip(y, -0.95, 0.95)
+    except Exception:
+        return y
+
+
+CLITICS = {"на", "по", "за", "до", "из", "от", "без", "под", "над", "про", "при", "не", "ни", "но", "а", "и", "в", "с", "к", "у", "о"}
+
+
+def stress(name, marked):
+    """Fix the stress model's marks: the clone's own correction list (stress.txt, word = w+ord), and no stress on short
+    prepositions and particles (at a sentence start the model stressed 'на', which sounds wrong). The user, 2026-12-02."""
+    fixes = {}
+    p = os.path.join(ROOT, name, "stress.txt")
+    if os.path.exists(p):
+        for line in open(p, encoding="utf-8"):
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = (x.strip().lower() for x in line.split("=", 1))
+                fixes[k] = v
+    def fix(m):
+        w = m.group(0); bare = w.replace("+", "").lower()
+        if bare in CLITICS:
+            return w.replace("+", "")
+        if bare in fixes:
+            v = fixes[bare]
+            if w.replace("+", "")[:1].isupper():
+                i = 1 if v.startswith("+") else 0
+                v = v[:i] + v[i].upper() + v[i + 1:]
+            return v
+        return w
+    return re.sub(r"[+А-Яа-яЁё]+", fix, marked)
+
+
+def synth(name, text):
+    import soundfile as sf
+    tts, acc, st, target, ref, ref_text = load(name)
+    gen = stress(name, acc.process_all(text)) if acc and re.search("[а-яё]", text, re.I) else text
+    fix = duration(st, ref, text)
+    with tempfile.TemporaryDirectory() as tmp:
+        wav, mp3 = os.path.join(tmp, "o.wav"), os.path.join(tmp, "o.mp3")
+        for attempt in range(3):
+            y, sr, _ = tts.infer(ref_file=ref, ref_text=ref_text, gen_text=gen, seed=st.get("seed"), nfe_step=st.get("nfe_step", 32),
+                                 cfg_strength=st.get("cfg", 2.0), speed=st.get("speed", 1.0), fix_duration=fix,
+                                 remove_silence=False)
+            if fix is None or not cut_off(y, sr):
+                break
+            log(f"cut-off ending, retry {attempt + 1} with more time")
+            fix += 0.25 * (fix - sf.info(ref).duration)
+        if target is not None:
+            y = eq(y, target)
+        if st.get("clean", True):
+            y = clean(y, sr)
+        import numpy as np
+        y = np.concatenate([y, np.zeros(int(st.get("pause_after", 0.3) * sr))])   # his pause after a sentence
+        sf.write(wav, level(y, sr), sr)
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", wav, "-ar", "44100", "-ac", "1", "-b:a", "128k", mp3], check=True)
+        return open(mp3, "rb").read()
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def reply(self, code, body, ctype="application/json"):
+        self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/health":
+            self.reply(200, json.dumps({"ok": True, "loaded": list(models)}).encode())
+        else:
+            self.reply(404, b"{}")
+
+    def do_POST(self):
+        global last_use
+        if self.path != "/synth":
+            return self.reply(404, b"{}")
+        try:
+            req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            name = re.sub(r"[^\w-]", "", req["clone"])
+            t0 = time.time()
+            with lock:
+                data = synth(name, req["text"])
+                last_use = time.time()
+            log(f"synth {name} {len(req['text'])} chars {time.time() - t0:.1f}s")
+            self.reply(200, data, "audio/mpeg")
+        except Exception as e:
+            log(f"error {e!r}")
+            self.reply(500, json.dumps({"error": str(e)[:300]}).encode())
+
+
+def idle_watch(srv):
+    while True:
+        time.sleep(30)
+        if time.time() - last_use > IDLE_EXIT and not lock.locked():
+            log("idle exit"); srv.shutdown(); return
+
+
+if __name__ == "__main__":
+    srv = HTTPServer(("127.0.0.1", PORT), H)
+    for n in sys.argv[1:]:                    # preload the named clones
+        load(n)
+    threading.Thread(target=idle_watch, args=(srv,), daemon=True).start()
+    log(f"listening on {PORT}")
+    srv.serve_forever()

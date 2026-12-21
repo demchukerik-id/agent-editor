@@ -1,0 +1,31 @@
+{
+  "aid": "261221042343-d009",
+  "at": "2026-12-21",
+  "by": "Fig",
+  "model": "gpt-6.3-astra",
+  "domain": "skills",
+  "what": "Replace automatic preview launch and Chrome screenshot instructions with save-only HTML editing and manual reload in Agent Editor. Align shared HTML memory.",
+  "why": "Erik closed the Chrome window opened by the Jarvis HTML preview and explicitly requested no Chrome or automatic preview launches.",
+  "files": [
+    "~/.agents/skills/html-file",
+    "~/.agents/skills/html-file/SKILL.md",
+    "~/.agents/skills/html-file/references/feedback-log.md",
+    "~/.agents/skills/html-file/references/sessions/README.md",
+    "~/agent-editor/tools/pc-link/memory/html-updates-one-tab.md",
+    "~/agent-editor/tools/pc-link/memory/MEMORY.md",
+    "~/agent-editor/tools/pc-link/memory/open-files-inside-editor.md"
+  ],
+  "predicted": [
+    "The skill and shared preference agree that Erik reloads previews himself. No default browser launch or screenshot command is prescribed."
+  ],
+  "observed": {
+    "at": "2026-12-21",
+    "fixed": [
+      "Checked the HTML skill and memory files. They now specify save-only editing, manual reload and no Chrome launch. No browser launched during verification."
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "01a2982d-3d7a-7390-9684-3695216a5c4e"
+}

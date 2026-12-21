@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# tmux-open-browser — launch the bridge Chrome (your REAL profile via the picker)
+# with remote debugging, then bring up the Windows forwarder so WSL can reach it.
+#
+# >>> Prefer `bridge-up` for everyday reconnects. <<<
+# bridge-up brings up the whole stack (forwarder + isolated debug Chrome + server
+# + daemon) idempotently and self-verifies. Use THIS script only when you
+# specifically want the bridge to drive one of your REAL Chrome profiles (e.g.
+# you) via the profile picker.
+#
+# PORTS ON THIS MACHINE (do NOT use 9222 — svchost.exe holds 0.0.0.0:9222):
+#   Chrome binds 127.0.0.1:9333 (it silently ignores --remote-debugging-address=0.0.0.0).
+#   A Windows python forwarder (chrome-debug-forwarder.py) fronts 0.0.0.0:9334 -> 127.0.0.1:9333.
+#   WSL reaches CDP only at <gateway>:9334.
+#
+# Mode A (default, picker): close ALL Chrome windows first — Chrome allows one
+#   process per user-data-dir and will drop the debug flag otherwise.
+# Mode B (--debug-profile): isolated chrome-debug profile, parallel-safe.
+#
+# Usage:
+#   tmux-open-browser              # Mode A: profile picker (real profile)
+#   tmux-open-browser --debug-profile  # Mode B: isolated chrome-debug profile
+set -euo pipefail
+
+CHROME_PORT=9333   # Chrome's own loopback debug port (Windows side)
+WSL_PORT=9334      # forwarder front; the port WSL actually talks to
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/_winenv.sh"
+FORWARDER_WIN="${WIN_LOCALAPPDATA}\\chrome-debug-forwarder.py"
+
+MODE=picker
+for arg in "$@"; do
+  case "$arg" in
+    --debug-profile|-d) MODE=debug ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    *) echo "unknown flag: $arg" >&2; exit 2 ;;
+  esac
+done
+
+if [ "$MODE" = picker ]; then
+  cat >&2 <<'MSG'
+REFUSED: picker mode drives a REAL Chrome profile, and Chrome rejects remote
+debugging on any default profile ("DevTools remote debugging requires a
+non-default data directory"). It starts anyway with no debug port, so this
+path fails silently and always has.
+
+Use the verified launcher instead:
+  bridge-ready              # bring the stack up and prove CDP answers
+  bridge-ready --restart    # force a fresh debug Chrome
+
+If you truly want this script's isolated-profile mode: tmux-open-browser --debug-profile
+MSG
+  exit 2
+fi
+
+echo "NOTE: 'bridge-ready' is the one-command path that verifies CDP before"
+echo "      reporting success. This script is the low-level isolated-profile launcher."
+
+CDP_HOST=$(ip route show default 2>/dev/null | awk '{print $3}')
+if [ -z "$CDP_HOST" ]; then CDP_HOST=127.0.0.1; fi
+
+start_forwarder() {
+  echo "ensuring Windows CDP forwarder (0.0.0.0:${WSL_PORT} -> 127.0.0.1:${CHROME_PORT})..."
+  cmd.exe /c start "" /B python "$FORWARDER_WIN" >/dev/null 2>&1 || true
+  sleep 2
+}
+
+# Already up?  (probe the forwarder port WSL actually uses)
+if curl -s -m 2 "http://$CDP_HOST:$WSL_PORT/json/version" >/dev/null 2>&1; then
+  echo "bridge Chrome already reachable at $CDP_HOST:$WSL_PORT"
+  curl -s -m 2 "http://$CDP_HOST:$WSL_PORT/json/version" | head -3
+  exit 0
+fi
+
+CHROME="C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+if [ "$MODE" = picker ]; then
+  echo "Launching Chrome with the profile picker on :${CHROME_PORT}."
+  echo "Close ALL other Chrome windows first, or the debug flag is silently dropped."
+  cmd.exe /c start "" /B "$CHROME" \
+    --show-profile-picker \
+    --remote-debugging-port=${CHROME_PORT} \
+    --remote-debugging-address=0.0.0.0 \
+    --no-first-run \
+    --no-default-browser-check
+else
+  WIN_USER=$(cmd.exe /c "echo %USERNAME%" 2>/dev/null | tr -d '\r\n')
+  DBG_DIR="C:\\Users\\${WIN_USER}\\AppData\\Local\\chrome-debug"
+  echo "Launching Chrome with isolated debug profile at $DBG_DIR on :${CHROME_PORT}"
+  cmd.exe /c start "" /B "$CHROME" \
+    --user-data-dir="$DBG_DIR" \
+    --remote-debugging-port=${CHROME_PORT} \
+    --remote-debugging-address=0.0.0.0 \
+    --no-first-run \
+    --no-default-browser-check
+fi
+
+# Chrome binds loopback only — the forwarder is what makes :9334 reachable from WSL.
+sleep 3
+start_forwarder
+
+echo "waiting for CDP to come up at $CDP_HOST:$WSL_PORT ..."
+for i in $(seq 1 15); do
+  sleep 1
+  if curl -s -m 2 "http://$CDP_HOST:$WSL_PORT/json/version" >/dev/null 2>&1; then
+    echo "CDP up after ${i}s:"
+    curl -s -m 2 "http://$CDP_HOST:$WSL_PORT/json/version" | head -3
+    exit 0
+  fi
+done
+
+echo "WARNING: CDP did not come up within 15s. Close other Chrome windows holding the" >&2
+echo "profile, confirm the picker landed in the foreground, and that the forwarder is up." >&2
+echo "Probe manually:  curl http://$CDP_HOST:$WSL_PORT/json/version" >&2
+echo "Or just run:  bridge-up" >&2
+exit 1

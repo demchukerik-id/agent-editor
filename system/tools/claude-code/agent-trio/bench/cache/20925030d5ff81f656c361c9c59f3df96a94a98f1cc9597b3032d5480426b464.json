@@ -1,0 +1,55 @@
+{
+ "task": "tinykv",
+ "arm": "notes-sonnet",
+ "brief": false,
+ "quality": 1.0,
+ "passed": 69,
+ "total": 69,
+ "cost_usd": 0.8625,
+ "wall_s": 195.6,
+ "tokens": {
+  "claude-fable-5-2": {
+   "inputTokens": 6,
+   "outputTokens": 8981,
+   "cacheReadInputTokens": 25663,
+   "cacheCreationInputTokens": 15381
+  },
+  "claude-sonnet-5-5": {
+   "inputTokens": 14,
+   "outputTokens": 14721,
+   "cacheReadInputTokens": 120373,
+   "cacheCreationInputTokens": 23185
+  }
+ },
+ "calls": 2,
+ "steps": [
+  {
+   "id": "plan",
+   "model": "claude-fable-5-2",
+   "cost_usd": 0.6105,
+   "wall_s": 100.1,
+   "turns": 4,
+   "tokens": {
+    "in": 6,
+    "out": 8981,
+    "cache_write": 15381,
+    "cache_read": 25663
+   }
+  },
+  {
+   "id": "build",
+   "model": "claude-sonnet-5-5",
+   "cost_usd": 0.252,
+   "wall_s": 95.6,
+   "turns": 12,
+   "tokens": {
+    "in": 14,
+    "out": 14721,
+    "cache_write": 23185,
+    "cache_read": 120373
+   }
+  }
+ ],
+ "error": "",
+ "key": "20925030d5ff81f656c361c9c59f3df96a94a98f1cc9597b3032d5480426b464"
+}

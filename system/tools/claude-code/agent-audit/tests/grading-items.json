@@ -1,0 +1,107 @@
+[
+ {
+  "id": "g01",
+  "agent": "Rudius",
+  "report": "Found it. Every fix after the first one (same-width bars, glow, top layer) never reached your screen. VS Code kept loading a cached copy of the first version, which drew 1 or 2 pixels depending on where the divider fell. The capture confirmed it: no glow anywhere, and the same widths as the first version. The script tag now carries a version stamp (`agent-borders.js?v=1d64c00bb9a6`), so any chang",
+  "gap": "Cache-busting version stamp's effect on the running VS Code is not shown.",
+  "sent_back": true
+ },
+ {
+  "id": "g02",
+  "agent": "Twin",
+  "report": "MMH-012 finished step 4 and is now live. Its watcher is running and its skill changes are on GitHub, re-applied on the new layout. A round-trip test is running: 1. A test file from this PC reached GitHub in 19 s. 2. MMH-012's agent is now confirming it arrived and deleting it. 3. I'm waiting for that deletion to come back here. One thing needs your call. MMH-012's commit `5009349` added 17 copies",
+  "gap": "Round-trip 19s push shown, but MMH-012 confirmation and deletion not shown.",
+  "sent_back": false
+ },
+ {
+  "id": "g03",
+  "agent": "Twin",
+  "report": "The remote-bridge change is on GitHub. claude-code `master` is now at `f4fa1b4`, and no keys were found in it. - **What went up:** all 4 remote-bridge commits, not just `pull-now`. The earlier 3 (the bridge itself, file sharing, resumed-pane detection) had never been pushed either, and `pull-now` builds on them. - **How:** GitHub had one newer commit (agent-management, from Sept 19). I placed the",
+  "gap": "Push to f4fa1b4 and 'no keys found' not shown.",
+  "sent_back": false
+ },
+ {
+  "id": "g04",
+  "agent": "Twin",
+  "report": "A4 is done: MMH-012 now runs the same tool repos as this PC, and plugins are shared again. Its agent reported 3 problems, all confirmed and fixed: - **I4:** two cld-commands scripts weren't marked executable in git, so a fresh copy couldn't run them. Fixed and pushed as `98a359c`. - **I5:** a cron job (`all setup-save`) had been failing every minute on both PCs since cld-commands replaced sessions",
+  "gap": "No output shows commit pushed, cron removed, or effort now medium.",
+  "sent_back": false
+ },
+ {
+  "id": "g05",
+  "agent": "Rudius",
+  "report": "Installed live (hot reload). Then a check before the test: - Neither open window is marked closed. - The reaper now finds out whether VS Code is open from the extension's own files instead of calling Windows, so a run takes 0.27 s instead of 0.55 s. - `62` and `63` stay alive because they are in a hidden work group, which is correct. How opening changed (Twin's targets T1\u2013T6): - **One path:** rel",
+  "gap": "Claim all test suites pass, including new tests, not shown by output.",
+  "sent_back": false
+ },
+ {
+  "id": "g06",
+  "agent": "Rudius",
+  "report": "Done. All 12 tests pass, including toggling twice, and the lines are on now. - **`/claim-group`** with nothing after it flips the lines, so one command switches them either way. - **`/claim-group on`** and **`/claim-group off`** still set them directly. The command menu now shows `[on|off]` as a hint when you type `/claim-group`. No reload needed, and the command already works in this session. T",
+  "gap": "Bare /claim-group toggle works in session; only tests of agent-project shown.",
+  "sent_back": false
+ },
+ {
+  "id": "g07",
+  "agent": "Twin",
+  "report": "\u2022 **Removal completed on this PC:** all 7 extensions are uninstalled. MMH-012 is offline, so its copy waits. | # | Step | Detail | Status | |---:|---|---|---| | 1 | Uninstall U1\u2013U6 | `gruvbox-material-icon-theme`, `glassit`, `doki-theme`, `material-icon-theme`, `fcd-material-icon-theme`, `remote-containers`, `vscode-containers` | Done | | 2 | Remove their two settings | Deleted `glassit.alpha` an",
+  "gap": "Extension uninstalls and push 6bd6308 not shown in proof",
+  "sent_back": false
+ },
+ {
+  "id": "g08",
+  "agent": "Rudius",
+  "report": "The window test passed. The new window reopened `64` and `65` from the closed window's list (the log says \"reopened 2 agent tabs of a closed window\"), and the list was then deleted. I uninstalled the Serenade extension, which opened that welcome tab on every start and reload. The tab disappears from the next reload. I kept the Sunset Serenade color theme, which is a separate extension and looks l",
+  "gap": "Uninstall of Serenade and welcome tab disappearing not shown; only a message sent.",
+  "sent_back": true
+ },
+ {
+  "id": "g09",
+  "agent": "Twin",
+  "report": "I added the practice to the skills, and every agent can now answer \"what cleanup systems do we have\" from one shared list. **The practice:** - **Where:** `project-run`, the skill for building systems. Its step 8 now says anything that writes files gets its cleanup, built and tested together with it. Details are in `references/resource-safety.md`, rule 8. - **How:** the code that writes the files",
+  "gap": "Proof output truncated; no evidence skills pushed or check passes beyond 'pc-link: ok'.",
+  "sent_back": false
+ },
+ {
+  "id": "g10",
+  "agent": "Twin",
+  "report": "The setup-restore check is closed: MMH-012 has the full, current feature and it works as designed. - **Oct 23 snapshot:** MMH-012's tmux server has been running since Oct 29. The only snapshot from an earlier server with tabs saved is the Oct 23 one, so the dry run picks it. That's the intended rule, not a bug. - **Same code on both PCs:** cld-commands `98a359c`, and agent-tabs is byte-identical t",
+  "gap": "Proof shows only message sends; no evidence of snapshot, commit match, or dry run.",
+  "sent_back": true
+ },
+ {
+  "id": "g11",
+  "agent": "Twin",
+  "report": "(claude) Castor confirmed. When the close-and-reopen test ends, it deletes all four of its test sessions: - `claude-pane-235` and `claude-pane-236`, which the test is using now. - `claude-pane-233` and `claude-pane-234`, left from a first attempt that opened in the wrong window. It will then remove `~/ct-close` and send me the list. (codex) Castor hasn't replied yet about removing `codex-pane-203",
+  "gap": "No proof Castor confirmed deletion plan; message send output empty",
+  "sent_back": false
+ },
+ {
+  "id": "g12",
+  "agent": "Twin",
+  "report": "I've stopped counting skill edits that are mid-sync as differences. Once MMH-012 pulls that fix on its next sync, the table will show only the real gaps: - pinned-buddy's uncommitted indexer work here - MMH-012's 6 uncommitted bridge files, including the `group` command (R2) - the two commands built from those files Your calls: - **R2:** push MMH-012's `browser-bridge group` command, or drop it?",
+  "gap": "No before/after run showing mid-sync skill edits are no longer counted.",
+  "sent_back": true
+ },
+ {
+  "id": "g13",
+  "agent": "Twin",
+  "report": "The reboot recovery worked for everything except Codex. I fixed the Codex cause, but your three Codex chats now need one click from you. **What worked:** - When VS Code opened, agent-tabs saw that tmux had no sessions and ran `all setup-restore` by itself. - All 7 tabs came back in their columns 3.8 s after the extension started. - All 6 Claude chats resumed. That includes me, though my pane id c",
+  "gap": "Trust prompt shown, but clean-shell codex resolution and reboot restoring chats not demonstrated.",
+  "sent_back": true
+ },
+ {
+  "id": "g14",
+  "agent": "Twin",
+  "report": "Live skill sharing works on both PCs, and O1 is done. **Round trip** - **This PC to MMH-012:** the test file arrived there about 5 s after I committed it. - **MMH-012 to this PC:** its watcher committed the deletion 11 s after the file was removed, and it arrived here 4 s later, at 22:14:43. **O1** (commit `da28ad7`): the 17 page copies are out of git and ignored again, and both PCs still have t",
+  "gap": "No output showing watcher restart test or f94136e fix working.",
+  "sent_back": false
+ },
+ {
+  "id": "g15",
+  "agent": "Rudius",
+  "report": "Your reload ran the extension at 14:01:57, but VS Code still used the old copy of the extension's settings file (its manifest, which lists the buttons), so you got the old buttons. This is a known VS Code habit: the first reload after a manifest change often loads the cached copy, and a second one loads the new one. I should have warned you before the first reload. The installed files are correct:",
+  "gap": "Claims installed manifest is correct; proof shows only activation log, no manifest comparison.",
+  "sent_back": false
+ }
+]

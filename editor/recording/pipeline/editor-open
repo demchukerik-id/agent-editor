@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""editor-open FILE...: show files inside Agent Editor (its file panel: a window inside the editor), not in another app.
+Pictures, videos (mp4/webm), PDF, HTML, Markdown, text, CSV and code.
+--left / --right / --maximize: place the window (e.g. a reference picture on the left half, the browser on the right). Paths from WSL or Windows. The editor window that
+shows your terminal takes the request (through the recorder's queue, the same way `rec open` shows a recording)."""
+import os, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
+import rec  # noqa: E402
+
+def main(argv):
+    if not argv or argv[0] in ('-h', '--help'):
+        print(__doc__.strip())
+        return 0 if argv else 2
+    places = {'--left': 'left-half', '--right': 'right-half', '--maximize': 'maximize'}
+    place = next((places[a] for a in argv if a in places), None)
+    argv = [a for a in argv if a not in places]
+    who, bad = rec.me(), 0
+    for arg in argv:
+        p = rec.win_to_wsl(arg) if ':' in arg[:3] or arg.startswith('\\\\') else Path(arg).resolve()
+        if not p.exists():
+            print(f'editor-open: no such file: {arg}', file=sys.stderr); bad = 1; continue
+        win = rec.wsl_to_win(p)
+        if not win[1:3] == ':\\':
+            win = '\\\\wsl.localhost\\' + os.environ.get('WSL_DISTRO_NAME', 'Ubuntu') + str(p).replace('/', '\\')   # a WSL file: through the WSL share
+        res = rec.request('open', path=win, place=place, session=who['tmux'], label=who['label'])
+        if res.get('ok'):
+            print(f'opened in the editor: {p}')
+        else:
+            print(f'editor-open: the editor could not open {p}', file=sys.stderr); bad = 1
+    return bad
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

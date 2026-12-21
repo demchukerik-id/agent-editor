@@ -1,0 +1,30 @@
+{
+  "aid": "261129125052-c743",
+  "at": "2026-11-29",
+  "by": "Echo v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "rules",
+  "what": "global-rules.md: new section 'Agents organize themselves': subline = big-idea goal, pin note = current step, join or start a project outline (agents may now crown themselves for a new big idea), tab next to project members, state cross-project links",
+  "why": "Erik 2026-11-29: agents should organize and highlight themselves by big idea so he sees goals and connections; first iteration, then observe",
+  "files": [
+    "~/.claude/global-rules.md"
+  ],
+  "predicted": [
+    "within a day every live agent has a goal-level subline and belongs to a project outline without Erik asking",
+    "agent-project list shows no live agent outside a project except one-off helpers"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "rule still in global-rules.md; live agents set goal-level sublines (board 12-18: Drift 'browser canvas · tern-browser', Wynn 'Agent Editor work · agent-editor')"
+    ],
+    "missed": [
+      "outlines not followed: agent-project list on 12-18 has no tern-browser or agent-editor project, so both live agents sit outside an outline; only guts lists a member; agent-project's help still says only Erik makes a session main, against the 11-29 rule"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "notes": [
+    "2026-11-29 first 15 min: Lark started project pinned-buddy as main with goal subline; Quill set a goal subline but could not join agent-editor-redesign because its main was empty; rule got a line for a project with no live main (take the crown with --force)"
+  ]
+}

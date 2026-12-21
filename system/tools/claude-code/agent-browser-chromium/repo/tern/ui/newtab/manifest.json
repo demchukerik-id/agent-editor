@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "agents-editor-browser new tab",
+  "version": "1.5",
+  "description": "agents-editor-browser's new-tab page: search, your top sites, open tabs and windows.",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "background": {
+    "service_worker": "bg.js"
+  },
+  "permissions": [
+    "topSites",
+    "search",
+    "favicon",
+    "tabs"
+  ]
+}

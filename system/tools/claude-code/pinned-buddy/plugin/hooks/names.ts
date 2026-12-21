@@ -1,0 +1,22 @@
+// Names a new chat's pin starts with (Erik, 2026-11-27: every new agent gets a random character name by default,
+// never one another pin has had). Short and easy to say aloud, because agent-voice speaks them; no role words,
+// no real people. A chat or the user can still rename it with the pin tool.
+export const NAMES = [
+  'Alder', 'Amber', 'Anvil', 'Apex', 'Arbor', 'Ash', 'Aster', 'Atlas', 'Aurora', 'Axel',
+  'Badger', 'Banjo', 'Barley', 'Basil', 'Beacon', 'Birch', 'Biscuit', 'Blaze', 'Bolt', 'Bramble',
+  'Brisk', 'Bruno', 'Buckle', 'Cairn', 'Calla', 'Camber', 'Cedar', 'Cinder', 'Clove', 'Cobalt',
+  'Comet', 'Copper', 'Coral', 'Corvo', 'Cricket', 'Crispin', 'Dace', 'Dahlia', 'Dash', 'Delta',
+  'Dew', 'Drift', 'Dune', 'Dusk', 'Echo', 'Ember', 'Fable', 'Falcon', 'Fennel', 'Fern',
+  'Fig', 'Finch', 'Fjord', 'Flint', 'Frost', 'Gale', 'Garnet', 'Ginger', 'Glade', 'Glint',
+  'Grove', 'Gully', 'Halcyon', 'Hazel', 'Heath', 'Heron', 'Hickory', 'Holly', 'Hopper', 'Indigo',
+  'Iris', 'Ivy', 'Jasper', 'Jinx', 'Juniper', 'Kestrel', 'Kettle', 'Kip', 'Kite', 'Knox',
+  'Lantern', 'Larch', 'Laurel', 'Ledger', 'Linden', 'Loam', 'Lumen', 'Lynx', 'Maple', 'Marlow',
+  'Marsh', 'Meadow', 'Merlin', 'Mica', 'Midge', 'Mint', 'Moss', 'Moth', 'Mungo', 'Nettle',
+  'Nimbus', 'Nova', 'Nutmeg', 'Oak', 'Ochre', 'Olive', 'Onyx', 'Opal', 'Orbit', 'Osprey',
+  'Otter', 'Pebble', 'Pepper', 'Pike', 'Pilot', 'Pip', 'Plum', 'Poppy', 'Prism', 'Puck',
+  'Quartz', 'Quince', 'Rain', 'Raven', 'Reed', 'Ridge', 'Rook', 'Rowan', 'Rune', 'Rush',
+  'Saffron', 'Sage', 'Scout', 'Shale', 'Skipper', 'Slate', 'Sparrow', 'Spruce', 'Starling', 'Stoat',
+  'Storm', 'Sumac', 'Swift', 'Talon', 'Tansy', 'Teal', 'Thistle', 'Thorn', 'Thyme', 'Tinder',
+  'Topaz', 'Tumble', 'Tundra', 'Twig', 'Umber', 'Vale', 'Velvet', 'Verdi', 'Vesper', 'Violet',
+  'Wander', 'Willow', 'Winnow', 'Wisp', 'Yarrow', 'Yew', 'Zephyr', 'Zinnia', 'Ziggy', 'Zola',
+]

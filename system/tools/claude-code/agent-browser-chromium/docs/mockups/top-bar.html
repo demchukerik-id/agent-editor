@@ -1,0 +1,65 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Tern top bar variants</title>
+<style>
+body{margin:0;padding:24px;background:#0b0d12;color:#cfd6e4;font:13px "Segoe UI",system-ui,sans-serif}
+h1{font-size:18px;margin:0 0 4px} p.sub{margin:0 0 20px;color:#8a93a6}
+.v{margin:0 0 22px} .v h2{font-size:13px;margin:0 0 6px;font-weight:600} .v h2 span{color:#8a93a6;font-weight:400}
+.win{border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px #2a2f3a;max-width:1100px}
+.strip{display:flex;align-items:flex-end;height:40px;padding:0 6px;gap:2px;background:var(--strip)}
+.tab{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;width:190px;color:var(--tabfg);border-radius:8px 8px 0 0;font-size:12px;white-space:nowrap;overflow:hidden}
+.tab.on{background:var(--bar);color:var(--fg)}
+.tab .x{margin-left:auto;opacity:.7}
+.fav{width:14px;height:14px;border-radius:3px;flex:none}
+.plus,.ctl{color:var(--tabfg);padding:0 10px;height:32px;display:flex;align-items:center;font-size:16px}
+.sp{flex:1}
+.ctl{font-size:12px;gap:18px}
+.bar{display:flex;align-items:center;gap:6px;height:40px;padding:0 8px;background:var(--bar)}
+.btn{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--fg);opacity:.85}
+.btn.dim{opacity:.35}
+.omni{flex:1;height:30px;border-radius:15px;background:var(--omni);display:flex;align-items:center;padding:0 12px;gap:10px;color:var(--fg)}
+.omni .host{color:var(--fg)} .omni .path{color:var(--tabfg)}
+.badge{display:flex;align-items:center;gap:6px;padding:0 8px;height:24px;border-radius:12px;background:var(--accent);color:#06121a;font-weight:600;font-size:11px}
+.page{height:46px;background:#fff}
+.tern{width:16px;height:16px}
+svg{display:block}
+</style></head><body>
+<h1>Tern — top bar variants</h1>
+<p class="sub">Chromium's own tab strip and toolbar, recoloured by a small colour patch. Pick a variant (V1–V4); all keep Chromium's layout.</p>
+
+<template id="t">
+<div class="win">
+ <div class="strip">
+  <div class="tab"><div class="fav" style="background:#e33"></div>YouTube<span class="x">✕</span></div>
+  <div class="tab"><div class="fav" style="background:#888"></div>GitHub · tern-browser<span class="x">✕</span></div>
+  <div class="tab on"><div class="fav" style="background:#4285f4"></div>Inbox — Gmail<span class="x">✕</span></div>
+  <div class="plus">+</div><div class="sp"></div>
+  <div class="ctl"><span>—</span><span>☐</span><span>✕</span></div>
+ </div>
+ <div class="bar">
+  <div class="btn">←</div><div class="btn dim">→</div><div class="btn">↻</div>
+  <div class="omni"><span>⚲</span><span class="host">mail.google.com</span><span class="path">/mail/u/0/#inbox</span><span class="sp"></span><span>☆</span></div>
+  <span class="slot"></span>
+  <div class="btn">◯</div><div class="btn">⋮</div>
+ </div>
+ <div class="page"></div>
+</div>
+</template>
+
+<div class="v" id="v1" style="--strip:#12151c;--bar:#1b202a;--omni:#262c38;--fg:#e6eaf2;--tabfg:#8f98aa;--accent:#5fb3c7">
+ <h2>V1 Editor match <span>— same navy as Agent Editor's dark theme, so the docked window blends in</span></h2></div>
+<div class="v" id="v2" style="--strip:#1f1f1f;--bar:#3c3c3c;--omni:#282828;--fg:#e3e3e3;--tabfg:#a8a8a8;--accent:#8ab4f8">
+ <h2>V2 Chromium default dark <span>— no colour patch at all</span></h2></div>
+<div class="v" id="v3" style="--strip:#0f1a1f;--bar:#16262d;--omni:#1f343d;--fg:#e2f1f4;--tabfg:#86a4ad;--accent:#5fd0c7">
+ <h2>V3 Tern teal <span>— own identity colour, still dark</span></h2></div>
+<div class="v" id="v4" style="--strip:#12151c;--bar:#1b202a;--omni:#262c38;--fg:#e6eaf2;--tabfg:#8f98aa;--accent:#5fd0c7">
+ <h2>V4 Editor match + agent badge <span>— V1 plus a "driven by agent" badge when an agent controls the tab (toolbar patch)</span></h2></div>
+
+<script>
+const t=document.getElementById('t');
+for(const id of ['v1','v2','v3','v4']){
+ const n=t.content.cloneNode(true);
+ if(id==='v4') n.querySelector('.slot').outerHTML='<div class="badge">● Agent</div>';
+ document.getElementById(id).appendChild(n);
+}
+</script>
+</body></html>

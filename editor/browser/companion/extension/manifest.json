@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Agent Editor Link",
+  "version": "0.1.0",
+  "description": "Lists open tabs and sends the active page's address and title to Agent Editor.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtI2uTrvorxmIH/giiUIHUitFDWp7rR9wKFMOZH9dg6kQ2/c9d0Ww2JzlpCh3jXSfbklJXXlPRMZZk/CAk53KoW49dh4RUo+iD11Ps9vGlEmKoP5I8LQwy1zWu8B0gcc+QGByx41vIN8+ywl8o7j0IAN7Zx46T104pFpmPGA3M2C5lvTeWIVWRHR+4OMJnRkcm2pZXnzIMlVcCGeAsitFKQMWHeTabKS4ZbEkNVPAg+43DkQkOBqoXDWZ3Pug+ExeSA9aINS75nauEs0tgvSlBpGKXpvK+eNDAYMILPWcwvpd82f3BTSIaA8f392PwWMiIhTmzRQI6DeXWcdgFFLkSwIDAQAB",
+  "permissions": ["tabs", "nativeMessaging"],
+  "action": { "default_title": "Agent Editor Link", "default_popup": "popup.html" }
+}

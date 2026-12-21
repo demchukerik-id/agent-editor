@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""sim: the harness-memory tool (records changes to skills, hooks and rules).
+Fills in who is recording (agent name, model) when the caller did not, then runs sim.py."""
+import glob, json, os, re, subprocess, sys
+
+HOME = os.path.expanduser("~")
+SIM = os.path.join(HOME, ".claude/skills/harness-memory/scripts/sim.py")
+
+
+def pin_name(pane):
+    best = (0, "")
+    for f in glob.glob(os.path.join(HOME, ".local/state/pinned-buddy/*.json")):
+        try:
+            m = os.path.getmtime(f)
+            if m > best[0]:
+                d = json.load(open(f))
+                if d.get("pane") == pane and d.get("name"):
+                    best = (m, (d["name"] + " " + d.get("version", "")).strip())
+        except Exception:
+            pass
+    return best[1]
+
+
+def model(pane):
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    if sid:
+        for f in glob.glob(os.path.join(HOME, ".claude/projects/*/%s.jsonl" % sid)):
+            with open(f, "rb") as h:
+                h.seek(max(0, os.path.getsize(f) - 200000))
+                found = re.findall(rb'"model":"(claude-[^"]+)"', h.read())
+            if found:
+                return found[-1].decode()
+        return ""
+    try:
+        tag = subprocess.run(["tmux", "show-options", "-pv", "-t", pane, "@tmax-agent"],
+                             capture_output=True, text=True, timeout=2).stdout
+        if json.loads(tag).get("provider") == "codex":
+            return re.search(r'^model\s*=\s*"([^"]+)"', open(os.path.join(HOME, ".codex/config.toml")).read(), re.M).group(1)
+    except Exception:
+        pass
+    return ""
+
+
+if len(sys.argv) > 1 and sys.argv[1] in ("attempt", "observe", "open"):
+    pane = os.environ.get("TMUX_PANE", "")
+    try:
+        if not os.environ.get("SIM_AGENT"):
+            # the session's own pin first (its file is named by the session id), then the pane's newest pin
+            sid, own = os.environ.get("CLAUDE_CODE_SESSION_ID", ""), ""
+            try:
+                d = json.load(open(os.path.join(HOME, ".local/state/pinned-buddy/%s.json" % sid))) if sid else {}
+                own = (d.get("name", "") + " " + d.get("version", "")).strip()
+            except Exception:
+                pass
+            name = own or (pin_name(pane) if pane else "")
+            if name:
+                os.environ["SIM_AGENT"] = name
+        if pane and not os.environ.get("SIM_MODEL") and not os.environ.get("ANTHROPIC_MODEL"):
+            os.environ["SIM_MODEL"] = model(pane)
+    except Exception:
+        pass
+os.execv(sys.executable, [sys.executable, SIM] + sys.argv[1:])

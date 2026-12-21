@@ -1,0 +1,26 @@
+{
+  "aid": "261213031626-2cab",
+  "at": "2026-12-13",
+  "by": "Meadow v1.0",
+  "model": "",
+  "domain": "",
+  "what": "agent_files.py changed by a background helper of Meadow's session following indexer/FIXING.md for 1 file flagged as missing from the index (the diff shows open_review.sh added to the read-only commands: it only opens a page, the build script wrote it). Exact final change to be confirmed from the helper's report.",
+  "why": "agent-files hook reported 1 file written by this session's commands missing from the index and asked for the FIXING.md steps in a background helper",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py"
+  ],
+  "predicted": [
+    "the next agent-files check no longer flags that file for this session; indexer tests still pass"
+  ],
+  "observed": {
+    "at": "2026-12-13",
+    "fixed": [
+      "helper's report: the flagged item was a false flag (a log file only read by 'until tail ... | grep'); mentioned_files now skips 'until' and 'while' before a command like do/then/else; test added, 233/233 pass; agent-files check no longer lists the item"
+    ],
+    "missed": [
+      "my attempt text guessed open_review.sh as the change; that line was already in the uncommitted diff, the helper's change is the until/while keywords. Three other 'time cap' items remain on the check list, not part of this ticket"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

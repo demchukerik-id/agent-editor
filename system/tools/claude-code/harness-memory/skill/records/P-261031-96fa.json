@@ -1,0 +1,24 @@
+{
+  "id": "P-261031-96fa",
+  "name": "the panel did not show up",
+  "opened": "2026-10-31",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-10-31",
+      "by": "Oliver v5.1",
+      "model": "",
+      "domain": "project process",
+      "what": "check reserved ids and the extension host log before asking for a reload (vscode-extensions.md).",
+      "why": "The view id `agentSessions` is reserved by VS Code, which only logged a warning, and the manifest cache needed a second reload. the user reloaded three times.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

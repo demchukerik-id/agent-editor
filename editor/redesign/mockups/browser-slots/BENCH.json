@@ -1,0 +1,179 @@
+{
+  "v": 2,
+  "id": "93eb60",
+  "host": "desktop-fpco25a",
+  "task": "Browser slots: a BROWSERS section in the side panel where browser windows are parked and expand back",
+  "said": "I want there to be a new section, browsers... take any window, put it inside Browser 1, Browser 2, like a slot... a nice animation of expanding it. Implement this, but make sure it looks exactly like the HTML.",
+  "size": "1d",
+  "created": "2026-12-20T21:29:55-07:00",
+  "delivered": "2026-12-20T22:10:35-07:00",
+  "transcript": "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-agent-editor/fc590917-a858-4f17-919a-6584615f1517.jsonl",
+  "checks": [
+    {
+      "id": "B1",
+      "cat": "intent",
+      "check": "A **BROWSERS section** with numbered slots sits in the side panel",
+      "verify": "live screenshot after install",
+      "said": "a new kind of, almost section, where it's going to be browsers",
+      "status": "pass",
+      "evidence": "Live capture 22:06 after the second restart: GROUPS, BROWSERS with slots 1 and 2, SESSIONS",
+      "history": [],
+      "at": "2026-12-20T22:10:27-07:00"
+    },
+    {
+      "id": "B2",
+      "cat": "intent",
+      "check": "A browser window **dragged onto a slot** goes into it",
+      "verify": "browser-slots-check.mjs basic",
+      "said": "take this browser, and then I want to put it inside Browser 1, Browser 2, like a slot",
+      "status": "pass",
+      "evidence": "Real mouse drag in the test editor: slots '- in', window gone, picture in slot 2",
+      "history": [],
+      "at": "2026-12-20T22:10:27-07:00"
+    },
+    {
+      "id": "B3",
+      "cat": "intent",
+      "check": "A click on the slot **grows it back smoothly**",
+      "verify": "motion-check: 0 hitches over 60 ms",
+      "said": "a nice animation of expanding it",
+      "status": "pass",
+      "evidence": "Recorded in the test editor: park 340 ms, grow 440 ms, largest frame gap in a move 46 ms, 0 long tasks",
+      "history": [],
+      "at": "2026-12-20T22:10:27-07:00"
+    },
+    {
+      "id": "B4",
+      "cat": "intent",
+      "check": "The section **looks like the HTML** he picked: small slots",
+      "verify": "live crop beside the mockup",
+      "said": "make sure it looks exactly like the HTML",
+      "status": "fail",
+      "evidence": "R1: I want to be able to grab the browser, that's what's going to be moving inside the slots; the bar should be invisible",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "Live capture beside the mockup: 4 small dashed slots, numbers under them, between Groups and Sessions",
+          "at": "2026-12-20T22:10:27-07:00"
+        }
+      ],
+      "at": "2026-12-20T22:28:46-07:00"
+    },
+    {
+      "id": "B5",
+      "cat": "intent",
+      "check": "A browser can be **pulled out** into its own window",
+      "verify": "browser-slots-check.mjs windows",
+      "said": "I also want to be able to separate browsers",
+      "status": "pass",
+      "evidence": "Test editor: tab dragged out gives 2 windows with 1 tab each; the second one parks too",
+      "history": [],
+      "at": "2026-12-20T22:10:28-07:00"
+    },
+    {
+      "id": "B6",
+      "cat": "function",
+      "check": "A parked browser **keeps its page** when it returns",
+      "verify": "live: same window handle, page still loaded",
+      "said": null,
+      "status": "pass",
+      "evidence": "Test page kept a value set by script (42) and its title Orders after parking and coming back",
+      "history": [],
+      "at": "2026-12-20T22:10:28-07:00"
+    },
+    {
+      "id": "B7",
+      "cat": "deploy",
+      "check": "The **installed editor** runs the new build",
+      "verify": "live DOM or screenshot after restart",
+      "said": null,
+      "status": "pass",
+      "evidence": "Installed 22:05 by package.py; the live capture shows the new BROWSERS section",
+      "history": [],
+      "at": "2026-12-20T22:10:28-07:00"
+    },
+    {
+      "id": "B8",
+      "cat": "edge",
+      "check": "Hidden side bar, cancelled drags, closed windows leave **nothing stuck**",
+      "verify": "check script part edge plus review",
+      "said": null,
+      "status": "pass",
+      "evidence": "Edge and review parts of browser-slots-check.mjs: 11 of 11 passed, 0 leftovers",
+      "history": [],
+      "at": "2026-12-20T22:10:28-07:00"
+    },
+    {
+      "id": "B9",
+      "cat": "integration",
+      "check": "Moving a window and opening files still **work as before**",
+      "verify": "check script + restart test of the loop",
+      "said": null,
+      "status": "pass",
+      "evidence": "Plain window move still works; restart test OK; 15 patches apply and equal the work tree",
+      "history": [],
+      "at": "2026-12-20T22:10:28-07:00"
+    },
+    {
+      "id": "B10",
+      "cat": "safety",
+      "check": "Tests never touch **his own browser profile**",
+      "verify": "test LOCALAPPDATA folder",
+      "said": null,
+      "status": "pass",
+      "evidence": "Start command set LOCALAPPDATA=C:\\Users\\demch\\AppData\\Local\\Temp\\ae-tl; 0 test windows in his profile",
+      "history": [],
+      "at": "2026-12-20T22:10:35-07:00"
+    },
+    {
+      "id": "B11",
+      "cat": "cleanup",
+      "check": "Test browser, junction and test folder are **removed**",
+      "verify": "ls after cleanup",
+      "said": null,
+      "status": "pass",
+      "evidence": "Cleanup output: \"test folder left: False; installed browser intact: True\"; C:\\Users\\demch\\AppData\\Local\\Temp\\ae-tl is gone",
+      "history": [],
+      "at": "2026-12-20T22:10:35-07:00"
+    },
+    {
+      "id": "B12",
+      "cat": "intent",
+      "check": "Dragging a tab moves the **browser itself**, not a label",
+      "verify": "browser-slots-check.mjs carry",
+      "said": "I want to be able to grab the browser",
+      "status": "pass",
+      "evidence": "Test editor: window 1000 px wide follows the pointer, 67 px card over a 66 px slot, no drag label",
+      "history": [],
+      "at": "2026-12-20T22:28:46-07:00",
+      "for_round": "R1"
+    }
+  ],
+  "rounds": [
+    {
+      "id": "R1",
+      "kind": "reiteration",
+      "by": "erik",
+      "cause": "verify",
+      "said": "I want to be able to grab the browser, that's what's going to be moving inside the slots; the bar should be invisible",
+      "ref": null,
+      "prompts": 1,
+      "missed": "B4",
+      "false_pass": true,
+      "at": "2026-12-20T22:28:46-07:00"
+    }
+  ],
+  "metrics": [],
+  "skips": {
+    "data": "no numbers or lists of instances; one PC only since 2026-11-28",
+    "coverage": "no numbers or lists of instances; one PC only since 2026-11-28",
+    "env": "no numbers or lists of instances; one PC only since 2026-11-28",
+    "visual": "visual is B1/B4, motion speed is B3; keeping slots over a restart was not asked and is reported as a limit",
+    "persist": "visual is B1/B4, motion speed is B3; keeping slots over a restart was not asked and is reported as a limit",
+    "perf": "visual is B1/B4, motion speed is B3; keeping slots over a restart was not asked and is reported as a limit",
+    "scope": "visual is B1/B4, motion speed is B3; keeping slots over a restart was not asked and is reported as a limit",
+    "report": "visual is B1/B4, motion speed is B3; keeping slots over a restart was not asked and is reported as a limit"
+  },
+  "dropped": [],
+  "page": {}
+}

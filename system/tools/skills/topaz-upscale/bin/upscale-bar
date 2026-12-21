@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""upscale-bar — one compact progress line for upscale jobs, on the tmux pane border of the
+agent that started them (Erik, 2026-10-04). Any upscaler (video or image) can use it.
+
+  upscale-bar add    <pane> <job-id> <video|image> <name>   register a queued job
+  upscale-bar update <pane> <job-id> <done> <total>         mark running, set progress
+  upscale-bar stage  <pane> <job-id> <label> <step> <steps>  mark running at a named stage
+                                                            (jobs with no frame count, e.g. images)
+  upscale-bar remove <pane> <job-id>                        job finished or failed
+  upscale-bar show   <pane>                                 print the current line
+
+The line shows the running job that will finish first, then how many others are waiting:
+  video shot06-v2-068 ▰▰▰▰▱▱▱▱ 52% · +1 queued
+~/.config/tmux/tmux.conf prints the pane option @upscale after the pane name.
+"""
+import fcntl
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+STATE = Path.home() / ".local/state/upscale-bar"
+CELLS = 8
+
+
+def jobs_file(pane):
+    return STATE / f"{pane.lstrip('%')}.json"
+
+
+def load(pane):
+    try:
+        return json.loads(jobs_file(pane).read_text())
+    except Exception:
+        return {}
+
+
+def save(pane, jobs):
+    if not jobs:  # nothing left on this pane: leave no state behind
+        jobs_file(pane).unlink(missing_ok=True)
+        return
+    STATE.mkdir(parents=True, exist_ok=True)
+    tmp = jobs_file(pane).with_suffix(".tmp")
+    tmp.write_text(json.dumps(jobs))
+    tmp.replace(jobs_file(pane))
+
+
+def fmt_time(s):
+    s = int(s)
+    return f"{s // 60}m{s % 60:02d}s" if s >= 60 else f"{s}s"
+
+
+def eta(j, now):
+    if j.get("total") and j.get("done", 0) > 0:
+        return (now - j["start"]) * (j["total"] - j["done"]) / j["done"]
+    return float("inf")
+
+
+def line(jobs):
+    if not jobs:
+        return ""
+    now = time.time()
+    running = [j for j in jobs.values() if j.get("start")]
+    if not running:
+        return f"#[fg=colour244]{len(jobs)} upscale queued#[default]"
+    j = min(running, key=lambda x: (eta(x, now), x["start"]))
+    name = j["name"] if len(j["name"]) <= 18 else j["name"][:17] + "…"
+    if j.get("stage"):
+        fill = round(CELLS * j["done"] / j["total"])
+        bar = "#[fg=colour28]" + "▰" * fill + "#[fg=colour250]" + "▱" * (CELLS - fill) + "#[default]"
+        tail = j["stage"]
+    elif eta(j, now) == float("inf"):
+        bar = "▱" * CELLS
+        tail = "preparing"
+    else:
+        pct = min(100, int(100 * j["done"] / j["total"]))
+        fill = round(CELLS * pct / 100)
+        bar = "#[fg=colour28]" + "▰" * fill + "#[fg=colour250]" + "▱" * (CELLS - fill) + "#[default]"
+        tail = f"{pct}%"
+    more = len(jobs) - 1
+    extra = f" #[fg=colour244]· +{more} queued#[default]" if more else ""
+    return f"│ {j['kind']} {name} {bar} {tail}{extra}"
+
+
+def publish(pane, jobs):
+    text = line(jobs)
+    args = ["tmux", "set", "-p", "-t", pane] + (["@upscale", text] if text else ["-u", "@upscale"])
+    subprocess.run(args, stderr=subprocess.DEVNULL)
+
+
+def main(argv):
+    if len(argv) < 2 or argv[0] not in ("add", "update", "stage", "remove", "show"):
+        print(__doc__)
+        return 1
+    cmd, pane = argv[0], argv[1]
+    STATE.mkdir(parents=True, exist_ok=True)
+    lock = open(STATE / f"{pane.lstrip('%')}.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)  # two jobs on one pane update the same file
+    jobs = load(pane)
+    if cmd == "add":
+        jobs[argv[2]] = {"kind": argv[3], "name": argv[4]}
+    elif cmd == "update":
+        j = jobs.setdefault(argv[2], {"kind": "video", "name": argv[2]})
+        j.setdefault("start", time.time())
+        j["done"], j["total"] = int(argv[3] or 0), int(argv[4] or 0)
+    elif cmd == "stage":
+        j = jobs.setdefault(argv[2], {"kind": "image", "name": argv[2]})
+        j.setdefault("start", time.time())
+        j["stage"], j["done"], j["total"] = argv[3], int(argv[4]), int(argv[5])
+    elif cmd == "remove":
+        jobs.pop(argv[2], None)
+    elif cmd == "show":
+        print(line(jobs))
+        return 0
+    save(pane, jobs)
+    publish(pane, jobs)
+    if not jobs:
+        Path(lock.name).unlink(missing_ok=True)
+        try:
+            STATE.rmdir()  # only succeeds when no other pane has jobs
+        except OSError:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

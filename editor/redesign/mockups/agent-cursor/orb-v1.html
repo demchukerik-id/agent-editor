@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Browser agent pointer: reading orb</title>
+<style>
+  :root { --mono: Consolas, "Cascadia Mono", monospace; --amber: #e2a23c; }
+  html, body { margin: 0; height: 100%; background: #0b0d12; color: #cfc9c1; font: 13px var(--mono); overflow: hidden; }
+  .stage { display: grid; grid-template-rows: 1fr 46px; height: 100%; }
+  .page { position: relative; margin: 16px 16px 0; background: #f6f4ef; color: #2b2622; overflow: hidden; border: 1px solid #2a3440; }
+  .doc { max-width: 640px; margin: 36px auto; font: 15px/1.75 Georgia, serif; }
+  .doc h1 { font: 600 22px/1.3 "Segoe UI", sans-serif; margin: 0 0 14px; }
+  .doc p { margin: 0 0 16px; }
+  .doc .btn { display: inline-block; font: 600 13px "Segoe UI", sans-serif; background: #1d6fd8; color: #fff; padding: 8px 14px; border-radius: 6px; }
+  /* phrases the agent noted */
+  mark { background: transparent; color: inherit; transition: background .5s; border-radius: 2px; }
+  mark.on { background: rgba(240, 110, 90, .28); }
+  /* the orb */
+  #orb { position: absolute; left: 0; top: 0; width: 54px; height: 54px; margin: -27px 0 0 -27px; pointer-events: none; z-index: 5; will-change: transform; }
+  #orb .ball { position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
+    background: radial-gradient(circle at 34% 28%, #fff8 0 8%, transparent 22%), radial-gradient(circle at 50% 50%, var(--c1), var(--c2) 62%, var(--c3));
+    box-shadow: 0 0 22px 6px color-mix(in srgb, var(--c2) 45%, transparent), inset 0 -6px 12px #0002; transition: transform .18s; }
+  #orb .lens { position: absolute; inset: 4px; border-radius: 50%; overflow: hidden; opacity: .55; mix-blend-mode: multiply; }
+  #orb .lens .copy { position: absolute; transform-origin: 0 0; }
+  #orb .eyes { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); display: flex; gap: 7px; }
+  #orb .eyes i { width: 6px; height: 12px; border-radius: 3px; background: #fff; display: block; animation: blink 4.5s infinite; }
+  @keyframes blink { 0%, 92%, 100% { transform: scaleY(1) } 95% { transform: scaleY(.1) } }
+  .no-eyes #orb .eyes { display: none; } .no-lens #orb .lens { display: none; }
+  .ring { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 2px solid var(--c2); pointer-events: none; z-index: 4; animation: ring .55s ease-out forwards; }
+  @keyframes ring { from { transform: scale(.3); opacity: 1 } to { transform: scale(1.7); opacity: 0 } }
+  .trail { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--c2); pointer-events: none; z-index: 3; animation: fade .7s linear forwards; }
+  @keyframes fade { to { opacity: 0; transform: scale(.2) } }
+  .no-trail .trail { display: none; }
+  /* review bar */
+  .bottom { background: #0d1016; border-top: 1px solid #1c232c; display: flex; align-items: center; gap: 10px; padding: 0 12px; white-space: nowrap; overflow: hidden; color: #8f9aa5; font-size: 12px; }
+  .bottom button { font: 12px var(--mono); background: none; border: 1px solid #56697a; color: #cfc9c1; height: 26px; padding: 0 10px; cursor: pointer; } .bottom button b { color: var(--amber); font-weight: 400; margin-right: 6px; }
+  .tag { color: var(--amber) !important; border: 1px solid var(--amber) !important; height: 22px !important; padding: 0 7px !important; font-size: 11px !important; }
+  .tag.pick { border-style: dotted !important; } .tag.on { background: rgba(226, 162, 60, .16) !important; }
+  .grp { display: flex; align-items: center; gap: 5px; }
+  .badge { margin-left: auto; color: #6f7a85; font-size: 11px; }
+</style></head>
+<body>
+<div class="stage" id="app">
+  <div class="page" id="page">
+    <div class="doc" id="doc">
+      <h1>Order #10451 · gift, ships to Kelowna</h1>
+      <p>The customer paid on <mark>December 11 at 2:26 PM</mark> and asked for gift wrapping. The order holds two items: the Rose Quartz Roller and the <mark>Amethyst Bracelet, size M</mark>. Both are in stock in the Kelowna bin.</p>
+      <p>The shipping label has not been bought yet. FedEx Ground is the chosen service, at <mark>CA$11.50</mark>. The note on the order reads: please do not include the price in the package.</p>
+      <p>Tracking will be sent to the customer once the label is created. The order is tagged <mark>late</mark> because it is older than five days.</p>
+      <p><span class="btn" id="buy">Buy label</span></p>
+    </div>
+    <div id="orb"><div class="lens"><div class="copy" id="copy"></div></div><div class="ball"></div><div class="eyes"><i></i><i></i></div></div>
+  </div>
+  <div class="bottom">
+    <button id="d1"><b>1</b>read the order</button><button id="d2"><b>2</b>click Buy label</button><button id="d3"><b>3</b>idle</button>
+    <span class="grp">colour: <button class="tag pick on" data-o="col" data-v="cycle">cycles like the clip</button><button class="tag" data-o="col" data-v="agent">agent's own colour</button></span>
+    <span class="grp">eyes: <button class="tag pick on" data-o="eyes" data-v="on">on</button><button class="tag" data-o="eyes" data-v="off">off</button></span>
+    <span class="grp">lens: <button class="tag pick on" data-o="lens" data-v="on">magnifies</button><button class="tag" data-o="lens" data-v="off">off</button></span>
+    <span class="grp">trail: <button class="tag" data-o="trail" data-v="on">on</button><button class="tag pick on" data-o="trail" data-v="off">off</button></span>
+    <span class="badge">Drift v1.0 · browser agent pointer mockup</span>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id), app = $('app'), page = $('page'), orb = $('orb');
+// colour: hue cycles orange, pink, yellow as in the clip; or one agent colour
+const SETS = { cycle: [['#ffd36b', '#ff7a3d', '#e2477a'], ['#ffe08a', '#ff5f8f', '#d9448a'], ['#fff09a', '#ffb13d', '#ff5f3d']], agent: [['#f3d2ea', '#b07aa6', '#6e3d66']] };
+let colMode = 'cycle', ci = 0;
+const paint = () => { const [a, b, c] = SETS[colMode][ci % SETS[colMode].length]; orb.style.setProperty('--c1', a); orb.style.setProperty('--c2', b); orb.style.setProperty('--c3', c); page.style.setProperty('--c2', b); };
+setInterval(() => { ci++; paint(); }, 1400); paint();
+// position with a soft spring: the orb drifts after its target instead of jumping
+let x = 120, y = 120, tx = 120, ty = 120, vx = 0, vy = 0, last = 0;
+const lensCopy = $('copy'); lensCopy.append($('doc').cloneNode(true)); lensCopy.firstChild.removeAttribute('id');
+const docBox = () => $('doc').getBoundingClientRect(), pageBox = () => page.getBoundingClientRect();
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
+  const k = 38, d = 11;   // spring stiffness and damping: smooth, slight lag, no wobble
+  vx += ((tx - x) * k - vx * d) * dt; vy += ((ty - y) * k - vy * d) * dt; x += vx * dt; y += vy * dt;
+  orb.style.transform = `translate(${x}px, ${y}px)`;
+  const sp = Math.hypot(vx, vy);
+  orb.querySelector('.ball').style.transform = `scale(${1 + Math.min(.12, sp / 4000)}, ${1 - Math.min(.08, sp / 6000)}) rotate(${Math.atan2(vy, vx)}rad)`;
+  // lens: the text under the orb, 1.6x
+  const db = docBox(), pb = pageBox(), z = 1.6;
+  lensCopy.style.width = db.width + 'px';
+  lensCopy.style.transform = `translate(${-((x - (db.left - pb.left)) * z) + 23}px, ${-((y - (db.top - pb.top)) * z) + 23}px) scale(${z})`;
+  if (!app.classList.contains('no-trail') && sp > 120 && Math.random() < .5) { const tr = document.createElement('div'); tr.className = 'trail'; tr.style.left = x + 'px'; tr.style.top = y + 'px'; page.append(tr); setTimeout(() => tr.remove(), 700); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+const at = (el, fx = 0.5, fy = 0.5) => { const r = el.getBoundingClientRect(), pb = pageBox(); return [r.left - pb.left + r.width * fx, r.top - pb.top + r.height * fy]; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let run = 0;
+async function moveTo(p, ms) { [tx, ty] = p; await wait(ms); }
+// reading: the orb sweeps each line left to right at reading pace and marks the phrases it notes
+async function read() {
+  const my = ++run;
+  document.querySelectorAll('mark').forEach((m) => m.classList.remove('on'));
+  for (const p of document.querySelectorAll('#doc h1, #doc p')) {
+    const r = p.getBoundingClientRect(), pb = pageBox(), lh = 27, lines = Math.max(1, Math.round(r.height / lh));
+    for (let i = 0; i < lines && my === run; i++) {
+      const yy = r.top - pb.top + lh * (i + .55);
+      await moveTo([r.left - pb.left + 20, yy], 260);
+      await moveTo([r.right - pb.left - 20, yy], 900);
+      for (const m of p.querySelectorAll('mark')) { const mr = m.getBoundingClientRect(); if (Math.abs(mr.top + mr.height / 2 - (yy + pb.top)) < lh / 2) m.classList.add('on'); }
+    }
+    if (my !== run) return;
+  }
+}
+async function clickBuy() {
+  run++;
+  await moveTo(at($('buy')), 700);
+  const [cx, cy] = at($('buy'));
+  const ring = document.createElement('div'); ring.className = 'ring'; ring.style.left = cx + 'px'; ring.style.top = cy + 'px'; page.append(ring); setTimeout(() => ring.remove(), 600);
+  orb.querySelector('.ball').animate([{ transform: 'scale(1)' }, { transform: 'scale(.82)' }, { transform: 'scale(1)' }], { duration: 260 });
+}
+async function idle() { const my = ++run; const pb = pageBox(); while (my === run) { await moveTo([pb.width * (.3 + Math.random() * .4), pb.height * (.3 + Math.random() * .3)], 1600); } }
+$('d1').onclick = read; $('d2').onclick = clickBuy; $('d3').onclick = idle;
+document.querySelectorAll('.tag').forEach((t) => t.onclick = () => {
+  document.querySelectorAll(`.tag[data-o="${t.dataset.o}"]`).forEach((o) => o.classList.toggle('on', o === t));
+  if (t.dataset.o === 'col') { colMode = t.dataset.v; ci = 0; paint(); }
+  else app.classList.toggle('no-' + t.dataset.o, t.dataset.v === 'off');
+});
+app.classList.add('no-trail');
+setTimeout(read, 400);
+if (location.hash === '#test') setTimeout(() => { document.title = document.querySelectorAll('mark.on').length >= 3 ? 'TEST OK' : 'TEST FAIL marks ' + document.querySelectorAll('mark.on').length; }, 16000);
+</script>
+</body></html>

@@ -1,0 +1,198 @@
+// Project borders, renderer side. Agent Tabs copies this file next to VS Code's workbench.html
+// and adds a <script> tag for it (see patch.js). It draws one thin colored outline around the
+// editor groups whose visible tab belongs to the same project (The user, 2026-11-01).
+//
+// Data: agent-projects.json beside this file, written by Agent Tabs from
+// %USERPROFILE%\.claude\agent-projects.json, which the agent-project CLI maintains.
+// The renderer cannot read files, but it may fetch its own app folder (CSP connect-src 'self').
+(function () {
+  const POLL_MS = 2000;   // projects file; a change shows within 2 s
+  // The line sits on the divider you drag to resize, INSET px toward its own project, so two
+  // projects that share a divider show two lines of different colors side by side
+  // (The user, 2026-11-01).
+  const INSET = 2;
+  const WIDTH = 2;
+  const SNAP = 4;       // group edges closer than this count as the same edge
+  const COLORS = {
+    red: '#C0392B', blue: '#2F6FD6', green: '#3E8E41', amber: '#C98E3A',
+    purple: '#7E4A9E', teal: '#2A8C8C', pink: '#C2477A',
+  };
+  const NS = 'http://www.w3.org/2000/svg';
+  let projects = [];
+  let svg = null, host = null;
+  let lastSig = '';
+  // Redraw in the same frame a pane changes size: ResizeObserver runs after layout and before
+  // paint, so the outline moves with a divider being dragged. The 150 ms timer alone left the
+  // line trailing behind the drag (The user, 2026-11-03). The timer stays for tab switches.
+  const resized = new ResizeObserver(() => draw());
+  const watched = new WeakSet();
+
+  // A failed or partial read keeps the outlines already shown instead of clearing them.
+  function load() {
+    if (document.hidden) return;
+    fetch(`./agent-projects.json?t=${Date.now()}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+      .then((data) => {
+        // `/claim-group off` (agent-project lines off) hides every outline; the projects stay.
+        if (data && data.lines === 'off') { projects = []; return; }
+        projects = Object.entries((data && data.projects) || {}).map(([name, p]) => ({
+          name,
+          color: COLORS[p.color] || p.color || COLORS.red,
+          members: new Set((p.members || []).map((m) => m.session)),
+        }));
+      })
+      .catch(() => {});
+  }
+
+  // Each editor group's rectangle and the label of its visible tab.
+  function groups() {
+    const out = [];
+    for (const g of document.querySelectorAll('.part.editor .editor-group-container')) {
+      if (!watched.has(g)) { watched.add(g); resized.observe(g); }
+      const r = g.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      const tab = g.querySelector('.tabs-container .tab.active') || g.querySelector('.title .label-name');
+      const label = tab ? (tab.querySelector('.label-name') || tab).textContent.trim() : '';
+      out.push({ label, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom });
+    }
+    return out;
+  }
+
+  function snap(values) {
+    const sorted = [...values].sort((a, b) => a - b);
+    const keep = [];
+    for (const v of sorted) if (!keep.length || v - keep[keep.length - 1] > SNAP) keep.push(v);
+    return (v) => keep.reduce((best, k) => (Math.abs(k - v) < Math.abs(best - v) ? k : best), keep[0]);
+  }
+
+  // Outline loops of a union of rectangles, each loop clockwise on screen (interior on the right),
+  // then moved INSET px inward. Rectilinear offset: each corner moves by the sum of the inward
+  // normals of its two edges, which works for convex and concave corners alike.
+  function outlines(rects) {
+    const xs = [...new Set(rects.flatMap((r) => [r.x0, r.x1]))].sort((a, b) => a - b);
+    const ys = [...new Set(rects.flatMap((r) => [r.y0, r.y1]))].sort((a, b) => a - b);
+    const inside = (i, j) => i >= 0 && j >= 0 && i < xs.length - 1 && j < ys.length - 1 &&
+      rects.some((r) => r.x0 <= xs[i] && xs[i + 1] <= r.x1 && r.y0 <= ys[j] && ys[j + 1] <= r.y1);
+    const edges = new Map();   // "x,y" grid start point -> [end point]
+    const add = (a, b) => { const k = a.join(); if (!edges.has(k)) edges.set(k, []); edges.get(k).push(b); };
+    for (let i = 0; i < xs.length - 1; i++) {
+      for (let j = 0; j < ys.length - 1; j++) {
+        if (!inside(i, j)) continue;
+        if (!inside(i, j - 1)) add([i, j], [i + 1, j]);           // top, left to right
+        if (!inside(i + 1, j)) add([i + 1, j], [i + 1, j + 1]);   // right, downward
+        if (!inside(i, j + 1)) add([i + 1, j + 1], [i, j + 1]);   // bottom, right to left
+        if (!inside(i - 1, j)) add([i, j + 1], [i, j]);           // left, upward
+      }
+    }
+    const loops = [];
+    for (const start of [...edges.keys()]) {
+      while (edges.has(start) && edges.get(start).length) {
+        const pts = [start.split(',').map(Number)];
+        let cur = start;
+        while (edges.has(cur) && edges.get(cur).length) {
+          const next = edges.get(cur).shift();
+          cur = next.join();
+          if (cur === start) break;
+          pts.push(next);
+        }
+        loops.push(pts);
+      }
+    }
+    return loops.map((pts) => {
+      // Drop points in the middle of a straight run.
+      const corners = pts.filter((p, k) => {
+        const a = pts[(k - 1 + pts.length) % pts.length], b = pts[(k + 1) % pts.length];
+        return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]));
+      });
+      return corners.map((p, k) => {
+        const a = corners[(k - 1 + corners.length) % corners.length], b = corners[(k + 1) % corners.length];
+        const n = (from, to) => [-Math.sign(to[1] - from[1]), Math.sign(to[0] - from[0])];   // right of travel
+        const n1 = n(a, p), n2 = n(p, b);
+        return [xs[p[0]] + INSET * (n1[0] + n2[0]), ys[p[1]] + INSET * (n1[1] + n2[1])];
+      });
+    });
+  }
+
+  function draw() {
+    // No projects and nothing on screen: skip the layout scan, so an idle window costs nothing.
+    if (document.hidden || (!projects.length && (!svg || !svg.firstChild))) return;
+    const gs = groups();
+    const sig = JSON.stringify([projects.map((p) => [p.name, p.color, [...p.members]]), gs, window.devicePixelRatio]);
+    if (sig === lastSig) return;
+    lastSig = sig;
+    if (!svg) {
+      // A popover sits in the browser's top layer, above all page content. With only a z-index
+      // the pane content still painted over the glow and one of the two line pixels.
+      host = document.createElement('div');
+      host.id = 'agent-project-borders';
+      host.setAttribute('popover', 'manual');
+      host.setAttribute('style', 'position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;' +
+        'margin:0;padding:0;border:0;background:transparent;overflow:hidden;pointer-events:none;');
+      svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('style', 'position:absolute;left:0;top:0;width:100%;height:100%;');
+      host.appendChild(svg);
+    }
+    if (!host.isConnected && document.body) document.body.appendChild(host);
+    if (host.isConnected && !host.matches(':popover-open')) host.showPopover();
+    while (svg.firstChild) svg.firstChild.remove();
+    if (!gs.length) return;
+    const sx = snap(gs.flatMap((g) => [g.x0, g.x1])), sy = snap(gs.flatMap((g) => [g.y0, g.y1]));
+    const el = (tag, attrs, parent) => {
+      const e = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      (parent || svg).appendChild(e);
+      return e;
+    };
+    const dpr = window.devicePixelRatio || 1;
+    const px = (v) => Math.round(v * dpr) / dpr;
+    const thick = Math.max(1, Math.round(WIDTH * dpr)) / dpr;
+    projects.forEach((p) => {
+      const rects = gs.filter((g) => p.members.has(g.label))
+        .map((g) => ({ x0: sx(g.x0), x1: sx(g.x1), y0: sy(g.y0), y1: sy(g.y1) }));
+      if (!rects.length) return;
+      // Every pane gets its own full outline, also next to a pane of the same project, so each
+      // session shows its team at a glance (The user, 2026-11-01).
+      for (const loop of rects.flatMap((r) => outlines([r]))) {
+        // Each line is a filled bar on whole screen pixels. A stroke on a fractional position
+        // (Windows display scaling) was rounded to 1 px on some dividers and 3 px on others.
+        loop.forEach((a, k) => {
+          const b = loop[(k + 1) % loop.length];
+          const flat = a[1] === b[1];
+          const along = [a[flat ? 0 : 1], b[flat ? 0 : 1]];
+          const lo = px(Math.min(...along) - WIDTH / 2), hi = px(Math.max(...along) + WIDTH / 2);
+          const at = px(a[flat ? 1 : 0] - WIDTH / 2);
+          el('rect', flat
+            ? { x: lo, y: at, width: hi - lo, height: thick }
+            : { x: at, y: lo, width: thick, height: hi - lo },
+          ).setAttribute('fill', p.color);
+        });
+      }
+    });
+  }
+
+  // Short tab names (the user, 2026-11-26): a tab named for its pane (codex-pane-1038) shows just
+  // "codex" or "claude". Display only: the tab's text stays the session name, which the extension,
+  // the editor and the outlines above match on. A tab the editor already draws an agent's name on
+  // (an agent-tab-<hash> class from Agent Editor's AgentTabs) is left alone.
+  const PANE_NAME = /^(claude|codex)-pane-\d+$/;
+  const style = document.createElement('style');
+  const plain = '.monaco-workbench .tab:not(:has([class*="agent-tab-"])) .label-name[data-agent-kind]';
+  style.textContent = `${plain} { font-size: 0 !important; }\n${plain}::before { content: attr(data-agent-kind); font-size: 12px; }`;
+  function shortNames() {
+    if (document.hidden) return;
+    if (!style.isConnected && document.head) document.head.appendChild(style);
+    for (const el of document.querySelectorAll('.part.editor .title .label-name')) {
+      const m = PANE_NAME.exec(el.textContent.trim());
+      const kind = m ? m[1] : null;
+      if (el.getAttribute('data-agent-kind') === kind) continue;
+      if (kind) el.setAttribute('data-agent-kind', kind);
+      else el.removeAttribute('data-agent-kind');
+    }
+  }
+
+  load();
+  setInterval(shortNames, 300);
+  setInterval(load, POLL_MS);
+  setInterval(draw, 150);
+  window.addEventListener('resize', () => { lastSig = ''; draw(); });
+})();

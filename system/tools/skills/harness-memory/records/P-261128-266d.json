@@ -1,0 +1,10 @@
+{
+  "id": "P-261128-266d",
+  "name": "the agent-files indexer misses writes by scripts that write their argument through pathlib (p = Path(sys.argv[1]); p.write_text) and counts agent-resume --context-file briefs as written",
+  "opened": "2026-11-28",
+  "status": "closed",
+  "domain": "",
+  "notes": [
+    "2026-12-18 closed: attempt 3 fixed, nothing missed"
+  ]
+}

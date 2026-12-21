@@ -1,0 +1,28 @@
+{
+  "aid": "261221044541-4194",
+  "at": "2026-12-21",
+  "by": "Fig",
+  "model": "gpt-6.3-astra",
+  "domain": "",
+  "what": "Record Erik’s second animation pass on the inline controls.",
+  "why": "Erik reloaded the 04:40 version and requested smoother motion again.",
+  "files": [
+    "~/.agents/skills/html-file",
+    "~/.agents/skills/html-file/references/feedback-log.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/log.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/report.md"
+  ],
+  "predicted": [
+    "Page history distinguishes the two easing curves and records what was tested offline."
+  ],
+  "observed": {
+    "at": "2026-12-21",
+    "fixed": [
+      "Recorded the second motion pass and the limits of the offline frame comparison."
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "01a2982d-3d7a-7390-9684-3695216a5c4e"
+}

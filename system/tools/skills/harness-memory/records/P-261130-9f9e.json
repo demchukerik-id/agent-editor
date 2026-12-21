@@ -1,0 +1,7 @@
+{
+  "id": "P-261130-9f9e",
+  "name": "Window-capture and VS Code title-bar pitfalls (Windows 10 capture sends frames only on change, CPU colour conversion, drag region over added chrome, title bar dropping foreign elements, empty TEMP folders vanishing) were unknown to project agents and cost several test rounds",
+  "opened": "2026-11-30",
+  "status": "open",
+  "domain": ""
+}

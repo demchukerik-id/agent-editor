@@ -1,0 +1,10 @@
+{
+  "id": "P-261221-af59",
+  "name": "HTML preview instructions open the Windows default browser and request automatic reloads when Erik wants to reload the saved HTML himself in Agent Editor.",
+  "opened": "2026-12-21",
+  "status": "closed",
+  "domain": "skills",
+  "notes": [
+    "2026-12-21 closed: attempt 1 fixed, nothing missed"
+  ]
+}

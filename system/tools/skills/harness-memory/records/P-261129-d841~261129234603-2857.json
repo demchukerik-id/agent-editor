@@ -1,0 +1,26 @@
+{
+  "aid": "261129234603-2857",
+  "at": "2026-11-29",
+  "by": "demch",
+  "model": "",
+  "domain": "agent-files",
+  "what": "agent_files.py quick_names(): first step of every index run (and 'agent-files names'): every running named chat (tmux @chat + its pin) gets name, mascot and color in index.json before the slow transcript pass",
+  "why": "Erik: a new agent's tab must be named correctly, automatically, Claude and Codex",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py"
+  ],
+  "predicted": [
+    "a new agent's tab shows its name within seconds of its first index trigger, even when the full run hits its cap"
+  ],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "on a copy of the index without Mica and Finch, quick_names put both back with their tmux sessions in 123 ms; Mica's live tab shows 'Mica v1.0' with its mascot (editor capture)"
+    ],
+    "missed": [
+      "the slow full index (55 s for one run) is not fixed; a Codex chat was not tested; a chat with no pin yet has no name to show"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

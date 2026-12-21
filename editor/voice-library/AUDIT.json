@@ -1,0 +1,181 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Cadence v1.0",
+ "task": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/voice-library",
+ "audited_at": 1794121088,
+ "quick": true,
+ "full_at": 1794116023,
+ "new_asks": 0,
+ "one_time": [],
+ "bench_sig": null,
+ "checklist": "auditor",
+ "complete": null,
+ "clean": 50,
+ "counts": [
+  0,
+  0,
+  3,
+  6
+ ],
+ "last_code_write": 1794023109,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-agent-editor-voice-library/5f042302-62d2-43db-aec7-397c81144baa.jsonl"
+ ],
+ "llm_cost_usd": 0.0,
+ "asks": [
+  {
+   "ask": "Make the voice library open as a window like the agents open/close work button",
+   "quote": "I want it to open in the same way that our agents open and close work",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Allow dragging a voice box from the voice library onto an agent in the Agent Session tab to assign that voice",
+   "quote": "take one box, and drop it into an agent in this Agent Session tab",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove filters from the voice library",
+   "quote": "Remove filters.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove tags Snapper and Irish from voice library",
+   "quote": "Remove tags that we have: Snapper, Irish.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the #26 number",
+   "quote": "Remove the #26 number.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make 'Add voice instead of text' an icon",
+   "quote": "For \"Add voice instead of text\" I want this to be an icon.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the refresh icon from sidebar tabs in the agents error view",
+   "quote": "can you remove the refresh icon from the tabs that I have?",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Remove the refresh buttons that are still visible",
+   "quote": "I still see it. I'm going to take two screenshots",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Fix extra item generated before the intended one when clicking plus in voice library",
+   "quote": "When I click a plus button, instead of this first generating, there is another thing that generates before it.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the back navigation 'Voices' an icon",
+   "quote": "When I click voices and it brings me back to the previous page, I want this to be an icon.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Turn the voice library search into a separate maintained agent session that finds voices by conversation, showing its conclusions in a small view, making decisions on unmentioned details",
+   "quote": "I would actually like this to be an agent, like a separate agent session that is maintained by itself.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Style the search agent's response text like the session texts",
+   "quote": "I'd like the response to be more similar to what we have in these session texts.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the Add Voice page grid the same as the Voice Library and allow moving voices; voices in use should be inside the Voice Library",
+   "quote": "for the grid inside the Add Voice page, I want it to be the same as in Voice Library",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the plus sign",
+   "quote": "Yes, the plus sign should be removed.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Verify and fix dragging a voice into the chat/session so it works",
+   "quote": "I want you to verify the holding and putting of the voice inside the chat",
+   "on_task": true,
+   "checks": []
+  }
+ ],
+ "asks_missing": 0,
+ "checks": [
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "confirmed",
+   "why": "proof after the last code write covers the report"
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "fail",
+   "why": "0 checks open/built, 3 open items in PROJECT.md"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "pass",
+   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "pass",
+   "why": "PROJECT.md written after the last code change"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "fail",
+   "why": "no review subagent or double-check after the last code write"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "fail",
+   "why": "no restart or reload after the last code write 11-06 20:45 (last WSL boot 11-04 20:22)"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "pass",
+   "why": "2 memory or lessons files written"
+  }
+ ],
+ "failures": [
+  "cleanup 0 open items finished: 0 checks open/built, 3 open items in PROJECT.md",
+  "cleanup 5 code reviewed after last edit: no review subagent or double-check after the last code write",
+  "cleanup 6 restart check after last fix: no restart or reload after the last code write 11-06 20:45 (last WSL boot 11-04 20:22)"
+ ],
+ "top_failure": "Open items not finished",
+ "rounds": 0,
+ "frozen": null,
+ "path": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/voice-library/AUDIT.json"
+}

@@ -1,0 +1,7 @@
+[["down","m",0,0],["move","m",8,0],["move","m",90,0],["up","m",90,0],["wait",400],["shot","1-color"],["key","Escape"],["wait",400],["eval","document.querySelectorAll('.mw-root').length + ':' + JSON.stringify(applied)"],
+ ["down","m",0,0],["move","m",0,8],["move","m",0,90],["up","m",0,90],["wait",400],["wheel","m",0,90,100],["wheel","m",0,90,100],["wait",400],["shot","2-mascot"],["key","Enter"],["wait",900],["shot","3-mascot-picked"],["eval","JSON.stringify(applied)"],
+ ["down","m",0,0],["move","m",-8,0],["move","m",-90,0],["up","m",-90,0],["wait",400],["key","ArrowRight"],["key","Escape"],["wait",300],["eval","document.querySelectorAll('.mw-root').length"],
+ ["down","m",0,0],["move","m",-8,0],["move","m",-90,0],["up","m",-90,0],["wait",400],["type","Wheelo"],["key","Enter"],["wait",900],["eval","JSON.stringify(applied)"],
+ ["down","m",0,0],["move","m",-8,0],["move","m",-90,0],["up","m",-90,0],["wait",400],["eval","document.activeElement.className"],["eval","(() => { const vt = document.querySelector('.mw-tag .vtok'); vt.focus(); return vt.textContent; })()"],["key","ArrowUp"],["key","Enter"],["wait",900],["eval","JSON.stringify(applied)"],
+ ["down","m",0,0],["move","m",3,3],["up","m",3,3],["wait",200],["eval","document.querySelectorAll('.mw-root').length"],
+ ["down","m",0,0],["move","m",8,0],["move","m",10,0],["up","m",10,0],["wait",300],["eval","document.querySelectorAll('.mw-root').length"]]

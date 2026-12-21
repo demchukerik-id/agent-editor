@@ -1,0 +1,24 @@
+{
+  "aid": "261205202442-d328",
+  "at": "2026-12-05",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "one-app phase 2 without a rebuild: C:\\Users\\demch\\.claude, AppData\\Local\\AgentBrowser and agent-dictation moved into AppData\\Local\\AgentEditor\\{state,browser,dictation} with NTFS junctions at the old paths; Linux disk moved with wsl --manage --move to AgentEditor\\linux (2nd try: wsl-keepalive.vbs, the dictation server and the editor's relay restarted WSL within seconds on the 1st try). Scripts: AgentEditor\\one-app-window-a(2).ps1 + logs",
+  "why": "junctions keep the 7 editor add-ons and WSL scripts working with no code change, so no editor build was needed",
+  "files": [
+    "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/C:/Users/demch/AppData/Local/AgentEditor"
+  ],
+  "predicted": [
+    "editor, agents, dictation, browser page keep working; verified: editor writes the agent index through the junction, dictation transcribed at 17:18 through the moved folder, agents restored, WSL registry BasePath = AgentEditor\\linux"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "3 NTFS junctions present (C:\\Users\\demch\\.claude, AgentBrowser, agent-dictation -> AppData\\Local\\AgentEditor\\{state,browser,dictation}); Lxss BasePath = AgentEditor\\linux; dictation wrote theme.json 2026-12-17 through the moved folder"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

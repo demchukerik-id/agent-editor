@@ -1,0 +1,29 @@
+{
+  "aid": "261220212658-24c0",
+  "at": "2026-12-20",
+  "by": "Axel v1.0 (Sonnet helper)",
+  "model": "",
+  "domain": "agent-files",
+  "what": "argv_writes also reads that folder form for a fixed file name written beside the script; one test case added",
+  "why": "browser-slots.html, written by build.py, was missing from the index",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/notes/fixes.md"
+  ],
+  "predicted": [
+    "files written beside a build script this way are listed by agent-files who, with no new false claims"
+  ],
+  "observed": {
+    "at": "2026-12-20",
+    "fixed": [
+      "242/242 indexer tests pass; agent-files who now lists browser-slots.html under Axel (last wrote 2026-12-20 21:17)"
+    ],
+    "missed": [
+      "no check yet for new false claims over a longer period"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "fc590917-a858-4f17-919a-6584615f1517"
+}

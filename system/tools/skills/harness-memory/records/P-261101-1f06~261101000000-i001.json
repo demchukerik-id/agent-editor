@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-01",
+  "by": "Rudius v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "put a hash of the code in the URL of any script VS Code loads (`?v=<hash>`). When a visual fix \"doesn't work\", measure the real screen pixels before changing the code again.",
+  "why": "Project outlines are drawn by a script injected into VS Code's `workbench.html`. After the first install, VS Code kept loading its cached copy on every reload, so three fixes in a row never reached the screen and the user reported \"still the same\" each time. A full-resolution screen capture (no glow, same pixel widths as version 1) showed it, not the code.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "Installed workbench.html loads all 8 injected scripts with ?v=<hash> matching sha256 of the installed files; test-borders.js all passed."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: build/package.py:146-155; agent-tabs/core.js:746; node test-borders.js"
+  },
+  "backfilled": true,
+  "aid": "261101000000-i001"
+}

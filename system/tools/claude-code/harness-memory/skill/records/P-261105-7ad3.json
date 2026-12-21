@@ -1,0 +1,24 @@
+{
+  "id": "P-261105-7ad3",
+  "name": "an always-on mic listener muted the user's headset",
+  "opened": "2026-11-05",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-05",
+      "by": "Snapper v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "a background program that captures audio or video opens only the device it was set up for. If that device is missing, it waits and retries. It never falls back to the default device. Test it with the device unplugged.",
+      "why": "With the named mic (RØDE) unplugged, snapd fell back to the Windows default device. That opened the Bose Bluetooth headset's hands-free mic, which switches the headset to call mode and silences its stereo sound. the user lost his audio until Doc Hudson killed the process.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

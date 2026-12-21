@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Browser agent panel: the soul leaves while it works</title>
+<style>
+  :root { --mono: Consolas, "Cascadia Mono", monospace; --term: #161519; --fg: #cfc9c1; --dim: #8b857e; --line: #3a3639; --amber: #e2a23c; --wait: #d98a3a; --auto: #e8c547; --cy: #5fb3d9; --ok: #7fbf7a; --box: #b07a9f; --ag: #7A7F3A; }
+  html, body { margin: 0; height: 100%; background: #0b0d12; color: var(--fg); font: 13px/1.45 var(--mono); overflow: hidden; }
+  .stage { display: grid; grid-template-rows: 1fr 46px; height: 100%; }
+  .win { margin: 14px 14px 0; border: 1px solid #2a3440; background: #12161f; display: grid; grid-template-rows: 34px 40px 1fr; min-height: 0; }
+  .tabs { background: #0e121a; display: flex; align-items: flex-end; padding: 0 8px; }
+  .tabs .t { height: 28px; padding: 0 12px; display: flex; align-items: center; color: #fff; font-size: 12px; background: #12161f; border: 1px solid #56697a; border-bottom: 0; }
+  .tool { display: flex; align-items: center; gap: 12px; padding: 0 12px; border-bottom: 1px solid #2a3440; color: #8f9aa5; }
+  .tool .addr { flex: 1; height: 26px; border: 1px solid #2a3440; background: #0c1017; display: flex; align-items: center; padding: 0 9px; color: #c9d1d9; font-size: 12px; }
+  /* the extension's toolbar button: the ✻ turns like a terminal agent's while the agent works */
+  .ext { width: 26px; height: 26px; display: grid; place-items: center; font-size: 17px; color: #8fb4e8; border: 1px solid transparent; }
+  .ext.busy { color: var(--wait); }
+  .body { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+  .page { margin: 8px; background: #fff; color: #222; display: flex; align-items: center; justify-content: center; font: 14px "Segoe UI", sans-serif; transition: box-shadow .3s; }
+  .o-outline .page { box-shadow: 0 0 0 1px #ffffff2e, 0 0 0 1px #00000020 inset; }
+  .o-outline.working .page { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ag) 75%, #fff), 0 0 12px color-mix(in srgb, var(--ag) 45%, transparent); }
+  /* the panel */
+  .panel { background: var(--term); border-left: 1px solid #2a2629; display: grid; grid-template-rows: auto 1fr auto; min-height: 0; position: relative; }
+  .head { display: flex; gap: 12px; align-items: center; padding: 10px 16px 6px; position: relative; }
+  .slot { width: 34px; height: 44px; position: relative; flex: none; }
+  .slot canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  /* where the soul sits when it is out on the page: a faint dotted outline of it, breathing */
+  .who .nm { color: var(--ag); filter: brightness(1.5); } .who .sub { color: var(--dim); font-size: 12px; }
+  .who .st { font-size: 12px; color: var(--dim); } .working .who .st { color: var(--wait); }
+  .log { overflow: auto; padding: 6px 16px; min-height: 0; }
+  .log > div { margin: 0 0 9px; white-space: pre-wrap; }
+  .meta { color: var(--dim); } .meta .s { color: var(--box); }
+  .you { background: #232126; padding: 2px 8px; } .you::before { content: '❯ '; color: var(--dim); }
+  .tc::before { content: '● '; color: var(--ok); } .tc em { font-style: normal; color: var(--dim); } .tc .r { display: block; color: var(--dim); padding-left: 14px; } .tc .r::before { content: '⎿  '; }
+  .say::before { content: '● '; }
+  .spin { color: var(--wait); }
+  .foot { border-top: 1px solid var(--line); padding: 6px 16px 8px; }
+  .prompt { display: flex; gap: 8px; padding: 4px 0 2px; border-bottom: 1px solid var(--line); color: var(--dim); }
+  .status { margin-top: 3px; color: var(--dim); } .status .m { color: var(--auto); } .status .md { color: var(--cy); }
+  #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; }
+  .bottom { background: #0d1016; border-top: 1px solid #1c232c; display: flex; align-items: center; gap: 10px; padding: 0 12px; white-space: nowrap; overflow: hidden; color: #8f9aa5; font-size: 12px; }
+  .bottom button { font: 12px var(--mono); background: none; border: 1px solid #56697a; color: var(--fg); height: 26px; padding: 0 10px; cursor: pointer; } .bottom button b { color: var(--amber); font-weight: 400; margin-right: 6px; }
+  .tag { color: var(--amber) !important; border: 1px solid var(--amber) !important; height: 22px !important; padding: 0 7px !important; font-size: 11px !important; }
+  .tag.pick { border-style: dotted !important; } .tag.on { background: rgba(226, 162, 60, .16) !important; }
+  .grp { display: flex; align-items: center; gap: 5px; } .badge { margin-left: auto; color: #6f7a85; font-size: 11px; }
+</style></head>
+<body>
+<div class="stage o-outline" id="app">
+  <div class="win">
+    <div class="tabs"><span class="t">mail.google.com · Inbox</span></div>
+    <div class="tool"><span>←</span><span>→</span><span>↻</span><div class="addr">mail.google.com/mail/u/0/#inbox</div><span class="ext" id="ext" title="agent-panel">✻</span><span>⋮</span></div>
+    <div class="body">
+      <div class="page" id="page">(the web page)</div>
+      <div class="panel" id="panel">
+        <div class="head"><div class="slot" id="slot"><canvas id="soul" width="17" height="22"></canvas></div>
+          <div class="who"><div class="nm">ap1 <span style="color:var(--dim);filter:none">v1.0</span></div><div class="sub">for Erik</div><div class="st" id="st">ready</div></div></div>
+        <div class="log" id="log"></div>
+        <div class="foot"><div class="prompt">❯ <span>Type to the agent… (/help)</span></div><div class="status"><span class="m">⏵⏵ auto mode on</span> · <span class="md">Sonnet 5.5</span> · Medium</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="bottom">
+    <button id="d1"><b>1</b>give it a task</button><button id="d2"><b>2</b>it finishes</button><button id="d3"><b>3</b>Esc stops it</button>
+    <span class="grp">page border: <button class="tag pick on" data-o="outline" data-v="on">light outline</button><button class="tag" data-o="outline" data-v="off">none</button></span>
+    <span class="grp">agent colour: <button class="tag pick on" data-o="col" data-v="#7A7F3A">olive</button><button class="tag" data-o="col" data-v="#7E4A6E">plum</button><button class="tag" data-o="col" data-v="#C98E3A">amber</button></span>
+    <span class="badge">Drift v1.0 · panel: the soul goes out to work</span>
+  </div>
+</div>
+<canvas id="fx"></canvas>
+<script>
+// One mascot per chat: the agent's flame soul. While the agent works the soul leaves the header for the page: its
+// pixels lift off one by one and stream out to the left (where the pointer is), and a faint dotted outline breathes in
+// its place. When the agent is done the pixels stream back in, it lands with a little ring of its colours and settles.
+// The toolbar button's ✻ turns like a terminal agent's spinner while it works.
+const $ = (id) => document.getElementById(id), app = $('app');
+const ROWS = ['.........l.......', '........bl.......', '.......bbl.......', '......bbl........', '......bbl........', '.....dbbbl.......', '.....dbbbl..b....', '...b.dbbbbl.bb...',
+  '...bbdbbbblbbb...', '..dbbbbbllbbbd...', '..dbbbblwlbbbdb..', '.dbbbblwwllbbbd..', '.dbbblwwwwllbbd..', '.dbblwwwwwwwlbbd.', '.dbblwkwwwkwlbbd.', '.ddblwkwwwkwlbbd.',
+  '..dbblwwwwwlbbd..', '..ddbblwwwlbbdd..', '...ddbblllbbdd...', '.....ddbbbdd.....', '.......ddd.......'];
+const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f)))).join(',') + ')'; };
+let base = '#7A7F3A', pal;
+const setPal = () => { pal = { b: shade(base, 1.18), d: shade(base, .72), l: shade(base, 1.5), w: '#d8c7a0', k: '#1a1a1e' }; document.documentElement.style.setProperty('--ag', base); };
+setPal();
+const soul = $('soul'), sg = soul.getContext('2d');
+let frameN = 0, blink = 0, inHead = true;
+function drawHead() {
+  sg.clearRect(0, 0, 17, 22);
+  if (!inHead) return;
+  const wind = [0, 1, 1, 0, 0, -1, -1, 0][frameN % 8];   // the flame flickers gently while it rests
+  ROWS.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === 'k' && blink) c = 'w';
+    if (!pal[c]) return; sg.fillStyle = pal[c]; sg.fillRect(x + Math.round(wind * Math.max(0, 1 - y / 7)), y + 1, 1, 1);
+  }));
+}
+setInterval(() => { frameN++; blink = Math.random() < .05 ? 1 : 0; drawHead(); }, 140); drawHead();
+
+// The soul's trip: its pixels lift off the header one by one, fly over the panel's edge onto the page and assemble
+// there into the soul under the agent's arrow (where it works); when the agent is done they fly back the same way
+// and the soul lands in the header with a ring of its colours. One layer over the whole window, so nothing is cut off.
+const fx = $('fx'); let fctx;
+const size = () => { const d = devicePixelRatio || 1; fx.width = innerWidth * d; fx.height = innerHeight * d; fctx = fx.getContext('2d'); fctx.setTransform(d, 0, 0, d, 0, 0); fctx.imageSmoothingEnabled = false; };
+size(); addEventListener('resize', size);
+const ease = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const PAGE_PW = 2.4;                       // the soul's pixel size on the page (as the pointer draws it)
+let parts = [], anim = 0, onPage = false, pageT0 = 0;
+const target = () => { const r = $('page').getBoundingClientRect(); return { x: r.left + r.width * .42, y: r.top + r.height * .34 }; };   // where the arrow is
+function cells() {
+  const sr = soul.getBoundingClientRect(), PW = sr.width / 17, PH = sr.height / 22, T = target(), out = [];
+  ROWS.forEach((row, y) => [...row].forEach((c, x) => { if (!pal[c]) return;
+    out.push({ c: pal[c], hx: sr.left + x * PW, hy: sr.top + (y + 1) * PH, hs: PW, px: T.x - 34 + x * PAGE_PW, py: T.y + 26 + y * PAGE_PW, ps: PAGE_PW }); }));
+  return out;
+}
+function drawOnPage(now) {   // the soul resting under the arrow on the page, bobbing gently, with the arrow
+  const T = target(), bob = Math.sin((now - pageT0) / 1000 * 2 * Math.PI * .7) * 2;
+  ROWS.forEach((row, y) => [...row].forEach((c, x) => { if (!pal[c]) return; fctx.fillStyle = pal[c]; fctx.fillRect(Math.round(T.x - 34 + x * PAGE_PW), Math.round(T.y + 26 + y * PAGE_PW + bob), Math.ceil(PAGE_PW), Math.ceil(PAGE_PW)); }));
+  fctx.save(); fctx.translate(Math.round(T.x), Math.round(T.y));
+  fctx.beginPath(); fctx.moveTo(0, 0); fctx.lineTo(0, 18); fctx.lineTo(4.8, 13.6); fctx.lineTo(8.4, 21); fctx.lineTo(11.2, 19.8); fctx.lineTo(7.6, 12.6); fctx.lineTo(13.6, 12.6); fctx.closePath();
+  fctx.fillStyle = pal.b; fctx.fill(); fctx.lineWidth = 1.5; fctx.strokeStyle = '#fff'; fctx.stroke(); fctx.restore();
+}
+function trip(toPage, done) {
+  cancelAnimationFrame(anim);
+  const now0 = performance.now();
+  parts = cells().map((p) => { const from = toPage ? [p.hx, p.hy, p.hs] : [p.px, p.py, p.ps], to = toPage ? [p.px, p.py, p.ps] : [p.hx, p.hy, p.hs];
+    // staggered from the top of the flame down, so it peels off like a flame and re-forms the same way
+    return { c: p.c, from, to, t0: now0 + (p.hy - soul.getBoundingClientRect().top) * 7 + Math.random() * 80, dur: 760 + Math.random() * 240, arc: 40 + Math.random() * 50 }; });
+  const step = (now) => {
+    fctx.clearRect(0, 0, innerWidth, innerHeight); let moving = 0;
+    for (const p of parts) {
+      const u = Math.max(0, Math.min(1, (now - p.t0) / p.dur)), e = ease(u);
+      if (u < 1) moving++;
+      const x = p.from[0] + (p.to[0] - p.from[0]) * e, y = p.from[1] + (p.to[1] - p.from[1]) * e - Math.sin(e * Math.PI) * p.arc, sz = p.from[2] + (p.to[2] - p.from[2]) * e;
+      fctx.fillStyle = p.c; fctx.fillRect(Math.round(x), Math.round(y), Math.ceil(sz), Math.ceil(sz));
+    }
+    if (moving) anim = requestAnimationFrame(step); else done();
+  };
+  anim = requestAnimationFrame(step);
+}
+function leave() {
+  inHead = false; drawHead();
+  trip(true, () => { onPage = true; pageT0 = performance.now(); const rest = (now) => { if (!onPage) return; fctx.clearRect(0, 0, innerWidth, innerHeight); drawOnPage(now); anim = requestAnimationFrame(rest); }; anim = requestAnimationFrame(rest); });
+}
+function come() {
+  onPage = false;
+  trip(false, () => { fctx.clearRect(0, 0, innerWidth, innerHeight); inHead = true; drawHead(); ring(); });
+}
+function ring() {
+  const sr = soul.getBoundingClientRect(), cx = sr.left + sr.width / 2, cy = sr.bottom - 4;
+  const cols = [pal.b, pal.l, pal.d], t0 = performance.now();
+  const dots = Array.from({ length: 20 }, (_, i) => ({ a: i / 20 * Math.PI * 2, c: cols[i % 3] }));
+  const step = (now) => { const u = (now - t0) / 520; fctx.clearRect(0, 0, innerWidth, innerHeight); if (u > 1) return;
+    for (const d of dots) { fctx.globalAlpha = 1 - u; fctx.fillStyle = d.c; fctx.fillRect(cx + Math.cos(d.a) * 22 * ease(u), cy + Math.sin(d.a) * 7 * ease(u), 2, 2); } fctx.globalAlpha = 1; requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+const clampU = (u) => Math.max(0, Math.min(1, u));
+
+// the toolbar ✻ turns while working, like a terminal agent's spinner
+const SPIN = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢']; let spinT = 0, si = 0;
+function spin(on) { clearInterval(spinT); $('ext').classList.toggle('busy', on); if (!on) { $('ext').textContent = '✻'; return; } spinT = setInterval(() => { $('ext').textContent = SPIN[si++ % SPIN.length]; }, 120); }
+
+const log = $('log'), add = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; log.append(d); log.scrollTop = log.scrollHeight; return d; };
+let working = false, wEl;
+function start() {
+  if (working) return; working = true; app.classList.add('working'); $('st').textContent = 'working on the page'; spin(true); leave();
+  log.innerHTML = ''; add('you', 'open the newest email and summarize it');
+  wEl = add('spin', '✻ Working…');
+  setTimeout(() => wEl?.before(Object.assign(document.createElement('div'), { className: 'tc', innerHTML: 'Click<em>(newest email)</em><span class="r">clicked · Inbox</span>' })), 900);
+}
+function finish(text) {
+  if (!working) return; working = false; wEl?.remove(); app.classList.remove('working'); $('st').textContent = 'ready'; spin(false); come();
+  add('say', text);   // no "Replied to …" box: the answer is right here
+  add('meta', '<span class="s">✻</span> Worked for 12s · done ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+}
+$('d1').onclick = start;
+$('d2').onclick = () => finish('The newest email is a test from you: "This is a test email."');
+$('d3').onclick = () => { if (working) { add('meta', '⎿  stopped by you (Esc)'); finish('Stopped.'); } };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') $('d3').click(); });
+document.querySelectorAll('.tag').forEach((t) => t.onclick = () => {
+  document.querySelectorAll(`.tag[data-o="${t.dataset.o}"]`).forEach((o) => o.classList.toggle('on', o === t));
+  if (t.dataset.o === 'col') { base = t.dataset.v; setPal(); drawHead(); } else app.classList.toggle('o-outline', t.dataset.v === 'on');
+});
+if (location.search.includes('working')) setTimeout(start, 200);
+if (location.hash === '#test') (async () => {
+  const w = (ms) => new Promise((r) => setTimeout(r, ms)); const f = [];
+  start(); await w(1800); if (inHead) f.push('soul still in the header while working'); await w(1200); if (!onPage) f.push('soul did not arrive on the page'); if (document.querySelector('.ghost')) f.push('egg outline still there');
+  if ($('ext').textContent === '✻' && !$('ext').classList.contains('busy')) f.push('toolbar icon not spinning');
+  finish('done'); await w(2600); if (!inHead) f.push('soul did not come back');
+  if (document.querySelector('.reply')) f.push('reply box shown');
+  document.title = f.length ? 'FAIL ' + f.join('; ') : 'PASS soul flies to the page and back, icon spins, no reply box, no egg';
+})();
+</script>
+</body></html>

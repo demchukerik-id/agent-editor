@@ -1,0 +1,26 @@
+{
+  "aid": "261202002152-0adf",
+  "at": "2026-12-02",
+  "by": "Lynx v1.0",
+  "model": "",
+  "domain": "agent-voice",
+  "what": "synth(): voice ids 'local:<name>' go to a local F5-TTS server (bin/voice-clone-server, model kept on the GPU, started on demand, exits after 30 min idle) using ~/.config/agent-voice/clones/<name>/; Lynx assigned local:g",
+  "why": "local clone, no ElevenLabs cloning on the plan",
+  "files": [
+    "~/agent-editor/tools/claude-code/agent-voice/bin/agent-voice",
+    "~/agent-editor/tools/claude-code/agent-voice/bin/voice-clone-server",
+    "~/.claude/scripts/agent-voice"
+  ],
+  "predicted": [
+    "Lynx's VOICE lines play in voice G within ~10 s; other agents unchanged; on server failure the existing Windows-voice fallback speaks"
+  ],
+  "observed": {
+    "at": "2026-12-02",
+    "fixed": [
+      "clip cleaning in server (denoise 0.6, pause gate, trim, fades); identity held"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

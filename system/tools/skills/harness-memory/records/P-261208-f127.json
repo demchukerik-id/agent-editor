@@ -1,0 +1,7 @@
+{
+  "id": "P-261208-f127",
+  "name": "agent-voice speaks '<name> needs you' on every Codex PermissionRequest hook event, also when auto mode approves the request a moment later and the agent keeps working",
+  "opened": "2026-12-08",
+  "status": "open",
+  "domain": ""
+}

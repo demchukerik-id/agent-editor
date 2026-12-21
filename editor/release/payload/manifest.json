@@ -1,0 +1,19 @@
+{
+  "comment": "What goes into the Linux-side package. src is copied to dest inside the package. Globs allowed in the last path part.",
+  "items": [
+    {"src": "~/agent-editor/tools/bridge/scripts/{agent-spawn,agent-resume,agent-rename,agent-close,agent-project,agent-workgroup,agent-freeze,_winenv.sh}", "dest": "bin/"},
+    {"src": "/home/demch/agent-editor/tools/claude-code/agent-lifecycle/bin/agent-drop", "dest": "bin/"},
+    {"src": "~/agent-editor/tools/bridge/commands/*.md", "dest": "commands/"},
+    {"src": "~/.claude/hooks/agent-peer-intro.sh", "dest": "hooks/"},
+    {"src": "/home/demch/agent-editor/tools/claude-code/cld-commands/setup-restore/setup.py", "dest": "setup-restore/"},
+    {"src": "/home/demch/agent-editor/tools/claude-code/pinned-buddy/.claude-plugin", "dest": "pinned-buddy/.claude-plugin"},
+    {"src": "/home/demch/agent-editor/tools/claude-code/pinned-buddy/plugin", "dest": "pinned-buddy/plugin"},
+    {"src": "/home/demch/agent-editor/tools/claude-code/pinned-buddy/LICENSE", "dest": "pinned-buddy/"},
+    {"src": "/home/demch/agent-editor/tools/claude-code/pinned-buddy/agent-files/tmux.conf", "dest": "pinned-buddy/agent-files/"},
+    {"src": "/home/demch/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/{agent_files.py,sessions.py,verify.py,prompt-hook.sh,compact-hook.sh}", "dest": "pinned-buddy/agent-files/indexer/"},
+    {"src": "~/agent-editor/tools/skills/harness-memory/SKILL.md", "dest": "skills/harness-memory/"},
+    {"src": "~/agent-editor/tools/skills/harness-memory/scripts", "dest": "skills/harness-memory/scripts"}
+  ],
+  "exclude": ["__pycache__", "*.pyc", ".git", "node_modules", "test_*", "*.test.*", "notes", "FIXING.md"],
+  "personal_patterns": ["demch", "OneDrive", "desktop-fpco25a", "mmh-012", "mymagichealer", "/home/demch"]
+}

@@ -1,0 +1,25 @@
+{
+  "aid": "261126213450-de33",
+  "at": "2026-11-26",
+  "by": "Sable v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "harness",
+  "what": "save_head moves inline (older layout) attempts to their own files before rewriting the head",
+  "why": "the audit printout showed attempts 1-2 of this problem gone: observe on an inline attempt rewrote the head without the others; close on any backfilled record would have erased its attempt",
+  "files": [
+    "~/agent-editor/tools/skills/harness-memory/scripts/sim.py"
+  ],
+  "predicted": [
+    "observe, close and new attempts on a legacy record keep every attempt in order (regression test fails on the old code)"
+  ],
+  "observed": {
+    "at": "2026-11-26",
+    "fixed": [
+      "legacy-layout test fails on the old sim.py (2 FAIL) and passes on the new one; 61/61 tests",
+      "attempts 1-2 restored from the transcript, marked restored"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

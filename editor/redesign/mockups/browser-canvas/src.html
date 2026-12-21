@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Browser canvas mockup</title>
+<style>
+  :root { --mono: Consolas, "Cascadia Mono", "Cascadia Code", monospace; --ground: #12161f; --bar: #0e121a; --field: #0c1017; --line: #2a3440; --steel: #56697a; --text: #d6dde3; --dim: #8f9aa5; --cy: #7cc8ea; --amber: #e2a23c; }
+  html, body { margin: 0; height: 100%; background: #15110f; color: var(--text); font: 12px var(--mono); overflow: hidden; }
+  .app { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: 1fr 46px; height: 100%; }
+  .left { grid-row: 1 / 3; background: #0d1016; border-right: 1px solid #1c232c; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 8px; }
+  .left button { width: 32px; height: 32px; background: none; border: 0; border-left: 2px solid transparent; color: #7d8791; cursor: pointer; display: grid; place-items: center; }
+  .left button.on { color: #fff; border-left-color: var(--cy); }
+  .left svg { width: 18px; height: 18px; }
+  #host { position: relative; min-width: 0; min-height: 0; }
+  #host.ac-host { background-image: none !important; background-color: #15110f; }
+  .agents { position: absolute; inset: 0; display: none; background: #171b24; padding: 10px; gap: 8px; }
+  .agents div { flex: 1; border: 1px solid #3a342f; background: #1a1d26; padding: 12px; color: var(--dim); }
+  .view-agents .agents { display: flex; } .view-agents #host { visibility: hidden; }
+  .stage { position: relative; min-width: 0; min-height: 0; }
+  .stage > #host, .stage > .agents { position: absolute; inset: 0; }
+  /* the browser inside a card: its own tab row and toolbar, no window buttons */
+  .br { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--ground); }
+  .tabrow { height: 30px; display: flex; align-items: flex-end; gap: 0; padding: 0 28px 0 6px; background: var(--bar); cursor: move; flex: none; }
+  .tabrow .globe { width: 26px; height: 28px; display: grid; place-items: center; color: #7d8791; }
+  .tab { height: 26px; min-width: 150px; display: flex; align-items: center; gap: 8px; padding: 0 9px; border: 1px solid var(--steel); border-bottom: 0; background: var(--ground); color: #fff; cursor: default; }
+  .tab i, .tile i { width: 14px; height: 14px; flex: none; background: var(--cy); clip-path: polygon(36% 0, 64% 0, 64% 36%, 100% 36%, 100% 64%, 64% 64%, 64% 100%, 36% 100%, 36% 64%, 0 64%, 0 36%, 36% 36%); }
+  .tab span { flex: 1; line-height: 14px; }
+  .tab b, .plus { font-weight: 400; color: #8f9aa5; line-height: 14px; }
+  .plus { width: 26px; height: 26px; display: grid; place-items: center; cursor: default; }
+  .winbtns { margin-left: auto; display: none; height: 28px; align-items: center; color: #aab4bd; }
+  .winbtns span { width: 40px; text-align: center; font-size: 13px; }
+  .opt-winbtns .winbtns { display: flex; }
+  .opt-winbtns .tabrow { padding-right: 6px; }
+  .tool { height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-bottom: 1px solid var(--line); flex: none; color: #8f9aa5; }
+  .tool .addr { flex: 1; height: 26px; border: 1px solid var(--line); background: var(--field); display: flex; align-items: center; padding: 0 9px; color: var(--dim); }
+  .page { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; overflow: hidden; }
+  .page .lab { font: 10px 'Segoe UI', sans-serif; letter-spacing: .24em; color: #707a8c; }
+  .page .q { width: min(440px, 76%); height: 32px; border: 1px solid #3b4754; box-sizing: border-box; display: flex; align-items: center; padding: 0 11px; color: #6b777e; }
+  .tiles { display: flex; gap: 8px; }
+  .tile { width: 132px; height: 30px; overflow: hidden; white-space: nowrap; box-sizing: border-box; border: 1px solid rgba(200, 215, 225, .09); display: flex; align-items: center; gap: 8px; padding: 0 9px; color: #6b777e; }
+  .tile i { background: #56697a; }
+  /* the card's close mark: the canvas's own (shown on hover); option: always shown */
+  .opt-xalways .ac-card > .ac-x { display: grid !important; }
+  /* notes and controls */
+  .bottom { grid-column: 2; background: #0d1016; border-top: 1px solid #1c232c; display: flex; align-items: center; gap: 10px; padding: 0 12px; color: var(--dim); white-space: nowrap; overflow: hidden; }
+  .bottom button { font: 12px var(--mono); background: none; border: 1px solid var(--steel); color: var(--text); height: 26px; padding: 0 10px; cursor: pointer; }
+  .bottom button:hover { border-color: var(--cy); color: #fff; }
+  .bottom button b { color: var(--amber); font-weight: 400; margin-right: 6px; }
+  .tagrow { display: flex; align-items: center; gap: 6px; margin-left: 8px; }
+  .tag { font: 11px var(--mono); color: var(--amber); border: 1px solid var(--amber); padding: 2px 7px; cursor: pointer; background: none; height: auto !important; }
+  .tag.pick { border-style: dotted; }
+  .tag.on { background: rgba(226, 162, 60, .16); }
+  .hint { position: absolute; left: 12px; bottom: 10px; z-index: 50; pointer-events: none; color: #9c8f84; line-height: 1.7; background: #15110fd0; padding: 6px 10px; border: 1px solid #3a342f; }
+  .hint b { color: #e8dccf; font-weight: 400; }
+  .badge { margin-left: auto; display: flex; align-items: center; gap: 7px; color: #6f7a85; font-size: 11px; }
+  .badge svg { width: 30px; height: 16px; }
+</style></head>
+<body>
+<div class="app" id="app">
+  <div class="left">
+    <button id="bBrowser" class="on" title="Browser: the browser canvas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14"/><path d="M3 9h18"/></svg></button>
+    <button id="bAgents" title="Agent Sessions: back to the agents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 13a8 8 0 0116 0M12 13v6M9 19h6"/></svg></button>
+  </div>
+  <div class="stage">
+    <div id="host"></div>
+    <div class="agents"><div>agent column (the agents' page)</div><div>agent column</div><div>agent column</div></div>
+    <div class="hint" id="hint"><b>Alt + drag</b> on empty space: draw a new browser window &nbsp;·&nbsp; drag a window's <b>edge</b> or its <b>tab row</b>: move &nbsp;·&nbsp; <b>corner grip</b>: resize<br><b>x</b> in the window's corner (on hover): close &nbsp;·&nbsp; drag empty space: pan &nbsp;·&nbsp; <b>Ctrl + wheel</b>: zoom &nbsp;·&nbsp; double-click empty space: see all</div>
+  </div>
+  <div class="bottom">
+    <button id="d1"><b>1</b>draw a window</button>
+    <button id="d2"><b>2</b>close one</button>
+    <button id="d3"><b>3</b>see all</button>
+    <button id="d4"><b>4</b>browser / agents</button>
+    <span class="tagrow">close mark:<button class="tag pick on" data-opt="xalways" data-v="0">on hover, in the corner</button><button class="tag" data-opt="xalways" data-v="1">always shown</button></span>
+    <span class="tagrow">window buttons:<button class="tag pick on" data-opt="winbtns" data-v="0">none</button><button class="tag" data-opt="winbtns" data-v="1">keep (today)</button></span>
+    <div class="badge" title="Made by Meadow v1.0">@@MASCOT@@Meadow v1.0 · browser canvas mockup</div>
+  </div>
+</div>
+<script>/*@@CANVAS@@*/</script>
+<script>
+const app = document.getElementById('app'), host = document.getElementById('host');
+const isBlank = (id, e) => !!e.target.closest('.tabrow') && !e.target.closest('.tab, .plus, .globe');   // the tab row's empty part moves the window
+const c = AgentCanvas.mount(host, { storageKey: 'browser-canvas-mock-v1', sound: false, isEmptyAt: isBlank, eraseSpace: () => {} });
+host.style.backgroundImage = 'none';
+let n = 0;
+const sites = ['github.com', 'mymagichealer.com', 'chrome.google.com'];
+function browser(body, title) {
+  body.innerHTML = `<div class="br"><div class="tabrow"><span class="globe">◍</span><div class="tab"><i></i><span>${title}</span><b>×</b></div><span class="plus">+</span>
+    <span class="winbtns"><span>—</span><span>☐</span><span>✕</span></span></div>
+    <div class="tool"><span>←</span><span>→</span><span>↻</span><div class="addr">search or type a URL</div><span>⬡</span><span>◉</span><span>⋮</span></div>
+    <div class="page"><div class="lab">SEARCH OR TYPE A URL</div><div class="q">search or type a url</div><div class="tiles">${sites.map(s => `<div class="tile"><i></i>${s}</div>`).join('')}</div></div></div>`;
+}
+function add(rect) { const id = 'b' + Date.now() + '-' + (n++); browser(c.addCard({ id, title: 'browser', kind: 'browser', ...rect }), 'New tab'); return id; }
+const ids = () => [...host.querySelectorAll('.ac-card')].map(e => e.dataset.id);
+c.on('create', r => { c.focusCard(add(r)); });
+c.on('close', id => c.removeCard(id, { suck: true }));
+// windows kept from last time get their browser back; a first visit starts with one window
+for (const card of host.querySelectorAll('.ac-card')) card.remove();
+const saved = JSON.parse(localStorage.getItem('browser-canvas-mock-v1') || '{}').cards || {};
+if (Object.keys(saved).length) for (const id of Object.keys(saved)) browser(c.addCard({ id, title: 'browser', kind: 'browser' }), 'New tab'); else add({ w: 860, h: 520 });
+setTimeout(() => c.fit && c.fit(), 50);
+const setView = agents => { app.classList.toggle('view-agents', agents); document.getElementById('bAgents').classList.toggle('on', agents); document.getElementById('bBrowser').classList.toggle('on', !agents); document.getElementById('hint').style.display = agents ? 'none' : ''; };
+document.getElementById('bBrowser').onclick = () => setView(!app.classList.contains('view-agents') ? true : false);   // the icon again goes back to the agents
+document.getElementById('bAgents').onclick = () => setView(true);
+document.getElementById('d1').onclick = () => { setView(false); const k = ids().length; c.focusCard(add({ w: 640, h: 400 })); };
+document.getElementById('d2').onclick = () => { const all = ids(); if (all.length) c.removeCard(all[all.length - 1], { suck: true }); };
+document.getElementById('d3').onclick = () => c.overview();
+document.getElementById('d4').onclick = () => setView(!app.classList.contains('view-agents'));
+for (const t of document.querySelectorAll('.tag')) t.onclick = () => {
+  app.classList.toggle('opt-' + t.dataset.opt, t.dataset.v === '1');
+  for (const o of document.querySelectorAll(`.tag[data-opt="${t.dataset.opt}"]`)) o.classList.toggle('on', o === t);
+};
+// self-test: index.html#test runs the gestures and writes the result into the page title
+if (location.hash === '#test') (async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms)), fails = []; let checks = 0;
+  const ok = (name, v) => { checks++; if (!v) fails.push(name); };
+  for (const id of ids()) await c.removeCard(id); add({ x: 0, y: 0, w: 700, h: 420 }); await wait(100);
+  ok('one window at the start', ids().length === 1);
+  ok('window has a browser inside', !!host.querySelector('.ac-card .br .tabrow'));
+  ok('no window buttons', getComputedStyle(host.querySelector('.winbtns')).display === 'none');
+  ok('close mark is the canvas card\'s own, inside the card', !!host.querySelector('.ac-card > .ac-x') && host.querySelector('.ac-card').contains(host.querySelector('.ac-x')));
+  ok('resize grip', !!host.querySelector('.ac-card > .ac-grip'));
+  // Alt + drag on empty space draws a window
+  const r = host.getBoundingClientRect(), ev = (t, x, y) => host.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, altKey: true, pointerId: 1, clientX: x, clientY: y }));
+  const before = ids().length; ev('pointerdown', r.right - 420, r.bottom - 300); ev('pointermove', r.right - 200, r.bottom - 160); ev('pointermove', r.right - 40, r.bottom - 40); ev('pointerup', r.right - 40, r.bottom - 40); await wait(300);
+  ok('Alt + drag draws a new window', ids().length === before + 1);
+  ok('the new window has a browser', host.querySelectorAll('.ac-card .br').length === before + 1);
+  document.getElementById('d1').click(); await wait(100); ok('button 1 adds a window', ids().length === before + 2);
+  host.querySelector('.ac-card > .ac-x').click(); await wait(3000); ok('x closes a window', ids().length === before + 1);
+  document.getElementById('d2').click(); await wait(3000); ok('button 2 closes a window', ids().length === before);
+  document.getElementById('d4').click(); ok('button 4 shows the agents', app.classList.contains('view-agents') && getComputedStyle(document.querySelector('.agents')).display === 'flex');
+  document.getElementById('bBrowser').click(); ok('Browser icon shows the browser canvas', !app.classList.contains('view-agents'));
+  document.getElementById('bBrowser').click(); ok('Browser icon again goes back to the agents', app.classList.contains('view-agents'));
+  document.getElementById('bBrowser').click();
+  document.querySelector('.tag[data-opt="xalways"][data-v="1"]').click(); ok('option: close mark always shown', getComputedStyle(host.querySelector('.ac-card > .ac-x')).display === 'grid');
+  document.querySelector('.tag[data-opt="xalways"][data-v="0"]').click();
+  document.querySelector('.tag[data-opt="winbtns"][data-v="1"]').click(); ok('option: window buttons kept', getComputedStyle(host.querySelector('.winbtns')).display === 'flex');
+  document.querySelector('.tag[data-opt="winbtns"][data-v="0"]').click();
+  const tab = host.querySelector('.tab'), ti = tab.querySelector('i').getBoundingClientRect(), ts = tab.querySelector('span').getBoundingClientRect();
+  ok('tab icon level with its title', Math.abs((ti.top + ti.height / 2) - (ts.top + ts.height / 2)) <= 0.5);
+  document.title = fails.length ? 'TEST FAIL: ' + fails.join('; ') : `TEST OK (${checks} checks)`;
+})();
+// live reload: the open tab reloads itself when index.version.js changes
+let seen = null;
+setInterval(() => { const s = document.createElement('script'); s.src = 'index.version.js?' + Date.now();
+  s.onload = () => { s.remove(); if (seen === null) seen = window.PAGE_VERSION; else if (window.PAGE_VERSION !== seen) location.reload(); }; s.onerror = () => s.remove(); document.head.appendChild(s); }, 1000);
+</script>
+</body></html>

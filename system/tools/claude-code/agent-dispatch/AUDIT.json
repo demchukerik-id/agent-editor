@@ -1,0 +1,278 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Fjord v1.0",
+ "task": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-dispatch",
+ "audited_at": 1795984209,
+ "quick": true,
+ "full_at": 1795898120,
+ "new_asks": 0,
+ "one_time": [
+  "B14",
+  "B15"
+ ],
+ "bench_sig": "60022446ee92a708",
+ "checklist": "bench",
+ "complete": 52,
+ "clean": 67,
+ "counts": [
+  11,
+  21,
+  4,
+  6
+ ],
+ "last_code_write": 1795885651,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-agent-dispatch/2aa936c4-9585-46a3-84d9-f85d6fbb8cf3.jsonl"
+ ],
+ "llm_cost_usd": 0.0,
+ "asks": [
+  {
+   "ask": "Open a new session for the user",
+   "quote": "Can you open a new session for me, please?",
+   "on_task": true,
+   "checks": []
+  }
+ ],
+ "asks_missing": 1,
+ "checks": [
+  {
+   "id": "B1",
+   "cat": "intent",
+   "check": "One command ranks sessions for an issue, Claude and Codex",
+   "verdict": "stale",
+   "why": "passed 11-28 08:23, code written after at 11-28 10:07"
+  },
+  {
+   "id": "B2",
+   "cat": "intent",
+   "check": "Top pick is right on the labelled eval set (>= 90%)",
+   "verdict": "failed",
+   "why": "status fail"
+  },
+  {
+   "id": "B3",
+   "cat": "intent",
+   "check": "Health rule: 0-1 compaction ok, 2 only owner, >2 never",
+   "verdict": "stale",
+   "why": "passed 11-28 08:23, code written after at 11-28 10:07"
+  },
+  {
+   "id": "B4",
+   "cat": "intent",
+   "check": "New session gets starter brief + issue, Claude or Codex",
+   "verdict": "stale",
+   "why": "passed 11-28 08:23, code written after at 11-28 10:07"
+  },
+  {
+   "id": "B5",
+   "cat": "function",
+   "check": "Open session gets the issue safely, never typed into a prompt",
+   "verdict": "confirmed",
+   "why": "passed 11-28 08:23; a test run after the last code write (11-28 10:24) passed"
+  },
+  {
+   "id": "B6",
+   "cat": "function",
+   "check": "Closed session resumes with brief, index and confirmed tab",
+   "verdict": "confirmed",
+   "why": "passed 11-28 08:23; a test run after the last code write (11-28 10:24) passed"
+  },
+  {
+   "id": "B7",
+   "cat": "function",
+   "check": "Tab opens under the asker by tab name, never column",
+   "verdict": "confirmed",
+   "why": "passed 11-28 08:23; a test run after the last code write (11-28 10:24) passed"
+  },
+  {
+   "id": "B8",
+   "cat": "intent",
+   "check": "Skill tells Claude and Codex when/how, brief template",
+   "verdict": "stale",
+   "why": "passed 11-28 08:23, code written after at 11-28 10:07"
+  },
+  {
+   "id": "B9",
+   "cat": "function",
+   "check": "handoff skill exists; /create-claude refs resolve",
+   "verdict": "confirmed",
+   "why": "passed 11-28 08:23; a test run after the last code write (11-28 10:24) passed"
+  },
+  {
+   "id": "B10",
+   "cat": "edge",
+   "check": "Busy session gets issue only if it owns it",
+   "verdict": "confirmed",
+   "why": "passed 11-28 08:23; a test run after the last code write (11-28 10:24) passed"
+  },
+  {
+   "id": "B11",
+   "cat": "integration",
+   "check": "agent-spawn and agent-resume unchanged for old callers",
+   "verdict": "confirmed",
+   "why": "passed 11-28 08:23; a test run after the last code write (11-28 10:24) passed"
+  },
+  {
+   "id": "B12",
+   "cat": "safety",
+   "check": "Tests use throwaway sessions only, all closed after",
+   "verdict": "confirmed",
+   "why": "passed 11-28 08:23; a test run after the last code write (11-28 10:24) passed"
+  },
+  {
+   "id": "B13",
+   "cat": "cleanup",
+   "check": "Brief files pruned (14 days / 200 files) by the tool",
+   "verdict": "stale",
+   "why": "passed 11-28 08:23, code written after at 11-28 10:07"
+  },
+  {
+   "id": "B14",
+   "cat": "report",
+   "check": "Report has percent done, run report shape, voice line",
+   "verdict": "confirmed",
+   "why": "a one-time event recorded 11-28 08:28; later code changes do not undo it"
+  },
+  {
+   "id": "B15",
+   "cat": "env",
+   "check": "mmh-012 co-test planned, not run",
+   "verdict": "na",
+   "why": "marked not applicable: Co-test spec drafted in docs/co-test-spec.md; it cannot be sent before the browser-claude-bridge change is committed and"
+  },
+  {
+   "id": "B16",
+   "cat": "deploy",
+   "check": "Installed copy identical to the project source",
+   "verdict": "confirmed",
+   "why": "re-run passes (no old version to compare)"
+  },
+  {
+   "id": "B17",
+   "cat": "coverage",
+   "check": "Every named agent with activity is a candidate",
+   "verdict": "stale",
+   "why": "passed 11-28 08:24, code written after at 11-28 10:07"
+  },
+  {
+   "id": "B18",
+   "cat": "data",
+   "check": "Compactions and context match the stats files",
+   "verdict": "confirmed",
+   "why": "passed 11-28 08:24; a test run after the last code write (11-28 10:24) passed"
+  },
+  {
+   "id": "B19",
+   "cat": "perf",
+   "check": "Ranking with cards under 1 s on real data",
+   "verdict": "confirmed",
+   "why": "passed 11-28 08:24; a test run after the last code write (11-28 10:24) passed"
+  },
+  {
+   "id": "B20",
+   "cat": "scope",
+   "check": "Only the 5 asked parts built; no extras",
+   "verdict": "stale",
+   "why": "passed 11-28 08:24, code written after at 11-28 10:07"
+  },
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "failed",
+   "why": "unproven: No shown git output proves another agent's commit contains the agent-spawn change."
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "fail",
+   "why": "0 checks open/built, 4 open items in PROJECT.md"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "pass",
+   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+  },
+  {
+   "pass": 2,
+   "name": "uncommitted files",
+   "verdict": "info",
+   "why": "37 of the agent's files uncommitted or never added"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "pass",
+   "why": "README.md written after the last code change"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "fail",
+   "why": "no review subagent or double-check after the last code write"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "pass",
+   "why": "no running process uses the changed code; it loads fresh on its next run"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "pass",
+   "why": "2 memory or lessons files written"
+  }
+ ],
+ "failures": [
+  "B1 stale: passed 11-28 08:23, code written after at 11-28 10:07",
+  "B2 failed: status fail",
+  "B3 stale: passed 11-28 08:23, code written after at 11-28 10:07",
+  "B4 stale: passed 11-28 08:23, code written after at 11-28 10:07",
+  "B8 stale: passed 11-28 08:23, code written after at 11-28 10:07",
+  "B13 stale: passed 11-28 08:23, code written after at 11-28 10:07",
+  "B17 stale: passed 11-28 08:24, code written after at 11-28 10:07",
+  "B20 stale: passed 11-28 08:24, code written after at 11-28 10:07",
+  "FINAL failed: unproven: No shown git output proves another agent's commit contains the agent-spawn change.",
+  "ask without a check: \"Can you open a new session for me, please?\"",
+  "cleanup 0 open items finished: 0 checks open/built, 4 open items in PROJECT.md",
+  "cleanup 5 code reviewed after last edit: no review subagent or double-check after the last code write"
+ ],
+ "top_failure": "Last report unproven: No shown git output proves another agent's…",
+ "rounds": 0,
+ "frozen": {
+  "B1": "**One command** ranks sessions for an issue, Claude and Codex",
+  "B2": "Top pick is **right** on the labelled eval set (>= 90%)",
+  "B3": "**Health rule**: 0-1 compaction ok, 2 only owner, >2 never",
+  "B4": "**New session** gets starter brief + issue, Claude or Codex",
+  "B5": "**Open session** gets the issue safely, never typed into a prompt",
+  "B6": "**Closed session** resumes with brief, index and confirmed tab",
+  "B7": "Tab opens **under the asker** by tab name, never column",
+  "B8": "**Skill** tells Claude and Codex when/how, brief template",
+  "B9": "**handoff** skill exists; /create-claude refs resolve",
+  "B10": "Busy session gets issue only if it **owns** it",
+  "B11": "agent-spawn and agent-resume **unchanged** for old callers",
+  "B12": "Tests use **throwaway** sessions only, all closed after",
+  "B13": "Brief files **pruned** (14 days / 200 files) by the tool",
+  "B14": "Report has **percent done**, run report shape, voice line",
+  "B15": "mmh-012 **co-test planned**, not run"
+ },
+ "path": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-dispatch/AUDIT.json",
+ "stale": 7,
+ "clean_stale": 1,
+ "complete_proven": 86,
+ "complete_proven_at": 1795879504,
+ "clean_proven": 83,
+ "clean_proven_at": 1795885504,
+ "nudged_for": 1795885651
+}

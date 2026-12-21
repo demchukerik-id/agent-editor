@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""jarvis-chat: an agent's chat box, for Jarvis, without the mouse.  jarvis-chat send|write|clear|read|pane <agent>   (text on stdin)
+send types the user's words and presses Enter; write leaves them unsent; clear empties the box; read says what is in it.
+Text the user already has in the box is never sent or erased by send/write: it is reported instead."""
+import difflib, importlib.machinery, importlib.util, json, os, re, shutil, subprocess, sys, time
+
+path = os.path.realpath(shutil.which('agent-draft') or os.path.expanduser('~/.local/bin/agent-draft'))
+spec = importlib.util.spec_from_loader('draft', importlib.machinery.SourceFileLoader('draft', path))
+draft = importlib.util.module_from_spec(spec); spec.loader.exec_module(draft)
+tmux = draft.tmux
+try:                                                        # names the microphone often mishears: {"agent": ["heard as", ...]}
+    HEARD = json.load(open(os.path.join(os.path.dirname(os.path.realpath(sys.argv[0])), 'heard.json')))
+except (OSError, ValueError):
+    HEARD = {}
+
+
+def find(who):
+    pane, name = draft.find(who)
+    if pane:
+        return pane, name
+    names, w = {n.split()[0].lower(): (p, n) for p, n in draft.agents().items()}, re.sub(r'[^a-z]', '', who.lower())
+    hit = next((k for k, v in HEARD.items() if w in v), None) or next(iter(difflib.get_close_matches(w, names, 1, 0.6)), None)
+    return names.get(hit, (None, None))
+
+
+def box(pane):
+    """What is typed in the box ('' = empty; the dim placeholder does not count), or None when there is no box. The box is what
+    stands above the last ruled line. In a small window a long text fills the screen and pushes the box's own top away:
+    then it is all that is left above that line."""
+    lines = tmux('capture-pane', '-ep', '-t', pane).splitlines()
+    plain = [re.sub(r'\x1b\[[\d;]*m', '', l) for l in lines]
+    rules = [i for i, l in enumerate(plain) if l.startswith('─────')]
+    head = re.compile(r'\s{0,1}[❯›]')
+    at = [i for i, l in enumerate(plain) if head.match(l)]
+    if rules and (len(rules) == 1 or rules[-1] - rules[-2] > 1):          # Claude Code: ruled above and below
+        end = rules[-1]
+        top = rules[-2] + 1 if len(rules) > 1 else 0
+        if not any(top <= i < end for i in at) and len(rules) > 1:
+            return None                                     # ruled, but no prompt in it: a question or a menu
+        rows = lines[top:end]
+    elif at:                                                # Codex: no lines, the last prompt on the screen
+        rows = lines[at[-1]:]
+        stop = next((i for i, l in enumerate(plain[at[-1] + 1:], 1) if not l.strip()), len(rows))
+        rows = rows[:stop]
+    else:
+        return None
+    out = []
+    for l in rows:
+        l = re.sub(r'\x1b\[7m(.)\x1b\[0;2m', lambda m: '\x1b[2m' + m[1], l)
+        l = re.sub(r'\x1b\[(?:0;)?2m[^\x1b]*', '', l)
+        l = re.sub(r'\x1b\[[\d;]*m', '', l).replace('\xa0', ' ').strip()
+        out.append(re.sub(r'^[❯›]\s?', '', l))
+    if out and re.match(r'\d\. \S', out[0]) and any(re.match(r'\d\. \S', x) for x in out[1:]):
+        return None                                         # a numbered menu
+    return ' '.join(x for x in out if x)
+
+
+def main():
+    do, who = sys.argv[1], ' '.join(sys.argv[2:])
+    if do == 'names':                                       # tmux session <tab> agent name
+        names = draft.agents()
+        for l in tmux('list-panes', '-a', '-F', '#{session_name}\t#{pane_id}').splitlines():
+            s, p = l.split('\t')
+            if p in names:
+                print(s, names[p].split()[0], sep='\t')
+        return
+    pane, name = find(who)
+    if not pane:
+        sys.exit(f"no open agent called {who} (open: {', '.join(sorted(draft.agents().values()))})")
+    if do == 'pane':                                        # for closing: no loose guess
+        said = re.sub(r'[^a-z]', '', who.lower())
+        if not who.startswith('%') and difflib.SequenceMatcher(None, said, name.split()[0].lower()).ratio() < 0.85 and said not in HEARD.get(name.split()[0].lower(), []):
+            sys.exit(f'not sure enough which agent {who} is; the nearest is {name}. Ask the user.')
+        return print(pane, name)
+    if do != 'read':                                        # an agent in a hidden group is paused: what is typed would not arrive
+        if tmux('display-message', '-p', '-t', pane, '#{session_attached}').strip() == '0':
+            subprocess.run(['agent-freeze', 'thaw-pane', pane], capture_output=True)
+            time.sleep(0.4)
+    now = box(pane)
+    for _ in range(8):                                      # it is gone for a moment while the screen is redrawn
+        if now is not None:
+            break
+        time.sleep(0.25)
+        now = box(pane)
+    if now is None:
+        sys.exit(f"{name}'s chat shows no input box right now, maybe a question or a menu is open")
+    if do == 'read':
+        return print(f"{name}'s box: {now or 'empty'}")
+    if do == 'clear':
+        for _ in range(60):
+            if not box(pane):
+                return print(f"{name}'s box is empty now. It held: {now[:300] or 'nothing'}")
+            tmux('send-keys', '-t', pane, 'C-u', 'C-k', 'BSpace', 'DC'); time.sleep(0.07)
+        sys.exit(f"could not empty {name}'s box, it still holds: {box(pane)[:200]}")
+    text = ' '.join(sys.stdin.read().split())
+    if not text:
+        sys.exit('no text')
+    if now:
+        sys.exit(f"{name}'s box already holds text the user typed, so nothing was changed: {now[:300]}")
+    tmux('send-keys', '-t', pane, '-l', text)
+    squeeze = lambda s: re.sub(r'\s', '', s or '')
+    for _ in range(40):
+        time.sleep(0.05)
+        got = squeeze(box(pane))
+        if got == squeeze(text) or 'Pastedtext' in got or len(got) > 200 and squeeze(text).endswith(got[-60:]):
+            break                                           # all of it (a very long one scrolls inside the box: then its end)
+    else:
+        sys.exit(f"the text did not arrive in {name}'s box; it shows: {(box(pane) or '')[:200]}")
+    if do == 'write':
+        return print(f"written in {name}'s box, not sent")
+    time.sleep(0.15)
+    for _ in range(3):
+        tmux('send-keys', '-t', pane, 'Enter')
+        for _ in range(12):
+            time.sleep(0.05)
+            left = squeeze(box(pane))
+            if squeeze(text)[-25:] not in left and 'Pastedtext' not in left:   # gone from the box: sent, or waiting in line while the agent works
+                return print(f'sent to {name}, the whole text ({len(text)} characters). While {name} works it waits in line; do not send it again.')
+    sys.exit(f"typed in {name}'s box, but Enter did not send it")
+
+
+main()

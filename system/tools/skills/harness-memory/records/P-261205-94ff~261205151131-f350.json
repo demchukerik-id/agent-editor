@@ -1,0 +1,26 @@
+{
+  "aid": "261205151131-f350",
+  "at": "2026-12-05",
+  "by": "Cairn v1.0 (sonnet helper)",
+  "model": "claude-sonnet-5-5",
+  "domain": "",
+  "what": "python_writes drops an argument the script only opens for reading with open(sys.argv[N]); new test; 218/218 pass; rebuild + resolved",
+  "why": "agent-files check flagged disk-map/index.html: a heredoc read it via open(sys.argv[1]) and wrote another file, and the read-only source was credited",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/notes/fixes.md"
+  ],
+  "predicted": [
+    "read-only sys.argv inputs are no longer reported as written; agent-files check stays at 0 for this shape"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "sys.argv read-only tests in suite, 236/236 pass; agent-files check 0 missed items"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

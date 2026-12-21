@@ -1,0 +1,27 @@
+{
+  "aid": "261218180530-efd8",
+  "at": "2026-12-18",
+  "by": "Wynn v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "agent-tabs",
+  "what": "core.js quiet-4: below re-shows the child tab before every walk step and re-defers if focus is lost mid-walk; when parent and child are the only two groups (columns 1 and 2) it stacks them with vscode.setEditorLayout, no active editor or focus needed",
+  "why": "two deferred walks aborted: a focus reveal of the parent made it the active editor, so the walk moved the wrong tab",
+  "files": [
+    "~/agent-editor/tools/bridge/windows/agent-tabs/core.js"
+  ],
+  "predicted": [
+    "Drift's tab ends up under Wynn's on the next below request"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "log 'below done claude-pane-552 (stacked the two groups)', layout orientation 1 (529/529), window capture shows Drift's tab under Wynn's; test-core.js passed"
+    ],
+    "missed": [
+      "the walk path for 3+ groups was not re-tested live"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "4ce2503f-a701-454a-9aa8-fb2e4f00adc0"
+}

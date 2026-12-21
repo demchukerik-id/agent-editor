@@ -1,0 +1,32 @@
+{
+  "aid": "261129230807-56ec",
+  "at": "2026-11-29",
+  "by": "demch",
+  "model": "",
+  "domain": "onboarding",
+  "what": "agent-orient: generated ~/.claude/about-erik.md (who the user is, business, main projects, how he works, tool map of tools that exist) imported by ~/.claude/CLAUDE.md; same rules + sheet + memory index regenerated into ~/.codex/AGENTS.md (replacing the 11-day-old pc-link copy); SessionStart digest (live agents with step, projects with plan files, waiting on the user, sim due, low memory) for Claude and Codex; Codex also gets agent-board --changes per prompt; 'sim' wrapper on PATH; plan-file 'doc' field in agent-projects.json",
+  "why": "Erik 2026-11-30: every new session must be up to date on him, his projects, agents and process, efficiently and automatically",
+  "files": [
+    "~/.claude/scripts/agent-orient",
+    "~/.claude/orient/about-erik.src.md",
+    "~/.claude/CLAUDE.md",
+    "~/.claude/settings.json",
+    "~/.codex/hooks.json",
+    "~/.codex/AGENTS.md",
+    "~/.local/bin/sim"
+  ],
+  "predicted": [
+    "a fresh agent answers who Erik is, the live agents and their steps, and the tool for harness records without reading anything; Erik's status and which-agent questions drop"
+  ],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "fresh claude -p (haiku) answered from its start context alone: Erik and MMH, Agent Editor, the 3 live agents with their current steps, and sim; digest 0.55 s; Codex AGENTS.md rebuilt (19 KB, current rules incl. 'Agents organize themselves')"
+    ],
+    "missed": [
+      "a Codex session was not started to test its hooks; the stale LINK.md import stays (pc-link's generated block); the per-prompt voice rule was not moved"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

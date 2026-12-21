@@ -1,0 +1,1 @@
+[["down",93,223],["move",101,223],["move",93,140],["wait",200],["shot","1-voice-sel"],["move",185,223],["wait",100],["shot","2-color-sel"],["up",185,223],["wait",500],["shot","3-color-picker"],["wheel",300,400,100],["wait",400],["shot","4-color-next"],["key","Enter"],["wait",900],["shot","5-after-pick"],["eval","JSON.stringify(applied)"]]

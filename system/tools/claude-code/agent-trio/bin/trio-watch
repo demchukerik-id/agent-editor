@@ -1,0 +1,1046 @@
+#!/usr/bin/env python3
+"""trio-watch: a time-boxed watch on agent-trio. Finds bugs and improvements, files tickets,
+hands each to a fixer on the right model (live pane, visible session or headless claude -p) and verifies the fix.
+
+Spec: SPEC.md section 4. State: $TRIO_WATCH_HOME or ~/.local/state/trio-watch.
+"""
+import argparse, contextlib, datetime, fcntl, glob, hashlib, json, os, re, shlex, shutil, subprocess, sys, tarfile, tempfile, time
+
+DRY = os.environ.get("TRIO_WATCH_DRY") == "1"
+HOME = os.path.abspath(os.environ.get("TRIO_WATCH_HOME") or os.path.expanduser("~/.local/state/trio-watch"))
+EVENTS = os.environ.get("AGENT_TRIO_EVENTS") or os.path.expanduser("~/.local/state/agent-trio/events.jsonl")
+DEFAULT_TARGET = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))  # realpath: works through a ~/.local/bin link
+TAG = "# trio-watch"
+WIN_BIN = "/mnt/c/Windows/System32"  # under WSL: agent-spawn needs cmd.exe to find the editor's tab queue
+CRON_PATH = "PATH=$HOME/.local/bin:$HOME/.smux/bin:/usr/local/bin:/usr/bin:/bin" + (":" + WIN_BIN if os.path.isdir(WIN_BIN) else "")
+LADDER = ["claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"]  # after a failed attempt the next model up takes it
+CLASS_MODEL = {"sonnet": 0, "opus": 1, "fable": 2}
+MODEL_ROLE = {"claude-sonnet-5-5": "sonnet", "claude-opus-5-5": "opus", "claude-fable-5-2": "planner"}
+ROLE_DEFAULT = {"planner": ("v1", "Fable 5.2", "steel"), "opus": ("v2", "Opus 5.5", "amber"), "sonnet": ("v3", "Sonnet 5.5", "cherry")}
+DEFAULT_NAME, DEFAULT_MASCOT = "Trio", "morel"  # for fixer sessions when the board names none
+# lean profile (SPEC.md 3): no MCP, skills, slash commands or user settings; ~7k start-up tokens instead of ~45k
+LEAN = ["--strict-mcp-config", "--disable-slash-commands", "--tools", "Bash,Read,Edit,Write,Grep,Glob",
+        "--setting-sources", "project", "--permission-mode", "auto"]
+SNAP = ("bin", "tests", "skill", "SPEC.md")  # what an attempt snapshots, compares and restores
+DAILY_CAP, ASSIGN_TIMEOUT_MIN, HEADLESS_TIMEOUT, ASK_DAYS, BUSY_HOURS = int(os.environ.get("TRIO_WATCH_CAP", 6)), 60, 1500, 3, 2
+KEEP_DAYS, SESSION_KEEP_H, MAX_SESSIONS, LOG_MAX, LOG_KEEP, GROW = 30, 2, 3, 512 * 1024, 2000, 1.25
+OTHER_PROJECT = ("board", "stale")  # fingerprint prefixes about another project's state: no fixer, straight to the user
+OPEN = ("open", "assigned", "failed", "needs-user")  # a fingerprint in one of these is not opened again
+RULES = """1. This ticket is your permission to edit {target}/bin, {target}/tests, {target}/skill, {target}/SPEC.md and {target}/CHANGELOG.md. Touch nothing else: no cron, no settings, no other project.
+2. {target}/SPEC.md is the intended behaviour, and so is a failing test: fix the code. Change a test only when SPEC.md shows the test is wrong, and say so.
+3. For an improvement, add or change a test that covers it, and update SPEC.md when behaviour changes. Keep the change small.
+4. Run bash tests/test-agent-trio.sh and bash tests/test-trio-watch.sh."""
+
+FIXER_PROMPT = """You are a fixer for the agent-trio tool. Ticket {id} ({severity} {kind}): {title}
+Evidence:
+{evidence}
+Ticket file: {path}
+Rules:
+""" + RULES + """
+5. End with one line saying what you changed."""
+
+
+SESSION_BRIEF = """You are {name} {version} [{label}], opened by trio-watch to fix one ticket. No planner is waiting for you.
+First, pin yourself with your pin tool, exactly: name {name}, version "{version} [{label}]", mascot {mascot}, color {color}, subline "fixing {id}: {short_title}".
+Ticket {id} ({severity} {kind}): {title}
+Evidence: {evidence}
+Ticket file: {path}
+Rules:
+""" + RULES + """
+5. Finish with: trio-watch resolve {id} "<one line: what you changed>". If it prints failed, fix and resolve again (at most 3 times).
+6. Then tell the user in two lines what was wrong and what you changed.
+"""
+
+
+DAY10_BRIEF = """You are {name} v1 [Fable 5.2], opened by trio-watch because the watch on agent-trio has reached its end.
+First, pin yourself with your pin tool: name {name}, version "v1 [Fable 5.2]", mascot {mascot}, color steel, subline "watch ended: extend or stop?",
+note "The watch is over. Extend it to 30 days or stop it now?", note_status "waiting on you", note_id "day10",
+note_buttons [{{"label": "Extend to 30 days", "run": "trio-watch extend --to-days 30"}}, {{"label": "Stop now", "run": "trio-watch uninstall"}}].
+Then run: trio-watch status, and trio-watch-report (text). Tell the user in at most six lines: the three benchmarks, tickets opened and fixed, the latest trio-against-one-agent result, and the report page path {report}.
+Ask: extend the watch to 30 days, or stop it now? Do nothing else until the user answers.
+Then run trio-watch extend --to-days 30 or trio-watch uninstall, confirm with trio-watch status, and set the note's status to "done" (same note_id).
+"""
+
+
+class Fail(Exception):
+    def __init__(self, msg, code=1):
+        super().__init__(msg)
+        self.code = code
+
+
+def now():
+    return datetime.datetime.now().replace(microsecond=0)
+
+
+def iso(t=None):
+    return (t or now()).isoformat()
+
+
+def parse_t(s):
+    try:
+        return datetime.datetime.fromisoformat(s)
+    except (TypeError, ValueError):
+        return None
+
+
+def ago(**kw):
+    return now() - datetime.timedelta(**kw)
+
+
+def path(*p):
+    return os.path.join(HOME, *p)
+
+
+def tpath(tid):
+    return path("tickets", tid + ".json")
+
+
+def read_json(p, default):
+    try:
+        with open(p) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(p, data):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p), suffix=".tmp")
+    with os.fdopen(fd, "w") as f:
+        json.dump(data, f, indent=1)
+        f.write("\n")
+    os.replace(tmp, p)
+
+
+def write_text(p, text):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w") as f:
+        f.write(text)
+    return p
+
+
+@contextlib.contextmanager
+def Lock(name, wait=True):
+    """flock on <home>/<name>; yields False instead of waiting when wait=False and it is taken."""
+    os.makedirs(HOME, exist_ok=True)
+    with open(path(name), "a") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            yield False
+            return
+        yield True
+
+
+def config():
+    return read_json(path("config.json"), {})
+
+
+def target():
+    return os.path.abspath(os.environ.get("TRIO_WATCH_TARGET") or config().get("target") or DEFAULT_TARGET)
+
+
+def skill_dest():
+    """Where a fixed skill is copied to: $TRIO_WATCH_SKILL_DEST, else install --skill-dest, else nowhere."""
+    return os.environ.get("TRIO_WATCH_SKILL_DEST") or config().get("skill_dest") or ""
+
+
+def wlog(line):
+    """One line per run in watch.log; also printed unless stdout already is watch.log (cron)."""
+    line = f"{iso()} {line}"
+    os.makedirs(HOME, exist_ok=True)
+    with open(path("watch.log"), "a") as f:
+        f.write(line + "\n")
+    try:
+        same = os.path.samestat(os.fstat(1), os.stat(path("watch.log")))
+    except OSError:
+        same = False
+    if not same:
+        print(line)
+
+
+def sub(cmd, cwd=None, timeout=300, env=None, inp=None, null_in=False):
+    """Run a command; returns (rc, stdout, stderr) kept apart. null_in: stdin from /dev/null (headless runs)."""
+    try:
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env, input=inp,
+                           stdin=subprocess.DEVNULL if null_in else None)
+        return p.returncode, p.stdout, p.stderr
+    except subprocess.TimeoutExpired as e:
+        so = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        return 124, so, f"timeout after {timeout}s"
+    except OSError as e:
+        return 127, "", str(e)
+
+
+def run(cmd, cwd=None, timeout=300, env=None, external=True, inp=None):
+    """Run a command, output merged. external=True ones (cron, messages, claude) only print in dry mode."""
+    if DRY and external:
+        print("DRY: " + shlex.join(cmd), flush=True)
+        return 0, ""
+    rc, so, se = sub(cmd, cwd, timeout, env, inp)
+    return rc, so + se
+
+
+def clean_env():
+    env = dict(os.environ)
+    for k in ("TRIO_DIR", "TRIO_ROLE", "AGENT_TRIO_EVENTS", "AGENT_TRIO_DEAD", "TMUX_PANE"):
+        env.pop(k, None)
+    return env
+
+
+def alive(pane):
+    if not pane:
+        return False
+    rc, out = run(["tmux", "display-message", "-p", "-t", pane, "#{pane_id}"], timeout=10, external=False)
+    return rc == 0 and out.strip() == pane
+
+
+def message(pane, text):
+    """Send one line to an agent pane. From cron (no TMUX_PANE) tmux-bridge refuses to run, so type it with
+    plain tmux, and only into an empty composer. False means not delivered (the caller goes on to the next way)."""
+    if os.environ.get("TMUX_PANE"):
+        run(["tmux-bridge", "read", pane], timeout=20)
+        return run(["tmux-bridge", "message", pane, text], timeout=30)[0] == 0
+    rc, state = run(["agent-spawn", "composer", pane], timeout=30)
+    if not DRY and state.strip() != "empty":
+        return False
+    return (run(["tmux", "send-keys", "-t", pane, "-l", "[trio-watch] " + text], timeout=20)[0] == 0
+            and run(["tmux", "send-keys", "-t", pane, "Enter"], timeout=20)[0] == 0)
+
+
+def board_of(project):
+    return read_json(os.path.join(project, ".trio", "board.json"), None)
+
+
+def target_board():
+    return board_of(target()) or {}
+
+
+def role_pane(board, role):
+    return board.get("roles", {}).get(role, {}).get("pane", "")
+
+
+# ---------- events ----------
+
+def jsonl(p):
+    """The lines of a JSON-lines file, {} for a bad line (so positions stay), [] when missing."""
+    try:
+        with open(p) as f:
+            lines = f.readlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            out.append({})
+    return out
+
+
+def events():
+    return jsonl(EVENTS)
+
+
+def norm(text):
+    text = re.sub(r"\S*/\S*", "<path>", text or "")
+    return re.sub(r"\s+", " ", re.sub(r"\d+", "#", text)).strip()[:160]
+
+
+def since(evs, hours):
+    cut = ago(hours=hours)
+    return [e for e in evs if (parse_t(e.get("t")) or cut) > cut]
+
+
+def projects(evs):
+    return sorted({e.get("project") for e in since(evs, 240) if e.get("project")})
+
+
+# ---------- detectors (SPEC.md 4: D1-D11) ----------
+
+def F(kind, severity, fp, title, evidence):
+    return {"kind": kind, "severity": severity, "fingerprint": fp, "title": title, "evidence": evidence[:2000]}
+
+
+def d1_tests(tgt):
+    script = os.path.join(tgt, "tests", "test-agent-trio.sh")
+    if not os.path.isfile(script):
+        return [F("bug", "major", "tests:cannot run", "agent-trio test suite is missing", script)]
+    rc, out = run(["bash", script], cwd=tgt, timeout=600, env=clean_env(), external=False)
+    fails = [n.strip() for n in re.findall(r"^FAIL \d+ (.+)$", out, re.M)]
+    if rc == 0 and not fails:
+        return []
+    if not fails:
+        return [F("bug", "major", "tests:cannot run", "agent-trio test suite cannot run", out[-1500:])]
+    sev = "minor" if len(fails) <= 3 else "major"
+    return [F("bug", sev, f"tests:{n}", f"agent-trio test fails: {n}", out[-1500:]) for n in fails]
+
+
+def d2_compile(tgt):
+    found = []
+    for name in ("agent-trio", "trio-watch"):
+        p = os.path.join(tgt, "bin", name)
+        if os.path.isfile(p):
+            try:
+                with open(p) as f:
+                    compile(f.read(), p, "exec")
+            except (SyntaxError, ValueError) as e:
+                found.append(F("bug", "major", f"compile:bin/{name}", f"bin/{name} does not compile", str(e)))
+    rc, out = run(["agent-spawn", "--help"], timeout=20, external=False)
+    if "--model" not in out:
+        found.append(F("bug", "major", "agent-spawn:--model", "agent-spawn --help lacks --model", out[-800:]))
+    return found
+
+
+def d7_skill(tgt):
+    """The skill's structure check, when install --skill-check named one."""
+    checker, skill = config().get("skill_check") or "", os.path.join(tgt, "skill", "agent-trio")
+    if not os.path.isfile(checker) or not os.path.isdir(skill):
+        return []
+    rc, out = run([sys.executable, checker, skill], timeout=60, external=False)
+    return [] if rc == 0 else [F("bug", "minor", "skill:check", "skill/agent-trio fails its structure check", out[-1500:])]
+
+
+def code_checks(tgt):
+    return d1_tests(tgt) + d2_compile(tgt) + d7_skill(tgt)
+
+
+def bin_sizes(tgt):
+    d, out = os.path.join(tgt, "bin"), {}
+    for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        f = os.path.join(d, name)
+        if os.path.isfile(f):
+            try:
+                with open(f, errors="replace") as fh:
+                    out["bin/" + name] = sum(1 for _ in fh)
+            except OSError:
+                pass
+    return out
+
+
+def board_done_at(tgt):
+    """file -> when the newest finished board task of the target that lists it last wrote to the board log."""
+    b, last, out = board_of(tgt) or {}, {}, {}
+    for e in b.get("log", []):
+        t = parse_t(e.get("t"))
+        if t and e.get("task"):
+            last[e["task"]] = max(t, last.get(e["task"], t))
+    for t in b.get("tasks", []):
+        if t.get("status") == "done" and t.get("id") in last:
+            for f in list(t.get("files") or []) + list(t.get("changed") or []):
+                out[f] = max(last[t["id"]], out.get(f, last[t["id"]]))
+    return out
+
+
+def d11_size(tgt, seen):
+    """A bin/ file more than 25% longer than its stored size (stored on first sight, after a size: fix, and
+    when a finished board task that lists the file ended after the size was stored: planned growth)."""
+    sizes, sized = seen.setdefault("sizes", {}), seen.setdefault("sized", {})
+    planned, found = board_done_at(tgt), []
+    for f, n in bin_sizes(tgt).items():
+        taken = parse_t(sized.get(f))  # no time stored (older seen.json): counts as before any task
+        if f not in sizes or (f in planned and (taken is None or planned[f] > taken)):
+            sizes[f], sized[f] = n, iso()
+        elif n > sizes[f] * GROW:
+            found.append(F("improvement", "minor", f"size:{f}", f"{f} grew from {sizes[f]} to {n} lines: simplify without changing behaviour",
+                           f"stored size {sizes[f]} lines, now {n} lines (limit +{int((GROW - 1) * 100)}%)"))
+    return found
+
+
+def d5_boards(evs):
+    return [F("bug", "major", f"board:{p}", f"board is not valid JSON: {b}", b) for p in projects(evs)
+            for b in [os.path.join(p, ".trio", "board.json")] if os.path.isfile(b) and board_of(p) is None]
+
+
+def d6_stale(evs):
+    found = []
+    for p in projects(evs):
+        b = board_of(p)
+        if not b:
+            continue
+        added = {e.get("task"): parse_t(e.get("t")) for e in b.get("log", []) if e.get("text", "").startswith("added for")}
+        for t in b.get("tasks", []):
+            if t.get("status") not in ("todo", "review") or not added.get(t["id"]) or added[t["id"]] > ago(hours=2):
+                continue
+            role = "opus" if t["status"] == "review" else t.get("owner", "")
+            pane = role_pane(b, role)
+            if not alive(pane):
+                found.append(F("bug", "minor", f"stale:{p}:{t['id']}",
+                               f"{t['id']} {t['status']} for over 2 hours and its {role} pane is gone",
+                               f"project {p}, task {t['id']} ({t['title']}), {role} pane {pane or '-'}"))
+    return found
+
+
+def event_detectors(evs, new):
+    found = []
+    for e in new:  # D3, D4, D9: each new event once
+        if e.get("rc") == 1:
+            fp = f"rc1:{e.get('cmd')}:{norm(e.get('err'))}"
+            n = sum(1 for x in since(evs, 240) if x.get("rc") == 1 and f"rc1:{x.get('cmd')}:{norm(x.get('err'))}" == fp)
+            found.append(F("bug", "major" if n >= 3 else "minor", fp, f"agent-trio {e.get('cmd')} failed: {e.get('err', '')[:120]}",
+                           f"{n} time(s) in 10 days; last: {json.dumps(e)}"))
+        for s in e.get("sends", []):
+            if not s.get("ok"):
+                found.append(F("bug", "minor", f"send:{e.get('cmd')}:{s.get('to')}",
+                               f"agent-trio {e.get('cmd')} could not message {s.get('to')}", json.dumps(e)))
+        for s in e.get("spawns", []):
+            if not s.get("ok"):
+                found.append(F("bug", "major", f"spawn:{s.get('role')}", f"agent-trio start could not spawn {s.get('role')}", json.dumps(e)))
+        if e.get("cmd") == "idea" and e.get("text"):
+            found.append(F("improvement", "major" if e.get("verdict") == "big" else "minor",
+                           f"idea:{norm(e['text'])[:80]}", e["text"][:160], json.dumps(e)))
+    refusals, newids = {}, {id(e) for e in new}  # D8: same exit-2 text 5+ times in 24 hours, judged when a new one arrives
+    for e in since(evs, 24):
+        if e.get("rc") == 2:
+            refusals.setdefault(f"{e.get('cmd')}:{norm(e.get('err'))}", []).append(e)
+    for key, es in refusals.items():
+        if len(es) >= 5 and any(id(e) in newids for e in es):
+            found.append(F("improvement", "minor", f"refusal:{key}", f"agent-trio refuses often: {key[:120]}",
+                           f"{len(es)} times in 24 hours; last: {json.dumps(es[-1])}"))
+    return found
+
+
+def report_cmd():
+    p = os.path.join(target(), "bin", "trio-watch-report")
+    return [sys.executable, p] if os.path.isfile(p) else (["trio-watch-report"] if shutil.which("trio-watch-report") else None)
+
+
+def d10_bench(seen):
+    cmd = report_cmd()
+    if not cmd:
+        return []
+    try:
+        data = json.loads(run(cmd + ["--json"], timeout=120, external=False)[1])
+    except ValueError:
+        return []
+    hist, found = seen.setdefault("bench", {}), []
+    hist[now().date().isoformat()] = {k: data[k].get("ok") for k in ("b1", "b2", "b3")
+                                      if isinstance(data.get(k), dict) and data[k].get("value") is not None}
+    for k in ("b1", "b2", "b3"):
+        days = [d for d, v in sorted(hist.items()) if v.get(k) is False]
+        if len(days) >= 2:
+            found.append(F("improvement", "minor", f"bench:{k}", f"benchmark {k.upper()} below target on {len(days)} days",
+                           f"days: {', '.join(days[-5:])}; now: {json.dumps(data.get(k))}"))
+    return found
+
+
+def state_detector(fp, tgt):
+    """The detector that owns a fingerprint, or None for event-based ones (they cannot be re-observed)."""
+    return {"tests": lambda: d1_tests(tgt), "compile": lambda: d2_compile(tgt), "agent-spawn": lambda: d2_compile(tgt),
+            "skill": lambda: d7_skill(tgt), "board": lambda: d5_boards(events()),
+            "stale": lambda: d6_stale(events())}.get(fp.split(":", 1)[0])
+
+
+def busy():
+    """The target board has an unfinished task and was written to in the last BUSY_HOURS: a builder may be mid-edit."""
+    if os.environ.get("TRIO_WATCH_BUSY") == "0":
+        return False
+    b = target_board()
+    if not any(t.get("status") != "done" for t in b.get("tasks", [])):
+        return False
+    times = [t for t in (parse_t(e.get("t")) for e in b.get("log", [])) if t]
+    return bool(times) and max(times) > ago(hours=BUSY_HOURS)
+
+
+# ---------- tickets ----------
+
+def load_ticket(p, default=None):
+    t = read_json(p if os.sep in p else tpath(p), default)
+    if t and t.get("status") == "needs-erik":  # the status's older name; written back as needs-user on the next save
+        t["status"] = "needs-user"
+    return t
+
+
+def tickets():
+    d = path("tickets")
+    out = [t for t in (load_ticket(os.path.join(d, f)) for f in os.listdir(d)) if t] if os.path.isdir(d) else []
+    return sorted(out, key=lambda t: (t.get("created", ""), int(t["id"][1:])))
+
+
+def archived_ids():
+    return [int(t["id"][1:]) for t in jsonl(path("tickets-archive.jsonl")) if re.fullmatch(r"K\d+", str(t.get("id")))]
+
+
+def save_ticket(t):
+    write_json(tpath(t["id"]), t)
+
+
+def open_tickets(found):
+    """Open a ticket per new fingerprint; upgrade an open one to major when its finding became major."""
+    opened = []
+    with Lock("state.lock"):
+        ts = tickets()
+        live = {t["fingerprint"]: t for t in ts if t["status"] in OPEN}
+        n = max([int(t["id"][1:]) for t in ts] + archived_ids() or [0])
+        for f in {f["fingerprint"]: f for f in found}.values():
+            t = live.get(f["fingerprint"])
+            if t:
+                if f["severity"] == "major" and t["severity"] == "minor" and t["status"] != "needs-user":
+                    t["severity"], t["evidence"] = "major", f["evidence"]
+                    save_ticket(t)
+                continue
+            n += 1
+            m = re.search(r'"project": "([^"]*)"', f["evidence"])
+            t = dict(f, id=f"K{n}", status="open", created=iso(), project=m.group(1) if m else "", attempts=[])
+            t["class"] = ticket_class(t)
+            if f["fingerprint"].split(":", 1)[0] in OTHER_PROJECT:
+                t["status"] = "needs-user"  # another project's state: a fixer may not edit it
+                tell_planner(t)
+            save_ticket(t)
+            live[t["fingerprint"]] = t
+            opened.append(t["id"])
+    return opened
+
+
+def ticket_class(t):
+    """First fixer by class (SPEC.md 4, routing). First match wins."""
+    if t.get("class") in CLASS_MODEL:
+        return t["class"]
+    pre = t["fingerprint"].split(":", 1)[0]
+    if t["severity"] == "major" or pre in ("idea", "manual", "bench", "size"):
+        return "fable"
+    return "opus" if pre in ("rc1", "send", "spawn") else "sonnet" if pre in ("tests", "skill", "refusal") else "fable"
+
+
+def next_model(t):
+    i = CLASS_MODEL[ticket_class(t)] + sum(1 for a in t["attempts"] if a.get("result") == "failed")
+    return LADDER[i] if i < len(LADDER) else None
+
+
+def tell_planner(t):
+    pane = role_pane(target_board(), "planner")
+    if alive(pane):
+        message(pane, f"trio-watch {t['id']} needs the user: {t['title'][:120]}. Ticket: {tpath(t['id'])}")
+
+
+# ---------- fixing ----------
+
+def snapshot(t, n):
+    dst = path("snapshots", f"{t['id']}-{n}")
+    shutil.rmtree(dst, ignore_errors=True)
+    os.makedirs(dst)
+    for d in SNAP:
+        src = os.path.join(target(), d)
+        if os.path.isdir(src):
+            shutil.copytree(src, os.path.join(dst, d), ignore=shutil.ignore_patterns("__pycache__"))
+        elif os.path.isfile(src):
+            shutil.copy2(src, os.path.join(dst, d))
+    return dst
+
+
+def digest(root):
+    """relative path -> sha256 of every file under root (or of root itself), __pycache__ left out."""
+    files = [root] if os.path.isfile(root) else [os.path.join(dp, f) for dp, dn, fn in os.walk(root)
+                                                  if "__pycache__" not in dp.split(os.sep) for f in fn]
+    out = {}
+    for p in files:
+        with open(p, "rb") as f:
+            out[os.path.relpath(p, root)] = hashlib.sha256(f.read()).hexdigest()
+    return out
+
+
+def unchanged(snap):
+    """Everything in SNAP of the target is identical to the snapshot."""
+    return all(digest(os.path.join(target(), d)) == digest(os.path.join(snap, d)) for d in SNAP)
+
+
+def restore(snap):
+    for d in SNAP:
+        live, saved = os.path.join(target(), d), os.path.join(snap, d)
+        if os.path.isdir(saved):
+            shutil.rmtree(live, ignore_errors=True)
+            shutil.copytree(saved, live)
+        elif os.path.isfile(saved):
+            shutil.copy2(saved, live)
+
+
+def snapshot_file(name, rel, dst):
+    """Copy one file out of snapshots/<name>/ or its packed snapshots/<name>.tar.gz. False when absent."""
+    folder, packed = path("snapshots", name), path("snapshots", name + ".tar.gz")
+    if os.path.isfile(os.path.join(folder, rel)):
+        shutil.copy(os.path.join(folder, rel), dst)
+        return True
+    if os.path.isfile(packed):
+        with tarfile.open(packed) as tf:
+            try:
+                src = tf.extractfile(f"{name}/{rel}")
+            except KeyError:
+                return False
+            if src:
+                with open(dst, "wb") as f:
+                    f.write(src.read())
+                return True
+    return False
+
+
+def pack_snapshot(name):
+    """An ended attempt's snapshot folder becomes snapshots/<name>.tar.gz."""
+    folder = path("snapshots", name)
+    if not os.path.isdir(folder):
+        return False
+    with tarfile.open(folder + ".tar.gz", "w:gz") as tf:
+        tf.add(folder, arcname=name)
+    shutil.rmtree(folder)
+    return True
+
+
+def verify(t):
+    """D1, D2, D7 clean, and for a bug its own detector no longer reports it. Returns (ok, why)."""
+    tgt = target()
+    bad = code_checks(tgt)
+    if bad:
+        return False, "; ".join(f["title"] for f in bad)[:400]
+    if t["fingerprint"].startswith("tests:") and not original_test_passes(t):
+        return False, "test was changed instead of the code"
+    det = state_detector(t["fingerprint"], tgt) if t["kind"] == "bug" else None
+    if det and any(f["fingerprint"] == t["fingerprint"] for f in det()):
+        return False, "its detector still reports it"
+    return True, "tests, compile and skill check clean"
+
+
+def original_test_passes(t):
+    """Run the test suite as it was when the ticket opened (its first snapshot) against the fixed bin/.
+    The ticket's check must pass there, so a fixer cannot pass by editing the test."""
+    snaps = [d.split(".")[0] for d in os.listdir(path("snapshots")) if d.split(".")[0].rsplit("-", 1)[0] == t["id"]] \
+        if os.path.isdir(path("snapshots")) else []
+    if not snaps:
+        return True
+    first = min(snaps, key=lambda d: int(d.rsplit("-", 1)[1]))
+    with tempfile.TemporaryDirectory(dir=HOME) as d:
+        os.makedirs(os.path.join(d, "tests"))
+        if not snapshot_file(first, "tests/test-agent-trio.sh", os.path.join(d, "tests", "test-agent-trio.sh")):
+            return True
+        shutil.copytree(os.path.join(target(), "bin"), os.path.join(d, "bin"), ignore=shutil.ignore_patterns("__pycache__"))
+        rc, out = run(["bash", os.path.join(d, "tests", "test-agent-trio.sh")], cwd=d, timeout=600, env=clean_env(), external=False)
+    name = t["fingerprint"].split(":", 1)[1]
+    return rc == 0 if name == "cannot run" else re.search(rf"^ok \d+ {re.escape(name)}$", out, re.M) is not None
+
+
+def sync_skill():
+    """Copy a changed skill to install --skill-dest (or $TRIO_WATCH_SKILL_DEST); nothing when neither is set."""
+    src, dest = os.path.join(target(), "skill", "agent-trio"), skill_dest()
+    if not dest or not os.path.isdir(src) or run(["diff", "-rq", src, dest], timeout=30, external=False)[0] == 0:
+        return
+    if DRY:
+        print(f"DRY: cp -r {shlex.quote(src)}/. {shlex.quote(dest)}")
+    else:
+        shutil.copytree(src, dest, dirs_exist_ok=True)
+
+
+def finish(t, attempt, ok, why, snap=None):
+    said = attempt.get("note") or ""
+    note = (said or why) if ok else (why + (f"; fixer: {said}" if said and said != why else ""))
+    attempt.update(ended=iso(), result="fixed" if ok else "failed", note=note[:500])
+    if ok:
+        t["status"] = "fixed"
+        sync_skill()
+        with open(os.path.join(target(), "CHANGELOG.md"), "a") as f:
+            f.write(f"- {now().date().isoformat()} {t['id']} ({t['kind']}, {attempt.get('model', '-')}, "
+                    f"{attempt.get('via', '-')}): {attempt.get('note', '')}\n")
+        if t["fingerprint"].startswith("size:"):  # the simplified file's size is the new baseline
+            seen, new = read_json(path("seen.json"), {}), bin_sizes(target())
+            seen.setdefault("sizes", {}).update(new)
+            seen.setdefault("sized", {}).update({f: iso() for f in new})
+            write_json(path("seen.json"), seen)
+    else:
+        if snap:
+            restore(snap)
+        if next_model(t) is None:
+            t["status"] = "needs-user"
+            tell_planner(t)
+        else:
+            t["status"] = "failed"
+    pack_snapshot(f"{t['id']}-{len(t['attempts'])}")
+
+
+def headless(t, model, n):
+    prompt = FIXER_PROMPT.format(target=target(), path=tpath(t["id"]), **t)
+    cmd = ["timeout", str(HEADLESS_TIMEOUT), "claude", "-p", "--model", model] + LEAN + ["--no-session-persistence", prompt]
+    if DRY:
+        print("DRY: " + shlex.join(cmd[:-1] + ["<fixer prompt>"]), flush=True)
+        fake = os.environ.get("TRIO_WATCH_FAKE_FIX", "")
+        rc, out, err = sub(["bash", "-c", fake], target(), 300, null_in=True) if fake else (0, "", "")
+    else:
+        rc, out, err = sub(cmd, target(), HEADLESS_TIMEOUT + 60, env=clean_env(), null_in=True)
+    write_text(path("runs", f"{t['id']}-{n}.txt"), out + (f"\n--- stderr ---\n{err}" if err.strip() else ""))
+    last = [l for l in out.strip().splitlines() if l.strip()]  # the note comes from stdout only
+    return last[-1][:300] if last else f"no output (rc {rc})"
+
+
+def attempt(t, force_headless=False):
+    """One attempt on ticket t, tried in order: live pane, visible session, headless (state.lock not held: a
+    headless run takes minutes)."""
+    model, n = next_model(t), len(t["attempts"]) + 1
+    snap, role = snapshot(t, n), MODEL_ROLE[model]
+    pane = role_pane(target_board(), role)
+    a = {"model": model, "via": "pane", "started": iso(), "ended": "", "result": "", "note": ""}
+
+    def assign(**more):
+        t["attempts"].append(dict(a, **more))
+        t["status"] = "assigned"
+        save_ticket(t)
+    if not force_headless and alive(pane):
+        text = (f"trio-watch ticket {t['id']} ({t['severity']} {t['kind']}): {t['title'][:160]}. "
+                f"Read {tpath(t['id'])}, fix it in {target()}, then run: trio-watch resolve {t['id']} \"<note>\". "
+                f"This ticket is your permission to edit bin/, tests/, skill/, SPEC.md and CHANGELOG.md there.")
+        if message(pane, text):
+            assign(pane=pane)
+            return f"{t['id']} assigned to {role} pane {pane} ({model})"
+    if not force_headless:
+        spane = open_session(t, model, n)
+        if spane:
+            assign(via="session", pane=spane)
+            return f"{t['id']} opened a {role} session in pane {spane} ({model})"
+    assign(via="headless")
+    note = headless(t, model, n)
+    if state_detector(t["fingerprint"], target()) is None and unchanged(snap):
+        ok, why = False, "fixer changed nothing"
+        note = why
+    else:
+        ok, why = verify(t)
+    with Lock("state.lock"):
+        t = load_ticket(t["id"], t)
+        t["attempts"][-1]["note"] = note
+        finish(t, t["attempts"][-1], ok, why, snap)
+        save_ticket(t)
+    return f"{t['id']} headless {model}: {t['status']} ({why})"
+
+
+def board_identity(board):
+    return {"name": board.get("name") or DEFAULT_NAME, "mascot": board.get("mascot") or DEFAULT_MASCOT}
+
+
+def open_session(t, model, n):
+    """Spawn a fresh session for the ticket. Returns its pane when an editor tab opened, else ''."""
+    board, role, title = target_board(), MODEL_ROLE[model], t["title"]
+    r = board.get("roles", {}).get(role, {})
+    version, label, color = (r.get(k) or d for k, d in zip(("version", "label", "color"), ROLE_DEFAULT[role]))
+    brief = SESSION_BRIEF.format(**board_identity(board), version=version, label=label, color=color, id=t["id"],
+                                 short_title=title if len(title) <= 50 else title[:47] + "...", severity=t["severity"],
+                                 kind=t["kind"], title=title, evidence=t["evidence"][:1500], path=tpath(t["id"]), target=target())
+    return spawn_session(model, write_text(path("briefs", f"{t['id']}-{n}.md"), brief))
+
+
+def spawn_session(model, bpath):
+    """agent-spawn a fresh lean session with a brief. Returns its pane when an editor tab opened, else '' (and the
+    tab-less session is closed)."""
+    cmd = ["agent-spawn", "claude", target(), "--model", model, "--fresh", "--context-file", bpath, "--lean"]
+    if DRY:  # TRIO_WATCH_FAKE_SPAWN stands in for agent-spawn's output; unset means no tab opened
+        print("DRY: " + shlex.join(cmd), flush=True)
+        fake = os.environ.get("TRIO_WATCH_FAKE_SPAWN", "")
+        rc, out = (0, fake.replace("\\n", "\n")) if fake else (3, "[warn] dry mode: no tab")
+    else:
+        rc, out = run(cmd, timeout=180, env=clean_env())
+    m = re.search(r"^\s*peer:\s*\S+\s*=\s*(%\d+)", out, re.M)
+    if rc == 0 and "tab open" in out and m:
+        return m.group(1)
+    if m:  # the session started but no editor tab is showing it: close it, the fix goes headless
+        run(["agent-close", m.group(1)], timeout=60)
+    return ""
+
+
+def attempts_today():
+    today = now().date().isoformat()
+    return sum(1 for t in tickets() for a in t["attempts"] if a.get("started", "").startswith(today))
+
+
+def dispatch():
+    with Lock("dispatch.lock", wait=False) as got:
+        if not got:
+            return "dispatch busy"
+        if attempts_today() >= DAILY_CAP:
+            return f"daily cap {DAILY_CAP} reached, {sum(1 for t in tickets() if t['status'] in ('open', 'failed'))} waiting"
+        stale_cut = ago(minutes=ASSIGN_TIMEOUT_MIN)
+        for t in tickets():
+            last = t["attempts"][-1] if t["attempts"] else {}
+            if t["status"] in ("open", "failed") and next_model(t):
+                return attempt(t)
+            if (t["status"] == "assigned" and last.get("via") in ("pane", "session") and not last.get("ended")
+                    and (parse_t(last.get("started")) or now()) < stale_cut):
+                last.update(ended=iso(), result="timeout", note=f"no resolve within {ASSIGN_TIMEOUT_MIN} minutes")
+                if last["via"] == "session":
+                    run(["agent-close", last["pane"]], timeout=60)
+                    last["closed"] = iso()
+                save_ticket(t)
+                pack_snapshot(f"{t['id']}-{len(t['attempts'])}")
+                return attempt(t, force_headless=True)
+        return "nothing to dispatch"
+
+
+# ---------- cron ----------
+
+def crontab():
+    rc, out = run(["crontab", "-l"], timeout=20, external=False)
+    return out.splitlines() if rc == 0 else []
+
+
+def set_crontab(lines, what):
+    if DRY:
+        print(f"DRY: crontab - ({what})")
+        return
+    rc, out = run(["crontab", "-"], timeout=20, external=False, inp="\n".join(lines) + "\n")
+    if rc:
+        raise Fail(f"crontab failed: {out.strip()[:200]}")
+
+
+def put_cron(exp, what):
+    """Replace the tagged lines: check every 15 minutes, a bench round every third night while running."""
+    me = os.path.realpath(sys.argv[0])
+    envs = " ".join(f"{k}={shlex.quote(os.environ[k])}" for k in ("TRIO_WATCH_HOME", "TRIO_WATCH_TARGET", "AGENT_TRIO_EVENTS")
+                    if os.environ.get(k))
+    job = (f"*/15 * * * * {CRON_PATH} {envs + ' ' if envs else ''}flock -n {shlex.quote(path('cron.lock'))} "
+           f"{shlex.quote(me)} check >> {shlex.quote(path('watch.log'))} 2>&1 {TAG}")
+    bench = (f"30 3 */3 * * export {' '.join([CRON_PATH] + envs.split())}; {shlex.quote(me)} bench-due && "
+             f"{shlex.quote(os.path.join(os.path.dirname(me), 'trio-bench'))} run >> {shlex.quote(path('bench.log'))} 2>&1 {TAG}")
+    lines = [f"{TAG}: agent-trio watch every 15 minutes, removes itself after {iso(exp)}", job, bench]
+    set_crontab([l for l in crontab() if TAG not in l] + lines, f"{what}: " + " | ".join(lines[1:]))
+
+
+# ---------- commands ----------
+
+def cmd_install(a):
+    start, old = now(), config()
+    exp = start + datetime.timedelta(days=a.days)
+    c = {"started": iso(start), "expires": iso(exp), "target": target(), "state": "running"}
+    for k, v in (("skill_dest", a.skill_dest), ("skill_check", a.skill_check)):  # kept from the last install unless given
+        v = os.path.abspath(os.path.expanduser(v)) if v else old.get(k)
+        if v:
+            c[k] = v
+    write_json(path("config.json"), c)
+    if not os.path.exists(path("seen.json")):
+        write_json(path("seen.json"), {"events": len(events()), "last_check": ""})
+    put_cron(exp, "adds")
+    print(f"trio-watch installed, expires {exp.date().isoformat()} ({iso(exp)})")
+
+
+def set_state(state, **extra):
+    c = config()
+    for k in ("asked", "question_pane"):
+        c.pop(k, None)
+    c.update(state=state, **extra)
+    write_json(path("config.json"), c)
+
+
+def cmd_uninstall(a):
+    set_crontab([l for l in crontab() if TAG not in l], "uninstall: removes the # trio-watch lines")
+    if os.path.isfile(path("config.json")):
+        set_state("stopped")
+    print("trio-watch cron removed; state kept in " + HOME)
+
+
+def report(final=False):
+    cmd = report_cmd()
+    if not cmd:
+        return "report: trio-watch-report not found"
+    out_html = os.path.join(target(), "report", "trio-watch.html")
+    os.makedirs(os.path.dirname(out_html), exist_ok=True)
+    rc, out = run(cmd + ["--html", out_html], timeout=180, external=False)
+    return f"report{' (final)' if final else ''}: {'ok' if rc == 0 else 'failed: ' + out.strip()[-160:]}"
+
+
+def ask_user():
+    """At expiry (SPEC.md 4): open a Fable session that asks the user to extend or stop. Returns its pane or ''."""
+    brief = DAY10_BRIEF.format(**board_identity(target_board()), report=os.path.join(target(), "report", "trio-watch.html"))
+    return spawn_session("claude-fable-5-2", write_text(path("briefs", "day10.md"), brief))
+
+
+def expiry(c, a):
+    """Past expires: ask the user once, stop after ASK_DAYS without an answer. Returns 'stop', 'asking' or ''."""
+    exp = parse_t(c.get("expires"))
+    if not exp or now() < exp:
+        return ""
+    if c.get("state") == "stopped":
+        wlog(f"check: watch expired {iso(exp)} and is stopped")
+        return "stop"
+    if c.get("state") != "asking":
+        rep = report(final=True)
+        set_state("asking", asked=iso(), question_pane="")
+        c = config()
+        wlog(f"check: watch expired {iso(exp)}; {rep}; asking the user")
+    elif now() - (parse_t(c.get("asked")) or now()) >= datetime.timedelta(days=ASK_DAYS):
+        cmd_uninstall(a)
+        wlog(f"check: no answer in {ASK_DAYS} days, stopped")
+        return "stop"
+    if not c.get("question_pane"):
+        pane = ask_user()
+        if pane:
+            c["question_pane"] = pane
+            write_json(path("config.json"), c)
+            wlog(f"check: question session open in pane {pane}")
+    return "asking"
+
+
+def cmd_check(a):
+    state = expiry(config(), a)
+    if state == "stop":
+        return
+    seen, evs = read_json(path("seen.json"), {"events": 0}), events()
+    if seen.get("events", 0) <= len(evs):
+        new = evs[seen.get("events", 0):]
+    else:  # the event log was trimmed: only lines newer than the last check are new
+        new = [e for e in evs if (e.get("t") or "") > (seen.get("last_check") or "")]
+    tgt, is_busy = target(), busy()  # a builder may be mid-edit: no code checks, no fixer (it could restore over live work)
+    code = [] if is_busy else code_checks(tgt) + d11_size(tgt, seen)
+    found = code + event_detectors(evs, new) + d5_boards(evs) + d6_stale(evs) + d10_bench(seen)
+    opened = open_tickets(found)
+    seen.update(events=len(evs), last_check=iso())
+    write_json(path("seen.json"), seen)
+    disp = "asking the user, no dispatch" if state else "target busy, no code checks or dispatch" if is_busy else dispatch()
+    wlog(f"check: {len(new)} new events, {len(found)} findings, opened {','.join(opened) or 'none'}; {disp}; {report()}")
+    tidy()
+
+
+def tidy():
+    """Upkeep (SPEC.md 4). Logs one line per rule only when it removed something."""
+    done, cut = [], time.time() - KEEP_DAYS * 86400
+    with Lock("state.lock"):
+        ts = tickets()
+        # sessions the watch opened, 2 hours after their attempt ended; at most MAX_SESSIONS open
+        sess = [(t, a) for t in ts for a in t["attempts"] if a.get("via") == "session" and a.get("pane") and not a.get("closed")]
+        ended = sorted([x for x in sess if x[1].get("ended")], key=lambda x: x[1]["ended"])
+        over, closed = max(0, len(sess) - MAX_SESSIONS), []
+        for i, (t, a) in enumerate(ended):
+            if i < over or (parse_t(a["ended"]) or now()) <= ago(hours=SESSION_KEEP_H):
+                run(["agent-close", a["pane"]], timeout=60)
+                a["closed"] = iso()
+                save_ticket(t)
+                closed.append(a["pane"])
+        if closed:
+            done.append(f"C1 closed fixer sessions {', '.join(closed)}")
+        # old fixed / needs-user tickets into the archive
+        old = [t for t in ts if t["status"] in ("fixed", "needs-user") and (parse_t(t.get("created")) or now()) < ago(days=KEEP_DAYS)]
+        if old:
+            with open(path("tickets-archive.jsonl"), "a") as f:
+                f.writelines(json.dumps(t) + "\n" for t in old)
+            for t in old:
+                os.unlink(tpath(t["id"]))
+            done.append(f"C5 archived tickets {', '.join(t['id'] for t in old)}")
+        # pack snapshots of ended attempts (normally packed on attempt end)
+        live = {f"{t['id']}-{i + 1}" for t in ts for i, a in enumerate(t["attempts"]) if not a.get("ended")}
+        packed = [d for d in sorted(os.listdir(path("snapshots"))) if os.path.isdir(path("snapshots", d)) and d not in live
+                  and pack_snapshot(d)] if os.path.isdir(path("snapshots")) else []
+    if packed:
+        done.append(f"C2 packed snapshots {', '.join(packed)}")
+    gone = [f for pat in ("snapshots/*.tar.gz", "runs/*.txt", "briefs/*.md") for f in glob.glob(path(pat)) if os.path.getmtime(f) < cut]
+    for f in gone:
+        os.unlink(f)
+    if gone:
+        done.append(f"C2/C3 removed {len(gone)} files older than {KEEP_DAYS} days")
+    log = path("watch.log")  # past LOG_MAX it keeps its last LOG_KEEP lines
+    if os.path.isfile(log) and os.path.getsize(log) > LOG_MAX:
+        with open(log, errors="replace") as f:
+            lines = f.readlines()
+        if len(lines) > LOG_KEEP:
+            with open(log + ".tmp", "w") as f:
+                f.writelines(lines[-LOG_KEEP:])
+            os.replace(log + ".tmp", log)
+            done.append(f"C4 trimmed watch.log to {LOG_KEEP} lines")
+    for line in done:
+        wlog("tidy: " + line)
+    return done
+
+
+def cmd_extend(a):
+    start = parse_t(config().get("started"))
+    if not start:
+        raise Fail("not installed: no started date in config.json", 2)
+    exp = start + datetime.timedelta(days=a.to_days)
+    set_state("running", expires=iso(exp))
+    put_cron(exp, "extend")
+    print(f"trio-watch extended, expires {exp.date().isoformat()} ({iso(exp)})")
+
+
+def cmd_bench_due(a):
+    """Exit 0 only while the watch is running (the bench cron line runs trio-bench only then)."""
+    c = config()
+    exp = parse_t(c.get("expires"))
+    if not (c.get("state", "running") == "running" and exp and now() < exp):
+        raise Fail(f"bench not due: watch is {c.get('state') or 'not installed'}", 1)
+
+
+def cmd_resolve(a):
+    with Lock("state.lock"):
+        t = load_ticket(a.id.upper())
+        if not t:
+            raise Fail(f"no ticket {a.id}", 2)
+        if t["status"] != "assigned" or not t["attempts"] or t["attempts"][-1].get("ended"):
+            raise Fail(f"{t['id']} is {t['status']}, not waiting for a resolve", 2)
+    ok, why = verify(t)
+    with Lock("state.lock"):
+        t = load_ticket(t["id"], t)
+        t["attempts"][-1]["note"] = a.note
+        finish(t, t["attempts"][-1], ok, why)
+        save_ticket(t)
+    print(f"{t['id']} {t['status']}: {why}")
+    if not ok:
+        raise Fail(f"{t['id']} not verified: {why}")
+
+
+def cmd_status(a):
+    c = config()
+    print(f"home: {HOME}\ntarget: {target()}")
+    print(f"started: {c.get('started', '-')}  expires: {c.get('expires', '-')}  state: {c.get('state', '-')}"
+          + (f"  asked: {c['asked']}  question pane: {c.get('question_pane') or '-'}" if c.get("state") == "asking" else ""))
+    print(f"skill copy: {skill_dest() or '-'}  skill check: {c.get('skill_check') or '-'}")
+    print(f"cron: {'present' if any(TAG in l for l in crontab()) else 'absent'}")
+    print(f"last check: {read_json(path('seen.json'), {}).get('last_check') or '-'}  attempts today: {attempts_today()}/{DAILY_CAP}")
+    ts = tickets()
+    for st in ("open", "assigned", "failed", "needs-user", "fixed"):
+        for t in (t for t in ts if t["status"] == st):
+            model = t["attempts"][-1]["model"] if t["attempts"] else "-"
+            print(f"{t['id']:<5}{st:<11}{t['severity']:<6}{ticket_class(t):<7}{t['kind']:<12}{model:<18}{t['title'][:70]}")
+    if not ts:
+        print("no tickets")
+
+
+def cmd_ticket(a):
+    f = F(a.kind, a.severity, "manual:" + " ".join(a.title.lower().split())[:120], a.title, a.evidence or "")
+    if a.cls:
+        f["class"] = a.cls
+    ids = open_tickets([f])
+    if not ids:
+        raise Fail("an open ticket with this title already exists", 2)
+    print(ids[0])
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise Fail(message, 2)
+
+
+def main():
+    p = Parser(prog="trio-watch", description="Time-boxed watch on agent-trio: find, ticket, fix, verify.")
+    sp = p.add_subparsers(dest="cmd", required=True, parser_class=Parser)
+    s = sp.add_parser("install", help="write config and the cron lines")
+    s.add_argument("--days", type=float, default=10)
+    s.add_argument("--skill-dest", help="copy the skill here after a fix (default: kept from the last install, else no copy)")
+    s.add_argument("--skill-check", help="skill structure checker script for D7 (default: kept, else D7 is off)")
+    for name, text in (("uninstall", "remove the cron lines, keep state"), ("check", "detect, open tickets, dispatch, report (cron runs this)"),
+                       ("dispatch", "start one attempt on the oldest waiting ticket"), ("status", "config, cron, tickets"),
+                       ("tidy", "close old fixer sessions, pack snapshots, trim logs (check runs it)"), ("bench-due", argparse.SUPPRESS)):
+        sp.add_parser(name, help=text)
+    s = sp.add_parser("resolve", help="fixer in a live pane: verify and close a ticket")
+    s.add_argument("id")
+    s.add_argument("note")
+    s = sp.add_parser("ticket", help="file a ticket by hand")
+    s.add_argument("kind", choices=("bug", "improvement"))
+    s.add_argument("severity", choices=("minor", "major"))
+    s.add_argument("title")
+    s.add_argument("--evidence", default="")
+    s.add_argument("--class", dest="cls", choices=tuple(CLASS_MODEL))
+    s = sp.add_parser("extend", help="extend the watch: expires = started + --to-days, state running")
+    s.add_argument("--to-days", type=float, default=30)
+    try:
+        a = p.parse_args()
+        small = {"tidy": lambda a: tidy() or print("tidy: nothing to remove"), "dispatch": lambda a: print(dispatch())}
+        (small.get(a.cmd) or globals()["cmd_" + a.cmd.replace("-", "_")])(a)
+    except Fail as e:
+        print(f"trio-watch: {e}", file=sys.stderr)
+        sys.exit(e.code)
+    except OSError as e:
+        print(f"trio-watch: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

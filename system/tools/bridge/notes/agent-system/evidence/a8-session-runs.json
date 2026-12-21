@@ -1,0 +1,185 @@
+{
+  "coverage": "preserved sessions; no logout performed",
+  "runs": [
+    {
+      "site": "Katana",
+      "run": 1,
+      "exit": 1,
+      "wall_ms": 16190.1,
+      "host": "katanamrp.com",
+      "account_title": "",
+      "status": "needs-login",
+      "reason": "cdp-timeout",
+      "elapsed_ms": 16109.8,
+      "peak_rss_kib": 24704
+    },
+    {
+      "site": "Shopify",
+      "run": 1,
+      "exit": 0,
+      "wall_ms": 1253.9,
+      "host": "admin.shopify.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 1170.1,
+      "peak_rss_kib": 23808
+    },
+    {
+      "site": "Shopify",
+      "run": 2,
+      "exit": 0,
+      "wall_ms": 1284.6,
+      "host": "admin.shopify.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 1193.7,
+      "peak_rss_kib": 23808
+    },
+    {
+      "site": "Shopify",
+      "run": 3,
+      "exit": 0,
+      "wall_ms": 1244.4,
+      "host": "admin.shopify.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 1162.0,
+      "peak_rss_kib": 23808
+    },
+    {
+      "site": "Wasp",
+      "run": 1,
+      "exit": 0,
+      "wall_ms": 3550.2,
+      "host": "yourcompany.waspinventorycloud.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 3468.1,
+      "peak_rss_kib": 23680
+    },
+    {
+      "site": "Wasp",
+      "run": 2,
+      "exit": 0,
+      "wall_ms": 2484.9,
+      "host": "yourcompany.waspinventorycloud.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 2397.0,
+      "peak_rss_kib": 23680
+    },
+    {
+      "site": "Wasp",
+      "run": 3,
+      "exit": 0,
+      "wall_ms": 2600.8,
+      "host": "yourcompany.waspinventorycloud.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 2522.8,
+      "peak_rss_kib": 23808
+    },
+    {
+      "site": "FedEx",
+      "run": 1,
+      "exit": 0,
+      "wall_ms": 4991.2,
+      "host": "www.fedex.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 4918.0,
+      "peak_rss_kib": 23680
+    },
+    {
+      "site": "FedEx",
+      "run": 2,
+      "exit": 0,
+      "wall_ms": 3426.3,
+      "host": "www.fedex.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 3357.5,
+      "peak_rss_kib": 23808
+    },
+    {
+      "site": "FedEx",
+      "run": 3,
+      "exit": 0,
+      "wall_ms": 3009.0,
+      "host": "www.fedex.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 2942.3,
+      "peak_rss_kib": 23680
+    },
+    {
+      "site": "ShipStation",
+      "run": 1,
+      "exit": 0,
+      "wall_ms": 3177.7,
+      "host": "ship14.shipstation.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 3107.2,
+      "peak_rss_kib": 23680
+    },
+    {
+      "site": "ShipStation",
+      "run": 2,
+      "exit": 0,
+      "wall_ms": 1282.0,
+      "host": "ship14.shipstation.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 1212.9,
+      "peak_rss_kib": 23680
+    },
+    {
+      "site": "ShipStation",
+      "run": 3,
+      "exit": 0,
+      "wall_ms": 1811.2,
+      "host": "ship14.shipstation.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 1732.6,
+      "peak_rss_kib": 23680
+    },
+    {
+      "site": "Katana",
+      "run": 1,
+      "attempt": "canonical factory login URL, navigation timeout corrected",
+      "exit": 0,
+      "wall_ms": 2291.4,
+      "host": "factory.katanamrp.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 2218.4,
+      "peak_rss_kib": 23424
+    },
+    {
+      "site": "Katana",
+      "run": 2,
+      "attempt": "canonical factory login URL, navigation timeout corrected",
+      "exit": 0,
+      "wall_ms": 2450.4,
+      "host": "factory.katanamrp.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 2378.4,
+      "peak_rss_kib": 23680
+    },
+    {
+      "site": "Katana",
+      "run": 3,
+      "attempt": "canonical factory login URL, navigation timeout corrected",
+      "exit": 0,
+      "wall_ms": 2331.1,
+      "host": "factory.katanamrp.com",
+      "account_title": "",
+      "status": "already-signed-in",
+      "elapsed_ms": 2252.0,
+      "peak_rss_kib": 23552
+    }
+  ]
+}

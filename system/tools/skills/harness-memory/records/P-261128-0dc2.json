@@ -1,0 +1,10 @@
+{
+  "id": "P-261128-0dc2",
+  "name": "agent-files flagged a test script as written by 'heavy-run ./fast-loop.sh X.mjs': a heavy-run/time/nohup/VAR= prefix hid the command from METADATA_ONLY, and fast-loop.sh was not listed",
+  "opened": "2026-11-28",
+  "status": "closed",
+  "domain": "hooks",
+  "notes": [
+    "2026-11-29 closed: backlog pass by Echo, last attempt fixed with nothing missed"
+  ]
+}

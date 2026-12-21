@@ -1,0 +1,544 @@
+#!/usr/bin/env bash
+# agent-spawn — spin up a fresh Claude or Codex session in tmux.
+#
+#   agent-spawn claude [dir]     -> new agent, placement chosen automatically
+#   agent-spawn codex  [dir]     -> same, running `codex`
+#   agent-spawn retab <session>  -> re-request the editor tab for a session and
+#                                   check it opened in the caller's window
+#   agent-spawn composer <pane>  -> empty | draft | kick | none: may that agent's
+#                                   input line be typed into right now?
+#
+# Placement:
+#   default                detached session + a new TERMINAL TAB in the running
+#                          editor window (Agent Editor or VS Code), via the local `agent-tabs` extension
+#                          (drops a request file the extension picks up).
+#   --tab                  detached session + its own Windows Terminal tab.
+#   --window / --here      new WINDOW in the current tmux session instead (shares
+#                          the terminal tab, switch with `prefix + n` / `prefix + p`).
+#   --no-tab               detached session only, nothing attached (use this when
+#                          a script or another agent spawns an agent).
+#
+# Brief:
+#   "<text>" | --context "<text>" | --context-file <path>
+#                          handed to the new agent by the agent-peer-intro hook,
+#                          then a kickoff message makes it act on the brief at once.
+#   --no-kickoff           deliver the brief but do not prompt the agent.
+#   --no-wait              do not wait for the editor tab to be confirmed.
+#   --model <model>        start the agent on that model (claude --model / codex -m).
+#   --resume <id>          resume that past chat (claude --resume / codex resume) instead of a new one,
+#                          with the same brief, kickoff, index run and confirmed tab as a new agent.
+#   --account <id>         run under one more signed-in account (a folder made by the picker's
+#                          picker-account.sh: ~/.claude-accounts/<id> or ~/.codex-accounts/<id>), at the
+#                          same time as agents on the first account. Without it: the tool's own login.
+#   --lean                 claude only: start without MCP servers, skills, slash commands or user
+#                          settings (about 10k start-up tokens instead of 45k); keeps the pin tool
+#                          (pinned-buddy plugin), the brief (agent-peer-intro hook) and Bash for tmux-bridge.
+#   --no-strip             codex only: no pinned-buddy strip above the chat (a Codex chat has one by
+#                          default, like a Claude chat; the pin is still saved). --strip is accepted, a no-op.
+#
+# Design notes:
+#  - Session/window naming is claude-N / codex-N, first free index wins.
+#  - The agent binary is started with send-keys into a login shell rather than
+#    as the session's command, so the pane survives the agent exiting.
+set -euo pipefail
+
+usage() {
+  sed -n '2,41p' "$0"
+  exit "${1:-0}"
+}
+
+# composer_state PANE prints one word about an agent's input line:
+#   empty  the live composer is idle (no text, or only a dim placeholder)
+#   draft  someone has typed into it (on any of its lines)
+#   kick   it holds the spawn kickoff text
+#   none   no composer: still starting, a menu is open, or it is a shell
+# Only the lowest prompt line on screen counts (no skipping upward past a menu
+# to an older prompt). Claude's ❯ line must sit right under a ─ border, which a
+# shell prompt starting with ❯ never does; Codex's starts with ›. Any numbered
+# choice on the bottom 12 lines (trust or approval menus) means "none". The
+# composer region runs to Claude's closing ─ border, or for Codex to the blank
+# line above its footer. Placeholders are drawn dim (SGR 2), typed text is not.
+composer_state() {
+  tmux capture-pane -e -p -t "$1" 2>/dev/null | python3 -c '
+import re, sys
+raw = sys.stdin.read().rstrip("\n").split("\n")
+plain = [re.sub(r"\x1b\[[0-9;]*m", "", l) for l in raw]
+n = len(plain)
+if any(re.match(r"\s*[│ ]*(❯|›)?\s*\d+\.\s", plain[i]) for i in range(max(0, n - 12), n)):
+    print("none"); sys.exit()
+idx = next((i for i in reversed(range(max(0, n - 8), n)) if re.match(r"(❯|›)", plain[i])), None)
+if idx is None:
+    print("none"); sys.exit()
+claude = plain[idx].startswith("❯")
+if claude and not (idx and re.match(r"[─╭]", plain[idx - 1])):
+    print("none"); sys.exit()
+end = idx + 1
+if claude:
+    while end < n and not re.match(r"[─╰]", plain[end]): end += 1
+else:
+    blanks = [i for i in range(idx + 1, n) if not plain[i].strip()]
+    end = blanks[-1] if blanks else n
+region = [re.sub(r"^.*?(❯|›)", "", raw[idx], count=1)] + raw[idx + 1:end]
+def visible(line):
+    line = re.sub(r"\x1b\[2m.*?(\x1b\[0m|\x1b\[22m|$)", "", line)   # dim spans
+    return re.sub(r"\x1b\[[0-9;]*m", "", line).replace("\xa0", " ").strip(" │")
+text = " ".join(t for t in map(visible, region) if t)
+print("kick" if text.startswith("Start now") else "draft" if text else "empty")'
+}
+
+# request_tab SESSION DIR: ask the agent-tabs editor extension for a terminal
+# tab attached to SESSION, then confirm it opened in the window that holds the
+# caller's tab. Returns 0 confirmed, 3 not confirmed, 2 queue not writable.
+request_tab() {
+  local session="$1" dir="$2"
+  # The editor's name, and the queue (cmd.exe is skipped when AGENT_TABS_DIR is set).
+  local only=""
+  [[ -n "${AGENT_TABS_DIR:-}" ]] && only=1
+  BRIDGE_EDITOR_ONLY="$only" . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/_winenv.sh"
+  local queue="$AGENT_TABS_DIR"
+  mkdir -p "$queue" 2>/dev/null || return 2
+  local req="${queue}/${session}.json" log="${queue}/state/agent-tabs.log"
+  # from=<caller's tab>: the extension opens the tab in that tab's window.
+  # below=<tab> (AGENT_TAB_BELOW): open it in a group under that tab.
+  # drop=1 (AGENT_TAB_DROP): the agent was dropped on a window; the editor's drop places the tab beside it.
+  # target=<tab> side=left|right|top|bottom (AGENT_TAB_TARGET/SIDE): open it in a new window on that side of that tab's.
+  local from=""
+  [[ -n "${TMUX:-}" ]] && from="$(tmux display -p '#{session_name}' 2>/dev/null || true)"
+  # below must name a tab (= tmux session). Resolve what agents pass by
+  # mistake: a flag value (1/yes/me) or a pane id (%550) means a tab; a name
+  # with no session falls back to the caller's tab instead of an editor error.
+  local below="${AGENT_TAB_BELOW:-}"
+  if [[ -n "$below" ]]; then
+    case "${below,,}" in
+      1|true|yes|y|me|self|on) below="$from" ;;
+      %*) below="$(tmux display -p -t "$below" '#{session_name}' 2>/dev/null || echo "$from")" ;;
+      *) tmux has-session -t "=$below" 2>/dev/null || {
+           echo "     [warn] AGENT_TAB_BELOW=$below is no open tab; using ${from:-none}" >&2; below="$from"; } ;;
+    esac
+  fi
+  # Only log lines written after this request count as evidence (pane numbers
+  # and so session names are reused after a tmux restart).
+  local offset=0
+  [[ -f "$log" ]] && offset="$(wc -l <"$log")"
+  python3 -c 'import json,sys; print(json.dumps(dict(zip(["session","distro","dir","below","from","drop","target","side"], sys.argv[1:]))))' \
+    "$session" "${WSL_DISTRO_NAME:-}" "$dir" "$below" "$from" "${AGENT_TAB_DROP:-}" "${AGENT_TAB_TARGET:-}" "${AGENT_TAB_SIDE:-}" >"$req" || return 2
+  echo "     requested a $EDITOR_NAME terminal tab for $session"
+  [[ "$WAIT_TAB" == 1 ]] || return 0
+  local line attached
+  for _ in $(seq 1 20); do
+    sleep 1
+    [[ -e "$req" ]] && continue
+    line="$(tail -n +"$((offset + 1))" "$log" 2>/dev/null | grep -F " open ${session} " | tail -1 || true)"
+    attached="$(tmux display -p -t "=${session}" '#{session_attached}' 2>/dev/null || echo 0)"
+    [[ -n "$line" && "$attached" != 0 ]] || continue
+    # groups look like "1:[a] 2:[b,c]": cut at each " N:[" boundary and the
+    # last "]", so names may themselves hold brackets; compare whole names.
+    if [[ -z "$from" ]] || python3 -c '
+import re, sys
+groups = re.split(r"\s*\d+:\[", sys.argv[1])
+names = {n for g in groups if g for n in g.rstrip().removesuffix("]").split(",")}
+sys.exit(0 if sys.argv[2] in names else 1)' "${line#*groups }" "$from"; then
+      echo "[ok] $EDITOR_NAME tab open${from:+ in the window with $from}"
+      return 0
+    fi
+    echo "[warn] tab opened in a different $EDITOR_NAME window than $from: $line" >&2
+    echo "     repair: detach that client (tmux list-clients -t $session), focus the user's window, run: agent-spawn retab $session" >&2
+    return 3
+  done
+  if [[ -e "$req" ]]; then
+    echo "[warn] request not picked up in 20 s: agent-tabs extension not running (reload the $EDITOR_NAME window)" >&2
+  else
+    echo "[warn] request picked up but no attached tab in 20 s (check WSL interop: cmd.exe /c echo ok)" >&2
+  fi
+  echo "     retry: agent-spawn retab $session   or attach by hand: tmux attach -t $session" >&2
+  return 3
+}
+
+AGENT="${1:-}"
+[[ -z "$AGENT" || "$AGENT" == "-h" || "$AGENT" == "--help" ]] && usage 0
+
+WAIT_TAB=1
+if [[ "$AGENT" == "composer" ]]; then
+  # agent-spawn composer <pane>: print empty | draft | kick | none (see above).
+  [[ -n "${2:-}" ]] || { echo "usage: agent-spawn composer <pane>" >&2; exit 2; }
+  composer_state "$2"
+  exit 0
+fi
+# A ready note for the editor (agent-tabs passes it on): the dropped agent's window, covered by its mascot since
+# the drop, can be shown now.
+send_ready() {
+  [[ -n "${AGENT_TABS_DIR:-}" ]] || return 0
+  python3 -c 'import json,sys; print(json.dumps({"action": "ready", "name": sys.argv[1]}))' "$1" >"${AGENT_TABS_DIR}/${1}-ready.json" 2>/dev/null || true
+}
+if [[ "$AGENT" == "retab" ]]; then
+  # agent-spawn retab <session>: re-request the editor tab for an existing
+  # session and run the same window check as a fresh spawn.
+  [[ -n "${2:-}" ]] || { echo "usage: agent-spawn retab <session>" >&2; exit 2; }
+  tmux has-session -t "=$2" 2>/dev/null || { echo "agent-spawn: no tmux session $2" >&2; exit 1; }
+  request_tab "$2" "$(tmux display -p -t "=$2" '#{pane_current_path}')"
+  rc=$?
+  [[ "${AGENT_TAB_DROP:-}" == 1 ]] && send_ready "$2"   # it runs already: nothing to wait for under the cover
+  exit $rc
+fi
+
+case "$AGENT" in
+  claude|codex) ;;
+  *) echo "agent-spawn: unknown agent '$AGENT' (expected: claude | codex)" >&2; exit 2 ;;
+esac
+shift
+
+DIR="${PWD}"
+# auto: resolved to an editor tab unless --window/--tab/--no-tab.
+MODE=auto
+CONTEXT=""
+RELATION=""   # extend | fresh | "" (unstated)
+KICKOFF=1
+MODEL=""
+RESUME=""
+ACCOUNT=""
+LEAN=0
+STRIP=1
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --no-tab) MODE=detached; shift ;;
+    --tab) MODE=tab; shift ;;
+    --window|--here) MODE=window; shift ;;
+    --context) CONTEXT="$2"; shift 2 ;;
+    --context-file) CONTEXT="$(cat "$2")"; shift 2 ;;
+    --extend|--continues) RELATION=extend; shift ;;
+    --fresh|--new-project) RELATION=fresh; shift ;;
+    --no-kickoff) KICKOFF=0; shift ;;
+    --no-wait) WAIT_TAB=0; shift ;;
+    --lean) LEAN=1; shift ;;
+    --strip) shift ;;
+    --no-strip) STRIP=0; shift ;;
+    --model) [[ -n "${2:-}" ]] || { echo "agent-spawn: --model needs a model name" >&2; exit 2; }
+             MODEL="$2"; shift 2 ;;
+    --resume) [[ "${2:-}" =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "agent-spawn: --resume needs a chat id" >&2; exit 2; }
+             RESUME="$2"; shift 2 ;;
+    --account) [[ "${2:-}" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "agent-spawn: --account needs an account id" >&2; exit 2; }
+             ACCOUNT="$2"; shift 2 ;;
+    "") shift ;;
+    -*) echo "agent-spawn: unknown flag $1" >&2; exit 2 ;;
+    *)
+      # A directory is the working directory; anything else is the briefing.
+      if [[ -d "$1" ]]; then DIR="$1"; else CONTEXT="${CONTEXT:+$CONTEXT }$1"; fi
+      shift
+      ;;
+  esac
+done
+
+# "extend: ..." / "fresh: ..." prefixes in the briefing set the relation.
+case "$CONTEXT" in
+  extend:*|continue:*) RELATION=extend; CONTEXT="${CONTEXT#*:}" ;;
+  fresh:*|new:*)       RELATION=fresh;   CONTEXT="${CONTEXT#*:}" ;;
+esac
+CONTEXT="${CONTEXT# }"
+[[ -n "$RESUME" && -z "$RELATION" ]] && RELATION=resume   # its own history is the context, not the spawner's work
+[[ -n "$CONTEXT" && -z "$RELATION" ]] && RELATION=extend
+
+# The launch line is typed into a shell, so the model name must be a plain token.
+LAUNCH="$AGENT"
+if [[ -n "$MODEL" ]]; then
+  [[ "$MODEL" =~ ^[][A-Za-z0-9._:-]+$ ]] || { echo "agent-spawn: bad model name '$MODEL'" >&2; exit 2; }
+  if [[ "$AGENT" == claude ]]; then LAUNCH="claude --model '$MODEL'"; else LAUNCH="codex -m '$MODEL'"; fi
+fi
+if [[ -n "$RESUME" ]]; then
+  if [[ "$AGENT" == claude ]]; then LAUNCH="$LAUNCH --resume '$RESUME'"; else LAUNCH="codex resume${MODEL:+ -m '$MODEL'} '$RESUME'"; fi
+fi
+
+# One more account: the tool reads its login from that account's folder (the rest of the folder links to the first).
+if [[ -n "$ACCOUNT" && "$ACCOUNT" != default ]]; then
+  if [[ "$AGENT" == claude ]]; then ACCOUNT_DIR="$HOME/.claude-accounts/$ACCOUNT"; ACCOUNT_VAR=CLAUDE_CONFIG_DIR
+  else ACCOUNT_DIR="$HOME/.codex-accounts/$ACCOUNT"; ACCOUNT_VAR=CODEX_HOME; fi
+  [[ -d "$ACCOUNT_DIR" ]] || { echo "agent-spawn: no $AGENT account '$ACCOUNT' ($ACCOUNT_DIR)" >&2; exit 2; }
+  LAUNCH="$ACCOUNT_VAR='$ACCOUNT_DIR' $LAUNCH"
+fi
+
+if [[ "$STRIP" == 0 ]]; then
+  [[ "$AGENT" == codex ]] || { echo "agent-spawn: --no-strip is for codex only (a Claude chat always has its strip)" >&2; exit 2; }
+  LAUNCH="PINNED_BUDDY_CODEX_STRIP=0 $LAUNCH"
+fi
+
+if [[ "$LEAN" == 1 ]]; then
+  [[ "$AGENT" == claude ]] || { echo "agent-spawn: --lean is for claude only" >&2; exit 2; }
+  # The pin tool comes from the pinned-buddy plugin and the brief from the agent-peer-intro hook;
+  # --setting-sources project drops both, so load exactly those two back.
+  PB_DIR="$(python3 -c 'import json,os,sys
+d=json.load(open(os.path.expanduser("~/.claude/plugins/installed_plugins.json")))
+v=(d.get("plugins",d).get("pinned-buddy@pinned-buddy") or [{}])[0]
+print(v.get("installPath",""))' 2>/dev/null || true)"
+  [[ -n "$PB_DIR" && -d "$PB_DIR" ]] || { echo "agent-spawn: --lean needs the pinned-buddy plugin installed (no pin tool without it)" >&2; exit 2; }
+  # Settings for lean panes live next to this script: the peer-intro hook (the brief), the agent-voice hooks and the
+  # auto-mode settings that keep a pane off the "teach auto mode" screen.
+  LEAN_SETTINGS="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)/agent-spawn-lean.json"
+  [[ -f "$LEAN_SETTINGS" ]] || { echo "agent-spawn: --lean needs $LEAN_SETTINGS" >&2; exit 2; }
+  # The voice-box plugin draws the VOICE line's box (the voice hooks themselves are in the lean settings);
+  # optional, a PC without agent-voice just shows the plain line.
+  VB_DIR="$(python3 -c 'import json,os
+d=json.load(open(os.path.expanduser("~/.claude/plugins/installed_plugins.json")))
+v=(d.get("plugins",d).get("voice-box@agent-voice") or [{}])[0]
+print(v.get("installPath",""))' 2>/dev/null || true)"
+  LAUNCH="$LAUNCH --strict-mcp-config --disable-slash-commands --tools Bash,Read,Edit,Write,Grep,Glob --setting-sources project --permission-mode auto --plugin-dir '$PB_DIR'${VB_DIR:+ --plugin-dir '$VB_DIR'} --settings '$LEAN_SETTINGS'"
+fi
+
+command -v "$AGENT" >/dev/null 2>&1 || { echo "agent-spawn: '$AGENT' not on PATH" >&2; exit 1; }
+[[ -d "$DIR" ]] || { echo "agent-spawn: not a directory: $DIR" >&2; exit 1; }
+DIR="$(cd "$DIR" && pwd)"
+
+if [[ "$MODE" == "auto" ]]; then
+  MODE=vscode
+fi
+
+# First free name. Windows and sessions share the claude-N namespace so the
+# name always identifies the agent no matter where it was placed.
+name_taken() {
+  tmux has-session -t "=$1" 2>/dev/null && return 0
+  tmux list-windows -a -F '#{window_name}' 2>/dev/null | grep -qx "$1"
+}
+n=1
+while name_taken "${AGENT}-${n}"; do n=$((n+1)); done
+NAME="${AGENT}-${n}"
+
+if [[ "$MODE" == "window" ]]; then
+  # New window in the session this command was run from. tmux resolves the
+  # target from $TMUX_PANE, so a spawn from any pane lands in that pane's
+  # session rather than whichever session tmux considers "current".
+  # new-window's -t takes a window target, not a pane, so resolve the pane's
+  # session name first and target "<session>:".
+  SRC_SESSION=""
+  if [[ -n "${TMUX_PANE:-}" ]]; then
+    SRC_SESSION="$(tmux display-message -p -t "$TMUX_PANE" '#{session_name}' 2>/dev/null || true)"
+  fi
+  if [[ -n "$SRC_SESSION" ]]; then
+    WINDOW_ID="$(tmux new-window -P -F '#{session_name}:#{window_index}' -t "${SRC_SESSION}:" -n "$NAME" -c "$DIR")"
+  else
+    WINDOW_ID="$(tmux new-window -P -F '#{session_name}:#{window_index}' -n "$NAME" -c "$DIR")"
+  fi
+  tmux send-keys -t "$WINDOW_ID" "$LAUNCH" Enter
+  echo "[ok] tmux window: $WINDOW_ID ($NAME)  (dir: $DIR)"
+  echo "     switch with: prefix + n  /  tmux select-window -t $WINDOW_ID"
+  exit 0
+fi
+
+# Create with the provisional name, then rename to the pane id so the session,
+# the tmux-bridge label and the editor tab all read claude-pane-6.
+SESSION="$NAME"
+tmux new-session -d -s "$SESSION" -c "$DIR"
+
+CHILD_PANE="$(tmux display-message -p -t "${SESSION}:0.0" '#{pane_id}' 2>/dev/null || true)"
+if [[ -n "$CHILD_PANE" ]]; then
+  PANE_NAME="${AGENT}-pane-${CHILD_PANE#%}"
+  if tmux rename-session -t "$SESSION" "$PANE_NAME" 2>/dev/null; then
+    SESSION="$PANE_NAME"
+    tmux rename-window -t "${SESSION}:0" "$PANE_NAME" 2>/dev/null || true
+  fi
+fi
+
+echo "[ok] tmux session: $SESSION  (dir: $DIR)"
+
+# Peer wiring: label the new pane and record who spawned it, so both sides can
+# address each other with tmux-bridge without looking anything up.
+PARENT_PANE="${TMUX_PANE:-}"
+PARENT_LABEL=""
+if [[ -n "$PARENT_PANE" ]]; then
+  PARENT_LABEL="$(tmux display-message -p -t "$PARENT_PANE" '#{session_name}:#{window_name}' 2>/dev/null || true)"
+fi
+if [[ -n "$CHILD_PANE" ]] && command -v tmux-bridge >/dev/null 2>&1; then
+  tmux-bridge name "$CHILD_PANE" "$SESSION" >/dev/null 2>&1 || true
+fi
+if [[ -n "$CHILD_PANE" ]]; then
+  PEER_DIR="${HOME}/.claude/agent-peers"
+  mkdir -p "$PEER_DIR" 2>/dev/null || true
+  python3 - "$PEER_DIR/${CHILD_PANE}.json" "$CHILD_PANE" "$SESSION" "$PARENT_PANE" "$PARENT_LABEL" "$RELATION" "$CONTEXT" <<'PY' || true
+import json, sys
+path, pane, label, ppane, plabel, relation, context = sys.argv[1:8]
+import subprocess
+# The tmux server pid: pane ids start again at %0 on a new server, so a file from an older
+# server names another session's pane (agent-peer-intro.sh ignores it).
+server = subprocess.run(["tmux", "display-message", "-p", "#{pid}"], capture_output=True, text=True).stdout.strip()
+json.dump({"self_pane": pane, "self_label": label, "parent_pane": ppane,
+           "parent_label": plabel, "relation": relation, "context": context, "server": server},
+          open(path, "w"))
+PY
+  echo "     peer: $SESSION = $CHILD_PANE${PARENT_PANE:+  (you are $PARENT_PANE)}"
+fi
+
+# Start the agent only now: its SessionStart hook reads the peer file above.
+# Typed only once the new shell is idle at its prompt: a startup program in .bashrc that queries the
+# terminal (fastfetch) reads and drops keys typed before it ends (2026-11-26: 7 of 7 spawns stayed a bare
+# shell). Then confirm the agent started and type it once more if the keys were still lost.
+pane_cmd() { tmux display -p -t "${SESSION}:0.0" '#{pane_current_command}' 2>/dev/null; }
+wait_shell() { local idle=0; for _ in $(seq 80); do sleep 0.1; if [[ "$(pane_cmd)" =~ ^(bash|zsh|fish|sh|dash)$ ]]; then ((++idle >= 5)) && return; else idle=0; fi; done; }
+started() { [[ "$(pane_cmd)" =~ ^(claude|codex|node|bun)$ ]]; }
+for attempt in 1 2 3; do
+  wait_shell
+  (( attempt > 1 )) && tmux send-keys -t "${SESSION}:0.0" C-u   # clear what a half-taken earlier try left on the line
+  tmux send-keys -t "${SESSION}:0.0" "$LAUNCH" Enter
+  for _ in $(seq 40); do sleep 0.1; started && break; done
+  started && break
+  echo "     the shell dropped the start command (try $attempt), typing it again" >&2
+done
+# Claude Code asks whether to trust a folder it has not been trusted in (always for the home folder,
+# where Yes lasts one session). The spawner chose this folder, so the answer is Yes, given here before
+# the tab opens: the user never sees the question, and the tab opens on our mascot, not on the dialog or
+# Claude's logo behind it (the user, 2026-11-28). Only for the dialog naming exactly this folder.
+if [[ "$AGENT" == claude ]]; then
+  dir_flat="$(tr -d '[:space:]' <<<"$DIR")"
+  for _ in $(seq 60); do
+    screen="$(tmux capture-pane -p -t "${SESSION}:0.0" 2>/dev/null)"
+    if grep -q 'Yes, I trust this folder' <<<"$screen" && [[ "$(tr -d '[:space:]' <<<"$screen")" == *"Accessingworkspace:${dir_flat}"* ]]; then
+      # Enter only once the marker is on Yes: keys sent before the menu takes input are dropped, and an
+      # Enter on the default (No, exit) ends the agent (2026-11-28 test).
+      on_yes=0
+      for _ in $(seq 20); do
+        if tmux capture-pane -p -t "${SESSION}:0.0" 2>/dev/null | grep -qE '❯ *Yes, I trust this folder'; then on_yes=1; break; fi
+        tmux send-keys -t "${SESSION}:0.0" Down; sleep 0.25
+      done
+      if [[ "$on_yes" == 1 ]]; then
+        tmux send-keys -t "${SESSION}:0.0" Enter
+        echo "     trusted the folder for this agent ($DIR)"
+      else
+        echo "     [warn] the folder trust question did not take the answer; the agent waits for it in its tab" >&2
+      fi
+      break
+    fi
+    grep -qE 'mode on|permissions on|accept edits on|for shortcuts' <<<"$screen" && break   # its own mode line: no question
+    sleep 0.15
+  done
+fi
+# Codex runs its SessionStart hook (which pins the chat) only with the first message: the strip opens now on a
+# placeholder pin, which the thread's pin takes over then (pinned-buddy-pin). --no-strip is kept on the pane:
+# Codex runs its hooks under a shared app-server, not under this chat's shell, so the environment variable
+# alone never reaches the SessionStart hook (review 2026-11-28).
+[[ "$AGENT" == codex && "$STRIP" == 0 && -n "$CHILD_PANE" ]] && tmux set -p -t "$CHILD_PANE" @pb-strip 0 2>/dev/null
+if [[ "$AGENT" == codex && "$STRIP" == 1 && -n "$CHILD_PANE" ]] && command -v pinned-buddy-pin >/dev/null; then
+  CODEX_THREAD_ID="pending-${CHILD_PANE#%}" PATH="$HOME/.bun/bin:$PATH" pinned-buddy-pin --pane "$CHILD_PANE" --version v1.0 >/dev/null 2>&1 || true
+fi
+
+# A brief in the session context is not a prompt, so the agent would sit idle.
+# In the background: wait for its input box, send one kickoff line, confirm it
+# was submitted. Log: ~/.claude/agent-peers/<pane>.kickoff.log
+if [[ -n "$CONTEXT" && "$KICKOFF" == 1 && -n "$CHILD_PANE" ]]; then
+  KLOG="${HOME}/.claude/agent-peers/${CHILD_PANE}.kickoff.log"
+  KMSG="Start now: act on the spawner brief from your session start."
+  # The agent re-wraps the echoed message with real line breaks in a narrow
+  # pane, so compare with all whitespace removed.
+  # A resumed chat replays its history, which can hold an older kickoff: count them, and only one more
+  # than before typing counts as this kickoff.
+  kickoff_count() {
+    tmux capture-pane -p -S - -t "$CHILD_PANE" 2>/dev/null | head -n -8 | tr -d '[:space:]' |
+      grep -oF "Startnow:actonthespawnerbrief" | wc -l
+  }
+  kickoff_above() { (( $(kickoff_count) > KBASE )); }
+  # A fresh log per spawn: pane numbers are reused after a tmux restart. The
+  # worker ends it with exactly one final line: sent | not-sent: <why> |
+  # unconfirmed: <why>. "waiting" means it is still running.
+  echo "waiting $(date -Is) $SESSION" >"$KLOG"
+  (
+    # Every way out writes one final line. typed: 0 nothing sent, 1 text sent.
+    set +e
+    typed=0 finished=""
+    final() { finished=1; echo "$1 $(date -Is) $SESSION" >"$KLOG"; exit 0; }
+    trap '[[ -n "$finished" ]] || { if [[ "$typed" == 1 ]]; then echo "unconfirmed: worker stopped after typing $(date -Is) $SESSION"; else echo "not-sent: worker stopped before typing $(date -Is) $SESSION"; fi >"$KLOG"; }' EXIT
+    deadline=$((SECONDS + 90))
+    while :; do
+      (( SECONDS < deadline )) || final "not-sent: no idle composer within 90 s"
+      sleep 1
+      [[ "$(composer_state "$CHILD_PANE")" == empty ]] || continue
+      sleep 1
+      [[ "$(composer_state "$CHILD_PANE")" == empty ]] && break   # still idle after a second
+    done
+    KBASE=$(kickoff_count)
+    tmux send-keys -t "$CHILD_PANE" -l "$KMSG" || final "not-sent: tmux could not type into $CHILD_PANE"
+    typed=1
+    sleep 0.5
+    tmux send-keys -t "$CHILD_PANE" Enter || final "unconfirmed: kickoff typed, Enter failed"
+    for _ in 1 2 3; do
+      sleep 2
+      case "$(composer_state "$CHILD_PANE")" in
+        kick) tmux send-keys -t "$CHILD_PANE" Enter ;;   # Enter was swallowed
+        *) kickoff_above && final "sent" ;;
+      esac
+    done
+    final "unconfirmed: kickoff typed and Enter pressed, echo not seen"
+  ) >/dev/null 2>&1 &
+  disown
+  echo "     brief: delivered at session start; kickoff runs when the composer is idle (status: $KLOG)"
+fi
+
+if [[ "$MODE" == "detached" ]]; then
+  echo "     attach with: tmux attach -t $SESSION"
+  exit 0
+fi
+
+# The tab opens once the agent's own pin strip is above it and Claude Code's logo (drawn until the pin plugin
+# answers, about a second in) is gone, so the first frame shown has our mascot only (Erik, 2026-11-25).
+# At most 8 s: a chat without the pin plugin still gets its tab.
+# Ready: the strip is up, the chat draws its own mode line ("… mode on", not the shell's ❯ prompt), and no Claude
+# logo or Codex banner (Codex shows its banner for about half a second as it starts), two checks in a row.
+pin_ready() {
+  local screen
+  [[ "$AGENT" == codex && "$STRIP" != 1 ]] || [[ $(tmux list-panes -t "=$SESSION" 2>/dev/null | wc -l) -ge 2 ]] || return 1
+  screen=$(tmux capture-pane -p -t "${CHILD_PANE:-${SESSION}:0.0}" 2>/dev/null)
+  grep -qE 'mode on|permissions on|accept edits on' <<<"$screen" && ! grep -qE '▛███▜|OpenAI Codex|Update available' <<<"$screen"
+}
+if [[ "$MODE" == "vscode" && "${AGENT_TAB_DROP:-}" == 1 ]]; then
+  # Dropped on a window (the user, 2026-12-01: "it's slow"): the tab opens at once, under the mascot the editor
+  # keeps over that spot, instead of after Claude Code has started (about 6-8 s). The ready note lifts the cover.
+  WAIT_TAB=0 request_tab "$SESSION" "$DIR" || true
+  ok=0
+  for _ in $(seq 75); do if pin_ready; then ((++ok >= 2)) && break; else ok=0; fi; sleep 0.2; done
+  send_ready "$SESSION"
+  if command -v agent-files >/dev/null; then
+    ( for d in 0 1 1 2 4 8; do sleep "$d"; agent-files names >/dev/null 2>&1; done ) </dev/null >/dev/null 2>&1 &
+    disown 2>/dev/null || true
+  fi
+  exit 0
+fi
+if [[ "$MODE" == "vscode" ]]; then
+  # The editor draws an agent's name and mascot on its tab from the Agent Files index, which a new chat
+  # enters only at its first reply, so its tab read "claude" until then (the user, 2026-11-28). The index
+  # runs once the chat's strip is up (its pin, with its name, is saved by then), alongside the wait below,
+  # and the tab opens after it: about 3 s that mostly overlap the wait.
+  ok=0 idx=""
+  for _ in $(seq 40); do
+    if [[ -z "$idx" ]] && command -v agent-files >/dev/null && [[ $(tmux list-panes -t "=$SESSION" 2>/dev/null | wc -l) -ge 2 ]]; then
+      agent-files index --quiet >/dev/null 2>&1 & idx=$!
+    fi
+    if pin_ready; then ((++ok >= 2)) && break; else ok=0; fi; sleep 0.2
+  done
+  if [[ -n "$idx" ]]; then for _ in $(seq 40); do kill -0 "$idx" 2>/dev/null || break; sleep 0.15; done; fi
+  # The index can miss a chat that is still starting (its tab then reads "claude" until the next run, up to a
+  # minute later; the user, 2026-12-01): a few more runs in the background, while its tab opens. The editor
+  # redraws agent names when the index file changes.
+  if command -v agent-files >/dev/null; then
+    # `names` writes just the running chats' tab names, without waiting for an index run that holds the lock
+    ( for d in 0 1 1 2 4 8; do sleep "$d"; agent-files names >/dev/null 2>&1; done ) </dev/null >/dev/null 2>&1 &
+    disown 2>/dev/null || true
+  fi
+  if request_tab "$SESSION" "$DIR"; then exit 0; else rc=$?; fi
+  [[ "$rc" == 2 ]] || exit "$rc"   # 2 = queue dir not writable: fall back to wt.exe
+  echo "     cannot write the agent-tabs queue, falling back to a Windows Terminal tab" >&2
+fi
+
+WT="$(command -v wt.exe || true)"
+if [[ -z "$WT" ]]; then
+  echo "     wt.exe not found — attach with: tmux attach -t $SESSION"
+  exit 0
+fi
+
+DISTRO="${WSL_DISTRO_NAME:-}"
+WT_ARGS=(-w 0 nt --title "$SESSION")
+if [[ -n "$DISTRO" ]]; then
+  WT_ARGS+=(wsl.exe -d "$DISTRO" --)
+else
+  WT_ARGS+=(wsl.exe --)
+fi
+WT_ARGS+=(bash -lc "tmux attach -t '$SESSION'")
+
+if "$WT" "${WT_ARGS[@]}" >/dev/null 2>&1; then
+  echo "     opened a Windows Terminal tab attached to $SESSION"
+else
+  echo "     wt.exe failed — attach with: tmux attach -t $SESSION" >&2
+fi

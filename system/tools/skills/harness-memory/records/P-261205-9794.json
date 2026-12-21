@@ -1,0 +1,10 @@
+{
+  "id": "P-261205-9794",
+  "name": "gstack skill pack (38 skills) sat in the Windows-side ~/.claude/skills, unused by the user, and loaded into every session started under /mnt/c/Users/demch",
+  "opened": "2026-12-05",
+  "status": "closed",
+  "domain": "",
+  "notes": [
+    "2026-12-18 closed: attempt 1 fixed, nothing missed"
+  ]
+}

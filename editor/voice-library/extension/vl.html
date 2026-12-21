@@ -1,0 +1,697 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src https:; style-src 'unsafe-inline'; script-src 'nonce-{{nonce}}'">
+<style>
+  .drag-ghost{position:fixed;top:-200px;left:0;display:flex;align-items:center;gap:7px;padding:4px 10px;border-radius:6px;white-space:nowrap;font:13px var(--vscode-editor-font-family,var(--vscode-font-family));color:var(--vscode-editorHoverWidget-foreground,var(--vscode-foreground));background:var(--vscode-editorHoverWidget-background,var(--vscode-editor-background));border:1px solid var(--vscode-editorHoverWidget-border,var(--vscode-widget-border,transparent));box-shadow:0 2px 8px var(--vscode-widget-shadow,rgba(0,0,0,.25))}
+.drag-ghost svg{flex:none;display:flex;width:14px;height:14px;fill:currentColor}
+  .drag-ghost.carry { top: 0; z-index: 30; pointer-events: none; will-change: transform; }
+  :root {
+    --bg: var(--vscode-editor-background);
+    --fg: var(--vscode-foreground);
+    --muted: var(--vscode-descriptionForeground);
+    --line: var(--vscode-panel-border, var(--vscode-widget-border, rgba(128, 128, 128, .35)));
+    --acc: var(--vscode-button-background);
+    --acc-fg: var(--vscode-button-foreground);
+    --hover: var(--vscode-list-hoverBackground);
+    --menu: var(--vscode-editorWidget-background, var(--bg));
+    --focus: var(--vscode-focusBorder);
+  }
+  * { box-sizing: border-box; }
+  /* Your voices, the find screen and the button row above them are three boxes of the same width,
+     each keeping the same room for a scrollbar on both sides: the button lines up with the first
+     card at any width, with or without a scrollbar. */
+  .pane, #tools { position: fixed; left: 0; right: 0; scrollbar-gutter: stable both-edges; }
+  .pane { top: 0; bottom: 0; overflow: auto; }
+  body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font: 13px var(--vscode-font-family, system-ui, sans-serif); }
+  body.carrying, body.carrying * { cursor: grabbing !important; }
+  main { max-width: 1120px; margin: 0 auto; padding: 66px 28px 40px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .link { background: none; border: 0; padding: 2px 4px; color: var(--muted); border-radius: 3px; }
+  .link:hover { color: var(--fg); background: var(--hover); }
+  :focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+
+  /* Icons: thin rounded strokes, drawn for this page. */
+  svg { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+  .icon { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--acc); color: var(--acc-fg); display: grid; place-items: center; padding: 0; }
+  .icon svg { width: 15px; height: 15px; }
+  .icon:hover { filter: brightness(1.12); }
+  #add.busy { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .5; } }
+
+  /* A card. Its face slides aside over one action button (--p 0..1 = 0..56 px): to the left over the
+     trash on your voices (--dir -1), to the right over the add button on the find screen (--dir 1). */
+  @property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+  .card { position: relative; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; user-select: none; --dir: -1; transition: --p 420ms cubic-bezier(.2,.9,.25,1), border-color 200ms; }
+  .card[draggable] { cursor: grab; }
+  .find .card { --dir: 1; content-visibility: auto; contain-intrinsic-size: auto 58px; }
+  .card.open { --p: 1; }
+  .card.swiping { transition: none; }
+  .face { position: relative; z-index: 1; padding: 12px; background: var(--bg); transform: translateX(calc(var(--p) * var(--dir) * 56px)); box-shadow: calc(var(--p) * var(--dir) * -5px) 0 calc(var(--p) * 12px) calc(var(--p) * -4px) rgba(0,0,0,.28); }
+  .card:hover .face { background: linear-gradient(var(--hover), var(--hover)), var(--bg); }
+  .card.open .face, .card.swiping .face { cursor: grabbing; }
+  .top { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .who { position: relative; min-width: 0; flex: 1; }
+  .name { display: flex; align-items: baseline; gap: 6px; font-weight: 600; }
+  .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity 180ms; }
+  .play { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--fg); display: grid; place-items: center; padding: 0; transition: border-color 160ms; }
+  .play:hover { border-color: var(--fg); }
+  .play:disabled { color: var(--muted); opacity: .5; cursor: default; }
+  .play svg { width: 12px; height: 12px; stroke-width: 1; }
+  .act { position: absolute; top: 0; bottom: 0; right: 0; width: 56px; border: 0; padding: 0; background: var(--acc); color: var(--acc-fg); display: grid; place-items: center; }
+  .find .act { right: auto; left: 0; }
+  /* Out of sight under a closed face (a hairline of it showed at the card's edge when the grid is scaled); it leaves once the face is back. */
+  .act { visibility: hidden; transition: visibility 0s linear 420ms; }
+  .card.open .act, .card.swiping .act { visibility: visible; transition-delay: 0s; }
+  .act svg { width: 18px; height: 18px; overflow: visible; opacity: clamp(0, calc(var(--p) * 1.6 - .3), 1); transform: scale(clamp(.4, calc(.4 + var(--p) * .6), 1.08)); }
+  .act .lid { transform-origin: 13px 4.3px; transition: transform 220ms cubic-bezier(.34,1.56,.64,1); }
+  .act:hover .lid, .act:focus-visible .lid { transform: rotate(16deg) translateY(-1px); }
+  .act .cross { transform-origin: 8px 8px; transition: transform 300ms cubic-bezier(.34,1.56,.64,1); }
+  .act:hover .cross { transform: rotate(90deg); }
+  /* The held card's place while it is moved: a plain gray box. */
+  .card.dragging, .card.dragging:hover { border-color: transparent; background: rgba(128,128,128,.16); }
+  .card.dragging > * { visibility: hidden; }
+  /* Volume: hold the card, then slide. The tagline gives way to a thin track with a ring at the level. */
+  .lvl { flex: none; font-weight: 400; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; transition: color 180ms; }
+  .volrow { position: absolute; left: 0; right: 6px; bottom: 0; height: 17px; display: flex; align-items: center; opacity: 0; pointer-events: none; transition: opacity 180ms; }
+  .track { position: relative; flex: 1; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--fg) 16%, transparent); }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--v, 1) * 100%); border-radius: 1px; background: var(--acc); }
+  .fill::after { content: ''; position: absolute; right: -5px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--acc); }
+  .card.voluming { border-color: var(--acc); }
+  .card.voluming, .card.voluming .face { cursor: ew-resize; }
+  .card.voluming .tag { opacity: 0; }
+  .card.voluming .volrow { opacity: 1; }
+  .card.voluming .lvl { color: var(--acc); }
+
+  .sheet { background: var(--bg); }
+  .more { height: 40px; }
+  .note { color: var(--muted); padding: 30px 0; text-align: center; }
+
+  /* One button at the top left for both screens: the add button on your voices, a back arrow on the
+     find screen. It stays above the find screen, which grows out of it; a strip of the page color
+     behind it keeps scrolled cards from showing through. */
+  #tools { top: 0; overflow: hidden; z-index: 10; pointer-events: none; }
+  #tools::before { content: ''; position: absolute; inset: 0; background: var(--bg); opacity: 0; transition: opacity 180ms; }
+  body.sheet-on #tools::before, body.sheet-closing #tools::before { opacity: 1; }
+  #tools .wrap { position: relative; max-width: 1120px; margin: 0 auto; padding: 20px 28px 12px; display: flex; gap: 8px; align-items: center; }
+  #tools .wrap > * { pointer-events: auto; }
+  #add { transition: background-color 360ms, color 360ms, box-shadow 360ms; }
+  #add svg { grid-area: 1 / 1; transition: transform 460ms cubic-bezier(.34,1.4,.64,1), opacity 220ms; }
+  #add .arrow { opacity: 0; transform: rotate(-90deg) scale(.5); }
+  body.sheet-on #add { background: var(--bg); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); }
+  body.sheet-on #add:hover { background: linear-gradient(var(--hover), var(--hover)), var(--bg); filter: none; }
+  body.sheet-on #add .plus { opacity: 0; transform: rotate(90deg) scale(.5); }
+  body.sheet-on #add .arrow { opacity: 1; transform: none; }
+  #lib { transform-origin: 0 0; transition: transform 640ms cubic-bezier(.7,0,.2,1), opacity 640ms cubic-bezier(.7,0,.2,1); }
+  body.sheet-on #lib { transform: scale(.975); opacity: .5; }
+  .reveal-ring { position: fixed; border-radius: 50%; border: 1.5px solid var(--acc); pointer-events: none; z-index: 5; }
+  .toast { position: fixed; bottom: 14px; left: 50%; transform: translate(-50%, calc(100% + 18px)); opacity: 0; visibility: hidden; pointer-events: none; background: var(--menu); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font-size: 12px; z-index: 20; box-shadow: 0 6px 18px rgba(0,0,0,.18); transition: transform 260ms cubic-bezier(.4,0,1,1), opacity 220ms ease-in, visibility 0s linear 260ms; }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; pointer-events: auto; transition: transform 420ms cubic-bezier(.16,1,.3,1), opacity 260ms ease-out, visibility 0s; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="pane"><main id="lib">
+  <div class="grid" id="grid"></div>
+  <div class="note" id="note">Loading voices…</div>
+</main></div>
+<div class="pane sheet" id="sheet" hidden>
+  <main>
+    <div class="grid find" id="rows"></div>
+    <div class="more" id="more"></div>
+  </main>
+</div>
+<div id="tools"><div class="wrap">
+  <button class="icon" id="add" title="Find voices" aria-label="Find voices"><svg class="plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg><svg class="arrow" viewBox="0 0 16 16"><path d="M6.4 3.6L2.9 7.1l3.5 3.5M2.9 7.1h6.6a3.1 3.1 0 0 1 0 6.2H8"/></svg></button>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+<script nonce="{{nonce}}">
+const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : window.mockVscode;
+const $ = id => document.getElementById(id);
+const PLUS = '<svg viewBox="0 0 16 16"><path class="cross" d="M8 3.2v9.6M3.2 8h9.6"/></svg>';
+const CHECK = '<svg viewBox="0 0 16 16"><path d="M3.2 8.6l3 2.9 6.6-6.9"/></svg>';
+const SPEAKER = '<svg viewBox="0 0 16 16" stroke="none"><path d="M2 6h3l4-3v10l-4-3H2z"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+const PLAY = '<svg viewBox="0 0 12 12"><path d="M4.1 2.5l5.6 3.1a.45.45 0 0 1 0 .8L4.1 9.5a.45.45 0 0 1-.67-.4V2.9a.45.45 0 0 1 .67-.4z"/></svg>';
+const STOP = '<svg viewBox="0 0 12 12"><rect x="3.2" y="3.2" width="5.6" height="5.6" rx="1.2"/></svg>';
+const TRASH = '<svg viewBox="0 0 16 16"><path class="lid" d="M3 4.3h10M6.2 4.3l.45-1.5h2.7l.45 1.5"/><path d="M4.2 4.3l.72 8.4a1.1 1.1 0 0 0 1.1 1h3.96a1.1 1.1 0 0 0 1.1-1l.72-8.4M8 6.9v3.9"/></svg>';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const send = (type, ...args) => vscode.postMessage({ type, args });
+
+let data = { voices: [] }, loaded = false;
+// The user's card order (ids), once a card was moved: applied to every list that arrives, so a reply
+// to an older change never shuffles the cards back.
+let localOrder = null;
+const sorted = vs => {
+  if (!localOrder) return vs;
+  const rank = new Map(localOrder.map((id, n) => [id, n]));
+  return vs.slice().sort((a, b) => (rank.has(a.id) ? rank.get(a.id) : 1e9) - (rank.has(b.id) ? rank.get(b.id) : 1e9));
+};
+// Cards glide to their new places when the list changes (FLIP: measure, change, play the difference).
+// `wave` staggers the moves in order (a delete: the cards after the gap follow one another). Cards
+// below the view are neither measured nor moved; `from` skips the cards before it (they stay put).
+function flip(box, change, enter = true, wave = 0, from = box.firstElementChild) {
+  const before = new Map(), start = from && from.previousElementSibling;
+  for (let c = from; c; c = c.nextElementSibling) {
+    const r = c.getBoundingClientRect();
+    if (r.top > innerHeight + 200) break;
+    before.set(c.dataset.id, r);
+  }
+  change();
+  if (!before.size) return;
+  let n = 0;
+  for (let c = start ? start.nextElementSibling : box.firstElementChild; c; c = c.nextElementSibling) {
+    const b = before.get(c.dataset.id), a = c.getBoundingClientRect();
+    if (a.top > innerHeight + 200) break;                               // the rest is below the view: nothing to show
+    if (b && (b.left !== a.left || b.top !== a.top))
+      c.animate([{ transform: `translate(${b.left - a.left}px, ${b.top - a.top}px)` }, { transform: 'none' }],
+        wave ? { duration: 560, delay: Math.min(n++, 10) * wave, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' } : { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    else if (!b && enter)
+      c.animate([{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.16,1,.3,1)' });
+  }
+}
+
+// ---------- one sample at a time ----------
+// A sample starts at its first sound. The sound output sleeps when nothing plays and swallows the
+// first moment of the next sound, so a tone too quiet to hear wakes it first, and the clip starts
+// from 0 only once it is loaded far enough to play through and the output has been awake for 250 ms.
+const audio = new Audio();
+audio.preload = 'auto';
+let playing = null, ac, hush, awakeAt = 0, hushOff;
+function wake() {
+  clearTimeout(hushOff);
+  if (hush) return;
+  try {
+    ac = ac || new AudioContext();
+    if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = 30;
+    g.gain.value = .0004;
+    o.connect(g).connect(ac.destination);
+    o.start();
+    hush = o;
+    awakeAt = performance.now();
+  } catch {}
+}
+function play(id, url, btn) {
+  const was = playing;
+  stop();
+  if (was === id || !url) return;
+  const mine = data.voices.find(v => v.id === id);
+  playing = id;
+  btn.innerHTML = STOP;
+  wake();
+  audio.src = url;
+  audio.volume = mine ? volOf(mine) : 1;        // a saved voice plays at its own level
+  const fail = () => { if (playing === id) { toast('Could not play this sample.'); stop(); } };
+  const ready = new Promise((ok, no) => { audio.oncanplaythrough = ok; audio.onerror = no; });
+  const awake = new Promise(ok => setTimeout(ok, Math.max(0, awakeAt + 250 - performance.now())));
+  Promise.all([ready, awake]).then(() => {
+    if (playing !== id) return;
+    audio.currentTime = 0;
+    return audio.play();
+  }).catch(fail);
+}
+function stop() {
+  audio.pause();
+  audio.oncanplaythrough = audio.onerror = null;
+  playing = null;
+  for (const b of document.querySelectorAll('.play rect')) b.closest('.play').innerHTML = PLAY;
+  clearTimeout(hushOff);
+  hushOff = setTimeout(() => { if (hush) { hush.stop(); hush.disconnect(); hush = null; } }, 5000);   // the output may sleep again
+}
+audio.onended = stop;
+
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+// ---------- your voices ----------
+let openEl = null, held = false, removing = new Set();
+const pct = v => Math.round(v * 100) + '%';
+const volOf = v => v.vol === undefined ? 1 : v.vol;
+function later() { if (render.later) { render.later = false; render(); } }
+function render(wave = 0) {
+  if (held || press) return void (render.later = true);     // never redraw under a press, drag, swipe or volume slide
+  const voices = sorted(data.voices).filter(v => !removing.has(v.id));
+  const openId = openEl && openEl.parentNode === $('grid') && voices.some(v => v.id === openEl.dataset.id) ? openEl.dataset.id : null;
+  flip($('grid'), () => {
+    $('grid').innerHTML = voices.map(v => `
+    <div class="card${openId === v.id ? ' open' : ''}" ${openId === v.id ? '' : 'draggable="true"'} data-id="${esc(v.id)}" style="--v:${volOf(v)}" title="${esc(v.agents.length ? `Used by ${v.agents.join(', ')}. ` : '')}Hold and slide for volume · swipe left to delete · drag to move or onto an agent">
+      <button class="act" data-trash ${openId === v.id ? '' : 'tabindex="-1"'} title="Delete ${esc(v.name)}" aria-label="Delete ${esc(v.name)}">${TRASH}</button>
+      <div class="face"><div class="top">
+        <button class="play" data-play ${v.prev ? `title="Play sample"` : 'disabled title="No sample for this voice"'}>${playing === v.id ? STOP : PLAY}</button>
+        <div class="who"><div class="name"><span class="nm">${esc(v.name)}</span><small class="lvl">${volOf(v) < 1 ? pct(volOf(v)) : ''}</small></div><div class="tag">${esc(v.tag || v.acc || '')}</div><div class="volrow"><i class="track"><b class="fill"></b></i></div></div>
+      </div></div>
+    </div>`).join('');
+  }, true, wave);
+  if (openEl && openEl.parentNode !== $('rows')) openEl = openId ? cardOf(openId) : null;
+  $('note').hidden = voices.length > 0;
+  $('note').textContent = loaded ? 'No voices yet.' : 'Loading voices…';
+}
+
+// ---------- pressing a card ----------
+// Four things start with a press on a card, told apart by what the pointer does next:
+//   slides toward the action side (left on your voices, right on the find screen): a swipe that opens the button;
+//   stays still for a moment (your voices): the volume slide;
+//   anything else: the editor's own drag, to move the card or to give the voice to an agent in the
+//     Agent Sessions panel. The editor keeps that drag in this tab, so a drop outside goes to the
+//     extension with its screen point and the panel says which agent's row is there.
+// A swipe on your voices that leaves the card was a drag after all (the agents are to the left too):
+// it turns into carrying the card, which this page runs itself.
+const SLIDE = 56, HOLD = 350;
+let press = null, swipe = null, vol = null, carry = null, dragged = null, before = null, holdTimer;
+const ids = () => [...$('grid').children].map(c => c.dataset.id);
+const cardOf = id => [...$('grid').children].find(c => c.dataset.id === id);
+const inLib = card => card.parentNode === $('grid');
+const outside = e => e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth || e.clientY >= innerHeight;
+let catalog = null, catById = new Map();
+const voiceOf = id => data.voices.find(x => x.id === id) || catById.get(id);
+
+document.addEventListener('mousedown', e => {
+  if (e.button) return;
+  const card = e.target.closest('.card');
+  if (openEl && card !== openEl) setOpen(null);
+  clearTimeout(holdTimer);
+  press = card && !e.target.closest('button') ? { card, x: e.clientX, y: e.clientY } : null;
+  if (!press) return;
+  if (card.classList.contains('open')) return startSwipe(card, e.clientX, 1);   // an open card drags its face directly
+  if (inLib(card)) holdTimer = setTimeout(() => { if (press && press.card === card && !swipe && !carry && !dragged) startVolume(card); }, HOLD);
+});
+document.addEventListener('mousemove', e => {
+  if (vol) return moveVolume(e.clientX);
+  if (carry) return moveCarry(e);
+  if (swipe) return moveSwipe(e);
+  if (!press) return;
+  press.lx = e.clientX; press.ly = e.clientY;
+  if (Math.hypot(press.lx - press.x, press.ly - press.y) > 4) clearTimeout(holdTimer);
+});
+document.addEventListener('mouseup', e => {
+  clearTimeout(holdTimer);
+  if (vol) endVolume(); else if (carry) endCarry(e); else if (swipe) endSwipe(e);
+  press = null;
+  later();
+});
+document.addEventListener('dragstart', e => {
+  clearTimeout(holdTimer);
+  const card = e.target.closest && e.target.closest('.card[data-id]');
+  if (vol || swipe || carry) return e.preventDefault();
+  // The editor starts its drag after a few pixels: early enough to tell the direction (from the last
+  // move; dragstart itself carries the press point) and cancel it for a swipe.
+  if (card && press && press.card === card && press.lx !== undefined) {
+    const dx = (press.lx - press.x) * (inLib(card) ? -1 : 1), dy = press.ly - press.y;
+    if (dx > 0 && dx > Math.abs(dy) * 1.2) {
+      e.preventDefault();
+      startSwipe(card, press.x, 0);
+      return moveSwipe({ clientX: press.lx, clientY: press.ly });
+    }
+  }
+  const v = card && voiceOf(card.dataset.id);
+  if (!v) return;
+  dragged = { id: v.id, name: v.name };
+  e.dataTransfer.setData('text/plain', v.name);
+  e.dataTransfer.setData('application/x-agent-voice', JSON.stringify({ id: v.id, name: v.name }));
+  e.dataTransfer.effectAllowed = 'copyMove';
+  card.classList.add('dragging');
+  if (inLib(card)) { before = ids(); held = true; }
+  const g = label(v.name);
+  e.dataTransfer.setDragImage(g, 12, 12);
+  setTimeout(() => g.remove(), 0);
+});
+// The drag picture: a small label (a speaker and the name) in the editor's hover colors.
+function label(name) {
+  const g = document.createElement('div');
+  g.className = 'drag-ghost';
+  g.innerHTML = SPEAKER;
+  g.appendChild(document.createTextNode(name));
+  document.body.appendChild(g);
+  return g;
+}
+document.addEventListener('dragend', e => {
+  const c = e.target.closest && e.target.closest('.card');
+  if (c) c.classList.remove('dragging');
+  // the editor marks a drop outside 'copy' though nothing here took it, so dropEffect cannot tell (measured 2026-11-08)
+  if (dragged) dropped(dragged, e);
+  dragged = null;
+  press = null;
+  later();
+});
+// The end of a drag or a carry: outside the tab it is a voice for an agent and the cards go back; inside, the new order is kept.
+function dropped(v, e) {
+  if (outside(e)) vscode.postMessage({ type: 'dropOut', id: v.id, name: v.name, sx: e.screenX, sy: e.screenY });
+  if (!before) return;
+  if (outside(e)) putBack();
+  else if (ids().join() !== before.join()) { localOrder = ids(); send('order', ...localOrder); }
+  before = null;
+  held = false;
+  later();
+}
+function putBack() {
+  if (!before || ids().join() === before.join()) return;
+  flip($('grid'), () => before.forEach(id => $('grid').appendChild(cardOf(id))));
+}
+// Move the held card to the slot under the pointer; the others glide aside. A card still gliding is
+// skipped, or the two would swap back and forth under a still pointer.
+function slot(over) {
+  const mine = $('grid').querySelector('.card.dragging');
+  if (!over || !mine || over === mine || over.parentNode !== $('grid') || over.getAnimations().length) return;
+  const kids = [...$('grid').children];
+  flip($('grid'), () => $('grid').insertBefore(mine, kids.indexOf(over) > kids.indexOf(mine) ? over.nextSibling : over));
+}
+$('grid').addEventListener('dragover', e => {
+  if (!before) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  slot(e.target.closest('.card'));
+});
+$('grid').addEventListener('drop', e => { if (before) e.preventDefault(); });
+// Dragged out of the tab (towards an agent): show the old order while it is outside. The editor gives
+// no relatedTarget on any drag leave, so the pointer's place says it.
+document.addEventListener('dragleave', e => { if (before && outside(e)) putBack(); });
+
+// ---------- swipe ----------
+function startSwipe(card, x0, p0) {
+  swipe = { card, x0, p0, p: p0, sign: inLib(card) ? -1 : 1, rect: card.getBoundingClientRect() };
+  held = true;
+  card.style.setProperty('--p', p0);
+  card.classList.add('swiping');
+}
+function moveSwipe(e) {
+  const s = swipe, r = s.rect;
+  if (s.sign < 0 && !s.p0 && (e.clientX < r.left - 24 || Math.abs(e.clientY - r.top - r.height / 2) > r.height)) return toCarry(e);
+  let p = s.p0 + s.sign * (e.clientX - s.x0) / SLIDE;
+  p = p > 1 ? 1 + (1 - Math.exp(-(p - 1))) * .35 : Math.max(0, p);      // past the button it stretches less and less
+  s.p = p;
+  s.card.style.setProperty('--p', p);
+}
+function swipeOff() {
+  const s = swipe;
+  swipe = null;
+  s.card.classList.remove('swiping');
+  s.card.style.removeProperty('--p');
+  return s;
+}
+function endSwipe(e) {
+  const { card, p0, p, x0 } = swipeOff(), moved = Math.abs(e.clientX - x0) > 3;
+  setOpen((moved ? p > .5 : !p0) ? card : null);
+  held = false;
+  later();
+}
+function setOpen(card) {
+  for (const c of document.querySelectorAll('.card.open')) if (c !== card) { c.classList.remove('open'); c.draggable = true; c.querySelector('.act').tabIndex = -1; }
+  openEl = card;
+  if (!card) return;
+  card.classList.add('open');
+  card.draggable = false;
+  card.querySelector('.act').tabIndex = 0;
+}
+
+// ---------- carrying a card (a swipe that left it) ----------
+function toCarry(e) {
+  const { card } = swipeOff();
+  const v = voiceOf(card.dataset.id), g = label(v.name);
+  g.classList.add('carry');
+  carry = { card, v, g };
+  before = ids();
+  card.classList.add('dragging');
+  document.body.classList.add('carrying');
+  moveCarry(e);
+}
+function moveCarry(e) {
+  carry.g.style.transform = `translate(${e.clientX + 12}px, ${e.clientY + 12}px)`;
+  if (outside(e)) return putBack();
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  slot(el && el.closest('#grid .card'));
+}
+function endCarry(e) {
+  const { card, v, g } = carry;
+  carry = null;
+  g.remove();
+  card.classList.remove('dragging');
+  document.body.classList.remove('carrying');
+  dropped(v, e);
+}
+
+// ---------- volume: hold a card, then slide ----------
+// How loud this voice plays for every agent using it (agent-voice's voice-volume). 160 px is the
+// whole range, in steps of 5%; saved on release.
+function drawVolume(card, v, show) {
+  card.style.setProperty('--v', v);
+  card.querySelector('.lvl').textContent = show || v < 1 ? pct(v) : '';
+}
+function startVolume(card) {
+  const v = data.voices.find(x => x.id === card.dataset.id);
+  if (!v) return;
+  vol = { card, v, x0: press.lx === undefined ? press.x : press.lx, v0: volOf(v), val: volOf(v) };
+  held = true;
+  card.classList.add('voluming');
+  drawVolume(card, vol.val, true);
+  card.querySelector('.top').animate([{ transform: 'scale(1)' }, { transform: 'scale(.975)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+}
+function moveVolume(x) {
+  vol.val = Math.max(0, Math.min(1, Math.round((vol.v0 + (x - vol.x0) / 160) * 20) / 20));
+  drawVolume(vol.card, vol.val, true);
+  if (playing === vol.v.id) audio.volume = vol.val;
+}
+function endVolume() {
+  const { card, v, v0, val } = vol;
+  vol = null;
+  card.classList.remove('voluming');
+  drawVolume(card, val, false);
+  if (val !== v0) {
+    const now = data.voices.find(x => x.id === v.id);        // the list may have been replaced during the slide
+    if (now) now.vol = val;
+    send('volume', v.id, Math.round(val * 100));
+  }
+  held = false;
+  later();
+}
+
+// ---------- the action buttons ----------
+// The trash, as one movement with overlapping parts: the face glides off (0-300 ms); from 200 ms the
+// card leaves the grid (see leave).
+function remove(v, card) {
+  removing.add(v.id);
+  openEl = null;
+  send('drop', v.id);
+  if (v.agents.length) toast(`${v.name} deleted. ${v.agents.join(', ')} ${v.agents.length > 1 ? 'get' : 'gets'} another voice.`);
+  card.style.transition = '--p 300ms cubic-bezier(.45,0,.25,1)';
+  card.style.setProperty('--p', card.offsetWidth / SLIDE + .2);
+  card.querySelector('.act svg').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: .4 }, { transform: 'scale(1)' }], { duration: 340, easing: 'ease-in-out' });
+  setTimeout(() => { if (card.isConnected) leave(card, $('grid'), () => { card.remove(); render(); }); else render(); }, 200);
+}
+// Library names are keys in voices.json: a second "George" gets a number instead of replacing the first.
+const sent = new Set();     // names asked for but maybe not saved yet
+const adding = new Set();   // voice ids on their way into the library
+function freeName(name) {
+  const taken = new Set([...data.voices.flatMap(v => [v.name, ...v.lib]), ...sent].map(n => n.toLowerCase()));
+  let n = name, i = 2;
+  while (taken.has(n.toLowerCase())) n = `${name} ${i++}`;
+  sent.add(n);
+  return n;
+}
+// A card that leaves its grid: it fades where it was while the cards after it slide into the gap one
+// after another (each 30 ms behind the one before). `redraw` takes it out of the grid.
+function leave(card, box, redraw) {
+  const r = card.getBoundingClientRect();
+  flip(box, redraw, true, 30, card);     // measures the cards after it first
+  Object.assign(card.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: 0, zIndex: 3, pointerEvents: 'none' });
+  document.body.appendChild(card);
+  card.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.94)' }], { duration: 340, easing: 'cubic-bezier(.33,0,.2,1)', fill: 'forwards' })
+    .finished.then(() => card.remove(), () => card.remove());
+}
+// The add button: a check pops in its place, then the card leaves the list (the find screen lists
+// only voices that are not yours yet).
+function addVoice(r, card) {
+  if (adding.has(r.id)) return;
+  adding.add(r.id);
+  // Catalog titles often carry a tagline ("Emma- Calm British Narrator…"): the saved name is the part before it.
+  send('add', freeName(r.name.split(/\s*[-–—|:(]/)[0].trim().slice(0, 40) || r.name.slice(0, 40)), r.id);
+  const b = card.querySelector('.act');
+  card.dataset.leaving = 1;              // its own exit below, not the list refresh, takes it out
+  b.innerHTML = CHECK;
+  b.firstChild.animate([{ transform: 'scale(.3) rotate(-30deg)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+  setTimeout(() => {
+    if (openEl === card) openEl = null;
+    if (!card.isConnected) return;
+    view = view.filter(x => x !== r);
+    drawn--;
+    leave(card, $('rows'), () => card.remove());
+    more();
+  }, 620);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'), card = b && b.closest('.card');
+  if (b && b.dataset.retry) { b.parentNode.textContent = 'Loading…'; return vscode.postMessage({ type: b.dataset.retry }); }
+  if (!card) return;
+  const v = voiceOf(card.dataset.id);
+  if (!v) return;
+  if (b.hasAttribute('data-play')) play(v.id, v.prev, b);
+  else if (!card.classList.contains('open')) return;
+  else if (b.hasAttribute('data-trash') && !removing.has(v.id)) remove(v, card);
+  else if (b.hasAttribute('data-add')) addVoice(v, card);
+});
+
+// ---------- finding voices ----------
+// The find screen lists every top catalog voice that is not yours yet, most copied first. The
+// extension sends the list once; it is drawn a page at a time as its end comes near the view.
+const PAGE = 60;
+let view = [], drawn = 0, wanted = false;
+const rowCard = r => `<div class="card" draggable="true" data-id="${esc(r.id)}" title="${esc([r.acc, r.use].filter(Boolean).join(' · '))}">
+  <button class="act" data-add tabindex="-1" title="Add to your voices" aria-label="Add ${esc(r.name)} to your voices">${PLUS}</button>
+  <div class="face"><div class="top">
+    <button class="play" data-play ${r.prev ? 'title="Play sample"' : 'disabled'}>${playing === r.id ? STOP : PLAY}</button>
+    <div class="who"><div class="name"><span class="nm">${esc(r.name)}</span></div><div class="tag">${esc(r.tag)}</div></div>
+  </div></div></div>`;
+function drawRows(reset) {
+  if (reset) {
+    const mine = new Set([...data.voices.map(v => v.id), ...adding]);
+    view = catalog.filter(r => !mine.has(r.id));
+    drawn = 0;
+    $('rows').innerHTML = '';
+  }
+  $('rows').insertAdjacentHTML('beforeend', view.slice(drawn, drawn + PAGE).map(rowCard).join(''));
+  drawn = Math.min(view.length, drawn + PAGE);
+}
+function more() {
+  if ($('sheet').hidden || drawn >= view.length || $('more').getBoundingClientRect().top > innerHeight + 500) return;
+  drawRows();
+  requestAnimationFrame(more);
+}
+new IntersectionObserver(([e]) => { if (e.isIntersecting) more(); }, { root: $('sheet'), rootMargin: '0px 0px 500px 0px' }).observe($('more'));
+
+function save() { vscode.setState({ open: !$('sheet').hidden && !closing }); }
+// Screen state the CSS follows (button shape, your voices sinking back), and the tab's name.
+function sheetOn(on) {
+  document.body.classList.toggle('sheet-on', on);
+  $('add').title = on ? 'Back to your voices (Esc)' : 'Find voices';
+  $('add').setAttribute('aria-label', on ? 'Back' : 'Find voices');
+  vscode.postMessage({ type: 'title', sheet: on });
+}
+// The screen opens as a circle growing out of the button, a thin accent ring riding its edge, while
+// your voices sink back a little; its rows then rise in one after another. Closing folds it back into the button.
+let closing = false;
+function circle() {
+  const b = $('add').getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+  return { x, y, r: Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 2 };
+}
+function settle() { $('sheet').getAnimations().forEach(a => a.cancel()); }
+function ring({ x, y, r }, open) {
+  const el = document.createElement('div');
+  el.className = 'reveal-ring';
+  Object.assign(el.style, { left: x - r + 'px', top: y - r + 'px', width: 2 * r + 'px', height: 2 * r + 'px' });
+  document.body.appendChild(el);
+  const k = open ? [{ transform: 'scale(0)', opacity: 1 }, { opacity: 1, offset: .55 }, { transform: 'scale(1)', opacity: 0 }]
+                 : [{ transform: 'scale(1)', opacity: 0 }, { opacity: 1, offset: .5 }, { transform: 'scale(0)', opacity: 0 }];
+  el.animate(k, open ? OPEN : CLOSE).finished.then(() => el.remove(), () => el.remove());
+}
+const OPEN = { duration: 640, easing: 'cubic-bezier(.7,0,.2,1)' };
+const CLOSE = { duration: 460, easing: 'cubic-bezier(.6,0,.35,1)' };
+function openSheet(animate = true) {
+  wanted = false;
+  closing = false;
+  document.body.classList.remove('sheet-closing');
+  $('add').classList.remove('busy');
+  settle();
+  $('sheet').hidden = false;
+  $('sheet').scrollTop = 0;
+  sheetOn(true);
+  drawRows(true);
+  save();
+  if (!animate) return;
+  const c = circle();
+  $('sheet').animate([{ clipPath: `circle(0px at ${c.x}px ${c.y}px)` }, { clipPath: `circle(${c.r}px at ${c.x}px ${c.y}px)` }], OPEN);
+  ring(c, true);
+  const rise = [...$('rows').children].slice(0, 24);
+  rise.forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 560, delay: 220 + Math.min(i, 14) * 32, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
+}
+$('add').onclick = () => {
+  if (!$('sheet').hidden && !closing) return closeSheet();
+  stop();
+  if (catalog) return openSheet();
+  if (wanted) return;
+  wanted = true;
+  $('add').classList.add('busy');
+  vscode.postMessage({ type: 'popular' });
+};
+function closeSheet() {
+  if (closing || $('sheet').hidden) return;
+  stop();
+  setOpen(null);
+  closing = true;
+  save();
+  settle();
+  document.body.classList.add('sheet-closing');       // the strip behind the button stays until the screen is gone
+  sheetOn(false);
+  const c = circle();
+  ring(c, false);
+  $('sheet').animate([{ clipPath: `circle(${c.r}px at ${c.x}px ${c.y}px)` }, { clipPath: `circle(0px at ${c.x}px ${c.y}px)` }], { ...CLOSE, fill: 'forwards' });
+  // Finished by the clock, not by the animation's promise: the page ends on your voices even if the
+  // animation was dropped (a hidden tab).
+  setTimeout(() => {
+    if (!closing) return;
+    closing = false;
+    settle();
+    $('sheet').hidden = true;
+    document.body.classList.remove('sheet-closing');
+    $('rows').innerHTML = '';              // the long list is drawn again on the next open
+    drawn = 0;
+    $('add').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 340, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+  }, CLOSE.duration);
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (openEl) setOpen(null);                 // an open card first, then the screen
+  else if (!$('sheet').hidden && !closing) closeSheet();
+  else if (wanted) { wanted = false; $('add').classList.remove('busy'); }
+});
+
+// ---------- messages from the extension ----------
+let restoring = false;
+window.addEventListener('message', ({ data: m }) => {
+  if (m.type === 'data') {
+    data = m.data;
+    loaded = true;
+    for (const id of removing) if (!data.voices.some(v => v.id === id)) removing.delete(id);
+    for (const id of adding) if (data.voices.some(v => v.id === id)) adding.delete(id);
+    render();
+    // A voice that became yours while the find screen shows (given to an agent from there) leaves its list.
+    if (!$('sheet').hidden) for (const c of [...$('rows').children]) if (!c.dataset.leaving && data.voices.some(v => v.id === c.dataset.id)) {
+      view = view.filter(r => r.id !== c.dataset.id);
+      drawn--;
+      c.remove();
+    }
+  } else if (m.type === 'popular') {
+    catalog = m.data;
+    catById = new Map(catalog.map(r => [r.id, r]));
+    if (wanted) openSheet(!restoring);
+    restoring = false;
+  } else if (m.type === 'toast') {
+    toast(m.text);
+  } else if (m.type === 'error') {
+    toast(m.text);
+    if (removing.size) { removing.clear(); render(); }     // a delete that failed brings its card back
+    adding.clear();
+    sent.clear();                                           // names asked for and not saved are free again
+    restoring = false;
+    if (!loaded) $('note').innerHTML = `Could not load voices. <button class="link" data-retry="list">Retry</button>`;
+    if (wanted && !catalog) { wanted = false; $('add').classList.remove('busy'); }
+  }
+});
+vscode.postMessage({ type: 'list' });
+// Hidden and shown again (the page reloads): bring back the open find screen.
+const restored = vscode.getState && vscode.getState();
+if (restored && restored.open) {
+  wanted = restoring = true;
+  vscode.postMessage({ type: 'popular' });
+}
+</script>
+</body>
+</html>

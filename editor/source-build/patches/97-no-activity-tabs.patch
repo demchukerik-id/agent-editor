@@ -1,0 +1,51 @@
+diff --git a/src/vs/workbench/browser/parts/paneCompositeBar.ts b/src/vs/workbench/browser/parts/paneCompositeBar.ts
+index ee76b0ef..c5731427 100644
+--- a/src/vs/workbench/browser/parts/paneCompositeBar.ts
++++ b/src/vs/workbench/browser/parts/paneCompositeBar.ts
+@@ -32,6 +32,16 @@ import { IPaneCompositePart } from './paneCompositePart.js';
+ import { IConfigurationService } from '../../../platform/configuration/common/configuration.js';
+ import { IViewsService } from '../../services/views/common/viewsService.js';
+ 
++// Agent Editor: views that get no tab in the activity bar, also not through its menu. The views stay
++// registered, so their commands and keyboard shortcuts still open them.
++const AGENT_EDITOR_NO_TAB = new Set([
++	'workbench.view.explorer',
++	'workbench.view.extensions',
++	'workbench.view.extension.colony',
++	'workbench.view.extension.claude-sidebar',
++	'workbench.view.extension.claude-sessions-sidebar',
++]);
++
+ interface IPlaceholderViewContainer {
+ 	readonly id: string;
+ 	readonly name?: string;
+@@ -290,7 +300,7 @@ export class PaneCompositeBar extends Disposable {
+ 
+ 	private onDidViewContainerVisible(id: string): void {
+ 		const viewContainer = this.getViewContainer(id);
+-		if (viewContainer) {
++		if (viewContainer && !AGENT_EDITOR_NO_TAB.has(id)) {
+ 
+ 			// Update the composite bar by adding
+ 			this.addComposite(viewContainer);
+@@ -438,6 +448,10 @@ export class PaneCompositeBar extends Disposable {
+ 		const viewContainer = isString(viewContainerOrId) ? this.getViewContainer(viewContainerOrId) : viewContainerOrId;
+ 		const viewContainerId = isString(viewContainerOrId) ? viewContainerOrId : viewContainerOrId.id;
+ 
++		if (AGENT_EDITOR_NO_TAB.has(viewContainerId)) {
++			return true;
++		}
++
+ 		if (viewContainer) {
+ 			if (viewContainer.hideIfEmpty) {
+ 				if (this.viewService.isViewContainerActive(viewContainerId)) {
+@@ -466,6 +480,9 @@ export class PaneCompositeBar extends Disposable {
+ 	}
+ 
+ 	private addComposite(viewContainer: ViewContainer): void {
++		if (AGENT_EDITOR_NO_TAB.has(viewContainer.id)) {
++			return;
++		}
+ 		this.compositeBar.addComposite({ id: viewContainer.id, name: typeof viewContainer.title === 'string' ? viewContainer.title : viewContainer.title.value, order: viewContainer.order, requestedIndex: viewContainer.requestedIndex });
+ 	}
+ 

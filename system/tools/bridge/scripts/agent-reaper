@@ -1,0 +1,456 @@
+#!/usr/bin/env python3
+"""agent-reaper — close claude/codex sessions that are not open in the user's editor
+(Agent Editor, or VS Code on a PC without ~/.config/pc-link/editor.env).
+
+    agent-reaper [--dry-run] [--min-unattached SECONDS]
+
+The user (2026-10-25, PLAN A9): "Any claude or codex session that is currently
+not opened within my VS Code should always be closed."
+
+A tmux session is closed when all of these hold:
+  - a claude or codex process runs somewhere in one of its panes' process trees
+  - session_attached == 0 (no editor tab, i.e. no tmux client) and it has
+    been unattached on every run for >= 10 min (grace for spawn, retab and
+    setup-restore after an editor restart); tmux records no detach time, so
+    the first unattached sighting is kept in a state file
+  - it is not a service session (remote-bridge, sessions-overview, bb-server)
+    and not listed in ~/.config/agent-reaper/keep (one name per line)
+  - it is not the session this script runs in
+  - an editor window is open, and the session was not a tab of a window that closed in the last
+    week while its sessions run (that window opens it again when it comes back). While the editor is closed nothing is
+    closed, and the 10 min starts again when it opens (The user, 2026-11-02: "I want to be able
+    to close VS Code" and keep every tab). Both come from agent-tabs' state files, no Windows
+    call: each open window touches tabs-<pid>.json every minute; layout-<pid>.json holds a
+    window's tabs, stamped "closed" when it closes.
+Closing uses scripts/agent-close <pane> (graceful /exit first, so the
+transcript is saved and agent-resume can reopen it). Every close is logged to
+~/.local/state/agent-reaper/closed.log: time, session, pane title, agent,
+transcript id. No popups. claude/codex processes outside tmux (VS Code
+extension, app-server daemons, script workers) are reported, never killed.
+
+Runs every 5 min from systemd/agent-reaper.timer. --dry-run prints the
+decision for every session and closes nothing (state is still recorded, so a
+dry run followed by a real run keeps the 10 min grace honest).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path.home()
+KEEP_FILE = HOME / ".config/agent-reaper/keep"
+STATE_DIR = HOME / ".local/state/agent-reaper"
+STATE_FILE = STATE_DIR / "unattached.json"
+CLOSED_LOG = STATE_DIR / "closed.log"
+RUN_LOG = STATE_DIR / "run.log"   # cron's stdout; trimmed by main
+RUN_LOG_MAX = 512 * 1024
+AGENT_CLOSE = Path(__file__).resolve().parent / "agent-close"
+SERVICES = {"remote-bridge", "sessions-overview", "bb-server"}
+MIN_UNATTACHED_S = 600
+# A closed window's record keeps its sessions until a window takes it. agent-tabs and setup-restore
+# delete a record after 24 h only once none of its sessions runs, so its age alone says nothing:
+# a window whose heartbeat stopped for 37 h had a record two days old, and its six agents were
+# closed (2026-11-19). The week is a cap for sessions no window ever opens again.
+CLOSED_KEEP_S = 7 * 86400
+OPEN_BEAT_S = 150           # agent-tabs touches tabs-<pid>.json every 60 s
+
+
+def editor_name() -> str:
+    """The editor's name from pc-link's per-PC profile; VS Code when there is none."""
+    try:
+        for line in (HOME / ".config/pc-link/editor.env").read_text().splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == "EDITOR_NAME":
+                return value.strip().strip('"\'') or "VS Code"
+    except OSError:
+        pass
+    return "VS Code"
+
+def agent_kind(comm: str, argv: list[str]) -> str | None:
+    """'claude', 'codex' or None for one process, by the program it runs:
+    argv[0], or argv[1] under node/bun. Never by other arguments: a shell
+    whose arguments contain the folder ".../claude code" is not an agent."""
+    prog = [a for a in argv[:2] if a]
+    if not prog:
+        return None
+    names = [Path(prog[0]).name]
+    if names[0] in ("node", "bun", "nodejs") and len(prog) > 1:
+        names.append(Path(prog[1]).name)
+    paths = " ".join(prog)
+    if comm == "claude" or "claude" in names or "@anthropic-ai/claude-code" in paths:
+        return "claude"
+    if comm == "codex" or "codex" in names or "@openai/codex" in paths or "codex-linux-x64" in paths:
+        return "codex"
+    return None
+
+
+# ---- snapshot ---------------------------------------------------------------
+
+def read_procs() -> dict[int, dict]:
+    """pid -> {ppid, comm, argv} from /proc."""
+    out = {}
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit():
+            continue
+        try:
+            stat = (d / "stat").read_text()
+            comm = stat[stat.index("(") + 1:stat.rindex(")")]
+            ppid = int(stat[stat.rindex(")") + 2:].split()[1])
+            argv = (d / "cmdline").read_bytes().decode(errors="replace").split("\0")
+        except (OSError, ValueError):
+            continue
+        out[int(d.name)] = {"ppid": ppid, "comm": comm, "argv": argv}
+    return out
+
+
+def tmux(*args) -> str:
+    return subprocess.run(["tmux", *args], capture_output=True, text=True).stdout
+
+
+def snapshot() -> dict:
+    sessions = {}
+    # @reaper-keep: a session option a runner sets on a session it needs kept (Colony); it dies with the session.
+    for line in tmux("list-sessions", "-F", "#{session_name}\t#{session_attached}\t#{@reaper-keep}").splitlines():
+        name, att, tag = (line.split("\t") + [""])[:3]
+        sessions[name] = {"attached": int(att or 0), "panes": [], "tag": tag}
+    for line in tmux("list-panes", "-a", "-F", "#{session_name}\t#{pane_id}\t#{pane_pid}\t#{pane_title}").splitlines():
+        name, pane, pid, title = line.split("\t", 3)
+        if name in sessions:
+            sessions[name]["panes"].append({"pane": pane, "pid": int(pid), "title": title})
+    return {"sessions": sessions, "procs": read_procs()}
+
+
+# ---- decision (pure, tested) ------------------------------------------------
+
+def descendants(procs: dict, root: int) -> list[int]:
+    kids: dict[int, list[int]] = {}
+    for pid, p in procs.items():
+        kids.setdefault(p["ppid"], []).append(pid)
+    out, todo = [], [root]
+    while todo:
+        pid = todo.pop()
+        out.append(pid)
+        todo.extend(kids.get(pid, []))
+    return out
+
+
+def agents_in(procs: dict, root: int) -> list[tuple[int, str]]:
+    """(pid, kind) of the topmost claude/codex processes under root."""
+    found = []
+    for pid in descendants(procs, root):
+        p = procs.get(pid)
+        kind = p and agent_kind(p["comm"], p["argv"])
+        if not kind:
+            continue
+        parent, nested = p["ppid"], False
+        while parent in procs and parent != root:
+            if agent_kind(procs[parent]["comm"], procs[parent]["argv"]):
+                nested = True
+                break
+            parent = procs[parent]["ppid"]
+        if not nested:
+            found.append((pid, kind))
+    return found
+
+
+def decide(snap: dict, state: dict, now: float, keep: set, own_session: str | None,
+           min_unattached: float = MIN_UNATTACHED_S) -> tuple[list[dict], dict, list[dict]]:
+    """(rows, new_state, outside). Each row: session, action, reason, and for
+    a close: pane, kind, agent_pid, title. action is close|wait|skip."""
+    procs = snap["procs"]
+    rows, new_state = [], {}
+    in_tmux: set[int] = set()
+    for name, s in sorted(snap["sessions"].items()):
+        agents = []
+        for pane in s["panes"]:
+            in_tmux.update(descendants(procs, pane["pid"]))
+            for pid, kind in agents_in(procs, pane["pid"]):
+                agents.append({"pane": pane["pane"], "title": pane["title"], "agent_pid": pid, "kind": kind})
+        row = {"session": name, "agents": agents}
+        if name in SERVICES:
+            row.update(action="skip", reason="service session")
+        elif not agents:
+            row.update(action="skip", reason="no claude/codex in its process tree")
+        elif name == own_session:
+            row.update(action="skip", reason="the session agent-reaper runs in")
+        elif name in keep:
+            row.update(action="skip", reason="keep file, hidden work group or closed window")
+        elif s.get("tag"):
+            row.update(action="skip", reason=f"tagged @reaper-keep ({s['tag']})")
+        elif s["attached"] > 0:
+            row.update(action="skip", reason=f"open in {editor_name()} (attached)")
+        else:
+            since = state.get(name, now)
+            new_state[name] = since
+            age = now - since
+            if age < min_unattached:
+                row.update(action="wait", reason=f"unattached {int(age)} s of {int(min_unattached)} s")
+            else:
+                row.update(action="close", reason=f"unattached >= {int(age // 60)} min")
+        rows.append(row)
+    outside = []
+    for pid, p in procs.items():
+        kind = agent_kind(p["comm"], p["argv"])
+        if not kind or pid in in_tmux:
+            continue
+        parent = p["ppid"]
+        if parent in procs and agent_kind(procs[parent]["comm"], procs[parent]["argv"]):
+            continue  # a child of another agent process
+        outside.append({"pid": pid, "kind": kind, "args": " ".join(p["argv"])[:100]})
+    return rows, new_state, outside
+
+
+# ---- closing ----------------------------------------------------------------
+
+def transcript_id(agent_pid: int, kind: str, procs: dict | None = None) -> str:
+    """claude: sessionId from ~/.claude/sessions/<pid>.json; codex: the uuid of
+    the rollout file it or one of its children holds open (the npm codex is a
+    node wrapper; its native child writes the rollout). Empty if unknown."""
+    if kind == "claude":
+        try:
+            return json.loads((HOME / ".claude/sessions" / f"{agent_pid}.json").read_text()).get("sessionId", "")
+        except (OSError, ValueError):
+            return ""
+    for pid in descendants(procs if procs is not None else read_procs(), agent_pid):
+        try:
+            fds = list(Path(f"/proc/{pid}/fd").iterdir())
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                target = os.readlink(fd)
+            except OSError:
+                continue
+            m = ROLLOUT_RE.search(target)
+            if m:
+                return m.group(2)
+    # Current codex opens, appends and closes its rollout, so usually no fd
+    # is held. Its file name carries the session start (local time): take
+    # the rollout that started nearest after the codex process did.
+    start = proc_start(agent_pid)
+    return rollout_near(start) if start else ""
+
+
+ROLLOUT_RE = re.compile(r"rollout-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2})-"
+                        r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$")
+
+
+def proc_start(pid: int) -> float | None:
+    """Epoch seconds when the process started (/proc stat field 22 + btime)."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+        ticks = int(stat[stat.rindex(")") + 2:].split()[19])
+        btime = next(int(l.split()[1]) for l in Path("/proc/stat").read_text().splitlines() if l.startswith("btime"))
+        return btime + ticks / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, StopIteration):
+        return None
+
+
+def rollout_near(start: float, root: Path | None = None, window: float = 300) -> str:
+    """uuid of the rollout whose start time is in [start - 5 s, start + window],
+    nearest to start. Empty if none."""
+    root = root or HOME / ".codex/sessions"
+    best = None
+    for day in {time.strftime("%Y/%m/%d", time.localtime(start + d)) for d in (-86400, 0, window)}:
+        for f in (root / day).glob("rollout-*.jsonl"):
+            m = ROLLOUT_RE.search(f.name)
+            if not m:
+                continue
+            t = time.mktime(time.strptime(m.group(1), "%Y-%m-%dT%H-%M-%S"))
+            if start - 5 <= t <= start + window and (best is None or t - start < best[0]):
+                best = (t - start, m.group(2))
+    return best[1] if best else ""
+
+
+def close(row: dict, log=CLOSED_LOG) -> bool:
+    """Quit every agent pane of the session, then agent-close the first one
+    (which also kills the session, shells and the orphaned tab host)."""
+    agents = row["agents"]
+    ids = [(a, transcript_id(a["agent_pid"], a["kind"])) for a in agents]
+    # Extra agent panes in the same session get the same graceful quit as
+    # agent-close gives its own pane, so each saves its transcript.
+    for a in agents[1:]:
+        keys = [["/exit", "Enter"]] if a["kind"] == "claude" else [["Escape"], ["C-c"], ["C-c"]]
+        for k in keys:
+            subprocess.run(["tmux", "send-keys", "-t", a["pane"], *k], capture_output=True)
+    if len(agents) > 1:
+        time.sleep(3)
+    r = subprocess.run([str(AGENT_CLOSE), agents[0]["pane"]], capture_output=True, text=True, timeout=120)
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a") as f:
+        for a, tid in ids:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\tsession={row['session']}\ttitle={a['title']}\t"
+                    f"agent={a['kind']}\ttranscript={tid or '-'}\tagent_close_rc={r.returncode}\n")
+    return r.returncode == 0
+
+
+def load_state() -> dict:
+    try:
+        return {k: float(v) for k, v in json.loads(STATE_FILE.read_text()).items()}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def save_state(state: dict) -> None:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = STATE_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=1))
+    os.replace(tmp, STATE_FILE)
+
+
+def load_keep(closed: set = frozenset()) -> set:
+    try:
+        keep = {l.strip() for l in KEEP_FILE.read_text().splitlines() if l.strip() and not l.startswith("#")}
+    except OSError:
+        keep = set()
+    return keep | hidden_work_group_sessions() | closed
+
+
+def hidden_work_group_sessions() -> set:
+    """Sessions of work groups that are not showing (agent-tabs workgroups.js). Their tabs are
+    closed on purpose, so they are unattached but must live."""
+    env = os.environ.get("AGENT_WORKGROUPS_FILE")
+    files = [Path(env)] if env else list(Path("/mnt/c/Users").glob("*/.claude/agent-workgroups.json"))
+    names = set()
+    for f in files:
+        try:
+            names |= set(json.loads(f.read_text()).get("hiddenSessions") or [])
+        except (OSError, ValueError):
+            pass
+    return names
+
+
+def tabs_state_dirs() -> list:
+    env = os.environ.get("AGENT_TABS_STATE")
+    if not env and os.environ.get("AGENT_TABS_DIR"):   # the queue agent-spawn uses
+        env = os.path.join(os.environ["AGENT_TABS_DIR"], "state")
+    return [Path(env)] if env else list(Path("/mnt/c/Users").glob("*/.claude/agent-tabs/state"))
+
+
+def windows(now: float | None = None) -> tuple[bool, set]:
+    """(an editor window is open, tab names of windows closed in the last CLOSED_KEEP_S)."""
+    now = time.time() if now is None else now
+    is_open, names = False, set()
+    for d in tabs_state_dirs():
+        beats = {}
+        for f in d.glob("tabs-*.json"):
+            try:
+                beats[f.name[5:]] = f.stat().st_mtime
+            except OSError:
+                pass
+        is_open |= any(now - t <= OPEN_BEAT_S for t in beats.values())
+        for f in d.glob("layout-*.json"):
+            if now - beats.get(f.name[7:], 0) <= OPEN_BEAT_S:
+                continue                                  # that window is open
+            try:
+                w = json.loads(f.read_text())
+                # A window that died (crash, reboot) has no close stamp: its last heartbeat is.
+                closed = (w.get("closed") or 0) / 1000 or beats.get(f.name[7:]) or w.get("ts", 0) / 1000
+                if "key" in w and now - closed <= CLOSED_KEEP_S:
+                    names |= {t for g in w.get("groups") or [] for t in g.get("tabs") or []}
+            except (OSError, ValueError, AttributeError):
+                pass
+    return is_open, names
+
+
+PEER_DIR = HOME / ".claude/agent-peers"
+
+
+def stale_peer_files(names: list, live_panes: set, server: str) -> list:
+    """agent-spawn's %N.json and %N.kickoff.log for panes that are gone, or written on another
+    tmux server (pane ids restart at %0, so the file would brief the wrong session)."""
+    out = []
+    for name in names:
+        pane = name.split(".", 1)[0]
+        if not pane.startswith("%"):
+            continue
+        if pane not in live_panes:
+            out.append(name)
+        elif name.endswith(".json"):
+            try:
+                if json.loads((PEER_DIR / name).read_text()).get("server") != server:
+                    out.append(name)
+            except (OSError, ValueError, AttributeError):
+                out.append(name)
+    return out
+
+
+def trim(log: Path, max_bytes: int = RUN_LOG_MAX, keep: int = 2000) -> None:
+    """Past max_bytes, keep the last keep lines (one stat per run otherwise)."""
+    try:
+        if log.stat().st_size <= max_bytes:
+            return
+        lines = log.read_text(errors="replace").splitlines(keepends=True)[-keep:]
+        log.write_text("".join(lines))   # in place: cron's open file keeps appending to it
+    except OSError:
+        pass
+
+
+def own_session() -> str | None:
+    if not os.environ.get("TMUX_PANE"):
+        return None
+    return tmux("display", "-p", "-t", os.environ["TMUX_PANE"], "#{session_name}").strip() or None
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--min-unattached", type=float, default=MIN_UNATTACHED_S)
+    a = ap.parse_args()
+    if not tmux("list-sessions").strip():
+        print("agent-reaper: no tmux server")
+        return 0
+    is_open, closed = windows()
+    if not is_open:
+        # A session with no tab now is not one Erik closed: the whole window is gone. Forget every
+        # first sighting, so each gets the full 10 min after the editor opens again.
+        save_state({})
+        print(f"agent-reaper: {editor_name()} is closed; nothing is closed while it is")
+        return 0
+    now = time.time()
+    rows, state, outside = decide(snapshot(), load_state(), now, load_keep(closed), own_session(), a.min_unattached)
+    save_state(state)
+    # The cron log gets only what changes something (wait, close); a dry run shows every row.
+    # Every row each 5 min made run.log grow about 0.5 MB a day (2026-11-03).
+    for row in rows:
+        if not a.dry_run and row["action"] == "skip":
+            continue
+        who = ", ".join(f"{x['pane']} {x['kind']} pid {x['agent_pid']}" for x in row["agents"]) or "-"
+        verb = "WOULD CLOSE" if a.dry_run and row["action"] == "close" else row["action"].upper()
+        print(f"{verb:12} {row['session']:28} {row['reason']:40} {who}")
+    for o in outside if a.dry_run else []:
+        print(f"{'OUTSIDE':12} pid {o['pid']} {o['kind']:6} (report only) {o['args']}")
+    trim(RUN_LOG)
+    # Pause hidden work groups' agents that went idle since their group was put away (agent-freeze).
+    if not a.dry_run and (HOME / ".local/state/agent-freeze.json").exists():
+        subprocess.run([str(Path(__file__).resolve().parent / "agent-freeze"), "tick"], capture_output=True, timeout=60)
+    if not a.dry_run:
+        live = {p["pane"] for s in snapshot()["sessions"].values() for p in s["panes"]}
+        try:
+            names = os.listdir(PEER_DIR)
+        except OSError:
+            names = []
+        for name in stale_peer_files(names, live, tmux("display-message", "-p", "#{pid}").strip()):
+            (PEER_DIR / name).unlink(missing_ok=True)
+        # A project member's chat resumed in a new pane gets its outline back (agent-project
+        # follows the chat id), at the latest by this run (2026-11-14).
+        subprocess.run([str(Path(__file__).resolve().parent / "agent-project"), "list"], capture_output=True, timeout=60)
+    if a.dry_run:
+        return 0
+    failed = 0
+    for row in rows:
+        if row["action"] == "close":
+            ok = close(row)
+            print(f"closed {row['session']}: {'ok' if ok else 'agent-close failed'}")
+            failed += not ok
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

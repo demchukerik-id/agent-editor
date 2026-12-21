@@ -1,0 +1,7 @@
+{
+  "id": "P-261213-0389",
+  "name": "Codex drops a hook's plain-text output when it starts with '[' or '{' (it tries to read it as JSON and marks the hook Failed), so bracket-prefixed lines never reach Codex agents",
+  "opened": "2026-12-13",
+  "status": "open",
+  "domain": "hooks"
+}

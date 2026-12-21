@@ -1,0 +1,7 @@
+{
+  "id": "P-261129-f946",
+  "name": "pin strip breaks after its tab narrows (2026-11-29 12:32, Echo): after a width-only resize whose height tmux held, keep_height returns before refresh-client and DRAWN stays set, so the editor terminal's own reflow damage (wrapped border, scrolled rows) and the blanked picture are never repainted",
+  "opened": "2026-11-29",
+  "status": "open",
+  "domain": "hooks"
+}

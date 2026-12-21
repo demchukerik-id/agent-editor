@@ -1,0 +1,133 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Harbor v1.0",
+ "task": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-editor-restore",
+ "audited_at": 1795422509,
+ "quick": true,
+ "full_at": 1795159816,
+ "new_asks": 0,
+ "one_time": [],
+ "bench_sig": null,
+ "checklist": "auditor",
+ "complete": null,
+ "clean": 83,
+ "counts": [
+  0,
+  0,
+  5,
+  6
+ ],
+ "last_code_write": 1795158430,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-agent-editor-restore/45f3219b-2a68-44f9-b5c6-ff2982bea499.jsonl"
+ ],
+ "llm_cost_usd": 0.0,
+ "asks": [
+  {
+   "ask": "Remove the visible stop button; clicking the agent while it speaks should stop the voice",
+   "quote": "i acutally want there no be no kind of visible button, but i want to be able to click on agents when he talk",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Redesign the info/metrics panel: move the stats (8m, 46k, 7.3mb, 0B) to the indicated place, remove 'doing', and organize them correctly",
+   "quote": "let's improve the design, can we put this information like 8m, 46k,7.3mb, 0B here",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "While the agent speaks, the voice visualization replaces the 'forge v1.0' name text",
+   "quote": "when agents speaks the voice thing aprease on top of the name which is forge v1.0 like replaces it",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make metric labels clearer, remove unnecessary text/numbers, and make other improvements",
+   "quote": "make the kind of the name of the metrics/ things more clearer",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Voice visualization appearing/disappearing must exactly match the agent actually speaking, with accurate waves",
+   "quote": "make sure when the voice thing comes up and goes down, it complitly matches the reality",
+   "on_task": true,
+   "checks": []
+  }
+ ],
+ "asks_missing": 0,
+ "checks": [
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "failed",
+   "why": "unproven: No proof Guts' build contains the agent's changes; only Guts' message says so."
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "pass",
+   "why": "0 open checks, 0 open items"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "pass",
+   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+  },
+  {
+   "pass": 2,
+   "name": "uncommitted files",
+   "verdict": "info",
+   "why": "1 of the agent's files uncommitted or never added"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "pass",
+   "why": "PROJECT.md written after the last code change"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "pass",
+   "why": "review at 11-19 23:49, the last code write 11-20 00:07 is after it or within 30 min (its fixes)"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "pass",
+   "why": "WSL booted 11-21 13:55, after the last code write 11-20 00:07"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "unverified",
+   "why": "no memory or lessons write found"
+  }
+ ],
+ "failures": [
+  "FINAL failed: unproven: No proof Guts' build contains the agent's changes; only Guts' message says so.",
+  "cleanup 7 memory reviewed: no memory or lessons write found"
+ ],
+ "top_failure": "Last report unproven: No proof Guts' build contains the agent's…",
+ "rounds": 0,
+ "frozen": null,
+ "path": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-editor-restore/AUDIT.json",
+ "stale": 0,
+ "clean_stale": 0,
+ "complete_proven": null,
+ "complete_proven_at": null,
+ "clean_proven": 83,
+ "clean_proven_at": 1795422509,
+ "nudged_for": 1795158430
+}

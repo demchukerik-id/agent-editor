@@ -1,0 +1,26 @@
+{
+  "aid": "261128090241-2329",
+  "at": "2026-11-28",
+  "by": "Lark v2.0",
+  "model": "claude-opus-5-5",
+  "domain": "hooks",
+  "what": "register.tsx settleUpdateNote: on session.start (runs after a reload that brings new code) and turn.complete, a plugin-update note whose 'updated to X' version is <= the running plugin version turns status done with 'Pinned-buddy X is running in this chat.'",
+  "why": "Erik 2026-11-28: when I reload, the agent should track that and mark it done",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/hooks/register.tsx"
+  ],
+  "predicted": [
+    "after a reload with new code, or the next reply, the notice shows done; a notice for a newer version stays open"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "throwaway chat: reload with new code -> done; plain reply -> done; 9.9.9 notice stays open; strip shows the done box"
+    ],
+    "missed": [
+      "a reload with unchanged code runs no session.start (covered by turn.complete); not yet seen in Erik's own chats"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

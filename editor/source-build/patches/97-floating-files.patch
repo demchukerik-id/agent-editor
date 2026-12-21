@@ -1,0 +1,465 @@
+diff --git a/src/vs/platform/editor/common/editor.ts b/src/vs/platform/editor/common/editor.ts
+index b564fc5f..a114e0a7 100644
+--- a/src/vs/platform/editor/common/editor.ts
++++ b/src/vs/platform/editor/common/editor.ts
+@@ -389,6 +389,19 @@ export interface IModalEditorPartOptions {
+ 	 * after the modal editor is opened.
+ 	 */
+ 	readonly sidebar?: IModalEditorSidebar;
++
++	/**
++	 * Agent Editor: a floating window that does not block the rest of the
++	 * workbench (no dimmed backdrop, clicks outside reach the workbench and
++	 * do not close it, other editors open beside it).
++	 */
++	readonly floating?: boolean;
++
++	/**
++	 * Agent Editor: a floating window without its title bar: the tab row always shows, its buttons sit at the row's
++	 * right end and its empty part moves the window (the browser window over the agents).
++	 */
++	readonly rowActions?: boolean;
+ }
+ 
+ /**
+diff --git a/src/vs/workbench/browser/parts/editor/editorCommandsContext.ts b/src/vs/workbench/browser/parts/editor/editorCommandsContext.ts
+index eb4cd20..963870b 100644
+--- a/src/vs/workbench/browser/parts/editor/editorCommandsContext.ts
++++ b/src/vs/workbench/browser/parts/editor/editorCommandsContext.ts
+@@ -69,7 +69,8 @@ function getCommandsContext(commandArgs: unknown[], editorService: IEditorServic
+ 	// If the editor context can not be determined use the active editor
+ 	if (!editorContext) {
+ 		const modalEditorPart = editorGroupsService.activeModalEditorPart;
+-		const activeGroup = modalEditorPart?.activeGroup ?? editorGroupsService.activeGroup;
++		// Agent Editor: a floating part is the context only while it is the active part
++		const activeGroup = (modalEditorPart?.floating ? undefined : modalEditorPart?.activeGroup) ?? editorGroupsService.activeGroup;
+ 		const activeEditor = activeGroup.activeEditor;
+ 		editorContext = { groupId: activeGroup.id, editorIndex: activeEditor ? activeGroup.getIndexOfEditor(activeEditor) : undefined };
+ 		isListAction = false;
+diff --git a/src/vs/workbench/browser/parts/editor/editorParts.ts b/src/vs/workbench/browser/parts/editor/editorParts.ts
+index 8b80b19..b82d754 100644
+--- a/src/vs/workbench/browser/parts/editor/editorParts.ts
++++ b/src/vs/workbench/browser/parts/editor/editorParts.ts
+@@ -57,6 +57,7 @@ interface IModalEditorPartState {
+ interface IEditorPartsMemento {
+ 	'editorparts.state'?: IEditorPartsUIState;
+ 	'editorparts.modalState'?: IModalEditorPartState;
++	'editorparts.floatingState'?: IModalEditorPartState; // Agent Editor
+ }
+ 
+ export class EditorParts extends MultiWindowParts<EditorPart, IEditorPartsMemento> implements IEditorGroupsService, IEditorPartsView {
+@@ -99,6 +100,7 @@ export class EditorParts extends MultiWindowParts<EditorPart, IEditorPartsMement
+ 			this.modalEditorSidebarWidth = modalState.sidebarWidth;
+ 			this.modalEditorSidebarHidden = modalState.sidebarHidden;
+ 		}
++		this.floatingEditorState = this.profileMemento[EditorParts.FLOATING_EDITOR_STATE_STORAGE_KEY];
+ 
+ 		this.mainPart = this._register(this.createMainEditorPart());
+ 		this._register(this.registerPart(this.mainPart));
+@@ -195,6 +197,11 @@ export class EditorParts extends MultiWindowParts<EditorPart, IEditorPartsMement
+ 
+ 	async createModalEditorPart(options?: IModalEditorPartOptions): Promise<IModalEditorPart> {
+ 
++		// Agent Editor: a floating part and a blocking modal are not reused for each other
++		if (this.modalEditorPart && !!this.modalEditorPart.floating !== !!options?.floating) {
++			await this.modalEditorPart.close();
++		}
++
+ 		// Reuse existing modal editor part if it exists
+ 		if (this.modalEditorPart) {
+ 			this.modalEditorPart.updateOptions(options);
+@@ -223,11 +230,12 @@ export class EditorParts extends MultiWindowParts<EditorPart, IEditorPartsMement
+ 		this.modalEditorVisibleContext.set(true);
+ 		let result;
+ 		try {
++			const remembered = options?.floating ? this.floatingEditorState ?? { maximized: false } : { maximized: this.modalEditorMaximized, size: this.modalEditorSize, position: this.modalEditorPosition };
+ 			result = await this.instantiationService.createInstance(ModalEditorPart, this).create({
+ 				...options,
+-				maximized: options?.maximized ?? this.modalEditorMaximized,
+-				size: options?.size ?? this.modalEditorSize,
+-				position: options?.position ?? this.modalEditorPosition,
++				maximized: options?.maximized ?? remembered.maximized,
++				size: options?.size ?? remembered.size,
++				position: options?.position ?? remembered.position,
+ 				sidebar: options?.sidebar ? {
+ 					...options.sidebar,
+ 					sidebarWidth: options.sidebar.sidebarWidth ?? this.modalEditorSidebarWidth,
+@@ -246,9 +254,7 @@ export class EditorParts extends MultiWindowParts<EditorPart, IEditorPartsMement
+ 
+ 		// Remember state on dispose to restore when opening next time
+ 		disposables.add(toDisposable(() => {
+-			this.modalEditorMaximized = part.maximized;
+-			this.modalEditorSize = part.size;
+-			this.modalEditorPosition = part.position;
++			this.rememberModalState(part);
+ 			if (part.hasSidebar) {
+ 				this.modalEditorSidebarWidth = part.sidebarWidth;
+ 				this.modalEditorSidebarHidden = part.sidebarHidden || undefined;
+@@ -418,6 +424,7 @@ export class EditorParts extends MultiWindowParts<EditorPart, IEditorPartsMement
+ 
+ 	private static readonly EDITOR_PARTS_UI_STATE_STORAGE_KEY = 'editorparts.state';
+ 	private static readonly MODAL_EDITOR_STATE_STORAGE_KEY = 'editorparts.modalState';
++	private static readonly FLOATING_EDITOR_STATE_STORAGE_KEY = 'editorparts.floatingState'; // Agent Editor
+ 
+ 	private readonly workspaceMemento = this.getMemento(StorageScope.WORKSPACE, StorageTarget.USER);
+ 	private readonly profileMemento = this.getMemento(StorageScope.PROFILE, StorageTarget.MACHINE);
+@@ -476,13 +483,23 @@ export class EditorParts extends MultiWindowParts<EditorPart, IEditorPartsMement
+ 		this.saveModalState();
+ 	}
+ 
++	private floatingEditorState: IModalEditorPartState | undefined;
++
++	private rememberModalState(part: IModalEditorPart): void {
++		if (part.floating) {
++			this.floatingEditorState = { maximized: part.maximized, size: part.size, position: part.position };
++		} else {
++			this.modalEditorMaximized = part.maximized;
++			this.modalEditorSize = part.size;
++			this.modalEditorPosition = part.position;
++		}
++	}
++
+ 	private saveModalState(): void {
+ 
+ 		// Also capture state from any currently open modal editor part
+ 		if (this.modalEditorPart) {
+-			this.modalEditorMaximized = this.modalEditorPart.maximized;
+-			this.modalEditorSize = this.modalEditorPart.size;
+-			this.modalEditorPosition = this.modalEditorPart.position;
++			this.rememberModalState(this.modalEditorPart);
+ 			if (this.modalEditorPart.hasSidebar) {
+ 				this.modalEditorSidebarWidth = this.modalEditorPart.sidebarWidth;
+ 				this.modalEditorSidebarHidden = this.modalEditorPart.sidebarHidden || undefined;
+@@ -504,6 +521,7 @@ export class EditorParts extends MultiWindowParts<EditorPart, IEditorPartsMement
+ 		} else {
+ 			delete this.profileMemento[EditorParts.MODAL_EDITOR_STATE_STORAGE_KEY];
+ 		}
++		this.profileMemento[EditorParts.FLOATING_EDITOR_STATE_STORAGE_KEY] = this.floatingEditorState;
+ 	}
+ 
+ 	private createState(): IEditorPartsUIState {
+diff --git a/src/vs/workbench/browser/parts/editor/media/modalEditorPart.css b/src/vs/workbench/browser/parts/editor/media/modalEditorPart.css
+index b838cbed..05860899 100644
+--- a/src/vs/workbench/browser/parts/editor/media/modalEditorPart.css
++++ b/src/vs/workbench/browser/parts/editor/media/modalEditorPart.css
+@@ -29,6 +29,27 @@
+ 	}
+ }
+ 
++/** Agent Editor: a floating window lets the workbench behind it stay usable */
++.monaco-modal-editor-block.floating {
++	background: transparent;
++	pointer-events: none;
++
++	.modal-editor-resizable {
++		pointer-events: auto;
++	}
++
++	.modal-editor-shadow,
++	.modal-editor-part {
++		border-radius: 0;
++	}
++}
++
++/** Agent Editor: webviews (image preview, pages) in a modal are drawn in an overlay layer outside it. Patch 99 puts
++    that layer at level 2 for page tabs, which is under the modal (2540): lift the layer of a modal's webview above it. */
++.monaco-workbench > div:has(> .webview-overlay-content.webview-overlay-modal) {
++	z-index: 2541;
++}
++
+ /** Modal Editor Container */
+ .monaco-modal-editor-block .modal-editor-part {
+ 	display: grid;
+@@ -211,3 +232,36 @@
+ 	font-size: inherit;
+ 	font-weight: var(--vscode-fontWeight-regular);
+ }
++
++/* Agent Editor: the browser window over the agents has no title bar (the user, 2026-12-20): its buttons sit at the
++   right end of the tab row, which always shows; the row's empty part moves the window (modalEditorPart.ts). */
++.monaco-modal-editor-block.row-actions .modal-editor-part {
++	grid-template-rows: 0 1fr;
++}
++.monaco-modal-editor-block.row-actions .modal-editor-header {
++	position: relative;
++	z-index: 10;
++	height: 0;
++	min-height: 0;
++	padding: 0;
++	border: none;
++	overflow: visible;
++}
++.monaco-modal-editor-block.row-actions .modal-editor-header > :not(.modal-editor-action-container) {
++	display: none;
++}
++.monaco-modal-editor-block.row-actions .modal-editor-action-container {
++	position: absolute;
++	top: 0;
++	right: 6px;
++	height: var(--editor-group-tab-height, 35px);
++	display: flex;
++	align-items: center;
++}
++/* only maximize and close: the window stays over the agents (no "open in the main window") */
++.monaco-modal-editor-block.row-actions .modal-editor-action-container .action-item:has(> .codicon-open-in-product) {
++	display: none;
++}
++.monaco-modal-editor-block.row-actions .tabs-and-actions-container {
++	padding-right: 60px;   /* the two buttons */
++}
+diff --git a/src/vs/workbench/browser/parts/editor/modalEditorPart.ts b/src/vs/workbench/browser/parts/editor/modalEditorPart.ts
+index 871b888b..481cc60d 100644
+--- a/src/vs/workbench/browser/parts/editor/modalEditorPart.ts
++++ b/src/vs/workbench/browser/parts/editor/modalEditorPart.ts
+@@ -156,6 +156,8 @@ export class ModalEditorPart {
+ 
+ 		// Modal container
+ 		const modalElement = $('.monaco-modal-editor-block');
++		modalElement.classList.toggle('floating', !!options?.floating); // Agent Editor: see modalEditorPart.css
++		modalElement.classList.toggle('row-actions', !!options?.floating && !!options?.rowActions);
+ 		this.layoutService.mainContainer.appendChild(modalElement);
+ 		disposables.add(toDisposable(() => modalElement.remove()));
+ 
+@@ -188,7 +190,8 @@ export class ModalEditorPart {
+ 			const event = new StandardKeyboardEvent(e);
+ 
+ 			// Prevent unsupported commands unless all editors open in modal
+-			if (useModalMode !== 'all') {
++			// (Agent Editor: a floating part sits beside the workbench, so every command works)
++			if (useModalMode !== 'all' && !options?.floating) {
+ 				const resolved = this.keybindingService.softDispatch(event, this.layoutService.mainContainer);
+ 				if (resolved.kind === ResultKind.KbFound && resolved.commandId) {
+ 					if (
+@@ -215,7 +218,7 @@ export class ModalEditorPart {
+ 		const titleId = 'modal-editor-title';
+ 		const editorPartContainer = $('.part.editor.modal-editor-part', {
+ 			role: 'dialog',
+-			'aria-modal': 'true',
++			'aria-modal': options?.floating ? 'false' : 'true',
+ 			'aria-labelledby': titleId,
+ 		});
+ 		shadowElement.appendChild(editorPartContainer);
+@@ -478,7 +481,7 @@ export class ModalEditorPart {
+ 		const dragMonitor = disposables.add(new GlobalPointerMoveMonitor());
+ 		const dragDisposables = disposables.add(new DisposableStore());
+ 		let didDrag = false;
+-		disposables.add(addDisposableListener(headerElement, EventType.POINTER_DOWN, e => {
++		const startDrag = (e: PointerEvent) => {
+ 			if (editorPart.maximized) {
+ 				return; // no drag when maximized
+ 			}
+@@ -566,7 +569,21 @@ export class ModalEditorPart {
+ 			};
+ 
+ 			dragMonitor.startMonitoring(headerElement, e.pointerId, e.buttons, onPointerMove, onStop);
+-		}));
++		};
++		disposables.add(addDisposableListener(headerElement, EventType.POINTER_DOWN, startDrag));
++
++		// Agent Editor: without a title bar the empty part of the tab row moves the window, and a double-click there
++		// maximizes it (instead of opening an untitled editor)
++		if (options?.floating && options.rowActions) {
++			const emptyRow = (e: MouseEvent) => isHTMLElement(e.target) && !!e.target.closest('.title') && !e.target.closest('.tab, .action-item, .monaco-button');
++			disposables.add(addDisposableListener(editorPartContainer, EventType.POINTER_DOWN, e => { if (emptyRow(e)) { startDrag(e); } }));
++			disposables.add(addDisposableListener(editorPartContainer, EventType.DBLCLICK, e => {
++				if (emptyRow(e)) {
++					EventHelper.stop(e, true);
++					editorPart.handleHeaderDoubleClick();
++				}
++			}, true));
++		}
+ 
+ 		// Focus active editor when clicking into the title area with no other click target
+ 		disposables.add(addDisposableListener(headerElement, EventType.CLICK, e => {
+@@ -668,8 +685,9 @@ export class ModalEditorPart {
+ 			const containerDimension = this.layoutService.mainContainerDimension;
+ 			const titleBarOffset = this.layoutService.mainContainerOffset.top;
+ 			const availableHeight = Math.max(containerDimension.height - titleBarOffset, 0);
+-			const targetWidth = containerDimension.width * 0.8;
+-			const targetHeight = availableHeight * 0.8;
++			// Agent Editor: the floating window starts at 1000 x 750, the size the user picked (2026-12-15)
++			const targetWidth = options?.floating ? Math.min(1000, containerDimension.width * 0.9) : containerDimension.width * 0.8;
++			const targetHeight = options?.floating ? Math.min(750, availableHeight * 0.9) : availableHeight * 0.8;
+ 			const width = Math.min(targetWidth, MODAL_MAX_DEFAULT_WIDTH, containerDimension.width);
+ 			const height = Math.min(targetHeight, MODAL_MAX_DEFAULT_HEIGHT, availableHeight);
+ 
+@@ -737,7 +755,24 @@ export class ModalEditorPart {
+ 			layout(true);
+ 		};
+ 		disposables.add(Event.runAndSubscribe(this.layoutService.onDidLayoutMainContainer, layoutModal));
+-		disposables.add(editorPart.onDidChangeMaximized(() => layoutModal()));
++		disposables.add(editorPart.onDidChangeMaximized(() => {
++			if (!(options?.floating && options.rowActions)) {
++				layoutModal();
++				return;
++			}
++			// Agent Editor: the browser window grows to its new place and shrinks back smoothly: laid out at the new
++			// place at once, then drawn from the old one by a transform that eases away (only the transform animates)
++			const node = resizableElement.domNode, from = node.getBoundingClientRect();
++			node.getAnimations().forEach(a => a.cancel());
++			layoutModal();
++			const to = node.getBoundingClientRect();
++			if (to.width && to.height) {
++				node.animate([
++					{ transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})` },
++					{ transformOrigin: '0 0', transform: 'none' },
++				], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
++			}
++		}));
+ 		disposables.add(editorPart.onDidRequestLayout(() => layoutModal()));
+ 
+ 		// Reflect modal-options from the active editor (e.g. compact header)
+@@ -752,8 +787,10 @@ export class ModalEditorPart {
+ 		}));
+ 
+ 		// Dim window controls to match the modal overlay
+-		this.hostService.setWindowDimmed(mainWindow, true);
+-		disposables.add(toDisposable(() => this.hostService.setWindowDimmed(mainWindow, false)));
++		if (!options?.floating) {
++			this.hostService.setWindowDimmed(mainWindow, true);
++			disposables.add(toDisposable(() => this.hostService.setWindowDimmed(mainWindow, false)));
++		}
+ 
+ 		// Focus
+ 		editorPart.activeGroup.focus();
+@@ -906,6 +943,9 @@ class ModalEditorPartImpl extends EditorPart implements IModalEditorPart {
+ 	get sidebarHidden(): boolean { return this._sidebarHidden; }
+ 	set sidebarHidden(value: boolean) { this._sidebarHidden = value; }
+ 
++	readonly floating: boolean;
++	private readonly rowActions: boolean;
++
+ 	private _hasSidebar = false;
+ 	get hasSidebar(): boolean { return this._hasSidebar; }
+ 	set hasSidebar(value: boolean) { this._hasSidebar = value; }
+@@ -944,6 +984,8 @@ class ModalEditorPartImpl extends EditorPart implements IModalEditorPart {
+ 		this._position = options?.position;
+ 		this._navigation = options?.navigation;
+ 		this._hasSidebar = !!options?.sidebar;
++		this.floating = !!options?.floating;
++		this.rowActions = this.floating && !!options?.rowActions;
+ 		this._sidebarHidden = options?.sidebar?.sidebarHidden ?? false;
+ 		this._sidebarWidth = options?.sidebar?.sidebarWidth;
+ 
+@@ -972,7 +1014,7 @@ class ModalEditorPartImpl extends EditorPart implements IModalEditorPart {
+ 	enforceModalPartOptions(): void {
+ 		const useModalForAll = this.configurationService.getValue<UseModalEditorMode>(USE_MODAL_EDITOR_SETTING) === 'all';
+ 		const editorCount = this.groups.reduce((count, group) => count + group.count, 0);
+-		const showTabs = useModalForAll && editorCount > 1 ? 'multiple' : 'none';
++		const showTabs = this.rowActions || ((useModalForAll || this.floating) && editorCount > 1) ? 'multiple' : 'none';   // Agent Editor: the row holds the buttons
+ 
+ 		this.optionsDisposable.value = this.enforcePartOptions({
+ 			showTabs,
+@@ -1012,6 +1054,25 @@ class ModalEditorPartImpl extends EditorPart implements IModalEditorPart {
+ 		this._onDidChangeMaximized.fire(this._maximized);
+ 	}
+ 
++	// Agent Editor: agentEditor.browser.place sets the place directly, whatever the state was
++	setPlace(maximized: boolean, size?: IDimension, position?: IPosition): void {
++		if (maximized) {
++			if (!this._maximized) {
++				this.toggleMaximized();
++			}
++			return;
++		}
++		this._size = size;
++		this._position = position;
++		if (this._maximized) {
++			this._maximized = false;
++			this.savedSize = this.savedPosition = undefined;
++			this._onDidChangeMaximized.fire(false);
++		} else {
++			this._onDidRequestLayout.fire();
++		}
++	}
++
+ 	toggleSidebar(): void {
+ 		this._sidebarHidden = !this._sidebarHidden;
+ 
+@@ -1088,7 +1149,9 @@ class ModalEditorPartImpl extends EditorPart implements IModalEditorPart {
+ 		// before to prevent revealing the editor part if
+ 		// it was maybe hidden before.
+ 		const mainEditorPartContainer = this.layoutService.getContainer(mainWindow, Parts.EDITOR_PART);
+-		if (
++		if (this.floating && !this.modalElement.contains(mainWindow.document.activeElement)) {
++			// Agent Editor: closing a floating part leaves focus where the user is working
++		} else if (
+ 			!isHTMLElement(this.previousMainWindowActiveElement) ||					// invalid previous element
+ 			!this.previousMainWindowActiveElement.isConnected ||					// previous element no longer in the DOM
+ 			mainEditorPartContainer?.contains(this.previousMainWindowActiveElement)	// previous element is inside main editor part
+diff --git a/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkOpeners.ts b/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkOpeners.ts
+index 8284e1a..20981e3 100644
+--- a/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkOpeners.ts
++++ b/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkOpeners.ts
+@@ -18,7 +18,7 @@ import { osPathModule, updateLinkWithRelativeCwd } from './terminalLinkHelpers.j
+ import { getTerminalLinkType } from './terminalLocalLinkDetector.js';
+ import { IUriIdentityService } from '../../../../../platform/uriIdentity/common/uriIdentity.js';
+ import { ITerminalCapabilityStore, TerminalCapability } from '../../../../../platform/terminal/common/capabilities/capabilities.js';
+-import { IEditorService } from '../../../../services/editor/common/editorService.js';
++import { IEditorService, MODAL_GROUP } from '../../../../services/editor/common/editorService.js';
+ import { IWorkbenchEnvironmentService } from '../../../../services/environment/common/environmentService.js';
+ import { IHostService } from '../../../../services/host/browser/host.js';
+ import { QueryBuilder } from '../../../../services/search/common/queryBuilder.js';
+@@ -47,10 +47,11 @@ export class TerminalLocalFileLinkOpener implements ITerminalLinkOpener {
+ 				endColumn: linkSuffix.colEnd
+ 			};
+ 		}
++		// Agent Editor: files from terminal links open in the floating window
+ 		await this._editorService.openEditor({
+ 			resource: link.uri,
+-			options: { pinned: true, selection, revealIfOpened: true }
+-		});
++			options: { pinned: true, selection, revealIfOpened: true, modal: { floating: true } }
++		}, MODAL_GROUP);
+ 	}
+ }
+ 
+diff --git a/src/vs/workbench/services/editor/common/editorGroupFinder.ts b/src/vs/workbench/services/editor/common/editorGroupFinder.ts
+index 138808b..d544b26 100644
+--- a/src/vs/workbench/services/editor/common/editorGroupFinder.ts
++++ b/src/vs/workbench/services/editor/common/editorGroupFinder.ts
+@@ -61,11 +61,15 @@ async function handleModalEditorPart(group: IEditorGroup, editor: EditorInputWit
+ 	// If the resolved group is part of the modal, redirect
+ 	// to the main window active group instead
+ 	if (modalEditorPart.groups.some(modalGroup => modalGroup.id === group.id)) {
++		if (modalEditorPart.floating && group.isEmpty && modalEditorPart.count > 1) {
++			modalEditorPart.removeGroup(group); // Agent Editor: e.g. "open to the side" while the floating part was active
++		}
+ 		group = editorGroupService.mainPart.activeGroup;
+ 	}
+ 
+ 	// Try to close the modal editor part unless preserveFocus is set
+-	if (!options?.preserveFocus) {
++	// (Agent Editor: a floating part stays open beside other editors)
++	if (!options?.preserveFocus && !modalEditorPart.floating) {
+ 		await modalEditorPart.close();
+ 	}
+ 
+diff --git a/src/vs/workbench/services/editor/common/editorGroupsService.ts b/src/vs/workbench/services/editor/common/editorGroupsService.ts
+index 0897af3e..c6644f9e 100644
+--- a/src/vs/workbench/services/editor/common/editorGroupsService.ts
++++ b/src/vs/workbench/services/editor/common/editorGroupsService.ts
+@@ -554,6 +554,11 @@ export interface IModalEditorPart extends IEditorPart {
+ 	 */
+ 	toggleMaximized(): void;
+ 
++	/**
++	 * Agent Editor: set the place directly (not a toggle): maximized, or a size and position (none = the default place).
++	 */
++	setPlace?(maximized: boolean, size?: IDimension, position?: { left: number; top: number }): void;
++
+ 	/**
+ 	 * Size set by the user via resizing, if any.
+ 	 */
+@@ -594,6 +599,11 @@ export interface IModalEditorPart extends IEditorPart {
+ 	 */
+ 	updateOptions(options?: IModalEditorPartOptions): void;
+ 
++	/**
++	 * Agent Editor: whether the part floats without blocking the workbench.
++	 */
++	readonly floating?: boolean;
++
+ 	/**
+ 	 * Fired when this modal editor part is about to close.
+ 	 */

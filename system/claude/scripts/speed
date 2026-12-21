@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""speed: record and show how fast features get done.
+
+  <project> is a name or a folder path; a path also covers its subfolders (a task in agent-editor/canvas counts
+  the runs a loop records for agent-editor).
+  speed start <project> "<feature>" [--at ISO]   a request for a feature arrived (default: the human's last prompt
+                                                 in this Claude session's transcript, else now)
+  speed done [<project>]                         the human accepted the open feature
+  speed bug [<project>] "<what>"                 a problem found after an install, on the project's latest feature
+  speed run <project> --total S --result pass|fail [--src 0|1] [--steps name=s,...]   one build/test loop run (loops call this)
+  speed install <project> [--build ID]           a build was installed (installers call this)
+  speed show                                     the numbers per project
+  speed page [out.html]                          the numbers as an HTML page
+
+Metrics per feature: request -> done (minutes), loop rounds, median round time, waiting share (loop time / feature
+time), bugs after install. Events: one JSON line each in $SPEED_LOG (default ~/.local/state/speed/events.jsonl),
+trimmed to the newest 20000 lines.
+"""
+import glob, json, os, re, statistics, sys, time
+from datetime import datetime
+
+LOG = os.environ.get("SPEED_LOG", os.path.expanduser("~/.local/state/speed/events.jsonl"))
+KEEP = 20000
+
+
+def now():
+    return round(time.time(), 1)
+
+
+def events():
+    try:
+        with open(LOG) as f:
+            return [json.loads(l) for l in f if l.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def write(ev):
+    os.makedirs(os.path.dirname(LOG), exist_ok=True)
+    ev.setdefault("ts", now())
+    with open(LOG, "a") as f:
+        f.write(json.dumps(ev) + "\n")
+    if os.path.getsize(LOG) > KEEP * 400:                       # rough check first; trim only when long
+        with open(LOG) as f:
+            lines = f.read().splitlines()[-KEEP:]
+        with open(LOG + ".tmp", "w") as f:
+            f.write("\n".join(lines) + "\n")
+        os.replace(LOG + ".tmp", LOG)
+    return ev
+
+
+def last_prompt_ts():
+    """Time of the human's last prompt in this Claude Code session (tool results, hook feedback, agent messages skipped)."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    paths = glob.glob(os.path.expanduser(f"~/.claude/projects/*/{sid}.jsonl")) if sid else []
+    if not paths:
+        return None
+    last = None
+    with open(paths[0]) as f:
+        for line in f:
+            if '"type":"user"' not in line.replace(" ", ""):
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            c = d.get("message", {}).get("content")
+            if isinstance(c, list):
+                c = " ".join(p.get("text", "") for p in c if isinstance(p, dict) and p.get("type") == "text")
+            if not isinstance(c, str) or not c.strip() or d.get("isMeta"):
+                continue
+            if c.lstrip().startswith(("<", "[tmux-bridge", "Stop hook", "[Request interrupted", "[Image")) \
+                    or re.match(r"\s*\[[\U0001F916\U00100000-\U0010FFFD]", c):  # tmux-bridge: [<mascot or robot> Name]
+                continue
+            last = datetime.fromisoformat(d["timestamp"].replace("Z", "+00:00")).timestamp()
+    return last
+
+
+def opt(args, name, default=None):
+    if name in args:
+        i = args.index(name)
+        v = args[i + 1]
+        del args[i:i + 2]
+        return v
+    return default
+
+
+def same(a, b):
+    """One project: equal names, or two folder paths where one holds the other (a task in a subfolder of the
+    folder a build loop runs for)."""
+    if a == b:
+        return True
+    if a.startswith("/") and b.startswith("/"):
+        a, b = a.rstrip("/"), b.rstrip("/")
+        return a == b or a.startswith(b + "/") or b.startswith(a + "/")
+    return False
+
+
+def label(project):
+    return os.path.basename(project.rstrip("/")) if project.startswith("/") else project
+
+
+def features(evs):
+    """Features with their window, runs, installs and bugs."""
+    out = {}
+    for e in evs:
+        if e["ev"] == "start":
+            out[e["id"]] = dict(e, done=None, runs=[], installs=[], bugs=[])
+    for e in evs:
+        f = out.get(e.get("feature"))
+        if e["ev"] == "done" and f:
+            f["done"] = e["ts"]
+        elif e["ev"] == "bug" and f:
+            f["bugs"].append(e)
+    for f in out.values():
+        end = f["done"] or now()
+        for e in evs:
+            if same(e.get("project", ""), f["project"]) and f["request"] <= e["ts"] <= end:
+                if e["ev"] == "run":
+                    f["runs"].append(e)
+                elif e["ev"] == "install":
+                    f["installs"].append(e)
+    return list(out.values())
+
+
+def metrics(f):
+    end = f["done"] or now()
+    lead = (end - f["request"]) / 60
+    loop = sum(r["total"] for r in f["runs"]) / 60
+    return {"feature": f["name"], "project": label(f["project"]), "open": f["done"] is None, "lead_min": round(lead, 1),
+            "rounds": len(f["runs"]),
+            "round_s": round(statistics.median(r["total"] for r in f["runs"]), 1) if f["runs"] else None,
+            "waiting_pct": round(100 * loop / lead, 1) if lead > 0 else None,
+            "installs": len(f["installs"]), "bugs_after_install": len(f["bugs"])}
+
+
+def latest(evs, project, open_only):
+    fs = [e for e in evs if e["ev"] == "start" and (project is None or same(e["project"], project))]
+    done = {e["feature"] for e in evs if e["ev"] == "done"}
+    if open_only:
+        fs = [e for e in fs if e["id"] not in done]
+    return fs[-1] if fs else None
+
+
+def summary(evs):
+    fs = [metrics(f) for f in features(evs)]
+    closed = [m for m in fs if not m["open"]]
+    runs = [e for e in evs if e["ev"] == "run"]
+    med = lambda xs: round(statistics.median(xs), 1) if xs else None
+    return {"features_done": len(closed), "features_open": len(fs) - len(closed),
+            "lead_min_median": med([m["lead_min"] for m in closed]),
+            "bugs_after_install": sum(m["bugs_after_install"] for m in fs),
+            "round_s_median": med([r["total"] for r in runs]),
+            "rounds_per_feature_median": med([m["rounds"] for m in closed]),
+            "waiting_pct_median": med([m["waiting_pct"] for m in closed if m["waiting_pct"] is not None]),
+            "runs": len(runs), "runs_failed": sum(r["result"] != "pass" for r in runs), "features": fs}
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip()); return 0
+    cmd, args = argv[0], argv[1:]
+    evs = events()
+    if cmd == "start":
+        at = opt(args, "--at")
+        if len(args) != 2:
+            raise SystemExit('usage: speed start <project> "<feature>" [--at ISO]')
+        req = datetime.fromisoformat(at).timestamp() if at else (last_prompt_ts() or now())
+        ev = write({"ev": "start", "id": f"f{int(time.time() * 1000):x}", "project": args[0], "name": args[1],
+                    "request": round(req, 1), "session": os.environ.get("CLAUDE_CODE_SESSION_ID", "")})
+        print(f"started {ev['id']}: {args[1]} ({args[0]}), request at {datetime.fromtimestamp(req):%H:%M:%S}")
+    elif cmd == "done":
+        f = latest(evs, args[0] if args else None, open_only=True)
+        if not f:
+            raise SystemExit("speed: no open feature")
+        write({"ev": "done", "feature": f["id"], "project": f["project"]})
+        print(json.dumps(metrics(next(x for x in features(events()) if x["id"] == f["id"]))))
+    elif cmd == "bug":
+        project, what = (args[0], args[1]) if len(args) == 2 else (None, args[0] if args else "")
+        f = latest(evs, project, open_only=False)
+        if not f or not what:
+            raise SystemExit('usage: speed bug [<project>] "<what>"  (needs a started feature)')
+        write({"ev": "bug", "feature": f["id"], "project": f["project"], "what": what})
+        print(f"bug after install on {f['name']}: {what}")
+    elif cmd == "run":
+        total, result = opt(args, "--total"), opt(args, "--result")
+        src, steps = opt(args, "--src", "1"), opt(args, "--steps", "")
+        if len(args) != 1 or total is None or result not in ("pass", "fail"):
+            raise SystemExit("usage: speed run <project> --total S --result pass|fail [--src 0|1] [--steps a=1,b=2]")
+        st = {k: float(v) for k, v in (p.split("=") for p in steps.split(",") if p)}
+        write({"ev": "run", "project": args[0], "total": float(total), "result": result, "src": src == "1", "steps": st})
+    elif cmd == "install":
+        build = opt(args, "--build", "")
+        if len(args) != 1:
+            raise SystemExit("usage: speed install <project> [--build ID]")
+        write({"ev": "install", "project": args[0], "build": build})
+    elif cmd == "show":
+        s = summary(evs)
+        print(json.dumps({k: v for k, v in s.items() if k != "features"}, indent=1))
+        for m in s["features"]:
+            print(json.dumps(m))
+    elif cmd == "page":
+        out = args[0] if args else os.path.join(os.path.dirname(LOG), "speed.html")
+        import subprocess
+        here = os.path.dirname(os.path.realpath(__file__))
+        subprocess.run([sys.executable, "-I", os.path.join(here, "speed-page.py"), LOG, out], check=True)
+    else:
+        raise SystemExit(f"speed: unknown command {cmd}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

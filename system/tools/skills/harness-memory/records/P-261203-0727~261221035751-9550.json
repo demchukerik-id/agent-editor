@@ -1,0 +1,28 @@
+{
+  "aid": "261221035751-9550",
+  "at": "2026-12-21",
+  "by": "Fig",
+  "model": "gpt-6.3-astra",
+  "domain": "",
+  "what": "Backfilled the Jarvis Skydive mockup session log, first preview screenshot and report. No change to skill instructions.",
+  "why": "The first design version and user request need to remain available for comparison in later reviews.",
+  "files": [
+    "~/.agents/skills/html-file",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/log.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/report.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/shots/v1-preview.png"
+  ],
+  "predicted": [
+    "The session includes the original brief, an image matching the reviewed preview and the report pointing to the working page."
+  ],
+  "observed": {
+    "at": "2026-12-21",
+    "fixed": [
+      "Verified the original request, mockup path in report and a byte-for-byte match of the preview screenshot."
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "01a2982d-3d7a-7390-9684-3695216a5c4e"
+}

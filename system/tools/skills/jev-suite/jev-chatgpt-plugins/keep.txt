@@ -1,0 +1,19 @@
+# Plugins that stay ENABLED on the ChatGPT workspace Public tab. Everything else is disabled.
+# Source: 2026_IT_SoftwareStack > MCPs & Connectors (sheet 1KeCfMGxFicWK2rIJn2CDOOjFXn9t9WLoKwPjVccFjhE).
+# Erik confirmed 2026-10-09: keep every app on that tab, including the Claude-only ones.
+# One name per line, as the admin console shows it. Matching ignores case and punctuation.
+# Custom MMH plugins (FedEx Reporting, Canada Post Reporting) live on the MyMagicHealer tab and are never touched.
+Google Drive
+Google Calendar
+Google Sheets
+Google Docs
+Figma
+Canva
+Helium 10
+AI Color Picker
+Motion Creative Analytics
+Shopify
+Euka
+META Ads
+Triple Whale
+Intelligems

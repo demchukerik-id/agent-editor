@@ -1,0 +1,31 @@
+{
+  "at": "2026-11-26",
+  "by": "Sable v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "harness",
+  "backfilled": false,
+  "restored": "re-entered 2026-11-26 from the session transcript after a sim bug dropped inline attempts (fixed in attempt 3's follow-up)",
+  "aid": "261126000000-i001",
+  "what": "harness-memory skill + PreToolUse reminder hook (Claude and Codex), seeded with 32 lessons",
+  "why": "SIM paper (arXiv 2611.18856): full change history beat harness-only carry-over in all 10 tests; problem-only memory was inconsistent",
+  "files": [
+    "~/agent-editor/tools/skills/harness-memory",
+    "~/.claude/settings.json",
+    "~/.codex/hooks.json"
+  ],
+  "predicted": [
+    "every session that edits a skill or hook sees the reminder once, and no other session sees it",
+    "harness edits from 2026-11-27 on get a sim attempt with a prediction in at least 8 of 10 cases",
+    "no tool call is blocked and non-harness calls slow down by under 5 ms"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "2026-11-28 after the scope fix: 4 agents (Calla, Forge, Lark, a handoff subagent) recorded their harness changes with predictions; 6 of 9 changed files are covered"
+    ],
+    "missed": [
+      "3 changed files have no record: smux/references/tmux-bridge.md, browser-agent/bridge-fix/SKILL.md, project-run/references/lessons.md; 6 of 9 is under the 8 of 10 predicted"
+    ],
+    "note": "edits to files beside a recorded change (docs of the same tool) are the usual gap"
+  }
+}

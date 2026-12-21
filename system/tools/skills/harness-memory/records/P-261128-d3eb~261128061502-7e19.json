@@ -1,0 +1,24 @@
+{
+  "aid": "261128061502-7e19",
+  "at": "2026-11-28",
+  "by": "Forge v2.0",
+  "model": "claude-opus-5-5",
+  "domain": "motion-check",
+  "what": "buttons mask from o.button (left 1, right 2, middle 4) on press and held moves; release sends 0",
+  "why": "camera grip prototype: drag with button middle did nothing in the page; with the mask fixed in a local copy it panned",
+  "files": [
+    "~/agent-editor/tools/skills/motion-check/scripts/record.mjs"
+  ],
+  "predicted": [
+    "p.drag(..., {button:'middle'}) pans the columns in Agent Editor's grip test; left-button drags in existing steps record as before"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "middle-button drags pan the columns in the throwaway Agent Editor (pan 619 -> 300 -> clamp); left-click editor-steps gate still passes with 0 pops"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

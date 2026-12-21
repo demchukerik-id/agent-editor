@@ -1,0 +1,4 @@
+{ "about": "slash commands typed in the prompt: /help, /save, /shortcuts, and a normal message that goes to the hub",
+  "events": [ { "kind": "note", "text": "hub restarted · conversation kept", "t": 1797200000 } ],
+  "actions": [ { "type": "/help" }, { "type": "/save price check the price on the page" }, { "type": "/shortcuts" }, { "type": "hello agent" } ],
+  "checks": [ { "text": "/schedule daily 09:00" }, { "text": "saved /price" }, { "text": "/price  check the price" }, { "sent": "user_message" } ] }

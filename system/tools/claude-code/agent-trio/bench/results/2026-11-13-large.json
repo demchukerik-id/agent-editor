@@ -1,0 +1,234 @@
+{
+ "round": "2026-11-13-large",
+ "started": "2026-11-13T13:31:36",
+ "tasks": [
+  "billing",
+  "tinykv"
+ ],
+ "arms": [
+  "single",
+  "trio",
+  "solo-sonnet",
+  "solo-opus"
+ ],
+ "dry": false,
+ "complete": true,
+ "runs": [
+  {
+   "seq": 0,
+   "task": "billing",
+   "arm": "single",
+   "quality": 1.0,
+   "passed": 70,
+   "total": 70,
+   "cost_usd": 1.5606,
+   "wall_s": 145.7,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 10,
+     "outputTokens": 15045,
+     "cacheReadInputTokens": 241949,
+     "cacheCreationInputTokens": 56898
+    }
+   },
+   "calls": 1,
+   "error": ""
+  },
+  {
+   "seq": 1,
+   "task": "billing",
+   "arm": "trio",
+   "quality": 1.0,
+   "passed": 70,
+   "total": 70,
+   "cost_usd": 1.4861,
+   "wall_s": 222.7,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 6,
+     "outputTokens": 11329,
+     "cacheReadInputTokens": 25918,
+     "cacheCreationInputTokens": 17837
+    },
+    "claude-sonnet-5-5": {
+     "inputTokens": 20,
+     "outputTokens": 6835,
+     "cacheReadInputTokens": 93203,
+     "cacheCreationInputTokens": 21396
+    },
+    "claude-opus-5-5": {
+     "inputTokens": 26,
+     "outputTokens": 11175,
+     "cacheReadInputTokens": 231640,
+     "cacheCreationInputTokens": 38635
+    }
+   },
+   "calls": 6,
+   "error": ""
+  },
+  {
+   "seq": 2,
+   "task": "billing",
+   "arm": "solo-sonnet",
+   "quality": 1.0,
+   "passed": 70,
+   "total": 70,
+   "cost_usd": 0.1242,
+   "wall_s": 44.9,
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 6,
+     "outputTokens": 7201,
+     "cacheReadInputTokens": 22850,
+     "cacheCreationInputTokens": 12467
+    }
+   },
+   "calls": 1,
+   "error": ""
+  },
+  {
+   "seq": 3,
+   "task": "billing",
+   "arm": "solo-opus",
+   "quality": 1.0,
+   "passed": 70,
+   "total": 70,
+   "cost_usd": 0.3382,
+   "wall_s": 85.3,
+   "tokens": {
+    "claude-opus-5-5": {
+     "inputTokens": 10,
+     "outputTokens": 10174,
+     "cacheReadInputTokens": 59590,
+     "cacheCreationInputTokens": 15344
+    }
+   },
+   "calls": 1,
+   "error": ""
+  },
+  {
+   "seq": 4,
+   "task": "tinykv",
+   "arm": "trio",
+   "quality": 1.0,
+   "passed": 69,
+   "total": 69,
+   "cost_usd": 1.8514,
+   "wall_s": 336.6,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 6,
+     "outputTokens": 13754,
+     "cacheReadInputTokens": 25561,
+     "cacheCreationInputTokens": 20154
+    },
+    "claude-sonnet-5-5": {
+     "inputTokens": 10,
+     "outputTokens": 3497,
+     "cacheReadInputTokens": 62392,
+     "cacheCreationInputTokens": 12359
+    },
+    "claude-opus-5-5": {
+     "inputTokens": 36,
+     "outputTokens": 19979,
+     "cacheReadInputTokens": 278786,
+     "cacheCreationInputTokens": 53428
+    }
+   },
+   "calls": 5,
+   "error": ""
+  },
+  {
+   "seq": 5,
+   "task": "tinykv",
+   "arm": "solo-sonnet",
+   "quality": 1.0,
+   "passed": 69,
+   "total": 69,
+   "cost_usd": 0.159,
+   "wall_s": 66.3,
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 8,
+     "outputTokens": 9574,
+     "cacheReadInputTokens": 41389,
+     "cacheCreationInputTokens": 14778
+    }
+   },
+   "calls": 1,
+   "error": ""
+  },
+  {
+   "seq": 6,
+   "task": "tinykv",
+   "arm": "solo-opus",
+   "quality": 1.0,
+   "passed": 69,
+   "total": 69,
+   "cost_usd": 0.4642,
+   "wall_s": 123.3,
+   "tokens": {
+    "claude-opus-5-5": {
+     "inputTokens": 10,
+     "outputTokens": 14747,
+     "cacheReadInputTokens": 60180,
+     "cacheCreationInputTokens": 19644
+    }
+   },
+   "calls": 1,
+   "error": ""
+  },
+  {
+   "seq": 7,
+   "task": "tinykv",
+   "arm": "single",
+   "quality": 1.0,
+   "passed": 69,
+   "total": 69,
+   "cost_usd": 1.9003,
+   "wall_s": 231.7,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 8,
+     "outputTokens": 22937,
+     "cacheReadInputTokens": 175856,
+     "cacheCreationInputTokens": 59225
+    }
+   },
+   "calls": 1,
+   "error": ""
+  }
+ ],
+ "summary": {
+  "single": {
+   "n": 2,
+   "mean_quality": 1.0,
+   "cost_usd": 3.4609,
+   "wall_s": 377.4
+  },
+  "trio": {
+   "n": 2,
+   "mean_quality": 1.0,
+   "cost_usd": 3.3375,
+   "wall_s": 559.3
+  },
+  "solo-sonnet": {
+   "n": 2,
+   "mean_quality": 1.0,
+   "cost_usd": 0.2832,
+   "wall_s": 111.2
+  },
+  "solo-opus": {
+   "n": 2,
+   "mean_quality": 1.0,
+   "cost_usd": 0.8024,
+   "wall_s": 208.6
+  }
+ },
+ "gain": {
+  "quality_points": 0.0,
+  "cost_ratio": 0.964,
+  "time_ratio": 1.482,
+  "value_ratio": 1.037
+ }
+}

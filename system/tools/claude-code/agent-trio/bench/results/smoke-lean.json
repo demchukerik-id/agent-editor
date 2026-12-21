@@ -1,0 +1,135 @@
+{
+ "round": "smoke-lean",
+ "started": "2026-11-13T12:48:17",
+ "tasks": [
+  "scheduler",
+  "converters"
+ ],
+ "arms": [
+  "solo-sonnet",
+  "solo-opus",
+  "trio"
+ ],
+ "dry": false,
+ "complete": false,
+ "runs": [
+  {
+   "seq": 0,
+   "task": "scheduler",
+   "arm": "solo-sonnet",
+   "quality": 1.0,
+   "passed": 27,
+   "total": 27,
+   "cost_usd": 0.0657,
+   "wall_s": 24.0,
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 8,
+     "outputTokens": 3444,
+     "cacheReadInputTokens": 32429,
+     "cacheCreationInputTokens": 7004
+    }
+   },
+   "calls": 1,
+   "error": ""
+  },
+  {
+   "seq": 1,
+   "task": "scheduler",
+   "arm": "solo-opus",
+   "quality": 1.0,
+   "passed": 27,
+   "total": 27,
+   "cost_usd": 0.1329,
+   "wall_s": 31.6,
+   "tokens": {
+    "claude-opus-5-5": {
+     "inputTokens": 8,
+     "outputTokens": 3495,
+     "cacheReadInputTokens": 31526,
+     "cacheCreationInputTokens": 7081
+    }
+   },
+   "calls": 1,
+   "error": ""
+  },
+  {
+   "seq": 2,
+   "task": "scheduler",
+   "arm": "trio",
+   "quality": 1.0,
+   "passed": 27,
+   "total": 27,
+   "cost_usd": 0.9811,
+   "wall_s": 139.3,
+   "tokens": {
+    "claude-fable-5-2": {
+     "inputTokens": 6,
+     "outputTokens": 7235,
+     "cacheReadInputTokens": 24013,
+     "cacheCreationInputTokens": 12085
+    },
+    "claude-sonnet-5-5": {
+     "inputTokens": 6,
+     "outputTokens": 4381,
+     "cacheReadInputTokens": 26888,
+     "cacheCreationInputTokens": 10499
+    },
+    "claude-opus-5-5": {
+     "inputTokens": 18,
+     "outputTokens": 7185,
+     "cacheReadInputTokens": 111944,
+     "cacheCreationInputTokens": 29855
+    }
+   },
+   "calls": 4,
+   "error": ""
+  },
+  {
+   "seq": 3,
+   "task": "converters",
+   "arm": "solo-opus",
+   "quality": 1.0,
+   "passed": 27,
+   "total": 27,
+   "cost_usd": 0.1655,
+   "wall_s": 42.6,
+   "tokens": {
+    "claude-opus-5-5": {
+     "inputTokens": 8,
+     "outputTokens": 4652,
+     "cacheReadInputTokens": 32820,
+     "cacheCreationInputTokens": 8232
+    }
+   },
+   "calls": 1,
+   "error": ""
+  }
+ ],
+ "summary": {
+  "trio": {
+   "n": 1,
+   "mean_quality": 1.0,
+   "cost_usd": 0.9811,
+   "wall_s": 139.3
+  },
+  "solo-sonnet": {
+   "n": 1,
+   "mean_quality": 1.0,
+   "cost_usd": 0.0657,
+   "wall_s": 24.0
+  },
+  "solo-opus": {
+   "n": 2,
+   "mean_quality": 1.0,
+   "cost_usd": 0.2984,
+   "wall_s": 74.2
+  }
+ },
+ "gain": {
+  "quality_points": null,
+  "cost_ratio": null,
+  "time_ratio": null,
+  "value_ratio": null
+ }
+}

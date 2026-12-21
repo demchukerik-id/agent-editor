@@ -1,0 +1,27 @@
+{
+  "aid": "261129090207-8211",
+  "at": "2026-11-29",
+  "by": "Lark v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "voice",
+  "what": "player pauses the playing Windows media session when an agent starts speaking; worker sends 'idle' 1.5 s after the queue empties and the player resumes that session",
+  "why": "Erik asked (dictated brief from Otter, 2026-11-28 10:45) that his video pause when an agent speaks; before, the voice waited up to 20 s for the video and then talked over it",
+  "files": [
+    "~/.claude/scripts/agent-voice-player.ps1",
+    "~/.claude/scripts/agent-voice"
+  ],
+  "predicted": [
+    "recorded after the fact by the daily check: a playing video pauses when an agent starts talking and plays again about 1.5 s after the last voice line, with no 20 s wait"
+  ],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "2026-11-28 (from Lark's transcript): Windows media state for Chrome's YouTube read Paused during a test clip and Playing again after; a real voice line through the worker paused and resumed it too"
+    ],
+    "missed": [
+      "the on-screen pause was not seen (no screenshot); the generated test track itself did not start"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

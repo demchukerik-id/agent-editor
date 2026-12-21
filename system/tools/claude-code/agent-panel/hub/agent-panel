@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""agent-panel: the browser-bridge commands for agent-panel browser agents (/apN).
+
+`browser-bridge` hands these over when the target is /apN, or for open-panel when
+BB_BACKEND=new (or ~/.config/agent-panel/backend says "new"). Same syntax and output.
+"""
+import argparse
+import json
+import os
+import re
+import socket
+import sys
+import time
+import urllib.error
+import urllib.request
+
+HUB = "http://127.0.0.1:7778"
+TOKEN = open(os.path.expanduser("~/.config/claude-web-bridge/token")).read().strip()
+
+
+def die(msg, code=1):
+    print(f"agent-panel: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def call(method, path, body=None, timeout=30):
+    req = urllib.request.Request(HUB + path, method=method, data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"})
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=timeout).read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return {"_http_status": e.code, **json.loads(e.read() or b"{}")}
+        except ValueError:
+            return {"_http_status": e.code}
+    except (urllib.error.URLError, socket.timeout) as e:
+        die(f"hub not reachable at {HUB} ({e}); start it with: agent-panel-hub start")
+
+
+def sender():
+    return os.environ.get("BB_SENDER") or os.environ.get("TMUX_PANE") or f"virtual:{socket.gethostname()}:{os.getpid()}"
+
+
+def agent_id(target):
+    m = re.fullmatch(r"/?(ap\d+)", target)
+    if not m:
+        die(f"{target} is not an agent-panel agent (expected /apN)")
+    return m.group(1)
+
+
+def cmd_open_panel(a):
+    r = call("POST", "/open", {"from_pane": sender(), "url": a.url or "", "profile": a.account or "Default",
+                               "tile": a.side_by_side, "test": a.test}, timeout=90)
+    if r.get("error"):
+        die(r["error"])
+    if "agents" in r:
+        for x in r["agents"]:
+            print(f"/{x['agent']} tab {x['tab_id']} (side panel {x.get('panel', 'not shown')})" if "agent" in x else f"error: {x.get('error')}")
+        return
+    print(f"/{r['agent']} tab {r['tab_id']} (side panel {r.get('panel', 'not shown')}). "
+          f"Send with: browser-bridge message /{r['agent']} \"<task>\"")
+
+
+def cmd_message(a):
+    aid = agent_id(a.target)
+    me = sender()
+    r = call("POST", "/send", {"agent": aid, "text": " ".join(a.text), "from_pane": me})
+    if r.get("_http_status"):
+        die(r.get("error", r))
+    if me.startswith("%"):
+        print(f"sent to /{aid} (id {r['id']}). The reply is pasted into pane {me} when the agent finishes.")
+        return
+    deadline = time.time() + 1800
+    while time.time() < deadline:
+        rep = call("GET", f"/reply?id={r['id']}&wait=25", timeout=40)
+        if rep.get("text") is not None:
+            print(rep["text"])
+            return
+    die(f"timed out waiting for the reply to {r['id']}")
+
+
+def cmd_list(_a):
+    d = call("GET", "/agents")
+    for x in d.get("agents", []):
+        state = "working" if x["busy"] else "idle"
+        print(f"/{x['id']:<5} {'agent-panel':<24} {str(x['tab_id']):<12} for {x['from_pane']} · {state}")
+
+
+def cmd_read(a):
+    aid = agent_id(a.target)
+    r = call("GET", f"/agents/{aid}/last-reply")
+    if r.get("_http_status"):
+        die(r.get("error", "no reply yet"))
+    text = r["text"]
+    print(text[-a.n_chars:] if a.n_chars else text)
+
+
+def cmd_close(a, delete=False):
+    r = call("POST", "/close", {"agent": agent_id(a.target), "close_tabs": True})
+    if r.get("error"):
+        die(r["error"])
+    print(f"closed /{agent_id(a.target)}" + (" and deleted its conversation" if delete else ""))
+
+
+def cmd_stop(a):
+    r = call("POST", "/stop", {"agent": agent_id(a.target)})
+    print("stop sent" if r.get("stopped") else "no such agent")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="agent-panel")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("open-panel"); s.add_argument("--url"); s.add_argument("--name"); s.add_argument("--account")
+    s.add_argument("--side-by-side", type=int, choices=(2, 3), help="open N agents in N windows tiled left to right")
+    s.add_argument("--test", action="store_true", help="test agent for test sites: auto mode, 60 s ask timeout, tab group 'test apN', closed by ap-dev clean")
+    s.set_defaults(f=cmd_open_panel)
+    s = sub.add_parser("message"); s.add_argument("target"); s.add_argument("text", nargs="+")
+    s.add_argument("--task"); s.add_argument("--step"); s.add_argument("--step-name"); s.add_argument("--force", action="store_true"); s.set_defaults(f=cmd_message)
+    s = sub.add_parser("list"); s.set_defaults(f=cmd_list)
+    s = sub.add_parser("read"); s.add_argument("target"); s.add_argument("n_chars", nargs="?", type=int); s.set_defaults(f=cmd_read)
+    s = sub.add_parser("close-panel"); s.add_argument("target"); s.set_defaults(f=cmd_close)
+    s = sub.add_parser("delete-chat"); s.add_argument("target"); s.set_defaults(f=lambda a: cmd_close(a, delete=True))
+    s = sub.add_parser("stop"); s.add_argument("target"); s.set_defaults(f=cmd_stop)
+    a = p.parse_args(argv)
+    a.f(a)
+
+
+if __name__ == "__main__":
+    main()

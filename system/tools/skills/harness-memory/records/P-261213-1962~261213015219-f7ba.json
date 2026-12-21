@@ -1,0 +1,29 @@
+{
+  "aid": "261213015219-f7ba",
+  "at": "2026-12-13",
+  "by": "Vale v1.0",
+  "model": "claude-fable-5-2",
+  "domain": "hooks",
+  "what": "~/.local/bin/sim is now a small Python wrapper: when SIM_AGENT / SIM_MODEL are unset it fills the author from the caller's pin (name + version for its tmux pane) and the model from the Claude session file, or from the Codex config when the pane's provider is codex; then runs sim.py unchanged",
+  "why": "paper rule 2 says to check the model behind each entry, but 66 of 98 attempts carry no model and 22 are signed with the Linux user name, because no agent sets SIM_AGENT or SIM_MODEL",
+  "files": [
+    "~/.local/bin/sim"
+  ],
+  "predicted": [
+    "an attempt recorded from an agent pane without --by/--model is signed with the agent's name and model"
+  ],
+  "observed": {
+    "at": "2026-12-13",
+    "fixed": [
+      "attempt recorded from this pane without flags is signed 'Vale v1.0' / claude-fable-5-2; --by/--model still win; outside tmux it falls back to the user name as before"
+    ],
+    "missed": [
+      "Codex branch (model from ~/.codex/config.toml by pane provider) not run from a live Codex pane"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "notes": [
+    "2026-12-13 live Codex pane (Sparrow v1.0, %390): attempt without flags signed by='Sparrow v1.0' model='gpt-6.1-sol'"
+  ]
+}

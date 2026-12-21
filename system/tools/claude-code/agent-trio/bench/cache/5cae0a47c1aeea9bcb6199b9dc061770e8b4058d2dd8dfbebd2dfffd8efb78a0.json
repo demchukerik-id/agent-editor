@@ -1,0 +1,55 @@
+{
+ "task": "tinykv",
+ "arm": "notes-opus",
+ "brief": false,
+ "quality": 1.0,
+ "passed": 69,
+ "total": 69,
+ "cost_usd": 1.2238,
+ "wall_s": 244.2,
+ "tokens": {
+  "claude-fable-5-2": {
+   "inputTokens": 8,
+   "outputTokens": 10548,
+   "cacheReadInputTokens": 46527,
+   "cacheCreationInputTokens": 16911
+  },
+  "claude-opus-5-5": {
+   "inputTokens": 8,
+   "outputTokens": 16068,
+   "cacheReadInputTokens": 48026,
+   "cacheCreationInputTokens": 23872
+  }
+ },
+ "calls": 2,
+ "steps": [
+  {
+   "id": "plan",
+   "model": "claude-fable-5-2",
+   "cost_usd": 0.7019,
+   "wall_s": 115.3,
+   "turns": 6,
+   "tokens": {
+    "in": 8,
+    "out": 10548,
+    "cache_write": 16911,
+    "cache_read": 46527
+   }
+  },
+  {
+   "id": "build",
+   "model": "claude-opus-5-5",
+   "cost_usd": 0.522,
+   "wall_s": 128.9,
+   "turns": 4,
+   "tokens": {
+    "in": 8,
+    "out": 16068,
+    "cache_write": 23872,
+    "cache_read": 48026
+   }
+  }
+ ],
+ "error": "",
+ "key": "5cae0a47c1aeea9bcb6199b9dc061770e8b4058d2dd8dfbebd2dfffd8efb78a0"
+}

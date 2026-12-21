@@ -1,0 +1,36 @@
+{
+ "task": "tinykv",
+ "arm": "solo-sonnet",
+ "brief": false,
+ "quality": 1.0,
+ "passed": 69,
+ "total": 69,
+ "cost_usd": 0.1571,
+ "wall_s": 62.9,
+ "tokens": {
+  "claude-sonnet-5-5": {
+   "inputTokens": 6,
+   "outputTokens": 9662,
+   "cacheReadInputTokens": 22657,
+   "cacheCreationInputTokens": 14541
+  }
+ },
+ "calls": 1,
+ "steps": [
+  {
+   "id": "build",
+   "model": "claude-sonnet-5-5",
+   "cost_usd": 0.1571,
+   "wall_s": 62.9,
+   "turns": 4,
+   "tokens": {
+    "in": 6,
+    "out": 9662,
+    "cache_write": 14541,
+    "cache_read": 22657
+   }
+  }
+ ],
+ "error": "",
+ "key": "88e22b3dc1548e99acf29e38e14bfd596c16ead6dba4994ca0f9b841ecaaa339"
+}

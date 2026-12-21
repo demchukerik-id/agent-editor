@@ -1,0 +1,42 @@
+{
+  "name": "canadapost-activity-csv",
+  "description": "Canada Post Billing and Payments (MMH business profile): open the invoice list, switch to the Paid tab and click Download activity (CSV) once, so Chrome saves cleared-invoices-<start>-<end>.csv (one line per paid invoice: date, document number, type, amount) to Downloads. The default date filter already spans the widest range the page allows (today minus 18 months to today). The caller uses the file to see which invoices exist and to check each imported invoice's total. Never signs in: an expired session stops at step 1 and the caller asks Erik. Run with --account erik@mymagichealer.com.",
+  "start_url": "https://www.canadapost-postescanada.ca/fam-gcf/en/billing-and-payments/invoices",
+  "params": [],
+  "private": true,
+  "steps": [
+    {
+      "action": "wait_until",
+      "js": "location.pathname.includes('/billing-and-payments/invoices') && !!document.querySelector('div[role=tab]') && (!!document.querySelector('table.hg-table tbody tr') || /You have no invoices/i.test(document.body.innerText))",
+      "timeout": 45,
+      "expect_after": "the Canada Post Billing and Payments invoice list is open and signed in. If the session expired, Canada Post shows its sign-in page instead and this step times out."
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('div[role=tab]')].find(t => (t.innerText || '').trim() === 'Paid') || null",
+      "skip_if": "[...document.querySelectorAll('div[role=tab]')].some(t => (t.innerText || '').trim() === 'Paid' && t.getAttribute('aria-selected') === 'true')",
+      "done_if": "[...document.querySelectorAll('div[role=tab]')].some(t => (t.innerText || '').trim() === 'Paid' && t.getAttribute('aria-selected') === 'true')",
+      "done_wait": 10,
+      "expect_after": "the Paid tab is selected"
+    },
+    {
+      "action": "wait_until",
+      "js": "document.querySelectorAll('table.hg-table tbody tr').length > 0 && !!document.querySelector('a.hg-icon-download')",
+      "timeout": 30,
+      "expect_after": "the Paid invoice table has rows and the Download activity (CSV) link is shown"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { window.__jevSettleAt = window.__jevSettleAt || Date.now(); return Date.now() - window.__jevSettleAt > 2500; })()",
+      "timeout": 15,
+      "expect_after": "the list has been on screen for 2.5 s, so the page has finished loading the invoices before the CSV link is clicked (clicking at once sometimes saved nothing)"
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('a.hg-icon-download, a, button')].find(e => /Download activity \\(CSV\\)/i.test(e.textContent || '')) || null",
+      "done_if": "true",
+      "done_wait": 2,
+      "expect_after": "Download activity (CSV) was clicked. The page shows no trace of a download, so the caller checks Downloads for cleared-invoices-*.csv"
+    }
+  ]
+}

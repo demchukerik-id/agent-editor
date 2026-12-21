@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# agent-close — close an agent pane completely: the agent, its tmux session, both
+# WSL shells, and the Windows terminal host that owns the editor tab.
+#
+# Usage: agent-close <pane-id> [--dry-run] [--force]
+#   <pane-id>   tmux pane id, e.g. %2
+#   --dry-run   print what would be killed, kill nothing
+#   --force     skip the graceful quit, go straight to killing
+#   --no-host   skip layer 4 (the caller closes the editor terminal itself)
+#
+# Layers, in order:
+#   1. quit the agent  (claude: /exit, codex: Esc + Ctrl-C Ctrl-C)
+#   2. tmux kill-session
+#   3. kill -HUP both WSL shells: the pane tty AND the client tty
+#   4. Stop-Process the orphaned powershell.exe that still owns the tab
+# After layer 3 every process the agent started that is still alive (a dev server,
+# a background job) is killed too, so nothing keeps running in the background.
+#
+# Layer 4 only kills a powershell.exe with NO children. One with a live wsl.exe
+# child is another running agent and is never touched.
+set -uo pipefail
+
+PANE="" DRY=0 FORCE=0 NOHOST=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) DRY=1; shift ;;
+    --force)   FORCE=1; shift ;;
+    --no-host) NOHOST=1; shift ;;
+    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *)         PANE="$1"; shift ;;
+  esac
+done
+
+[ -n "$PANE" ] || { echo "agent-close: need a pane id, e.g. %2" >&2; exit 1; }
+tmux has-session 2>/dev/null || { echo "agent-close: no tmux server" >&2; exit 1; }
+
+say() { echo "[agent-close] $*"; }
+run() { if [ "$DRY" = 1 ]; then echo "  would run: $*"; else eval "$@"; fi; }
+
+# --- gather everything BEFORE we start killing; these all vanish with the session
+SESSION=$(tmux display -p -t "$PANE" "#{session_name}" 2>/dev/null) || {
+  echo "agent-close: no such pane: $PANE" >&2; exit 1; }
+PANE_TTY=$(tmux display -p -t "$PANE" "#{pane_tty}")
+PANE_PID=$(tmux display -p -t "$PANE" "#{pane_pid}")
+PROC=$(ps -o args= --ppid "$PANE_PID" 2>/dev/null | grep -viE "^-?bash$" | head -1)
+CLIENT_TTY=$(tmux list-clients -F "#{client_tty} #{client_session}" 2>/dev/null \
+             | awk -v s="$SESSION" '$2==s {print $1; exit}')
+
+case "$PROC" in
+  claude*) KIND=claude ;;
+  *codex*) KIND=codex ;;
+  "")      KIND=none ;;
+  *)       KIND=other ;;
+esac
+
+# Every process under the pane, captured now: once the agent exits its background jobs are
+# re-parented and can no longer be found from the pane.
+tree() { local c; for c in $(ps -o pid= --ppid "$1" 2>/dev/null); do echo "$c"; tree "$c"; done; }
+TREE=$(tree "$PANE_PID" | tr '\n' ' ')
+
+say "pane=$PANE session=$SESSION kind=$KIND"
+say "pane_tty=$PANE_TTY client_tty=${CLIENT_TTY:-none}"
+
+# Never close the pane this script is running in.
+MY_TTY=$(tty 2>/dev/null || echo "")
+for t in "$PANE_TTY" "$CLIENT_TTY"; do
+  [ -n "$t" ] && [ "$t" = "$MY_TTY" ] && { echo "agent-close: refusing to close my own pane" >&2; exit 1; }
+done
+
+# --- 0. an agent with an editor tab closes the way its tab's × does (the user, 2026-11-28): the editor
+# folds the column away, then ends the agent itself (agentTabs.closeAgent runs this script again with
+# --no-host). Killing the session first made the tab vanish with no animation. No editor, no such tab,
+# or nothing closed within 40 s: the steps below close it as before.
+if [ "$NOHOST" = 0 ] && [ "$DRY" = 0 ] && [ -n "$CLIENT_TTY" ] && [ -z "${AGENT_CLOSE_NO_FOLD:-}" ]; then
+  BRIDGE_EDITOR_ONLY="" . "$(dirname "$(readlink -f "$0")")/_winenv.sh" 2>/dev/null
+  # Only Agent Editor has the columns view that folds a tab (VS Code has no such command).
+  if [ -d "${AGENT_TABS_DIR:-}" ] && [ "${EDITOR_NAME:-}" = "Agent Editor" ]; then
+    req="$AGENT_TABS_DIR/close-$SESSION.json" log="$AGENT_TABS_DIR/state/agent-tabs.log"
+    seen=$(wc -l <"$log" 2>/dev/null || echo 0)
+    printf '{"action":"tab-close","name":"%s"}' "$SESSION" >"$req.tmp" && mv "$req.tmp" "$req"
+    say "0/4 asked the editor to fold the tab away and end the agent"
+    for i in $(seq 1 160); do
+      tmux has-session -t "=$SESSION" 2>/dev/null || { say "done: closed by the editor"; exit 0; }
+      # Fall back at once when no editor took the request (3 s) or the editor has no such tab
+      # (a Windows Terminal or plain tmux client, a hidden work group): it logs "no such tab".
+      if [ "$i" -ge 12 ] && [ -e "$req" ]; then say "  no editor took the request"; break; fi
+      tail -n +"$((seen + 1))" "$log" 2>/dev/null | grep -qF "tab-close $SESSION: no such tab" && { say "  the editor has no tab for it"; break; }
+      sleep 0.25
+    done
+    rm -f "$req"
+    tmux has-session -t "=$SESSION" 2>/dev/null && say "  closing it here"
+  fi
+fi
+
+# --- 1. quit the agent
+if [ "$KIND" != none ] && [ "$FORCE" = 0 ]; then
+  say "1/4 quitting $KIND"
+  case "$KIND" in
+    claude) run "tmux send-keys -t '$PANE' '/exit' Enter" ;;
+    codex)  run "tmux send-keys -t '$PANE' Escape"
+            run "tmux send-keys -t '$PANE' C-c"
+            run "tmux send-keys -t '$PANE' C-c" ;;
+    *)      run "tmux send-keys -t '$PANE' C-c" ;;
+  esac
+  if [ "$DRY" = 0 ]; then
+    for _ in $(seq 1 120); do
+      [ "$(tmux display -p -t "$PANE" '#{pane_current_command}' 2>/dev/null)" = bash ] && break
+      sleep 0.25
+    done
+    cmd=$(tmux display -p -t "$PANE" '#{pane_current_command}' 2>/dev/null || echo gone)
+    [ "$cmd" = bash ] || say "  agent did not exit cleanly (still $cmd), killing anyway"
+  fi
+else
+  say "1/4 skipped"
+fi
+
+# --- 2. tmux session
+say "2/4 killing tmux session '$SESSION'"
+run "tmux kill-session -t '=$SESSION' 2>/dev/null"
+
+# --- 3. both WSL shells. The pane tty is inside tmux; the client tty ran the attach.
+say "3/4 killing WSL shells"
+for t in "$PANE_TTY" "$CLIENT_TTY"; do
+  [ -n "$t" ] || continue
+  short=${t#/dev/}
+  pids=$(ps -t "$short" -o pid= 2>/dev/null | tr '\n' ' ')
+  [ -n "${pids// /}" ] || { say "  $t already empty"; continue; }
+  say "  $t -> $pids"
+  run "kill -HUP $pids 2>/dev/null"
+done
+[ "$DRY" = 0 ] && sleep 1
+
+# --- leftovers: processes the agent started that outlived it (same pids, still alive)
+LEFT=""
+for p in $TREE; do kill -0 "$p" 2>/dev/null && LEFT="$LEFT $p"; done
+if [ -n "$LEFT" ]; then
+  say "  leftover processes:$LEFT"
+  run "kill -TERM $LEFT 2>/dev/null"
+  [ "$DRY" = 0 ] && { sleep 1; for p in $LEFT; do kill -0 "$p" 2>/dev/null && kill -KILL "$p" 2>/dev/null; done; }
+fi
+
+[ "$NOHOST" = 1 ] && { say "4/4 skipped (--no-host)"; say "done."; exit 0; }
+# --- 4. the Windows terminal host that still owns the tab
+say "4/4 checking for an orphaned terminal host"
+PS_LIST=$(cd /mnt/c && powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.Name -match 'powershell|pwsh' } | ForEach-Object { \$k = (Get-CimInstance Win32_Process -Filter \"ParentProcessId=\$(\$_.ProcessId)\" | Select-Object -ExpandProperty Name) -join ','; Write-Output \"\$(\$_.ProcessId)|\$(\$_.ParentProcessId)|\$k\" }" 2>/dev/null | tr -d '\r')
+
+# The editor's terminal host is the parent shared by the live agent tabs.
+HOST=$(echo "$PS_LIST" | awk -F'|' '$3 ~ /wsl/ {print $2}' | sort | uniq -c | sort -rn | awk 'NR==1{print $2}')
+
+if [ -z "$HOST" ]; then
+  # No live wsl-hosting powershell left, so we cannot tell which childless
+  # powershell belongs to the editor. Killing a guess risks another app's terminal.
+  CAND=$(echo "$PS_LIST" | awk -F'|' '$3=="" {print $1" (parent "$2")"}' | tr '\n' ' ')
+  BRIDGE_EDITOR_ONLY=1 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/_winenv.sh"
+  say "  cannot identify the $EDITOR_NAME terminal host; skipping"
+  [ -n "$CAND" ] && say "  childless powershell seen: $CAND — close the tab by hand if it lingers"
+else
+  ORPHANS=$(echo "$PS_LIST" | awk -F'|' -v h="$HOST" '$3=="" && $2==h {print $1}' | tr '\n' ',' | sed 's/,$//')
+  if [ -z "$ORPHANS" ]; then
+    say "  none found under host $HOST (tab may already be gone)"
+  else
+    say "  orphaned hosts under $HOST: $ORPHANS"
+    run "cd /mnt/c && powershell.exe -NoProfile -Command \"Stop-Process -Id $ORPHANS -Force\" 2>/dev/null"
+  fi
+fi
+
+say "done. resume with:"
+case "$KIND" in
+  claude) say "  claude --resume \"$SESSION\"" ;;
+  codex)  say "  codex resume   (pick it from the list)" ;;
+esac

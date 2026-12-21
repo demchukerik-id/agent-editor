@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-03",
+  "by": "Twin v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "measure a speed change from the moment the user starts waiting (VS Code's own log), not from your code's start. Never act on the editor layout before VS Code has restored it.",
+  "why": "To bring agent tabs back sooner, agent-tabs was set to start with `*` instead of `onStartupFinished`. It started 1.7 s earlier, but opening tabs while VS Code was still restoring took 2.3-3.4 s instead of 0.7 s, and twice VS Code merged the columns over the layout we set. Rudius found it in the timing log and reverted it.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "Revert holds: installed and source agent-tabs activate on onStartupFinished, not '*'."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: local.agent-tabs/package.json:12; windows/agent-tabs/package.json:11-13"
+  },
+  "backfilled": true,
+  "aid": "261103000000-i001"
+}

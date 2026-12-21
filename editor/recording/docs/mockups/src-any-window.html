@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Record any window · mockup</title>
+<style>
+:root{--bg:#0d1017;--line:#2a3340;--tx:#c4ccd1;--hi:#e6edf2;--dim:#7d8890;--acc:#7cc8ea;--red:#e0533c;--Mica:#B04A5A}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:13px/1.5 'Segoe UI',system-ui,sans-serif;overflow:hidden}
+canvas.m{image-rendering:pixelated;display:inline-block;vertical-align:middle}
+.top{display:flex;align-items:center;gap:14px;padding:7px 14px;border-bottom:1px solid var(--line);background:#10141c;flex-wrap:wrap}
+.top h1{font-size:14px;margin:0;color:var(--hi);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px 2px 5px;border:1px solid #33404d;background:#151a23;color:var(--hi);font-size:12px}
+.chip small{color:var(--dim)}
+.top .upd{color:var(--dim);font-size:12px;margin-left:auto}
+.try{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 14px;border-bottom:1px solid var(--line)}
+.try>span{color:var(--dim);font-size:12px;margin-right:4px}
+.try button{font:12px 'Segoe UI',sans-serif;color:var(--hi);background:transparent;border:1px solid #3a4756;padding:3px 9px;cursor:pointer}
+.try button:hover{border-color:var(--acc);color:var(--acc)}
+.try button i{font-style:normal;color:var(--acc);margin-right:5px}
+.try .optsw{margin-left:auto;color:#d9b56a;background:#2a2416;border:0}
+.try .keys{color:var(--dim);font-size:12px;margin-left:8px}
+.forrow{display:inline-flex;gap:4px;align-items:center;color:var(--dim);font-size:12px;margin-left:8px}
+.forchip{font-weight:400;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid #3b4754;cursor:pointer;color:#e6edf2}
+.forchip.on{border-color:#d9b56a}
+/* options: amber tags next to the part they change; the dot marks my pick */
+.opt{position:absolute;z-index:60;display:flex;align-items:center;gap:2px;white-space:nowrap;font:11px 'Segoe UI',sans-serif}
+.opt.v{flex-direction:column;align-items:stretch}
+.opt .l{color:#d9b56a;font-size:10px;letter-spacing:.06em;text-transform:uppercase;margin-right:5px}
+.opt.v .l{margin:0 0 3px}
+.opt button{font:11px 'Segoe UI',sans-serif;color:#d9c9a0;background:#2a2416;border:0;padding:3px 8px;cursor:pointer;text-align:left}
+.opt button:hover{background:#3a3220}
+.opt button.on{background:#d9b56a;color:#1a1508}
+.opt button.mine::before{content:'';display:inline-block;width:5px;height:5px;background:currentColor;margin-right:5px;vertical-align:1px}
+body.noopts .opt,.opt[hidden]{display:none}
+
+/* the desktop */
+.stage{position:relative;height:calc(100vh - var(--chrome,90px));overflow:hidden;background:radial-gradient(1200px 700px at 70% 20%,#2a3b5a 0,#16202f 55%,#0e141e 100%)}
+.taskbar{position:absolute;left:0;right:0;bottom:0;height:40px;background:rgba(20,24,32,.92);border-top:1px solid #2b3442;display:flex;align-items:center;justify-content:center;gap:6px;z-index:40}
+.taskbar .ti{width:34px;height:30px;display:grid;place-items:center;border-radius:4px;font-size:15px;cursor:pointer}
+.taskbar .ti:hover{background:#2a3242}
+.taskbar .ti.min{opacity:.45}
+.taskbar .clock{position:absolute;right:12px;color:#c4ccd1;font-size:11px;text-align:right;line-height:1.2}
+.taskbar .tray{position:absolute;right:86px;display:flex;gap:6px;align-items:center}
+.win{position:absolute;background:#fff;border:1px solid #3c4656;box-shadow:0 12px 34px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden;border-radius:6px;transition:opacity .2s,transform .25s}
+.win.min{opacity:0;transform:translateY(60px) scale(.6);pointer-events:none}
+.win .tb{height:30px;flex:none;display:flex;align-items:center;gap:8px;padding:0 0 0 10px;font-size:12px;cursor:default;user-select:none}
+.win .tb .t{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.win .tb .wc{display:flex;height:100%}.win .tb .wc span{width:38px;display:grid;place-items:center;font-size:12px}
+.win .tb .wc span:hover{background:rgba(127,127,127,.25)}
+.win .body{flex:1;overflow:hidden;position:relative}
+/* app looks */
+.chrome .tb{background:#dee1e6;color:#202124}.chrome .addr{height:30px;background:#fff;border-bottom:1px solid #dadce0;display:flex;align-items:center;padding:0 10px}
+.chrome .addr span{flex:1;background:#f1f3f4;border-radius:14px;padding:3px 12px;font-size:12px;color:#3c4043}
+.shop{padding:14px 18px;color:#303030;font-size:12px}.shop h3{margin:0 0 10px;font-size:15px}
+.shop table{width:100%;border-collapse:collapse}.shop td,.shop th{padding:6px 6px;border-bottom:1px solid #eee;text-align:left}
+.shop th{color:#616161;font-weight:600;font-size:11px}.pill-s{padding:1px 8px;border-radius:9px;font-size:11px}
+.sheet .tb{background:#217346;color:#fff}.grid{display:grid;grid-template-columns:34px repeat(6,1fr);font-size:11px;color:#222}
+.grid div{border-right:1px solid #e1e1e1;border-bottom:1px solid #e1e1e1;padding:3px 5px;height:22px;overflow:hidden;white-space:nowrap}
+.grid .h{background:#f3f3f3;color:#555;text-align:center}
+.slack .tb{background:#3f0e40;color:#fff}.slack .body{display:flex}.slack .side{width:120px;background:#3f0e40;color:#cfc3cf;font-size:12px;padding:8px}
+.slack .side div{padding:2px 4px}.slack .side .on{background:#1164a3;color:#fff;border-radius:3px}
+.slack .msgs{flex:1;padding:10px 12px;color:#1d1c1d;font-size:12px}.slack .msg{margin-bottom:9px}.slack .msg b{display:block}
+.editor{background:#0f131b;border-color:#2b3442}.editor .tb{background:#151a23;color:#9aa6ac}
+.editor .body{display:flex;color:#c4ccd1;font:11px Consolas,monospace}
+.editor .term{flex:1;padding:8px 10px;white-space:pre-wrap;overflow:hidden;line-height:1.45}
+.editor .term .p{color:#7cc8ea}.editor .term .o{color:#8e9aa2}.editor .term .ok{color:#9fd39a}
+.rbtn{display:flex;align-items:center;gap:6px;height:19px;padding:0 8px 0 6px;border:1px solid #3b4754;background:linear-gradient(#181e29,#10141c);color:#9aa6ac;font:10px Consolas,monospace;margin-right:4px}
+.rbtn.on{border-color:rgba(224,83,60,.75);color:#ffb3a8;box-shadow:0 0 10px rgba(224,83,60,.25)}
+.explorer .tb{background:#f3f3f3;color:#222}.files{padding:10px 14px;font-size:12px;color:#222;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.files div{text-align:center}.files div b{display:block;font-size:28px;font-weight:400}
+
+/* viewfinder (approved button B1) */
+.vf{position:relative;width:14px;height:14px;flex:none;display:grid;place-items:center}
+.vf i{position:absolute;width:4px;height:4px;border:0 solid currentColor}
+.vf .a{top:0;left:0;border-width:1px 0 0 1px}.vf .b{top:0;right:0;border-width:1px 1px 0 0}.vf .c{bottom:0;left:0;border-width:0 0 1px 1px}.vf .d{bottom:0;right:0;border-width:0 1px 1px 0}
+.vf .dot{position:static;width:6px;height:6px;border-radius:50%;background:#a0463c;border:0}
+.on .vf i{border-color:#ff6a4f}.on .vf .dot{background:#ff5a3c;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 3px rgba(255,90,60,0),0 0 6px rgba(255,90,60,.6)}}
+
+/* the frame around the recorded window (approved V3 M2) and its control pill */
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+.rframe{position:absolute;pointer-events:none;z-index:30;display:none;--ac:176,74,90}
+/* the same width on all four sides: one ring around the window (inside the screen edge when maximized) */
+.rframe .sw{position:absolute;inset:-6px;padding:3px;border-radius:9px;
+  background:conic-gradient(from var(--a),rgba(var(--ac),.32) 0 74%,rgba(var(--ac),.75) 88%,rgb(var(--ac)) 97%,rgba(var(--ac),.32) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:orbit 2.6s linear infinite}
+.rframe .halo-ring{position:absolute;inset:-6px;border-radius:9px;display:none}
+.rframe.max .sw,.rframe.max .halo-ring{inset:0}
+/* soft styles */
+.stage[data-outline=glow] .rframe .sw{padding:2px;opacity:.85;filter:blur(1px);background:conic-gradient(from var(--a),rgba(var(--ac),.28) 0 70%,rgba(var(--ac),.6) 86%,rgba(var(--ac),.85) 96%,rgba(var(--ac),.28) 100%)}
+.stage[data-outline=glow] .rframe .halo-ring{display:block;box-shadow:0 0 14px 3px rgba(var(--ac),.28),inset 0 0 0 1px rgba(var(--ac),.25)}
+.stage[data-outline=feather] .rframe .sw{padding:5px;opacity:.7;filter:blur(4px)}
+.stage[data-outline=feather] .rframe .halo-ring{display:block;box-shadow:0 0 26px 8px rgba(var(--ac),.22)}
+.stage[data-outline=line] .rframe .sw{padding:1.5px;opacity:.9;filter:blur(.4px);background:conic-gradient(from var(--a),rgba(var(--ac),.45) 0 72%,rgba(var(--ac),.8) 90%,rgba(var(--ac),.95) 97%,rgba(var(--ac),.45) 100%)}
+.stage[data-outline=line] .rframe .halo-ring{display:block;box-shadow:0 0 6px 1px rgba(var(--ac),.25)}
+.rframe .sw.tw{animation-direction:reverse;animation-delay:-1.3s}
+.rframe.paused .sw{animation-play-state:paused;opacity:.45;filter:grayscale(.6)}
+@keyframes orbit{to{--a:360deg}}
+.rpill{position:absolute;z-index:35;display:none;align-items:center;gap:8px;height:26px;padding:0 3px 0 11px;background:rgba(16,20,28,.96);border:1px solid rgba(var(--ac),.75);--ac:176,74,90;
+  box-shadow:0 0 0 1px rgba(var(--ac),.12),0 0 12px rgba(var(--ac),.25),0 6px 18px rgba(0,0,0,.5);color:rgb(var(--acl));font:11px Consolas,monospace;border-radius:13px;white-space:nowrap}
+.rpill .tm{min-width:36px;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+.rpill .who{display:flex;align-items:center;gap:4px;color:#e6edf2;padding-left:7px;border-left:1px solid rgba(var(--ac),.35)}
+.rpill .app{color:#9aa6ac}
+.rpill button{background:none;border:0;padding:0;cursor:pointer;width:20px;height:20px;border-radius:50%;display:grid;place-items:center}
+.rpill button:hover{background:#2a3242}
+.rpill .stop i{display:block;width:8px;height:8px;background:rgb(var(--acl));border-radius:1.5px}
+.rpill .mic.off{opacity:.45;text-decoration:line-through}
+.rpill .state{color:#d9b56a}
+/* the cursor halo and click ripple, only inside the recorded window */
+.halo{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(255,214,90,.22);border:1px solid rgba(255,214,90,.55);pointer-events:none;z-index:31;display:none}
+.ripple{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:2px solid rgba(255,214,90,.9);pointer-events:none;z-index:31;animation:rip .55s ease-out forwards}
+@keyframes rip{to{transform:scale(4.5);opacity:0}}
+
+/* the picker */
+.pick{position:absolute;inset:0;z-index:50;display:none;background:rgba(8,10,14,.55);backdrop-filter:blur(2px)}
+.pick.show{display:block}
+.pbox{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);background:rgba(28,32,40,.96);border:1px solid #3a4452;border-radius:10px;padding:16px 18px 14px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.pbox h4{margin:0 0 10px;color:#e6edf2;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.pbox h4 .k{margin-left:auto;color:#7d8890;font-weight:400;font-size:11px}
+.tiles{display:flex;gap:12px}
+.tile{width:178px;border-radius:7px;padding:6px;cursor:pointer;border:2px solid transparent}
+.tile:hover,.tile.sel{border-color:#e0533c;background:rgba(224,83,60,.08)}
+.tile .cap{display:flex;align-items:center;gap:6px;color:#e6edf2;font-size:12px;margin-bottom:6px;white-space:nowrap;overflow:hidden}
+.tile .cap span{overflow:hidden;text-overflow:ellipsis}
+.tile .th{height:110px;border-radius:4px;overflow:hidden;position:relative;background:#222;border:1px solid #39424f}
+.tile .th>div{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+.tile.screen .th{display:grid;place-items:center;color:#9aa6ac;font-size:12px;background:linear-gradient(135deg,#1d2a40,#101722)}
+.plist{display:none;min-width:420px}.plist div{display:flex;gap:10px;align-items:center;padding:7px 10px;color:#e6edf2;cursor:pointer;border-radius:5px}
+.plist div:hover,.plist div.sel{background:rgba(224,83,60,.16)}
+.plist small{color:#7d8890;margin-left:auto}
+.stage[data-picker=list] .tiles{display:none}.stage[data-picker=list] .plist{display:block}
+.sendto{display:none;margin-top:12px;align-items:center;gap:6px;color:#9aa6ac;font-size:12px}
+.stage[data-sendto=choose] .sendto{display:flex}
+.sendto b{font-weight:400;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid #3b4754;cursor:pointer;color:#e6edf2}
+.sendto b.on{border-color:#e0533c;background:rgba(224,83,60,.12)}
+/* point-and-click picker: windows light up under the pointer */
+.hoverpick{position:absolute;z-index:45;pointer-events:none;border:3px solid #e0533c;border-radius:7px;display:none;box-shadow:0 0 0 9999px rgba(8,10,14,.35)}
+.hoverpick span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(16,20,28,.95);color:#ffb3a8;padding:6px 12px;border:1px solid rgba(224,83,60,.7);font-size:12px;white-space:nowrap;border-radius:4px}
+.hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:46;background:rgba(16,20,28,.95);color:#e6edf2;border:1px solid #3a4452;padding:5px 14px;border-radius:5px;font-size:12px;display:none}
+/* toasts and the pin note */
+.toast{position:absolute;right:16px;bottom:84px;z-index:55;background:rgba(22,26,34,.97);border:1px solid #3a4452;border-left:3px solid #e0533c;color:#e6edf2;padding:10px 14px;border-radius:5px;font-size:12px;max-width:330px;box-shadow:0 10px 30px rgba(0,0,0,.5);display:none}
+.toast .acts{display:flex;gap:6px;margin-top:8px}.toast .acts button{font:12px 'Segoe UI';border:1px solid #4a5666;background:#1c222c;color:#e6edf2;padding:3px 10px;cursor:pointer}
+.toast .acts button.pri{border-color:#e0533c;background:rgba(224,83,60,.18)}
+.toast small{color:#9aa6ac}
+.tag-ed{position:absolute;right:120px;top:5px}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Record any window · mockup</h1>
+  <span class="chip" title="Made by Mica v1.0, the agent that built the recording system"><canvas class="m" data-m="Mica" data-s="2"></canvas>Mica v1.0 <small>recording system · this whole page · Dec 1</small></span>
+  <span class="upd" id="upd"></span>
+</div>
+<div class="try">
+  <span>Try:</span>
+  <button data-demo="pick"><i>1</i>Pick a window (Ctrl+Alt+R)</button>
+  <button data-demo="rec"><i>2</i>Record Chrome</button>
+  <button data-demo="agent"><i>3</i>Tell an agent to record</button>
+  <button data-demo="move"><i>4</i>Move and minimize</button>
+  <button data-demo="stop"><i>5</i>Stop and get the note</button>
+  <button data-demo="max"><i>6</i>Maximized window</button>
+  <button data-demo="reset">Reset</button>
+  <span class="forrow">For: <b class="forchip" data-who="Mica">Mica</b><b class="forchip" data-who="Gully">Gully</b><b class="forchip" data-who="Finch">Finch</b><b class="forchip" data-who="Violet">Violet</b></span>
+  <span class="keys">Ctrl+Alt+R anywhere · arrows + Enter in the picker · drag windows by their title bar</span>
+  <button class="optsw" id="optsw">Hide options</button>
+</div>
+<div class="stage" id="stage">
+  <div class="win chrome" id="w-chrome" data-app="Chrome" data-icon="🌐" style="left:40px;top:28px;width:560px;height:330px">
+    <div class="tb"><span>🌐</span><span class="t">Orders · My Magic Healer · Shopify</span><span class="wc"><span data-min>—</span><span>▢</span><span>✕</span></span></div>
+    <div class="addr"><span>admin.shopify.com/store/mymagichealer/orders</span></div>
+    <div class="body"><div class="shop"><h3>Orders</h3><table>
+      <tr><th>Order</th><th>Date</th><th>Customer</th><th>Total</th><th>Fulfillment</th></tr>
+      <tr><td>#103351</td><td>Nov 30</td><td>J. Rivera</td><td>$64.90</td><td><span class="pill-s" style="background:#ffd79d">Unfulfilled</span></td></tr>
+      <tr><td>#103350</td><td>Nov 30</td><td>A. Chen</td><td>$128.00</td><td><span class="pill-s" style="background:#c9e8d1">Fulfilled</span></td></tr>
+      <tr><td>#103349</td><td>Nov 29</td><td>M. Okafor</td><td>$42.50</td><td><span class="pill-s" style="background:#ffd79d">Unfulfilled</span></td></tr>
+      <tr><td>#103348</td><td>Nov 29</td><td>S. Patel</td><td>$89.99</td><td><span class="pill-s" style="background:#c9e8d1">Fulfilled</span></td></tr>
+      <tr><td>#103347</td><td>Nov 29</td><td>R. Novak</td><td>$31.00</td><td><span class="pill-s" style="background:#f6c8c8">Relabeled</span></td></tr>
+    </table></div></div>
+  </div>
+  <div class="win sheet" id="w-sheet" data-app="Excel" data-icon="📗" style="left:640px;top:40px;width:430px;height:250px">
+    <div class="tb"><span>📗</span><span class="t">Inventory count · Excel</span><span class="wc"><span data-min>—</span><span>▢</span><span>✕</span></span></div>
+    <div class="body"><div class="grid" id="grid"></div></div>
+  </div>
+  <div class="win slack" id="w-slack" data-app="Slack" data-icon="💬" style="left:690px;top:320px;width:400px;height:240px">
+    <div class="tb"><span>💬</span><span class="t">#ops · Slack</span><span class="wc"><span data-min>—</span><span>▢</span><span>✕</span></span></div>
+    <div class="body"><div class="side"><div>MMH</div><div class="on"># ops</div><div># shipping</div><div># katana</div></div>
+      <div class="msgs"><div class="msg"><b>Warehouse</b>Two FedEx labels voided this morning, relabeled both.</div><div class="msg"><b>Erik</b>Ok. Check Wasp counts after the 2 pm run.</div><div class="msg"><b>Katana bot</b>MO-2214 done: 40 × Wound Cream 2 oz.</div></div></div>
+  </div>
+  <div class="win editor" id="w-editor" data-app="Agent Editor" data-icon="🟪" style="left:70px;top:390px;width:540px;height:220px">
+    <div class="tb"><span style="color:#B04A5A">◆</span><span class="t">Agent Editor</span><span class="rbtn" id="edbtn"><span class="vf"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><i class="dot"></i></span><span id="edtm">REC</span></span><span class="wc"><span data-min>—</span><span>▢</span><span>✕</span></span></div>
+    <div class="body"><div class="term" id="term"><span class="p">Mica v1.0</span> <span class="o">· recording system</span>
+<span class="o">waiting for your next request…</span></div></div>
+  </div>
+  <div class="win explorer" id="w-files" data-app="File Explorer" data-icon="📁" style="left:1110px;top:60px;width:300px;height:230px">
+    <div class="tb"><span>📁</span><span class="t">Downloads</span><span class="wc"><span data-min>—</span><span>▢</span><span>✕</span></span></div>
+    <div class="body"><div class="files"><div><b>📄</b>invoice.pdf</div><div><b>🖼</b>label.png</div><div><b>📊</b>counts.csv</div><div><b>📄</b>po-2214.pdf</div></div></div>
+  </div>
+
+  <div class="rframe" id="rframe"><div class="halo-ring"></div><div class="sw"></div><div class="sw tw"></div></div>
+  <div class="halo" id="halo"></div>
+  <div class="rpill" id="rpill"><span class="tm" id="ptm">00:00</span><span class="who" id="pwho"></span><span class="state" id="pstate"></span><button class="stop" id="pstop" title="Stop and save"><i></i></button></div>
+  <div class="hoverpick" id="hoverpick"><span></span></div>
+  <div class="hint" id="hint">Click the window to record · Esc to cancel</div>
+
+  <div class="pick" id="pick"><div class="pbox">
+    <h4>Record a window <span class="k">←→ Enter · Esc</span></h4>
+    <div class="tiles" id="tiles"></div>
+    <div class="plist" id="plist"></div>
+    <div class="sendto" id="sendto">Send the note to:</div>
+  </div></div>
+
+  <div class="toast" id="toast"></div>
+  <div class="taskbar" id="taskbar"><div class="tray"><span title="Recorder (Ctrl+Alt+R)" id="trayrec" class="rbtn" style="height:22px;cursor:pointer"><span class="vf"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><i class="dot"></i></span></span></div><div class="clock">17:42<br>2026-12-01</div></div>
+</div>
+<script>
+/*MASCOTS*/
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const stage = $('#stage'), wait = ms => new Promise(r => setTimeout(r, ms));
+document.getElementById('upd').textContent = 'updated ' + new Date(document.lastModified).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+function mascot(name, s = 2, el = document.createElement('canvas')) {
+  const px = MASCOTS[name]; if (!px) return el;
+  el.className = 'm'; el.width = px[0].length; el.height = px.length * 2;
+  el.style.width = px[0].length * s + 'px'; el.style.height = px.length * 2 * s + 'px';
+  const g = el.getContext('2d'); px.forEach((row, y) => row.forEach((c, x) => { if (c) { g.fillStyle = c; g.fillRect(x, y * 2, 1, 2); } }));
+  return el;
+}
+$$('canvas[data-m]').forEach(c => mascot(c.dataset.m, +c.dataset.s, c));
+// spreadsheet content
+(() => { const g = $('#grid'), cols = ['', 'A', 'B', 'C', 'D', 'E', 'F'], rows = [['SKU', 'Item', 'Wasp', 'Katana', 'Diff', 'Note'], ['WC-2', 'Wound Cream 2oz', '412', '412', '0', ''], ['WC-4', 'Wound Cream 4oz', '188', '191', '-3', 'recount'], ['SB-1', 'Skin Balm', '96', '96', '0', ''], ['MH-8', 'Magic Healer 8oz', '57', '55', '2', 'FedEx relabel'], ['LB-2', 'Lip Balm', '640', '640', '0', ''], ['TB-1', 'Tea Blend', '75', '75', '0', '']];
+  cols.forEach(c => g.insertAdjacentHTML('beforeend', `<div class="h">${c}</div>`));
+  rows.forEach((r, i) => { g.insertAdjacentHTML('beforeend', `<div class="h">${i + 1}</div>`); r.forEach(v => g.insertAdjacentHTML('beforeend', `<div${i === 0 ? ' style="font-weight:600"' : ''}>${v}</div>`)); }); })();
+
+// ---- options -----------------------------------------------------------------------------------------------
+const OPTS = {
+  picker: ['Picker', [['grid', 'Alt-Tab grid'], ['point', 'Point and click a window'], ['list', 'List of titles']], 'grid'],
+  sendto: ['Note goes to', [['last', 'Agent you used last'], ['choose', 'Choose in the picker']], 'last'],
+  open: ['Open the recorder', [['hotkey', 'Ctrl+Alt+R anywhere + tray button'], ['editor', 'Only from the editor']], 'hotkey'],
+  controls: ['Pill', [['wbottom', 'Bottom-middle, inside the window'], ['below', 'Just below the window'], ['bottom', 'Bottom-middle of the screen'], ['window', 'Top (before)']], 'wbottom'],
+  outline: ['Outline', [['glow', 'Soft glow'], ['feather', 'Wide feather'], ['line', 'Thin soft line'], ['today', 'Sharp (before)']], 'glow'],
+  halo: ['Cursor halo in other apps', [['after', 'Drawn into the video after stop'], ['area', 'Record the screen area instead'], ['none', 'No halo outside the editor']], 'after'],
+  agent: ['When an agent starts it', [['now', 'Starts at once, frame shows'], ['ask', 'You click Allow first']], 'now'],
+  minimized: ['Window minimized', [['pause', 'Pause, mark the gap'], ['keep', 'Keep the last frame']], 'pause'],
+};
+const optEls = {};
+for (const [k, [label, vals, pick]] of Object.entries(OPTS)) {
+  const o = document.createElement('div'); o.className = 'opt'; o.dataset.k = k;
+  o.innerHTML = `<span class="l">${label}</span>` + vals.map(([v, t]) => `<button data-v="${v}" class="${v === pick ? 'mine' : ''}">${t}</button>`).join('');
+  o.addEventListener('pointerdown', e => e.stopPropagation());
+  o.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setOpt(k, b.dataset.v); });
+  optEls[k] = o; stage.appendChild(o);
+}
+function setOpt(k, v) { stage.dataset[k] = v; $$('button', optEls[k]).forEach(b => b.classList.toggle('on', b.dataset.v === v)); placeOpts(); if (rec) placeFrame(); }
+$('#optsw').addEventListener('click', e => { const off = document.body.classList.toggle('noopts'); e.target.textContent = off ? 'Show options' : 'Hide options'; });
+// each tag sits beside the part it changes
+function placeOpts() {
+  const at = (k, x, y, v) => { const o = optEls[k]; o.classList.toggle('v', !!v); Object.assign(o.style, { left: x + 'px', top: y + 'px' }); };
+  const S = stage.getBoundingClientRect();
+  const pb = $('.pbox').getBoundingClientRect(), pickOpen = $('#pick').classList.contains('show');
+  optEls.picker.hidden = optEls.sendto.hidden = !pickOpen && !pickMode;
+  if (pickOpen) { at('picker', pb.left - S.left, pb.top - S.top - 30); at('sendto', pb.left - S.left, pb.bottom - S.top + 8); }
+  else { at('picker', S.width / 2 - 200, 48); at('sendto', S.width / 2 - 200, 76); }
+  const tray = $('#trayrec').getBoundingClientRect(), ow = optEls.open.offsetWidth || 420; at('open', Math.max(8, tray.right - S.left - ow), tray.top - S.top - (rec && stage.dataset.controls === 'bottom' || (rec && rec.win.classList.contains('min')) ? 64 : 34));
+  const p = $('#rpill'), showP = rec && p.style.display !== 'none';
+  optEls.controls.hidden = optEls.halo.hidden = optEls.minimized.hidden = optEls.outline.hidden = !rec;
+  if (rec) {
+    const w = rec.win.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    const right = w.right - S.left + 14, fits = right + 260 < S.width;
+    const x = fits ? right : w.left - S.left - 270;
+    const below = pr.bottom - S.top + 8 + 30 < S.height - 44 ? pr.bottom - S.top + 8 : pr.top - S.top - 30;
+    if (showP) at('controls', Math.max(8, pr.left - S.left + pr.width / 2 - optEls.controls.offsetWidth / 2), below); else at('controls', x, w.top - S.top - 4);
+    at('outline', x, w.top - S.top + 220, true);
+    at('halo', x, w.top - S.top + 30, true); at('minimized', x, w.top - S.top + 130, true);
+  }
+  const ed = $('#w-editor').getBoundingClientRect(); optEls.agent.hidden = !agentShown;
+  at('agent', ed.left - S.left, ed.bottom - S.top + 6);
+}
+addEventListener('resize', () => { setChrome(); placeOpts(); if (rec) placeFrame(); });
+const setChrome = () => stage.style.setProperty('--chrome', stage.getBoundingClientRect().top + 'px');
+setChrome(); addEventListener('load', () => { setChrome(); placeOpts(); });
+
+// ---- windows: drag by the title bar, minimize, restore from the taskbar ------------------------------------
+const wins = $$('.win');
+let zTop = 10;
+wins.forEach(w => {
+  w.style.zIndex = ++zTop;
+  w.addEventListener('pointerdown', () => { w.style.zIndex = ++zTop; });
+  $('.tb', w).addEventListener('pointerdown', e => {
+    if (e.target.closest('[data-min],.rbtn')) return;
+    const ox = w.offsetLeft, oy = w.offsetTop, sx = e.clientX, sy = e.clientY;
+    const mv = ev => { w.style.left = ox + ev.clientX - sx + 'px'; w.style.top = Math.max(0, oy + ev.clientY - sy) + 'px'; if (rec && rec.win === w) placeFrame(); };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); placeOpts(); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  });
+  $('[data-min]', w).addEventListener('click', () => setMin(w, true));
+  const ti = document.createElement('div'); ti.className = 'ti'; ti.textContent = w.dataset.icon; ti.title = w.dataset.app;
+  ti.addEventListener('click', () => setMin(w, !w.classList.contains('min'))); w._ti = ti;
+  $('#taskbar').insertBefore(ti, $('.tray'));
+});
+function setMin(w, on) {
+  w.classList.toggle('min', on); w._ti.classList.toggle('min', on);
+  if (rec && rec.win === w) { rec.paused = on && stage.dataset.minimized === 'pause'; placeFrame(); }
+}
+
+// ---- the picker ----------------------------------------------------------------------------------------------
+let pickMode = false, sel = 0, sendTo = 'Mica';
+const choices = () => wins.filter(w => !w.classList.contains('min') || true);
+function openPicker() {
+  if (stage.dataset.picker === 'point') return startPoint();
+  const tiles = $('#tiles'), list = $('#plist'); tiles.innerHTML = ''; list.innerHTML = '';
+  choices().forEach((w, i) => {
+    const t = document.createElement('div'); t.className = 'tile'; t.dataset.i = i;
+    t.innerHTML = `<div class="cap">${w.dataset.icon}<span>${$('.t', w).textContent}</span></div><div class="th"></div>`;
+    const clone = w.cloneNode(true); clone.removeAttribute('id'); clone.classList.remove('min');
+    const sc = 164 / w.offsetWidth; Object.assign(clone.style, { left: '0', top: '0', transformOrigin: '0 0', width: w.offsetWidth + 'px', height: w.offsetHeight + 'px', transform: `scale(${sc})`, position: 'absolute', boxShadow: 'none', transition: 'none' });
+    const holder = document.createElement('div'); holder.appendChild(clone); $('.th', t).appendChild(holder);
+    t.addEventListener('click', () => choose(w)); t.addEventListener('mouseenter', () => { sel = i; mark(); });
+    tiles.appendChild(t);
+    const row = document.createElement('div'); row.dataset.i = i; row.innerHTML = `${w.dataset.icon} ${$('.t', w).textContent}<small>${w.dataset.app}${w.classList.contains('min') ? ' · minimized' : ''}</small>`;
+    row.addEventListener('click', () => choose(w)); list.appendChild(row);
+  });
+  const sc = document.createElement('div'); sc.className = 'tile screen'; sc.innerHTML = '<div class="cap">🖥<span>Whole screen</span></div><div class="th">all windows on this monitor</div>';
+  sc.addEventListener('click', () => toast('<b>Whole screen</b><br><small>Same flow, records the monitor instead of one window.</small>')); tiles.appendChild(sc);
+  const st = $('#sendto'); st.innerHTML = 'Send the note to:';
+  ['Mica', 'Gully', 'Finch', 'Violet'].forEach(n => { const b = document.createElement('b'); b.textContent = n; if (MASCOTS[n]) b.prepend(mascot(n, 1)); b.classList.toggle('on', n === sendTo); b.onclick = () => { sendTo = n; $$('b', st).forEach(x => x.classList.toggle('on', x === b)); }; st.appendChild(b); });
+  sel = 0; mark(); $('#pick').classList.add('show'); placeOpts();
+}
+const mark = () => { $$('.tile[data-i],.plist div').forEach(t => t.classList.toggle('sel', +t.dataset.i === sel)); };
+function closePicker() { $('#pick').classList.remove('show'); stopPoint(); placeOpts(); }
+addEventListener('keydown', e => {
+  if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'r') { e.preventDefault(); if (stage.dataset.open === 'editor') return toast('Open the editor and press its <b>REC</b> button to record.'); return rec ? stopRec() : openPicker(); }
+  if (!$('#pick').classList.contains('show') && !pickMode) return;
+  if (e.key === 'Escape') closePicker();
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { sel = (sel + 1) % choices().length; mark(); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { sel = (sel + choices().length - 1) % choices().length; mark(); }
+  if (e.key === 'Enter') choose(choices()[sel]);
+});
+$('#trayrec').addEventListener('click', () => stage.dataset.open === 'editor' ? toast('Open the editor and press its <b>REC</b> button to record.') : rec ? stopRec() : openPicker());
+$('#edbtn').addEventListener('click', () => rec ? stopRec() : openPicker());
+// point and click: the window under the pointer lights up; a click records it
+function startPoint() { pickMode = true; $('#hint').style.display = 'block'; placeOpts(); }
+function stopPoint() { pickMode = false; $('#hint').style.display = 'none'; $('#hoverpick').style.display = 'none'; }
+stage.addEventListener('pointermove', e => {
+  if (pickMode) {
+    const w = document.elementsFromPoint(e.clientX, e.clientY).map(el => el.closest && el.closest('.win')).find(Boolean), h = $('#hoverpick');
+    if (!w) { h.style.display = 'none'; return; }
+    const r = w.getBoundingClientRect(), S = stage.getBoundingClientRect();
+    Object.assign(h.style, { display: 'block', left: r.left - S.left + 'px', top: r.top - S.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    $('span', h).textContent = `Click to record ${w.dataset.app}`; h._w = w;
+  }
+  if (rec) moveHalo(e);
+});
+stage.addEventListener('pointerdown', e => {
+  if (pickMode && $('#hoverpick')._w && $('#hoverpick').style.display === 'block') { e.preventDefault(); e.stopPropagation(); choose($('#hoverpick')._w); return; }
+  if (rec) clickHalo(e);
+}, true);
+
+// ---- recording -------------------------------------------------------------------------------------------------
+let rec = null, agentShown = false;
+function choose(w, by = 'you') {
+  closePicker();
+  if (w.classList.contains('min')) setMin(w, false);
+  start(w, by, stage.dataset.sendto === 'choose' ? sendTo : 'Mica');
+}
+const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+function paint(forWho) {
+  const c = rgb((window.AGENT_COLORS || {})[forWho] || '#B04A5A'), l = c.map(v => Math.round(v + (255 - v) * 0.45));
+  for (const el of [$('#rframe'), $('#rpill')]) { el.style.setProperty('--ac', c.join(',')); el.style.setProperty('--acl', l.join(',')); }
+  $$('.forchip').forEach(b => b.classList.toggle('on', b.dataset.who === forWho));
+}
+function start(w, by, forWho) {
+  if (rec) stopRec(true);
+  paint(forWho);
+  rec = { win: w, by, forWho, t0: Date.now(), paused: false, mic: by === 'you', pausedMs: 0 };
+  $('#rframe').style.display = 'block'; $('#halo').style.display = 'none';
+  $('#pwho').textContent = forWho;
+  $('#edbtn').classList.add('on');
+  rec.tick = setInterval(tick, 250); tick(); placeFrame();
+}
+function tick() {
+  if (!rec) return;
+  if (rec.paused) { rec.pausedMs += 250; $('#pstate').textContent = 'paused · minimized'; }
+  else $('#pstate').textContent = '';
+  const s = Math.floor((Date.now() - rec.t0 - rec.pausedMs) / 1000), t = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  $('#ptm').textContent = t; $('#edtm').textContent = t;
+}
+function placeFrame() {
+  if (!rec) return;
+  const w = rec.win, f = $('#rframe'), p = $('#rpill'), S = stage.getBoundingClientRect(), r = w.getBoundingClientRect(), min = w.classList.contains('min');
+  const showFrame = !min || stage.dataset.minimized === 'keep';
+  Object.assign(f.style, { left: r.left - S.left + 'px', top: r.top - S.top + 'px', width: r.width + 'px', height: r.height + 'px', display: min ? 'none' : 'block' });
+  f.classList.toggle('paused', rec.paused); f.classList.toggle('max', !!w.dataset.max);
+  rec.paused = min && stage.dataset.minimized === 'pause';
+  const c = stage.dataset.controls;
+  p.style.display = c === 'editor' ? 'none' : 'flex';
+  const cx = r.left - S.left + r.width / 2 - p.offsetWidth / 2;
+  if (c === 'window' && !min) Object.assign(p.style, { left: cx + 'px', top: Math.max(4, r.top - S.top - 34) + 'px' });
+  else if (c === 'wbottom' && !min) Object.assign(p.style, { left: cx + 'px', top: r.bottom - S.top - p.offsetHeight - 12 + 'px' });
+  else if (c === 'below' && !min) Object.assign(p.style, { left: cx + 'px', top: Math.min(S.height - 40 - p.offsetHeight - 4, r.bottom - S.top + 12) + 'px' });
+  else Object.assign(p.style, { left: S.width / 2 - p.offsetWidth / 2 + 'px', top: S.height - 40 - 40 + 'px' });
+  void showFrame; placeOpts();
+}
+function inRecWin(e) { if (!rec || rec.win.classList.contains('min')) return false; const r = rec.win.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }
+function moveHalo(e) {
+  const h = $('#halo'), S = stage.getBoundingClientRect(), on = inRecWin(e) && (stage.dataset.halo !== 'none' || rec.win.id === 'w-editor');
+  h.style.display = on ? 'block' : 'none'; h.style.left = e.clientX - S.left + 'px'; h.style.top = e.clientY - S.top + 'px';
+}
+function clickHalo(e) {
+  if (!inRecWin(e) || (stage.dataset.halo === 'none' && rec.win.id !== 'w-editor') || e.target.closest('.rpill,.opt')) return;
+  const S = stage.getBoundingClientRect(), r = document.createElement('div'); r.className = 'ripple';
+  r.style.left = e.clientX - S.left + 'px'; r.style.top = e.clientY - S.top + 'px'; stage.appendChild(r); setTimeout(() => r.remove(), 600);
+}
+$('#pstop').addEventListener('click', () => stopRec());
+function stopRec(quiet) {
+  if (!rec) return;
+  clearInterval(rec.tick); const r = rec; rec = null;
+  $('#rframe').style.display = 'none'; $('#rpill').style.display = 'none'; $('#halo').style.display = 'none'; $('#edbtn').classList.remove('on'); $('#edtm').textContent = 'REC';
+  placeOpts();
+  if (quiet) return;
+  const len = $('#ptm').textContent;
+  toast(`<b>Saved · ${r.win.dataset.app} · ${len}</b><br><small>Making the note: transcript, summary and frames (about 20 s)…</small>`);
+  setTimeout(() => toast(`<b>${r.forWho}: Recording ready (${len})</b><br><small>${r.win.dataset.app}: ${r.win.id === 'w-chrome' ? 'order #103347 shows "Relabeled" but Wasp still counts it as shipped; asked to fix the count.' : 'what was shown and asked, with times.'}</small><div class="acts"><button class="pri">Read note</button><button>Open video</button></div>`, 7000), 2600);
+}
+let toastT;
+function toast(html, ms = 3500) { const t = $('#toast'); t.innerHTML = html; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { t.style.display = 'none'; }, ms); }
+
+// ---- the agent path -------------------------------------------------------------------------------------------
+async function type(line, cls = '') { const t = $('#term'); const s = document.createElement('span'); s.className = cls; t.appendChild(document.createTextNode('\n')); t.appendChild(s); for (const ch of line) { s.textContent += ch; await wait(cls === 'cmd' ? 28 : 4); } }
+async function agentDemo() {
+  reset(true); agentShown = true; placeOpts();
+  const t = $('#term'); t.innerHTML = '<span class="p">Erik</span> <span class="o">› record Chrome while you check the relabeled order</span>';
+  await wait(700); await type('$ rec windows', 'cmd');
+  await type('  1  Chrome         Orders · My Magic Healer · Shopify\n  2  Excel          Inventory count\n  3  Slack          #ops\n  4  File Explorer  Downloads\n  5  Agent Editor   (this editor)', 'o');
+  await wait(500); await type('$ rec start --window chrome --reason "relabeled order #103347"', 'cmd');
+  const w = $('#w-chrome');
+  if (stage.dataset.agent === 'ask') {
+    toast(`<b>Mica wants to record Chrome</b><br><small>“relabeled order #103347”</small><div class="acts"><button class="pri" id="allow">Allow</button><button id="deny">Deny</button></div>`, 15000);
+    await new Promise(res => { $('#allow').onclick = () => { $('#toast').style.display = 'none'; res(); }; $('#deny').onclick = () => { $('#toast').style.display = 'none'; type('rec: you declined', 'o'); res('no'); }; }).then(v => { if (v === 'no') throw 0; });
+  }
+  start(w, 'Mica', 'Mica'); w.style.zIndex = ++zTop;
+  await type('recording chrome (stops by itself after 30 min; `rec stop` to end)', 'ok');
+}
+
+// ---- demos ------------------------------------------------------------------------------------------------------
+function reset(keepAgent) {
+  stopRec(true); closePicker(); $('#toast').style.display = 'none';
+  wins.forEach(w => setMin(w, false));
+  const pos = { 'w-chrome': [40, 28], 'w-sheet': [640, 40], 'w-slack': [690, 320], 'w-editor': [70, 390], 'w-files': [1110, 60] };
+  const size = { 'w-chrome': [560, 330] };
+  wins.forEach(w => { w.style.left = pos[w.id][0] + 'px'; w.style.top = pos[w.id][1] + 'px'; if (size[w.id] && w.dataset.max) { delete w.dataset.max; w.style.width = size[w.id][0] + 'px'; w.style.height = size[w.id][1] + 'px'; w.style.borderRadius = ''; } });
+  if (!keepAgent) { agentShown = false; $('#term').innerHTML = '<span class="p">Mica v1.0</span> <span class="o">· recording system</span>\n<span class="o">waiting for your next request…</span>'; }
+  placeOpts();
+}
+const DEMOS = {
+  pick: () => { reset(); openPicker(); },
+  rec: async () => { reset(); start($('#w-chrome'), 'you', window.CUR_FOR || 'Mica'); $('#w-chrome').style.zIndex = ++zTop; toast('Recording <b>Chrome</b> for Mica. Move the mouse over it: the halo follows; click for a ripple.'); },
+  agent: () => agentDemo().catch(() => {}),
+  move: async () => {
+    if (!rec) { reset(); start($('#w-chrome'), 'you', 'Mica'); }
+    const w = rec.win, x0 = w.offsetLeft, y0 = w.offsetTop;
+    for (let i = 0; i <= 40; i++) { w.style.left = x0 + i * 6 + 'px'; w.style.top = y0 + Math.sin(i / 40 * Math.PI) * 50 + 'px'; placeFrame(); await wait(16); }
+    await wait(600); setMin(w, true); await wait(1800); setMin(w, false); await wait(300); placeFrame();
+  },
+  stop: () => { if (!rec) start($('#w-chrome'), 'you', 'Mica'); if (Date.now() - rec.t0 < 5000) { rec.t0 -= 42000; tick(); } stopRec(); },
+  max: async () => {
+    reset(); const w = $('#w-chrome'); w.dataset.max = '1';
+    Object.assign(w.style, { left: '0px', top: '0px', width: '100%', height: 'calc(100% - 40px)', borderRadius: '0' });   // up to the taskbar
+    await wait(50); placeFrame();
+    start(w, 'you', (window.CUR_FOR || 'Mica')); w.style.zIndex = ++zTop;
+  },
+  reset: () => reset(),
+};
+$('.try').addEventListener('click', e => { const b = e.target.closest('.forchip'); if (!b) return; window.CUR_FOR = b.dataset.who; if (rec) { rec.forWho = b.dataset.who; $('#pwho').textContent = b.dataset.who; paint(b.dataset.who); } else paint(b.dataset.who); });
+$('.try').addEventListener('click', e => { const b = e.target.closest('[data-demo]'); if (b) DEMOS[b.dataset.demo](); });
+window.DEMOS = DEMOS;
+
+// ---- start, live reload in the same tab --------------------------------------------------------------------------
+const KEEP = 'record-any-window';
+let restored = null; try { restored = JSON.parse(sessionStorage.getItem(KEEP) || 'null'); sessionStorage.removeItem(KEEP); } catch {}
+Object.entries(OPTS).forEach(([k, o]) => setOpt(k, (restored && restored.opts && restored.opts[k]) || o[2]));
+if (restored && restored.noopts) $('#optsw').click();
+placeOpts();
+(() => {
+  let ver;
+  const check = () => {
+    const sc = document.createElement('script'); sc.src = 'record-any-window.version.js?' + Date.now();
+    sc.onload = sc.onerror = () => {
+      sc.remove();
+      if (ver === undefined) ver = window.PAGE_VERSION ?? null;
+      else if ((window.PAGE_VERSION ?? null) !== ver) {
+        try { sessionStorage.setItem(KEEP, JSON.stringify({ opts: Object.fromEntries(Object.keys(OPTS).map(k => [k, stage.dataset[k]])), noopts: document.body.classList.contains('noopts') })); } catch {}
+        location.reload();
+      }
+    };
+    document.head.appendChild(sc);
+  };
+  check(); setInterval(check, 1000);
+})();
+// #pick,wait:500,rec ... runs demos in order (for screenshots)
+(async () => { for (const d of location.hash.slice(1).split(',').filter(Boolean)) { const [n, a] = d.split(':'); if (n === 'wait') await wait(+a); else if (n === 'opt') { const [k, v] = a.split('='); setOpt(k, v); } else if (DEMOS[n]) await DEMOS[n](); } })();
+</script>
+</body>
+</html>

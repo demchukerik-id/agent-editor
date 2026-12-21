@@ -1,0 +1,140 @@
+diff --git a/src/vs/workbench/browser/parts/editor/media/multieditortabscontrol.css b/src/vs/workbench/browser/parts/editor/media/multieditortabscontrol.css
+index b271ff6c..4d7d67ac 100644
+--- a/src/vs/workbench/browser/parts/editor/media/multieditortabscontrol.css
++++ b/src/vs/workbench/browser/parts/editor/media/multieditortabscontrol.css
+@@ -99,6 +99,52 @@
+ 	margin: 0 4px;
+ }
+ 
++/* Agent Editor: a tab's name (and its icon) sat a little below the middle of the tab */
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab > .monaco-icon-label {
++	position: relative;
++	top: -1.5px;
++}
++
++/* Agent Editor: a tab's close button sat a little below the middle of the tab */
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab > .tab-actions .action-label {
++	position: relative;
++	top: -1.5px;
++}
++
++/* Agent Editor: the plus that opens a new window. It shows while the pointer is on the tab row (a tab or the plus
++   itself). The drawn button is small; its whole cell, the row's full height, takes the click. The cell takes its own
++   clicks: without a title bar the empty tab row drags the window. */
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tabs-bar-add-tab.agent-new-window {
++	-webkit-app-region: no-drag;
++	align-self: stretch;
++	height: auto;
++	padding: 0 8px 0 5px;
++	cursor: pointer;
++}
++
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tabs-bar-add-tab.agent-new-window .action-label {
++	display: flex;
++	align-items: center;
++	justify-content: center;
++	width: 18px;
++	height: 16px;
++	margin: 0;
++	padding: 0;
++	font-size: 12px;
++	border-radius: 4px;
++	opacity: 0;
++	transition: opacity 120ms ease-out;
++}
++
++.monaco-workbench .part.editor > .content .editor-group-container > .title:hover .tabs-bar-add-tab.agent-new-window .action-label,
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-bar-add-tab.agent-new-window .action-label:focus-visible {
++	opacity: 1;
++}
++
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tabs-bar-add-tab.agent-new-window:hover .action-label {
++	background-color: color-mix(in srgb, var(--vscode-toolbar-hoverBackground) 40%, transparent);   /* a faint highlight */
++}
++
+ .monaco-workbench .part.editor > .content .editor-group-container > .title > .tabs-and-actions-container.wrapping .tabs-container {
+ 
+ 	/* Enable wrapping via flex layout and dynamic height */
+diff --git a/src/vs/workbench/browser/parts/editor/multiEditorTabsControl.ts b/src/vs/workbench/browser/parts/editor/multiEditorTabsControl.ts
+index 54bf3bdc..024e2fd2 100644
+--- a/src/vs/workbench/browser/parts/editor/multiEditorTabsControl.ts
++++ b/src/vs/workbench/browser/parts/editor/multiEditorTabsControl.ts
+@@ -36,6 +36,7 @@ import { INotificationService } from '../../../../platform/notification/common/n
+ import { MergeGroupMode, IMergeGroupOptions } from '../../../services/editor/common/editorGroupsService.js';
+ import { addDisposableListener, EventType, EventHelper, Dimension, scheduleAtNextAnimationFrame, findParentWithClass, clearNode, DragAndDropObserver, isMouseEvent, getWindow, ModifierKeyEmitter, $, isHTMLElement, getTotalWidth, getContentWidth } from '../../../../base/browser/dom.js';
+ import { localize } from '../../../../nls.js';
++import { ICommandService } from '../../../../platform/commands/common/commands.js';
+ import { CONNECTED_EDITOR_TABS_SELECTOR, IEditorGroupMenuIds, IEditorGroupsView, EditorServiceImpl, IEditorGroupView, IInternalEditorOpenOptions, IEditorPartsView, prepareMoveCopyEditors } from './editor.js';
+ import { CloseEditorTabAction, CloseOtherEditorTabsInGroupAction, UnpinEditorAction } from './editorActions.js';
+ import { assertReturnsAllDefined, assertReturnsDefined } from '../../../../base/common/types.js';
+@@ -177,6 +178,7 @@ export class MultiEditorTabsControl extends EditorTabsControl {
+ 		@IHostService hostService: IHostService,
+ 		@IMenuService menuService: IMenuService,
+ 		@IConfigurationService configurationService: IConfigurationService,
++		@ICommandService private readonly commandService: ICommandService,
+ 	) {
+ 		super(parent, editorPartsView, groupsView, groupView, tabsModel, menuIds, breadcrumbsInHeader, useModernUITabs, contextMenuService, instantiationService, contextKeyService, keybindingService, notificationService, quickInputService, themeService, editorResolverService, hostService, menuService, configurationService);
+ 
+@@ -299,6 +301,22 @@ export class MultiEditorTabsControl extends EditorTabsControl {
+ 		if (this.menuIds?.tabsBarAddTab) {
+ 			this.tabsContainer.classList.add('has-add-tab');
+ 			this.addTabContainer = this.createAddTabControl(this.tabsContainer, this.menuIds.tabsBarAddTab, undefined, () => this.layout(this.dimensions));
++		} else {
++			// Agent Editor: a plus after the last tab opens a new window, which is a terminal in this group that
++			// starts on the picker (harness or console). One click, no menu.
++			this.tabsContainer.classList.add('has-add-tab');
++			this.addTabContainer = $('.tabs-bar-add-tab.agent-new-window');
++			const add = $('a.action-label.codicon.codicon-add', { role: 'button', tabindex: '0', title: localize('agentNewWindow', "New Window") });
++			this.addTabContainer.appendChild(add);
++			this.tabsContainer.appendChild(this.addTabContainer);
++			this._register(addDisposableListener(this.addTabContainer, EventType.CLICK, e => {   // the whole cell is the target, the drawn button is smaller
++				EventHelper.stop(e, true);
++				this.groupView.focus();
++				this.commandService.executeCommand('workbench.action.createTerminalEditorSameGroup');
++			}));
++			for (const type of [EventType.MOUSE_DOWN, EventType.DBLCLICK]) {
++				this._register(addDisposableListener(this.addTabContainer, type, e => e.stopPropagation()));   // not a drag of the tab bar, not "new file"
++			}
+ 		}
+ 
+ 		// Create Editor Toolbar
+diff --git a/src/vs/workbench/contrib/terminal/browser/terminalInstance.ts b/src/vs/workbench/contrib/terminal/browser/terminalInstance.ts
+index 4c79ff0e..778b18e7 100644
+--- a/src/vs/workbench/contrib/terminal/browser/terminalInstance.ts
++++ b/src/vs/workbench/contrib/terminal/browser/terminalInstance.ts
+@@ -2200,7 +2200,9 @@ export class TerminalInstance extends Disposable implements ITerminalInstance {
+ 				this._sequence = title;
+ 				if (this._processManager.os === OperatingSystem.Windows &&
+ 					title.match(/^[a-zA-Z]:\\.+\.[a-zA-Z]{1,3}/)) {
+-					this._sequence = path.win32.parse(title).name;
++					// Agent Editor: the shell's own program path is not a name the shell chose. Until it sets one,
++					// the tab reads "new" (see computeLabel), not "powershell".
++					this._sequence = '';
+ 				}
+ 				break;
+ 		}
+@@ -2463,6 +2465,11 @@ export class TerminalInstance extends Disposable implements ITerminalInstance {
+ 		title = this._updateTitleProperties(title, eventSource);
+ 		const titleChanged = title !== this._title;
+ 		this._title = title;
++		if (!this._labelComputer && eventSource !== TitleEventSource.Api && this._terminalConfigurationService.config.tabs.title.includes('${sequence}')) {
++			// Agent Editor: before the label is first computed, the raw program name ("powershell") showed for a moment
++			// on a tab that is named by its shell's title. It reads "new" from the start.
++			this._title = nls.localize('agentNewTerminalTab', "new");
++		}
+ 		this._labelComputer?.refreshLabel(this, reset);
+ 		this._setAriaLabel(this.xterm?.raw, this._instanceId, this._title);
+ 
+@@ -2863,7 +2870,11 @@ export class TerminalLabelComputer extends Disposable {
+ 
+ 		// Remove special characters that could mess with rendering
+ 		const label = template(labelTemplate, (templateProperties as unknown) as { [key: string]: string | ISeparator | undefined | null }).replace(/[\n\r\t]/g, '').trim();
+-		return label === '' && labelType === TerminalLabelType.Title ? (instance.processName || '') : label;
++		if (label === '' && labelType === TerminalLabelType.Title) {
++			// Agent Editor: a tab named by its shell's title has no name before the shell sets one: "new" until then
++			return labelTemplate.includes('${sequence}') ? nls.localize('agentNewTerminalTab', "new") : (instance.processName || '');
++		}
++		return label;
+ 	}
+ 
+ 	private _getProgressStateString(progressState?: IProgressState): string {

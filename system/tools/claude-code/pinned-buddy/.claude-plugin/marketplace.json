@@ -1,0 +1,14 @@
+{
+  "name": "pinned-buddy",
+  "owner": {
+    "name": "Erik"
+  },
+  "plugins": [
+    {
+      "name": "pinned-buddy",
+      "source": "./plugin",
+      "description": "Pins a pixel mushroom mascot with a name, version, subline and link at the top of each chat"
+    }
+  ],
+  "description": "Pixel mascot pins for Claude Code chats"
+}

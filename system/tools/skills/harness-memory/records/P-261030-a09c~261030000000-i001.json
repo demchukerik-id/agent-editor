@@ -1,0 +1,22 @@
+{
+  "at": "2026-10-30",
+  "by": "Argi and Oliver v4.1",
+  "model": "",
+  "domain": "project process",
+  "what": "anything that runs by itself is measured on the largest real input, capped, locked against overlap and bounded (resource-safety.md).",
+  "why": "The Agent Files indexer ran after every reply, not awaited, with no memory cap. A byte offset was overwritten with a timestamp, so each run reread whole transcripts and re-added 1560 copy pairs (46 distinct). A copy and its copy back doubled text lists every pass: 11 GB in 3 minutes, WSL crashed, the user restarted the PC.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "lessons.md:18 rule present. Indexer has a 2 GB memory cap, CPU and wall-time caps and a flock lock; cache 43 MB, runs today, no cap hits in anomalies.json."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: agent_files.py:2770-2846; du ~/.cache/agent-files; anomalies.json"
+  },
+  "backfilled": true,
+  "aid": "261030000000-i001"
+}

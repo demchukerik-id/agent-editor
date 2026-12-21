@@ -1,0 +1,25 @@
+{
+  "aid": "261129232907-ef99",
+  "at": "2026-11-29",
+  "by": "Otter v1.0 (via its sonnet index-fix helper)",
+  "model": "",
+  "domain": "",
+  "what": "argv_writes also credits Python scripts that write a fixed name beside themselves: (DIR / 'name').write_text/write_bytes and p = DIR / 'name'; p.write_text, where DIR = Path(__file__).parent; test case added in agent_files_tests.py",
+  "why": "Otter's python3 -I sidebar/build.py wrote sidebar/index.html via (here / 'index.html').write_text and the indexer never credited it, so agent-files check flagged a missing file",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py"
+  ],
+  "predicted": [
+    "the next build.py run by Otter is credited with index.html, panel.html and codicon.ttf; agent-files check stops flagging it; 201 indexer cases and 59 sessions tests still pass"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "Path(__file__).parent write pattern in agent_files.py:1727-1730 with test; 236/236 indexer tests pass; agent-files list credits Otter v1.0 with redesign/sidebar index.html, panel.html, codicon.ttf; agent-files check lists none of them"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

@@ -1,0 +1,32 @@
+{
+  "name": "agent-roster",
+  "displayName": "Agent Roster",
+  "description": "A tab that shows every pinned agent as a mascot card, in columns by project. Click a card to go to that agent.",
+  "publisher": "local",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onWebviewPanel:agentRoster"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "agentRoster.open",
+        "title": "Agents: Open / Close",
+        "icon": "$(organization)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "agentRoster.open",
+          "when": "view == agentFilesSessions.view",
+          "group": "navigation@0"
+        }
+      ]
+    }
+  }
+}

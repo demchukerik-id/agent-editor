@@ -1,0 +1,10 @@
+{
+  "id": "P-261128-e55d",
+  "name": "The create-claude/create-codex commands reference a handoff skill that was never written, so the handoff format is undefined",
+  "opened": "2026-11-28",
+  "status": "closed",
+  "domain": "skills",
+  "notes": [
+    "2026-11-29 closed: backlog pass by Echo, last attempt fixed with nothing missed"
+  ]
+}

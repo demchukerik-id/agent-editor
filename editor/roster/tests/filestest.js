@@ -1,0 +1,1 @@
+d => { const b = [...d.querySelectorAll('#space .box')].find(b => b.querySelector('.nm') && b.querySelector('.nm').textContent === 'Gordon'); if (!b) return 'no Gordon box'; b.click(); return 'clicked Gordon' }

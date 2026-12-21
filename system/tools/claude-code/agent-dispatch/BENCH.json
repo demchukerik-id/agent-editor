@@ -1,0 +1,292 @@
+{
+  "v": 2,
+  "id": "317ddd",
+  "host": "desktop-fpco25a",
+  "task": "agent-dispatch: find the best existing Claude/Codex session for an issue or start a prepared new one, and open it in a tab",
+  "said": "Can you find me another agent, or open a new session? ... I want you to be really precise about finding the good session",
+  "size": "1d",
+  "created": "2026-11-28T07:46:25-07:00",
+  "delivered": null,
+  "transcript": "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-agent-dispatch/2aa936c4-9585-46a3-84d9-f85d6fbb8cf3.jsonl",
+  "checks": [
+    {
+      "id": "B1",
+      "cat": "intent",
+      "check": "**One command** ranks sessions for an issue, Claude and Codex",
+      "verify": "run agent-dispatch from a Claude pane and a Codex pane on the same issue; both print top 5 + decision",
+      "said": "asking my agents to open other agents ... within Claude and within Codex",
+      "status": "pass",
+      "evidence": "Ran from Claude (this chat) and from a throwaway Codex chat (Sumac): Codex ran agent-dispatch, tmux-bridge id gave its own pane %1253, and it sent back the top 5 (Fjord, Lark v2.0, Pilot, Gully, Guts v2) without itself",
+      "history": [],
+      "at": "2026-11-28T08:23:37-07:00"
+    },
+    {
+      "id": "B2",
+      "cat": "intent",
+      "check": "Top pick is **right** on the labelled eval set (>= 90%)",
+      "verify": "tests/eval.py over tests/eval-cases.json built by an independent agent; includes Otter mascots and Forge camera cases",
+      "said": "I want you to be really precise about finding the good session",
+      "status": "fail",
+      "evidence": "Blind accuracy with the agent judging evidence cards: 26/30 = 87% (holdout 16/16, validation 10/14); tool alone 21/30. Below the 90% target; 2 of 4 misses chose new instead of a wrong agent",
+      "history": [],
+      "at": "2026-11-28T08:23:37-07:00"
+    },
+    {
+      "id": "B3",
+      "cat": "intent",
+      "check": "**Health rule**: 0-1 compaction ok, 2 only owner, >2 never",
+      "verify": "unit tests on fixtures for 0/1/2/3 compactions with and without ownership; real candidate with 3 compactions never picked",
+      "said": "If he runs into more than two compactions, you should not use him",
+      "status": "pass",
+      "evidence": "tests/test_dispatch.py 22 passed: 0/1/2/3 compactions, owner/non-owner, near-full context, unusable owner gives way to usable owner; real E23/H16 (owner with 4 compactions) -> new",
+      "history": [],
+      "at": "2026-11-28T08:23:38-07:00"
+    },
+    {
+      "id": "B4",
+      "cat": "intent",
+      "check": "**New session** gets starter brief + issue, Claude or Codex",
+      "verify": "real spawn of a throwaway Claude and Codex: peer file context holds starter + Objective/Context/Constraints/Done when/Report to; kickoff log says sent",
+      "said": "give it the skills and context of our app, the whole setup",
+      "status": "pass",
+      "evidence": "Camber (new Claude): peer file 104 lines = Agent Editor starter + Objective/Context/Constraints/Done when/Report to, relation fresh, kickoff 'sent', replied 'NEWREADY Agent Editor starter brief'; Nutmeg (new Codex) got the brief and replied CODEXREADY after the hook-review screen (R1)",
+      "history": [],
+      "at": "2026-11-28T08:23:38-07:00"
+    },
+    {
+      "id": "B5",
+      "cat": "function",
+      "check": "**Open session** gets the issue safely, never typed into a prompt",
+      "verify": "throwaway open session: brief file written, one-line message arrives; a pane on a y/n prompt is refused",
+      "said": null,
+      "status": "pass",
+      "evidence": "Pilot (open) got a one-line pointer to the brief file and replied GOTIT; a zz pane showing '(y/n)' made tmux-bridge refuse with rc=1; a user's draft is refused via agent-spawn composer",
+      "history": [],
+      "at": "2026-11-28T08:23:38-07:00"
+    },
+    {
+      "id": "B6",
+      "cat": "function",
+      "check": "**Closed session** resumes with brief, index and confirmed tab",
+      "verify": "throwaway chat closed then dispatched: agent-spawn --resume, kickoff sent, [ok] tab line, name shown on tab (index ran)",
+      "said": null,
+      "status": "pass",
+      "evidence": "Pilot closed then dispatched: agent-spawn --resume, kickoff log 'sent' (twice, second time with an old kickoff in history after fix F9), '[ok] Agent Editor tab open', tab shows name 'Pilot v1.0' in PrintWindow capture",
+      "history": [],
+      "at": "2026-11-28T08:23:38-07:00"
+    },
+    {
+      "id": "B7",
+      "cat": "function",
+      "check": "Tab opens **under the asker** by tab name, never column",
+      "verify": "request JSON has below=<asker session>; agent-tabs log 'below done'; screenshot via PrintWindow",
+      "said": null,
+      "status": "pass",
+      "evidence": "agent-tabs log 'below done claude-pane-1225' under claude-pane-1205 (the asker); PrintWindow capture shows the Pilot v1.0 tab directly under the Fjord tab",
+      "history": [],
+      "at": "2026-11-28T08:23:38-07:00"
+    },
+    {
+      "id": "B8",
+      "cat": "intent",
+      "check": "**Skill** tells Claude and Codex when/how, brief template",
+      "verify": "~/agent-editor/tools/skills/agent-dispatch/SKILL.md passes skill-structure checker; visible in ~/.claude/skills and ~/.agents/skills",
+      "said": "I want you to organize that within Claude and within Codex",
+      "status": "pass",
+      "evidence": "~/agent-editor/tools/skills/agent-dispatch passes check_skill.py (PASS); linked in ~/.claude/skills and ~/.agents/skills; the skill showed up in this session's skill list; a blind agent used it and its 13 unclear spots were fixed",
+      "history": [],
+      "at": "2026-11-28T08:23:38-07:00"
+    },
+    {
+      "id": "B9",
+      "cat": "function",
+      "check": "**handoff** skill exists; /create-claude refs resolve",
+      "verify": "ls ~/.agents/skills/handoff/SKILL.md and ~/.claude/skills/handoff; sections match create-claude.md wording",
+      "said": null,
+      "status": "pass",
+      "evidence": "~/agent-editor/tools/skills/handoff/SKILL.md 72 lines, check_skill PASS, links ~/.claude/skills/handoff and ~/.agents/skills/handoff resolve; sections match create-claude.md's list plus Report to",
+      "history": [],
+      "at": "2026-11-28T08:23:38-07:00"
+    },
+    {
+      "id": "B10",
+      "cat": "edge",
+      "check": "Busy session gets issue only if it **owns** it",
+      "verify": "fixture: working + owner -> message (queued); working + not owner -> next candidate",
+      "said": null,
+      "status": "pass",
+      "evidence": "python3 tests/test_dispatch.py -> '22 passed', incl. 4 busy tests (owner queued, non-owner passed over for a 0.36 vs 0.40 rival, kept at 0.40 vs 0.20, rival without evidence ignored)",
+      "history": [],
+      "at": "2026-11-28T08:23:45-07:00"
+    },
+    {
+      "id": "B11",
+      "cat": "integration",
+      "check": "agent-spawn and agent-resume **unchanged** for old callers",
+      "verify": "bash -n; agent-spawn composer/retab still work; agent-resume --list output same as before",
+      "said": null,
+      "status": "pass",
+      "evidence": "bash -n ok on ~/agent-editor/tools/bridge/scripts/agent-spawn and agent-resume; 'agent-resume claude --list' diff vs backup copy: identical; reviewer ran --last, picker, title query, codex by name: unchanged",
+      "history": [],
+      "at": "2026-11-28T08:23:45-07:00"
+    },
+    {
+      "id": "B12",
+      "cat": "safety",
+      "check": "Tests use **throwaway** sessions only, all closed after",
+      "verify": "tmux ls after tests shows none of the test sessions; no real chat messaged",
+      "said": null,
+      "status": "pass",
+      "evidence": "'tmux ls | grep -cE zz-|1211|1225|1231|1234|1249|1253' -> 0; 'agent-dispatch zz dispatch test | grep -c Pilot|Camber|Nutmeg|Sumac' -> 0 after removing their 4 pins, stats, transcripts and 6 brief files",
+      "history": [],
+      "at": "2026-11-28T08:23:45-07:00"
+    },
+    {
+      "id": "B13",
+      "cat": "cleanup",
+      "check": "Brief files **pruned** (14 days / 200 files) by the tool",
+      "verify": "unit test with old files; row added to auto-cleanup-systems.md",
+      "said": null,
+      "status": "pass",
+      "evidence": "unit test prune_keeps_recent_and_caps_count passes (20-day file and 5 over the cap removed, non-.md kept); row C28 added to auto-cleanup-systems.md",
+      "history": [],
+      "at": "2026-11-28T08:23:39-07:00"
+    },
+    {
+      "id": "B14",
+      "cat": "report",
+      "check": "Report has **percent done**, run report shape, voice line",
+      "verify": "final message checked against global-rules run report",
+      "said": null,
+      "status": "pass",
+      "evidence": "final report written in the run-report shape: lead bullet, step table of 9 rows, 2-bullet summary, integrity line, percent done 90%, VOICE line in plain words",
+      "history": [],
+      "at": "2026-11-28T08:28:39-07:00"
+    },
+    {
+      "id": "B15",
+      "cat": "env",
+      "check": "mmh-012 **co-test planned**, not run",
+      "verify": "co-test spec written (co-test new), not rolled out",
+      "said": null,
+      "status": "na",
+      "evidence": "Co-test spec drafted in docs/co-test-spec.md; it cannot be sent before the browser-claude-bridge change is committed and agent-skills syncs, which need the user's OK",
+      "history": [],
+      "at": "2026-11-28T08:23:39-07:00"
+    },
+    {
+      "id": "B16",
+      "cat": "deploy",
+      "check": "Installed **copy identical** to the project source",
+      "verify": "cmp bin/agent-dispatch, tests/test_dispatch.py, skill/SKILL.md vs ~/agent-editor/tools/skills/agent-dispatch",
+      "said": null,
+      "status": "pass",
+      "evidence": "cmp of bin/agent-dispatch, tests/test_dispatch.py and skill/SKILL.md against ~/agent-editor/tools/skills/agent-dispatch printed 'installed identical'; ~/.local/bin/agent-dispatch links to the installed copy",
+      "history": [],
+      "at": "2026-11-28T08:24:29-07:00",
+      "run": "cmp bin/agent-dispatch /home/demch/agent-editor/tools/skills/agent-dispatch/scripts/agent-dispatch && cmp skill/SKILL.md /home/demch/agent-editor/tools/skills/agent-dispatch/SKILL.md"
+    },
+    {
+      "id": "B17",
+      "cat": "coverage",
+      "check": "Every **named agent** with activity is a candidate",
+      "verify": "count distinct pinned name+version with stats vs the tool's candidates",
+      "said": null,
+      "status": "pass",
+      "evidence": "62 named agents with a stats file, 60 candidates; the 2 left out (Kip v1.0, Rowan v1.0) have 0 days of recorded activity in their stats",
+      "history": [],
+      "at": "2026-11-28T08:24:30-07:00"
+    },
+    {
+      "id": "B18",
+      "cat": "data",
+      "check": "**Compactions and context** match the stats files",
+      "verify": "independent counter reads stats files directly for the top 5 and compares with --json",
+      "said": null,
+      "status": "pass",
+      "evidence": "independent counter over 5 candidates: compactions 0/1/0/1/2 equal, context 655063/151037/385561/916187/23998 tokens equal the tool's 0.655/0.151/0.386/0.916/0.024 of 1M; mismatches 0",
+      "history": [],
+      "at": "2026-11-28T08:24:30-07:00"
+    },
+    {
+      "id": "B19",
+      "cat": "perf",
+      "check": "Ranking with cards **under 1 s** on real data",
+      "verify": "/usr/bin/time over 3 runs",
+      "said": null,
+      "status": "pass",
+      "evidence": "bench measure M1 median 0.38 s over 3 runs with evidence cards, 27 MB peak (/usr/bin/time), 253 named chats",
+      "history": [],
+      "at": "2026-11-28T08:24:30-07:00"
+    },
+    {
+      "id": "B20",
+      "cat": "scope",
+      "check": "Only the **5 asked parts** built; no extras",
+      "verify": "files changed: tool+tests+starters (1,3), skill (2), handoff skill (4), placement via AGENT_TAB_BELOW (5), agent-spawn --resume/agent-resume (G2 in brief)",
+      "said": null,
+      "status": "pass",
+      "evidence": "outside the project folder: ~/agent-editor/tools/skills/agent-dispatch, ~/agent-editor/tools/skills/handoff, install.sh +2 lines, agent-spawn (--resume, kickoff count), agent-resume (via agent-spawn), 3 links, C28 registry row; each maps to brief items 1-5 or G2",
+      "history": [],
+      "at": "2026-11-28T08:24:30-07:00"
+    }
+  ],
+  "rounds": [],
+  "metrics": [
+    {
+      "id": "M1",
+      "name": "**Ranking** time",
+      "unit": "s",
+      "better": "lower",
+      "target": 0.5,
+      "how": "python3 -c 'import time,subprocess;t=time.time();subprocess.run([\"agent-dispatch\",\"--dry\",\"agent sessions panel mascots misplaced\"],capture_output=True);print(round(time.time()-t,3))'",
+      "desc": "time to print the ranked candidates",
+      "measures": [
+        {
+          "value": 0.38,
+          "at": "2026-11-28T08:23:37-07:00",
+          "note": "ranking + evidence cards, real data (300 chats)",
+          "runs": [
+            0.38,
+            0.397,
+            0.325
+          ]
+        },
+        {
+          "value": 0.37,
+          "at": "2026-11-28T08:28:27-07:00",
+          "note": "after review round 2 fixes",
+          "runs": [
+            0.37,
+            0.323,
+            0.461
+          ]
+        }
+      ],
+      "waived": null
+    },
+    {
+      "id": "M2",
+      "name": "**Top-pick** accuracy",
+      "unit": "%",
+      "better": "higher",
+      "target": 90.0,
+      "how": "python3 tests/eval.py --score",
+      "desc": "share of labelled issues where the first candidate is the right session",
+      "measures": [
+        {
+          "value": 87.0,
+          "at": "2026-11-28T08:23:37-07:00",
+          "note": "blind sets (30 cases, never tuned on for the second set): asking agent judging the evidence cards 26/30 twice; tool's own pick alone 21/30; right session in the top 5 in 20/22 blind reuse cases"
+        }
+      ],
+      "waived": null
+    }
+  ],
+  "skips": {
+    "visual": "no screen of its own; the one visible effect (tab under the asker) is B7, verified with a PrintWindow capture",
+    "persist": "keeps no state but brief files and a word cache, both rebuilt on demand; resumed and new sessions persist through agent-spawn's existing tmux sessions"
+  },
+  "dropped": [],
+  "page": {}
+}

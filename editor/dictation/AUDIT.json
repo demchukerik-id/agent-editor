@@ -1,0 +1,589 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Snapper v1.0",
+ "task": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/dictation",
+ "audited_at": 1795636811,
+ "quick": true,
+ "full_at": 1795636276,
+ "new_asks": 0,
+ "one_time": [],
+ "bench_sig": "5aebbf877338681d",
+ "checklist": "bench",
+ "complete": 2,
+ "clean": 67,
+ "counts": [
+  1,
+  42,
+  4,
+  6
+ ],
+ "last_code_write": 1795634309,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-snap-dictate/135a2e7f-029f-4fc2-98ed-409bfb6253a2.jsonl"
+ ],
+ "llm_cost_usd": 0.0,
+ "asks": [
+  {
+   "ask": "Build an own dictation system so Wispr Flow is no longer needed",
+   "quote": "get rid of the Wispr Flow",
+   "on_task": true,
+   "checks": [
+    "B5"
+   ]
+  },
+  {
+   "ask": "Connect the dictation system to the Agent Editor app",
+   "quote": "our own system that is connected to this global app",
+   "on_task": true,
+   "checks": [
+    "B11"
+   ]
+  },
+  {
+   "ask": "Add a page where today's dictations are saved",
+   "quote": "have a page where today's dictations will be saved",
+   "on_task": true,
+   "checks": [
+    "B4"
+   ]
+  },
+  {
+   "ask": "Show a pop-up in the middle when the dictation shortcut is used",
+   "quote": "I want there to be a pop-up sort of in the middle",
+   "on_task": true,
+   "checks": [
+    "B3"
+   ]
+  },
+  {
+   "ask": "Use the existing Claude Code or Codex login with a cheap model, Haiku",
+   "quote": "use whatever authentication I'm using to use Claude Code or Codex",
+   "on_task": true,
+   "checks": [
+    "B6"
+   ]
+  },
+  {
+   "ask": "Use design option B",
+   "quote": "I like option B so use that",
+   "on_task": true,
+   "checks": [
+    "B12"
+   ]
+  },
+  {
+   "ask": "Remove the 'Listening' text",
+   "quote": "Remove the text \"Listening\"",
+   "on_task": true,
+   "checks": [
+    "B12"
+   ]
+  },
+  {
+   "ask": "Remove 'Claude pane 29 texts' from the dictations page",
+   "quote": "From the dictations page I want you to remove \"Claude pane 29 texts\"",
+   "on_task": true,
+   "checks": [
+    "B12"
+   ]
+  },
+  {
+   "ask": "Remove the three-dot icon",
+   "quote": "I want you to remove the three-dot icon",
+   "on_task": true,
+   "checks": [
+    "B12"
+   ]
+  },
+  {
+   "ask": "Place the seconds text in the best position",
+   "quote": "the seconds text is placed in the most opt Optimized place",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the seconds from the design",
+   "quote": "You can remove the seconds from it",
+   "on_task": true,
+   "checks": [
+    "B12"
+   ]
+  },
+  {
+   "ask": "Fix snapping so it triggers dictation",
+   "quote": "so im snap but it doesnt work",
+   "on_task": true,
+   "checks": [
+    "B2"
+   ]
+  },
+  {
+   "ask": "Add a Shift + / keyboard shortcut for dictation",
+   "quote": "make a shortcut which is / + shift",
+   "on_task": true,
+   "checks": [
+    "B1"
+   ]
+  },
+  {
+   "ask": "Stop all background audio, including videos and agent speech, while the user speaks, letting agent messages still proceed",
+   "quote": "I want all of the background noises to stop",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the pop-up appear smoothly from the bottom",
+   "quote": "I want the pop-up to appear nicely and smoothly from the bottom",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the pop-up animation nicer",
+   "quote": "we can still make it a bit nicer, both the animation",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the start and finish sounds smoother",
+   "quote": "when the sound finishes, especially when it starts, there's a slight something",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Fix playing videos not pausing on recording, and resume them afterwards",
+   "quote": "whenever a YouTube video is playing and I click, the video doesn't stop",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Allow recording to be activated while the agent is talking",
+   "quote": "whenever you were talking, I wasn't able to activate the sound recording",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Minimize long waiting states that end with no result after finishing dictation",
+   "quote": "it went into a waiting process for more than a short time",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Keep session names consistent across the four places for all agents",
+   "quote": "I want those four places to be consistent for all of the agents",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Fix the missing pinned body on the Snapper session",
+   "quote": "for your session Snapper, there is no pinned body attached",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Fix the skipped Hudson tab rename and edit the skill to prevent recurrence",
+   "quote": "an edit that will actually prevent this from happening again",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Automatically assign a bare pinned body to every new Claude Code or Codex session",
+   "quote": "the pinned body is assigned to it automatically",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Make the automated dictation cleanup far more aggressive",
+   "quote": "I actually want this to be more aggressive over cleanup",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Fall back to a small, cheap Codex model when Claude authentication is unavailable",
+   "quote": "I want pretty much either Codex authentication or Claude authentication to go through",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make snap activation react reliably when done quickly",
+   "quote": "when I do it fast, it doesn't react perfectly",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Lower the volume of the pop-up in and out sounds",
+   "quote": "sound of the popping up and in and out a bit less loud",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Extract the Dota card-switching sound and present it in HTML",
+   "quote": "research to extract that sound",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Reduce the echo and volume of the extracted sound",
+   "quote": "least amount of echo as possible, and I wanted it to be quieter",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Add the quiet sound to the screenshotted places in the app",
+   "quote": "I want you to add it to this, to here",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Make a side panel icon click activate the page sound in one step",
+   "quote": "Can we reduce it to one step only",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Create an adjustment for windows and tabs relating to agents speaking from behind",
+   "quote": "Whenever an agent speaks to me, I have a screenshot",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Correct the names of all incorrectly named agents",
+   "quote": "any other agents that are named incorrectly",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Find and optimize causes of PC freezes and lag",
+   "quote": "anything we can optimize so the freezes are as few as possible",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Automatically fully close agent processes when the user closes an agent",
+   "quote": "I want it to be actually closed, not running in the background",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Remove Wispr from startup",
+   "quote": "let's just remove Wispr on the startup",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Do a cleanup and consolidation round on the files worked on",
+   "quote": "see if there's anything that can be consolidated",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Improve snap sensitivity so only the user's snap toggles voice mode",
+   "quote": "I want to improve the Snapper sensitivity",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Stop other agents' responses from pulling focus during voice mode so the message goes to the intended agent",
+   "quote": "it pulls my attention to that tab",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Stop duplicate spoken updates from two agents, or make the second shorter",
+   "quote": "I hear the update about the issue once, not twice",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Restyle the pop-up to match the linked example, in the user's theme colors and flexible",
+   "quote": "for the color it needs to match the theme that im useing",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the outline and light opacity boxes",
+   "quote": "remoev the outline and also the light opacity boxes",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the time and implement the new design live",
+   "quote": "let's remove time and let's implement it live",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Slow down the dots animation",
+   "quote": "Make sure the animation is not as quick",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the darkening shadow or outline",
+   "quote": "I don't like the shadow",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the button a bit smaller and more minimal",
+   "quote": "we can make this button a bit smaller",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Fix the empty white-space loading state",
+   "quote": "the loading state, it's just a box",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the weird speedy animation",
+   "quote": "I think we should actually remove it",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the button shorter with sharp edges",
+   "quote": "make the button a bit shorter, and let's do sharp edges",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the dots as smooth as possible and verify the source of lag",
+   "quote": "make sure the dots are as smooth as possible",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Let the pop-up be dragged and attached wherever the user wants",
+   "quote": "being able to grab this button, like this pop-up, and move it",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the box grow and shrink with the user's voice",
+   "quote": "make the size adjust based on how much I talk",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the animation more responsive and in sync with speech",
+   "quote": "I want it to be more responsive to the way I talk",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Finalize, clean up and consolidate code, text and files, then verify nothing was skipped",
+   "quote": "Everything should be cleaned up in terms of code, text, and files",
+   "on_task": true,
+   "checks": []
+  }
+ ],
+ "asks_missing": 29,
+ "checks": [
+  {
+   "id": "B1",
+   "cat": "intent",
+   "check": "Right Shift + / starts and stops with our sounds",
+   "verdict": "stale",
+   "why": "passed 11-07 22:39, code written after at 11-25 12:18"
+  },
+  {
+   "id": "B2",
+   "cat": "intent",
+   "check": "One snap starts and stops dictation",
+   "verdict": "stale",
+   "why": "passed 11-06 17:28, code written after at 11-25 12:18"
+  },
+  {
+   "id": "B3",
+   "cat": "intent",
+   "check": "Pop-up at bottom middle while listening",
+   "verdict": "stale",
+   "why": "passed 11-07 13:33, code written after at 11-25 12:18"
+  },
+  {
+   "id": "B4",
+   "cat": "intent",
+   "check": "Dictations page with today and yesterday",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B5",
+   "cat": "intent",
+   "check": "Works with Wispr closed",
+   "verdict": "stale",
+   "why": "passed 11-07 22:39, code written after at 11-25 12:18"
+  },
+  {
+   "id": "B6",
+   "cat": "intent",
+   "check": "Haiku cleanup on Erik's Claude Code login",
+   "verdict": "stale",
+   "why": "passed 11-06 17:28, code written after at 11-25 12:18"
+  },
+  {
+   "id": "B7",
+   "cat": "function",
+   "check": "Text pasted where the cursor is",
+   "verdict": "stale",
+   "why": "passed 11-07 22:39, code written after at 11-25 12:18"
+  },
+  {
+   "id": "B8",
+   "cat": "function",
+   "check": "Cleanup fixes, never answers the text",
+   "verdict": "stale",
+   "why": "passed 11-07 13:33, code written after at 11-25 12:18"
+  },
+  {
+   "id": "B9",
+   "cat": "edge",
+   "check": "Only the RØDE is ever opened",
+   "verdict": "stale",
+   "why": "passed 11-07 22:39, code written after at 11-25 12:18"
+  },
+  {
+   "id": "B10",
+   "cat": "persist",
+   "check": "Dictations kept 90 days, audio 7",
+   "verdict": "stale",
+   "why": "passed 11-07 13:33, code written after at 11-25 12:18"
+  },
+  {
+   "id": "B11",
+   "cat": "deploy",
+   "check": "Built into Agent Editor, back after restart",
+   "verdict": "stale",
+   "why": "passed 11-07 22:39, code written after at 11-25 12:18"
+  },
+  {
+   "id": "B12",
+   "cat": "visual",
+   "check": "Pop-up and page match the approved mockup",
+   "verdict": "stale",
+   "why": "passed 11-07 13:33, code written after at 11-25 12:18"
+  },
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "confirmed",
+   "why": "proof after the last code write covers the report"
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "fail",
+   "why": "1 checks open/built, 2 open items in PROJECT.md"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "pass",
+   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "pass",
+   "why": "PROJECT.md written after the last code change"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "fail",
+   "why": "no review subagent or double-check after the last code write"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "pass",
+   "why": "the changed part was restarted or reloaded at 11-25 12:18, after the last code write"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "pass",
+   "why": "2 memory or lessons files written"
+  }
+ ],
+ "failures": [
+  "B1 stale: passed 11-07 22:39, code written after at 11-25 12:18",
+  "B2 stale: passed 11-06 17:28, code written after at 11-25 12:18",
+  "B3 stale: passed 11-07 13:33, code written after at 11-25 12:18",
+  "B4 failed: status open",
+  "B5 stale: passed 11-07 22:39, code written after at 11-25 12:18",
+  "B6 stale: passed 11-06 17:28, code written after at 11-25 12:18",
+  "B7 stale: passed 11-07 22:39, code written after at 11-25 12:18",
+  "B8 stale: passed 11-07 13:33, code written after at 11-25 12:18",
+  "B9 stale: passed 11-07 22:39, code written after at 11-25 12:18",
+  "B10 stale: passed 11-07 13:33, code written after at 11-25 12:18",
+  "B11 stale: passed 11-07 22:39, code written after at 11-25 12:18",
+  "B12 stale: passed 11-07 13:33, code written after at 11-25 12:18",
+  "ask without a check: \"the seconds text is placed in the most opt Optimized place\"",
+  "ask without a check: \"I want all of the background noises to stop\"",
+  "ask without a check: \"I want the pop-up to appear nicely and smoothly from the bottom\"",
+  "ask without a check: \"we can still make it a bit nicer, both the animation\"",
+  "ask without a check: \"when the sound finishes, especially when it starts, there's a slight something\"",
+  "ask without a check: \"whenever a YouTube video is playing and I click, the video doesn't stop\"",
+  "ask without a check: \"whenever you were talking, I wasn't able to activate the sound recording\"",
+  "ask without a check: \"it went into a waiting process for more than a short time\"",
+  "ask without a check: \"I actually want this to be more aggressive over cleanup\"",
+  "ask without a check: \"I want pretty much either Codex authentication or Claude authentication to go th\"",
+  "ask without a check: \"when I do it fast, it doesn't react perfectly\"",
+  "ask without a check: \"sound of the popping up and in and out a bit less loud\"",
+  "ask without a check: \"let's just remove Wispr on the startup\"",
+  "ask without a check: \"I want to improve the Snapper sensitivity\"",
+  "ask without a check: \"it pulls my attention to that tab\"",
+  "ask without a check: \"for the color it needs to match the theme that im useing\"",
+  "ask without a check: \"remoev the outline and also the light opacity boxes\"",
+  "ask without a check: \"let's remove time and let's implement it live\"",
+  "ask without a check: \"Make sure the animation is not as quick\"",
+  "ask without a check: \"I don't like the shadow\"",
+  "ask without a check: \"we can make this button a bit smaller\"",
+  "ask without a check: \"the loading state, it's just a box\"",
+  "ask without a check: \"I think we should actually remove it\"",
+  "ask without a check: \"make the button a bit shorter, and let's do sharp edges\"",
+  "ask without a check: \"make sure the dots are as smooth as possible\"",
+  "ask without a check: \"being able to grab this button, like this pop-up, and move it\"",
+  "ask without a check: \"make the size adjust based on how much I talk\"",
+  "ask without a check: \"I want it to be more responsive to the way I talk\"",
+  "ask without a check: \"Everything should be cleaned up in terms of code, text, and files\"",
+  "cleanup 0 open items finished: 1 checks open/built, 2 open items in PROJECT.md",
+  "cleanup 5 code reviewed after last edit: no review subagent or double-check after the last code write"
+ ],
+ "top_failure": "29 of your requests have no check",
+ "rounds": 0,
+ "frozen": {
+  "B1": "**Right Shift + /** starts and stops with our sounds",
+  "B2": "**One snap** starts and stops dictation",
+  "B3": "**Pop-up at bottom middle** while listening",
+  "B4": "**Dictations page** with today and yesterday",
+  "B5": "**Works with Wispr closed**",
+  "B6": "**Haiku cleanup on Erik's Claude Code login**",
+  "B7": "Text **pasted where the cursor is**",
+  "B8": "Cleanup **fixes, never answers** the text",
+  "B9": "**Only the RØDE** is ever opened",
+  "B10": "Dictations **kept 90 days, audio 7**",
+  "B11": "**Built into Agent Editor**, back after restart",
+  "B12": "Pop-up and page **match the approved mockup**"
+ },
+ "path": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/dictation/AUDIT.json",
+ "stale": 11,
+ "clean_stale": 1,
+ "complete_proven": 29,
+ "complete_proven_at": null,
+ "clean_proven": 83,
+ "clean_proven_at": null,
+ "nudged_for": 1795634309
+}

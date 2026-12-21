@@ -1,0 +1,1 @@
+(() => { const a = [...document.querySelectorAll('.action-label')].find(a => (a.getAttribute('aria-label') || '').startsWith('Agents')); if (!a) return 'no icon'; const r = a.getBoundingClientRect(); return Math.round(r.x + r.width / 2) + ',' + Math.round(r.y + r.height / 2); })()

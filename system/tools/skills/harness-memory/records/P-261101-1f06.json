@@ -1,0 +1,10 @@
+{
+  "id": "P-261101-1f06",
+  "name": "VS Code ran a cached copy of an injected script",
+  "opened": "2026-11-01",
+  "status": "closed",
+  "domain": "project process",
+  "notes": [
+    "2026-11-29 closed: attempt 1 fixed, nothing missed"
+  ]
+}

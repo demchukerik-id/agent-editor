@@ -1,0 +1,591 @@
+#!/usr/bin/env python3
+"""trio-watch-report: B1/B2/B3 benchmarks, tickets, bench rounds and extras (see SPEC.md).
+
+Usage: trio-watch-report [--json] [--html <path>] [--days N]
+Also reads the trio-bench rounds (<root>/bench/results/*.json, root = $TRIO_BENCH_ROOT or the folder above bin/).
+Reads the event log ($AGENT_TRIO_EVENTS or ~/.local/state/agent-trio/events.jsonl),
+every board named in it (<project>/.trio/board.json) and the watch tickets
+($TRIO_WATCH_HOME or ~/.local/state/trio-watch/tickets/*.json).
+"""
+import argparse, glob, html, json, os, re, sys
+from datetime import datetime, timedelta
+from statistics import median
+
+TARGETS = {"b1": 0.98, "b2": 20.0, "b3": 0.70}
+NAMES = {"b1": "Handoff reliability", "b2": "Cycle time", "b3": "First-pass rate"}
+
+
+def die(msg, code=1):
+    print("trio-watch-report: " + msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def parse_t(s):
+    try:
+        return datetime.fromisoformat(str(s)[:19])
+    except (ValueError, TypeError):
+        return None
+
+
+def load_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def load_events(path):
+    out = []
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(e, dict) and parse_t(e.get("t")):
+                    out.append(e)
+    except OSError:
+        pass
+    return out
+
+
+def load_boards(projects):
+    boards = {}
+    for p in sorted(projects):
+        b = load_json(os.path.join(p, ".trio", "board.json"))
+        if isinstance(b, dict) and isinstance(b.get("tasks"), list):
+            boards[p] = b
+    return boards
+
+
+def load_tickets(home):
+    out = []
+    for f in sorted(glob.glob(os.path.join(home, "tickets", "*.json"))):
+        t = load_json(f)
+        if isinstance(t, dict) and t.get("id"):
+            out.append(t)
+    return out
+
+
+def b1_steps(events):
+    """(datetime, ok) per step. exit 2 = caller misuse, not counted."""
+    steps = []
+    for e in events:
+        if e.get("cmd") == "show":
+            continue
+        t = parse_t(e["t"])
+        if e.get("rc") != 2:
+            steps.append((t, e.get("rc") == 0))
+        for s in e.get("sends") or []:
+            steps.append((t, bool(s.get("ok"))))
+        for s in e.get("spawns") or []:
+            steps.append((t, bool(s.get("ok"))))
+    return steps
+
+
+def task_cycles(boards):
+    """Per task: dict(project, id, owner, start, end, verdict) from board log entries."""
+    out = []
+    for proj, b in boards.items():
+        owners = {t.get("id"): t.get("owner") for t in b["tasks"]}
+        added, ended = {}, {}
+        for l in b.get("log") or []:
+            t, tid, text = parse_t(l.get("t")), l.get("task"), str(l.get("text", ""))
+            if not t or not tid:
+                continue
+            if text.startswith("added for") and tid not in added:
+                added[tid] = t
+            elif tid in added and tid not in ended:
+                m = re.match(r"reviewed \((\w+)\)", text)
+                if m:
+                    ended[tid] = (t, m.group(1))
+                elif text.startswith("done:"):
+                    ended[tid] = (t, "")
+        for tid, st in added.items():
+            end = ended.get(tid)
+            out.append({"project": proj, "id": tid, "owner": owners.get(tid, ""), "start": st,
+                        "end": end[0] if end else None, "verdict": end[1] if end else ""})
+    return out
+
+
+def ratio(pairs):
+    pairs = list(pairs)
+    return (sum(1 for _, ok in pairs if ok) / len(pairs), len(pairs)) if pairs else (None, 0)
+
+
+def bench(key, value, n, digits):
+    t = TARGETS[key]
+    ok = None if value is None else (value <= t if key == "b2" else value >= t)
+    return {"value": None if value is None else round(value, digits), "target": t, "n": n, "ok": ok}
+
+
+def compute(events, boards, tickets, days):
+    now = datetime.now()
+    cutoff = (now - timedelta(days=days)).replace(hour=0, minute=0, second=0, microsecond=0) if days else datetime.min
+    ev = [e for e in events if parse_t(e["t"]) >= cutoff]
+    steps = b1_steps(ev)
+    cycles = task_cycles(boards)
+    done = [c for c in cycles if c["end"] and c["end"] >= cutoff]
+    mins = [(c["end"] - c["start"]).total_seconds() / 60 for c in done]
+    rev = [c for c in done if c["owner"] == "sonnet" and c["verdict"] in ("pass", "fixed")]
+
+    v1, n1 = ratio(steps)
+    v3, n3 = ratio((c["end"], c["verdict"] == "pass") for c in rev)
+    res = {"b1": bench("b1", v1, n1, 4),
+           "b2": bench("b2", median(mins) if mins else None, len(mins), 1),
+           "b3": bench("b3", v3, n3, 4)}
+
+    first = cutoff if days else min([parse_t(e["t"]) for e in events] + [c["end"] for c in done] + [now]).replace(hour=0, minute=0, second=0, microsecond=0)
+    per_day, d = [], first
+    while d.date() <= now.date():
+        day = d.date()
+        r1, m1 = ratio((t, ok) for t, ok in steps if t.date() == day)
+        dm = [(c["end"] - c["start"]).total_seconds() / 60 for c in done if c["end"].date() == day]
+        r3, m3 = ratio((c["end"], c["verdict"] == "pass") for c in rev if c["end"].date() == day)
+        per_day.append({"date": day.isoformat(),
+                        "b1": None if r1 is None else round(r1, 4), "b1_n": m1,
+                        "b2": round(median(dm), 1) if dm else None, "b2_n": len(dm),
+                        "b3": None if r3 is None else round(r3, 4), "b3_n": m3,
+                        "tasks_done": len(dm),
+                        "refusals": sum(1 for e in ev if e.get("rc") == 2 and parse_t(e["t"]).date() == day)})
+        d += timedelta(days=1)
+    res["per_day"] = per_day
+
+    projects = {e.get("project") for e in events if e.get("project")} | set(boards)
+    tk = [t for t in tickets if (parse_t(t.get("created")) or now) >= cutoff]
+    res["extras"] = {
+        "tasks_finished": len(done),
+        "tasks_finished_per_day": round(len(done) / max(1, len(per_day)), 2),
+        "projects_using_trio": len(projects),
+        "sonnet_share": round(sum(1 for c in done if c["owner"] == "sonnet") / len(done), 4) if done else None,
+        "refusals": sum(p["refusals"] for p in per_day),
+        "refusals_per_day": round(sum(p["refusals"] for p in per_day) / max(1, len(per_day)), 2),
+        "tickets_opened": len(tk),
+        "tickets_fixed": sum(1 for t in tk if t.get("status") == "fixed"),
+        "events": len(ev),
+        "days": len(per_day),
+    }
+    res["tickets"] = [ticket_row(t) for t in tickets]
+    return res
+
+
+def ticket_row(t):
+    fixer = ""
+    for a in reversed(t.get("attempts") or []):
+        if a.get("result") == "fixed":
+            fixer = a.get("model", "")
+            break
+    status = t.get("status", "")
+    return {"id": t.get("id"), "kind": t.get("kind", ""), "severity": t.get("severity", ""),
+            "status": "needs-user" if status == "needs-erik" else status,  # old data
+            "title": t.get("title", ""), "fixed_by": fixer}
+
+
+def fmt(key, v):
+    if v is None:
+        return "no data"
+    return f"{v:g} min" if key == "b2" else f"{v * 100:.1f}%"
+
+
+BENCH_LIMITS = [
+    "The trio arm is a headless stand-in for the three panes.",
+    "4 tasks per round is a small sample, so one round is an indication and the trend needs several rounds.",
+    "Every headless call carries about 47,000 tokens of fixed start-up context, which the trio pays once per call.",
+]
+ARM_COLOR = {"single": ("var(--cyan)", "cyan"), "trio": ("var(--violet)", "violet"),
+             "solo-sonnet": ("var(--gold)", "gold"), "solo-opus": ("var(--red)", "red")}
+GAIN_KEYS = ("quality_points", "cost_ratio", "time_ratio", "value_ratio")
+
+
+def load_bench(root):
+    out = []
+    for f in sorted(glob.glob(os.path.join(root, "bench", "results", "*.json"))):
+        r = load_json(f)
+        if isinstance(r, dict) and r.get("round") and isinstance(r.get("runs"), list) and not r.get("dry") and r.get("complete", True):
+            out.append(r)
+    out.sort(key=lambda r: (str(r.get("started", "")), str(r["round"])))
+    return out
+
+
+def q_range(runs, arm):
+    qs = [x.get("quality", 0) for x in runs if x.get("arm") == arm]
+    return (min(qs), max(qs)) if qs else None
+
+
+def bench_section(rounds):
+    rows = []
+    for r in rounds:
+        s, g = r.get("summary") or {}, r.get("gain") or {}
+        a, b = q_range(r["runs"], "single"), q_range(r["runs"], "trio")
+        rows.append({"round": r["round"], "started": r.get("started", ""),
+                     "n": min((s.get("single") or {}).get("n", 0), (s.get("trio") or {}).get("n", 0)),
+                     "gain": {k: g.get(k) for k in GAIN_KEYS}, "single": s.get("single"), "trio": s.get("trio"),
+                     "arms": dict(s),  # arms are data (bench/arms.json): keep every one, in round order
+                     "overlap": bool(a and b and a[0] <= b[1] and b[0] <= a[1])})
+    vals = [x["gain"]["value_ratio"] for x in rows if x["gain"]["value_ratio"] is not None]
+    if len(rows) < 3 or len(vals) < 2:
+        trend = "unknown"
+    else:
+        d = vals[-1] / vals[0] - 1 if vals[0] else 0
+        trend = "rising" if d > 0.05 else "falling" if d < -0.05 else "flat"
+    latest = [{k: x.get(k) for k in ("task", "arm", "quality", "passed", "total", "cost_usd", "wall_s", "error")}
+              for x in (rounds[-1]["runs"] if rounds else [])]
+    return {"rounds": rows, "latest_tasks": latest, "trend": trend, "limits": BENCH_LIMITS,
+            "frontier": frontier(rounds)}
+
+
+def arm_totals(runs):
+    q = [x.get("quality") or 0 for x in runs]
+    return {"n": len(runs), "mean_quality": round(sum(q) / len(q), 4) if q else None,
+            "cost_usd": round(sum(x.get("cost_usd") or 0 for x in runs), 4),
+            "wall_s": round(sum(x.get("wall_s") or 0 for x in runs), 1)}
+
+
+def gain_vs(a, b):
+    """Gain numbers of arm b against arm a (each an arm_totals dict)."""
+    g = {k: None for k in GAIN_KEYS}
+    if not a or not b or a["mean_quality"] is None or b["mean_quality"] is None:
+        return g
+    g["quality_points"] = round((b["mean_quality"] - a["mean_quality"]) * 100, 1)
+    g["cost_ratio"] = round(b["cost_usd"] / a["cost_usd"], 3) if a["cost_usd"] else None
+    g["time_ratio"] = round(b["wall_s"] / a["wall_s"], 3) if a["wall_s"] else None
+    if a["cost_usd"] and b["cost_usd"] and a["mean_quality"]:
+        g["value_ratio"] = round((b["mean_quality"] / b["cost_usd"]) / (a["mean_quality"] / a["cost_usd"]), 3)
+    return g
+
+
+def frontier(rounds):
+    """Which setup is most efficient, from the latest round: per arm over all tasks and over the brief tasks alone,
+    the winner (highest mean quality, ties within 1 point go to the lowest cost), and the step cost shares."""
+    if not rounds:
+        return None
+    runs = rounds[-1]["runs"]
+    present = {x.get("arm") for x in runs if x.get("arm")}
+    names = [a for a in dict.fromkeys(list(rounds[-1].get("arms") or []) + [x.get("arm") for x in runs]) if a in present]
+    is_brief = lambda x: bool(x.get("brief"))  # set by trio-bench for BRIEF.md tasks
+    arms = {a: {"all": arm_totals([x for x in runs if x.get("arm") == a]),
+                "brief": arm_totals([x for x in runs if x.get("arm") == a and is_brief(x)])} for a in names}
+    best = max(v["all"]["mean_quality"] for v in arms.values()) if arms else None
+    win = None
+    if best is not None:
+        close = [a for a in names if (best - arms[a]["all"]["mean_quality"]) * 100 <= 1]
+        win = min(close, key=lambda a: (arms[a]["all"]["cost_usd"], names.index(a)))
+    steps = {}
+    for a in names:
+        agg = {}
+        for x in runs:
+            if x.get("arm") == a:
+                for st in x.get("steps") or []:
+                    # per step and model: a per-task build step runs on both owners' models
+                    d = agg.setdefault((str(st.get("id")), st.get("model")), {"cost_usd": 0.0, "wall_s": 0.0})
+                    d["cost_usd"] += st.get("cost_usd") or 0
+                    d["wall_s"] += st.get("wall_s") or 0
+        tot = sum(d["cost_usd"] for d in agg.values())
+        if len(agg) > 1:
+            steps[a] = [{"id": i, "model": m, "cost_usd": round(d["cost_usd"], 4), "wall_s": round(d["wall_s"], 1),
+                         "share": round(d["cost_usd"] / tot, 4) if tot else None} for (i, m), d in agg.items()]
+    return {"round": rounds[-1]["round"], "arms": arms, "winner": win, "steps": steps,
+            "trio_vs_single": gain_vs((arms.get("single") or {}).get("all"), (arms.get("trio") or {}).get("all")),
+            "winner_vs_single": gain_vs((arms.get("single") or {}).get("all"), (arms[win]["all"] if win else None))
+            if win and win != "single" else None}
+
+
+def pct(v):
+    return "-" if v is None else f"{v * 100:.0f}%"
+
+
+def gain_text(g):
+    return (f"quality {num(g['quality_points'], ' pts', True)}, cost {num(g['cost_ratio'], 'x')}, "
+            f"time {num(g['time_ratio'], 'x')}, value {num(g['value_ratio'], 'x')}")
+
+
+def frontier_text(f):
+    if not f:
+        return []
+    L = ["", f"Which setup is most efficient (round {f['round']})",
+         f"{'arm':<20} {'quality':>8} {'cost $':>8} {'time s':>8}   {'brief q':>8} {'brief $':>8} {'brief s':>8}"]
+    for a, v in f["arms"].items():
+        x, b = v["all"], v["brief"]
+        L.append(f"{a + (' *' if a == f['winner'] else ''):<20} {pct(x['mean_quality']):>8} {x['cost_usd']:>8.3f} {x['wall_s']:>8.1f}   "
+                 f"{pct(b['mean_quality']):>8} {b['cost_usd'] if b['n'] else '-':>8} {b['wall_s'] if b['n'] else '-':>8}")
+    L.append(f"winner: {f['winner'] or '-'} (highest mean quality; within 1 point the lowest cost wins)")
+    if f["steps"]:
+        L += ["", "step share of each multi-step arm's cost", f"{'arm':<20} {'step':<10} {'model':<18} {'cost $':>8} {'share':>6}"]
+        for a, rows in f["steps"].items():
+            L += [f"{a:<20} {r['id']:<10} {str(r['model']):<18} {r['cost_usd']:>8.3f} {pct(r['share']):>6}" for r in rows]
+    L.append("trio vs single: " + gain_text(f["trio_vs_single"]))
+    if f["winner_vs_single"]:
+        L.append(f"{f['winner']} vs single: " + gain_text(f["winner_vs_single"]))
+    return L
+
+
+def table(heads, rows, title=""):
+    """HTML table of already-escaped cells, with an optional heading above it."""
+    h = f'<h2 style="margin-top:16px">{title}</h2>' if title else ""
+    return (h + '<div class="scroll"><table><tr>' + "".join(f"<th>{x}</th>" for x in heads) + "</tr>"
+            + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows) + "</table></div>")
+
+
+def frontier_html(f):
+    if not f:
+        return ""
+    e = html.escape
+    rows = [[e(a) + (" (winner)" if a == f["winner"] else ""), pct(v["all"]["mean_quality"]), f"{v['all']['cost_usd']:g}",
+             f"{v['all']['wall_s']:g}", pct(v["brief"]["mean_quality"]), v["brief"]["cost_usd"] if v["brief"]["n"] else "-",
+             v["brief"]["wall_s"] if v["brief"]["n"] else "-"] for a, v in f["arms"].items()]
+    st = [[e(a), e(r["id"]), e(str(r["model"])), f"{r['cost_usd']:g}", pct(r["share"])] for a, rs in f["steps"].items() for r in rs]
+    gl = f"<p class=\"note\">trio vs single: {e(gain_text(f['trio_vs_single']))}</p>"
+    if f["winner_vs_single"]:
+        gl += f"<p class=\"note\">{e(f['winner'])} vs single: {e(gain_text(f['winner_vs_single']))}</p>"
+    return (table(["arm", "quality", "cost $", "time s", "brief quality", "brief cost $", "brief time s"], rows,
+                  f"Which setup is most efficient (round {e(str(f['round']))})")
+            + (table(["arm", "step", "model", "cost $", "share"], st, "What each hand-off costs") if st else "") + gl)
+
+
+def trend_text(b):
+    if b["trend"] == "unknown":
+        return "The trend is not known yet: it needs at least 3 rounds."
+    return f"Over {len(b['rounds'])} rounds the value ratio (quality per dollar, trio against single) is {b['trend']}."
+
+
+def num(v, suffix="", plus=False):
+    return "-" if v is None else (f"{v:+g}" if plus else f"{v:g}") + suffix
+
+
+def text_report(r):
+    lines = [f"{'bench':<5} {'name':<20} {'value':>9} {'target':>9} {'n':>5}  ok"]
+    for k in ("b1", "b2", "b3"):
+        b = r[k]
+        tgt = (f"<= {b['target']:g} min" if k == "b2" else f">= {b['target'] * 100:.0f}%")
+        ok = "-" if b["ok"] is None else ("yes" if b["ok"] else "NO")
+        lines.append(f"{k.upper():<5} {NAMES[k]:<20} {fmt(k, b['value']):>9} {tgt:>9} {b['n']:>5}  {ok}")
+    x = r["extras"]
+    lines += ["", f"tasks finished {x['tasks_finished']} ({x['tasks_finished_per_day']}/day), "
+              f"projects {x['projects_using_trio']}, sonnet share {fmt('b1', x['sonnet_share'])}, "
+              f"refusals {x['refusals']} ({x['refusals_per_day']}/day), "
+              f"tickets opened {x['tickets_opened']} / fixed {x['tickets_fixed']}"]
+    b = r.get("bench") or {"rounds": []}
+    if b["rounds"]:
+        l = b["rounds"][-1]
+        lines += ["", f"trio vs single, {len(b['rounds'])} round(s), latest {l['round']} (n={l['n']}): "
+                  f"quality {num(l['gain']['quality_points'], ' pts', True)}, cost {num(l['gain']['cost_ratio'], 'x')}, "
+                  f"time {num(l['gain']['time_ratio'], 'x')}, value {num(l['gain']['value_ratio'], 'x')}"
+                  + ("; no clear difference this round" if l["overlap"] else ""),
+                  "arms in the latest round: " + ", ".join(f"{a} {m['mean_quality'] * 100:.0f}% ${m['cost_usd']:g}" for a, m in l["arms"].items()),
+                  trend_text(b)]
+        lines += frontier_text(b.get("frontier"))
+    return "\n".join(lines)
+
+
+CSS = """
+:root{--bg:#eef1ec;--panel:#fbfcfa;--hdr:#e4eae4;--line:#c2cec6;--soft:#dde4dd;--txt:#1b2b24;--dim:#4a6459;--faint:#8ba093;
+--mid:#2e5f49;--violet:#63549b;--cyan:#3f7d88;--red:#a4503f;--gold:#9a7a2e;--mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace}
+:root[data-theme=dark]{--bg:#141a17;--panel:#1b221e;--hdr:#212a25;--line:#34413a;--soft:#29332e;--txt:#dbe5df;--dim:#a1b2a8;--faint:#5d6e64;
+--mid:#b4cfc1;--violet:#a698e0;--cyan:#7bbfc9;--red:#e3907d;--gold:#d4b46a}
+*{box-sizing:border-box}html,body{background:var(--bg)}
+body{margin:0;color:var(--txt);font:13px/1.6 var(--mono)}
+.wrap{max-width:1040px;margin:0 auto;padding:24px 16px 64px}
+.hdr{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--hdr);border:1px solid var(--line);flex-wrap:wrap}
+.hdr b{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mid);font-weight:400}
+.rule{flex:1;height:1px;min-width:8px;background:repeating-linear-gradient(to right,var(--line) 0 4px,transparent 4px 7px)}
+.pill,.btn{font:9px var(--mono);letter-spacing:.8px;text-transform:uppercase;padding:2px 7px;border:1px solid var(--line);color:var(--dim);background:none}
+.btn{cursor:pointer}.pill.ok{color:var(--cyan);border-color:var(--cyan)}.pill.no{color:var(--red);border-color:var(--red)}
+.label{display:flex;align-items:center;gap:8px;margin:28px 0 6px;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--dim)}
+.label i{font-style:normal;background:var(--violet);color:#fff;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center}
+h2{margin:0 0 12px;font-size:15px;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.tile{border:1px solid var(--line);background:var(--panel);padding:14px 16px}
+.tile .k{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--dim)}
+.tile .v{font-size:30px;font-weight:600;color:var(--violet);margin:2px 0}
+.tile .v.bad{color:var(--red)}.tile .v.nd{color:var(--faint);font-size:18px;line-height:46px}
+.tile .t{font-size:11px;color:var(--dim)}
+.tile svg{display:block;width:100%;height:56px;margin-top:8px;border-top:1px dashed var(--line)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line)}
+th{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--dim);text-align:left;font-weight:400}
+th,td{padding:6px 10px;border-bottom:1px solid var(--soft);vertical-align:top}
+.scroll{overflow-x:auto}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.facts div{border:1px solid var(--line);background:var(--panel);padding:10px 14px}
+.facts b{display:block;font-size:20px;color:var(--txt)}.facts span{font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:var(--dim)}
+.note{color:var(--dim);margin:12px 0 4px}.lim{color:var(--dim);font-size:11px;margin:4px 0 0;padding-left:18px}.tile .lg{font-size:10px;color:var(--dim)}
+.empty{color:var(--faint);padding:10px}.foot{margin-top:36px;font-size:10px;color:var(--faint);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+"""
+
+
+def spark(vals, key):
+    """Inline SVG line of per-day values; None leaves a gap. Dashed line = target."""
+    W, H, pad = 300, 56, 6
+    pts = [(i, v) for i, v in enumerate(vals) if v is not None]
+    if not pts:
+        return '<svg viewBox="0 0 300 56" role="img" aria-label="no data"></svg>'
+    tgt = TARGETS[key]
+    allv = [v for _, v in pts] + [tgt]
+    lo, hi = min(allv), max(allv)
+    if hi == lo:
+        hi, lo = hi + 1, lo - 1
+    n = max(1, len(vals) - 1)
+    xy = lambda i, v: (pad + (W - 2 * pad) * i / n, H - pad - (H - 2 * pad) * (v - lo) / (hi - lo))
+    ty = xy(0, tgt)[1]
+    out = [f'<svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" role="img" aria-label="{key} per day">',
+           f'<line x1="0" x2="{W}" y1="{ty:.1f}" y2="{ty:.1f}" stroke="var(--gold)" stroke-dasharray="3 3"/>']
+    out += [polyline(seg, xy) for seg in segments(vals)]
+    for i, v in pts:
+        x, y = xy(i, v)
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.5" fill="var(--violet)"/>')
+    return "".join(out) + "</svg>"
+
+
+def segments(vals):
+    """Runs of consecutive (index, value) pairs; None ends a run."""
+    seg = []
+    for i, v in enumerate(list(vals) + [None]):
+        if v is None:
+            if seg:
+                yield seg
+            seg = []
+        else:
+            seg.append((i, v))
+
+
+def polyline(seg, xy, col="var(--violet)"):
+    pts = " ".join("%.1f,%.1f" % xy(i, v) for i, v in seg)
+    return f'<polyline points="{pts}" fill="none" stroke="{col}" stroke-width="1.5"/>' if len(seg) > 1 else ""
+
+
+def chart2(title, series, fmtv, names):
+    """Line chart over rounds, one line per arm: series = [(arm, values)]; None leaves a gap."""
+    W, H, pad = 300, 70, 8
+    allv = [v for _, vals in series for v in vals if v is not None]
+    head = f'<div class="k">{html.escape(title)}</div>'
+    if not allv:
+        return f'<div class="tile">{head}<div class="empty">no data</div></div>'
+    lo, hi = min(allv), max(allv)
+    if hi == lo:
+        hi, lo = hi + 1, lo - 1 if lo > 0 else lo
+    n = max(1, len(names) - 1)
+    xy = lambda i, v: (pad + (W - 2 * pad) * i / n, H - pad - (H - 2 * pad) * (v - lo) / (hi - lo))
+    out = [f'<svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" role="img" aria-label="{html.escape(title)}">']
+    for arm, vals in series:
+        col = ARM_COLOR.get(arm, ("var(--dim)", "grey"))[0]
+        out += [polyline(seg, xy, col) for seg in segments(vals)]
+        for i, v in enumerate(vals):
+            if v is not None:
+                x, y = xy(i, v)
+                out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.5" fill="{col}"/>')
+    key = ", ".join(f"{ARM_COLOR.get(a, ('', 'grey'))[1]} {a}" for a, _ in series)
+    lg = f'<div class="lg">{html.escape(key)} &middot; {html.escape(names[0])} to {html.escape(names[-1])} &middot; range {fmtv(lo)} to {fmtv(hi)}</div>'
+    return f'<div class="tile">{head}{"".join(out)}</svg>{lg}</div>'
+
+
+def bench_html(b):
+    e = html.escape
+    rounds = b["rounds"]
+    if not rounds:
+        head, body = "No rounds yet. Run trio-bench run to measure the trio against one agent.", ""
+    else:
+        l = rounds[-1]
+        g = l["gain"]
+        head = (f"Latest round {l['round']}: the trio is {num(g['quality_points'], ' points', True)} in quality at "
+                f"{num(g['cost_ratio'], 'x')} the cost and {num(g['time_ratio'], 'x')} the time of one agent. "
+                + ("No clear difference this round." if l["overlap"] else ""))
+        names = [x["round"] for x in rounds]
+        arms = list(dict.fromkeys(a for x in rounds for a in x["arms"]))
+        qv = [(a, [x["arms"][a]["mean_quality"] * 100 if a in x["arms"] else None for x in rounds]) for a in arms]
+        cv = [(a, [x["arms"][a]["cost_usd"] if a in x["arms"] else None for x in rounds]) for a in arms]
+        body = (table(["round", "n tasks", "quality pts", "cost", "time", "value", "note"],
+                      [[e(str(x["round"])), x["n"], num(x["gain"]["quality_points"], "", True), num(x["gain"]["cost_ratio"], "x"),
+                        num(x["gain"]["time_ratio"], "x"), num(x["gain"]["value_ratio"], "x"),
+                        "no clear difference this round" if x["overlap"] else ""] for x in rounds])
+                + f'<div class="tiles" style="margin-top:12px">{chart2("Quality per round, %", qv, lambda v: f"{v:.0f}%", names)}'
+                f'{chart2("Cost per round, $", cv, lambda v: f"{v:.2f}", names)}</div>'
+                + table(["round", "arm", "mean quality", "cost $", "wall s"],
+                        [[e(str(x["round"])), e(a), f"{m['mean_quality'] * 100:.0f}%", f"{m['cost_usd']:g}", f"{m['wall_s']:g}"]
+                         for x in rounds for a, m in x["arms"].items()], "All arms per round")
+                + table(["task", "arm", "quality", "cost $", "wall s", "error"],
+                        [[e(str(x["task"])), e(str(x["arm"])), f"{(x['quality'] or 0) * 100:.0f}% ({x['passed']}/{x['total']})",
+                          f"{x['cost_usd']:g}", f"{x['wall_s']:g}", e(x["error"] or "")] for x in b["latest_tasks"]],
+                       "Latest round by task"))
+    lim = "".join(f"<li>{e(x)}</li>" for x in b["limits"])
+    return (f'<div class="label"><i>3</i>Trio against one agent</div><h2>{e(head)}</h2>{body}'
+            f'{frontier_html(b.get("frontier"))}<p class="note">{e(trend_text(b))}</p><ul class="lim">{lim}</ul>')
+
+
+def html_report(r):
+    e = html.escape
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    tiles = []
+    for k in ("b1", "b2", "b3"):
+        b = r[k]
+        tgt = f"target &le; {b['target']:g} min" if k == "b2" else f"target &ge; {b['target'] * 100:.0f}%"
+        cls = "nd" if b["value"] is None else ("" if b["ok"] else "bad")
+        pill = '<span class="pill">no data</span>' if b["ok"] is None else (
+            '<span class="pill ok">on target</span>' if b["ok"] else '<span class="pill no">below target</span>')
+        tiles.append(f'<div class="tile"><div class="k">{k.upper()} &middot; {e(NAMES[k])}</div>'
+                     f'<div class="v {cls}">{e(fmt(k, b["value"]))}</div>'
+                     f'<div class="t">{tgt} &middot; n={b["n"]} {pill}</div>'
+                     f'{spark([d[k] for d in r["per_day"]], k)}</div>')
+    heads = []
+    for k in ("b1", "b2", "b3"):
+        b = r[k]
+        heads.append(f"{k.upper()} {fmt(k, b['value'])}" if b["value"] is not None else f"{k.upper()} has no data yet")
+    on = [r[k]["ok"] for k in ("b1", "b2", "b3") if r[k]["ok"] is not None]
+    verdict = "No benchmark has data yet." if not on else (
+        "All measured benchmarks are on target." if all(on) else "At least one benchmark is below target.")
+    tickets = table(["id", "kind", "severity", "status", "title", "fixed by"],
+                    [[e(str(t["id"])), e(t["kind"]), e(t["severity"]), e(t["status"]), e(t["title"]), e(t["fixed_by"] or "-")]
+                     for t in r["tickets"]]) if r["tickets"] else '<div class="empty">No tickets yet.</div>'
+    x = r["extras"]
+    share = "no data" if x["sonnet_share"] is None else f"{x['sonnet_share'] * 100:.0f}%"
+    facts = [(x["tasks_finished"], f"tasks finished ({x['tasks_finished_per_day']}/day)"),
+             (x["projects_using_trio"], "projects using the trio"), (share, "tasks done by sonnet"),
+             (x["refusals"], f"refusals, exit 2 ({x['refusals_per_day']}/day)"),
+             (x["tickets_opened"], "tickets opened"), (x["tickets_fixed"], "tickets fixed")]
+    fh = "".join(f"<div><b>{e(str(v))}</b><span>{e(l)}</span></div>" for v, l in facts)
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>trio-watch report</title><style>{CSS}</style></head><body><div class="wrap">
+<div class="hdr"><b>agent-trio watch</b><span class="rule"></span><span class="pill">report {e(now)}</span>
+<span class="pill">last {x['days']} days</span><button class="btn" id="th">theme</button></div>
+<div class="label"><i>1</i>Benchmarks</div><h2>{e(verdict)} {e('; '.join(heads))}.</h2>
+<div class="tiles">{''.join(tiles)}</div>
+<div class="label"><i>2</i>Tickets</div><h2>{x['tickets_opened']} tickets opened, {x['tickets_fixed']} fixed.</h2>{tickets}
+{bench_html(r.get("bench") or {"rounds": [], "limits": BENCH_LIMITS, "trend": "unknown", "latest_tasks": []})}
+<div class="label"><i>4</i>Also measured</div><h2>Volume and refusals over {x['days']} days from {x['events']} events.</h2><div class="facts">{fh}</div>
+<div class="foot"><span>agent-trio watch</span><span>updated {e(now)}</span></div></div>
+<script>document.getElementById('th').onclick=function(){{var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark'}}</script>
+</body></html>"""
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="trio-watch-report")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--html", metavar="PATH")
+    ap.add_argument("--days", type=int, default=10)
+    try:
+        a = ap.parse_args()
+    except SystemExit as ex:
+        sys.exit(2 if ex.code else 0)
+    if a.days < 0:
+        die("--days must be 0 or more", 2)
+    ev_path = os.environ.get("AGENT_TRIO_EVENTS") or os.path.expanduser("~/.local/state/agent-trio/events.jsonl")
+    home = os.environ.get("TRIO_WATCH_HOME") or os.path.expanduser("~/.local/state/trio-watch")
+    events = load_events(ev_path)
+    boards = load_boards({e.get("project") for e in events if e.get("project")})
+    r = compute(events, boards, load_tickets(home), a.days)
+    root = os.environ.get("TRIO_BENCH_ROOT") or os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+    r["bench"] = bench_section(load_bench(root))
+    if a.html:
+        try:
+            os.makedirs(os.path.dirname(os.path.abspath(a.html)), exist_ok=True)
+            with open(a.html, "w", encoding="utf-8") as f:
+                f.write(html_report(r))
+        except OSError as ex:
+            die(f"cannot write {a.html}: {ex}")
+    if a.json:
+        print(json.dumps(r, indent=1))
+    elif not a.html:
+        print(text_report(r))
+
+
+if __name__ == "__main__":
+    main()

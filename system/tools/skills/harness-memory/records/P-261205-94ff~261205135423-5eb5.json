@@ -1,0 +1,26 @@
+{
+  "aid": "261205135423-5eb5",
+  "at": "2026-12-05",
+  "by": "Cairn v1.0 (sonnet helper)",
+  "model": "claude-sonnet-5-5",
+  "domain": "",
+  "what": "agent_files.py: heredoc body optional (empty <<'EOF' no longer swallows the next heredoc), re.sub with a fixed part records that word, iter_elements resolves list-concatenation loops, rg/nl added to METADATA_ONLY, mentioned_files skips Windows Temp; 4 new tests, 217 pass; rebuild + resolved 8 items",
+  "why": "agent-files check flagged 8 files missed by the parser (5 parser gaps, 3 stale/unreproducible) per FIXING.md",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/notes/fixes.md"
+  ],
+  "predicted": [
+    "agent-files check stays at 0 for these command shapes; read-only rg/nl commands no longer create missing-file reminders"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "rg/nl in METADATA_ONLY set (agent_files.py:85); tests 236/236 pass; agent-files check 0 missed items"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

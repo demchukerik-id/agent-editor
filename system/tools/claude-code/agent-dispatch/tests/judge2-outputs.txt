@@ -1,0 +1,1003 @@
+===== CASE H1
+agent-dispatch: "the audit says this agent is 100% complete but two of the tasks I gave it never got finish"
+ #  session                state      ctx cmp last   fit  why
+ 1  Argus v1.0             closed     79%   0  20d  0.85  built 9/9 files of agent-audit; wrote agent_audit.py 11-08; paths: audit, agent, task; subline/name: audit, agent, complete; user said: agent, complete, task, never
+ 2  Oliver v5.1            closed     68%   2  18d  0.68  built 2/9 files of agent-audit; last wrote agent_audit.py 11-08; paths: audit, agent; subline/name: agent; user said: audit, says, agent, complete
+ 3  Forge v1.0             closed     84%   1   2d  0.37  built 2/9 files of agent-audit; paths: audit, agent, task; subline/name: agent; user said: says, agent, complete, task
+ 4  Quill v1.0             working    80%   0   0m  0.21  paths: agent; subline/name: agent; user said: audit, says, agent, complete  [context 80%: only for its own issue]
+ 5  Calla v1.0             open       39%   0  23m  0.20  paths: agent; subline/name: agent; user said: audit, says, agent, complete
+not usable: Quill v1.0 (context 80%: only for its own issue)
+decision: resume Argus v1.0 (closed; context 79%: owner, allowed)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Argus v1.0] agent-audit: complete % and clean % checker · project agent-audit
+   user 2026-11-06: Before you start working on this project, can you make sure to read the project docs and understand how we run it? I want you to also have benchmarks specific t
+   user 2026-11-07: Sounds good. Now can you redesign these metrics in terms of how they're placed out? I want them to be more closely related to the layout in this screenshot. I t
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-skills/agent-audit/skill.md, pc-link/memory/auto-cleanup-systems.md
+[Oliver v5.1] Agent Sessions builder
+   user 2026-10-30: [tmux-bridge from:%4 pane:%4 at:claude-1:0.1 — load the smux skill to reply] Test for Agent Files (from Oliver v4.1, pane 4). Run these steps exactly, one tool 
+   user 2026-11-08: Make sure that the system is optimized. If there is anything that should be automatically cleaned up, clean those up. Make sure that you are at a high level for
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Quill v1.0] editor canvas · sticky windows, snap sounds, fly-in transition, agent tabs · project canvas
+   user 2026-11-21: hey claude can you check which agents have been working with last like just give me a list of them last 5 agents. which were working on this project agents edit
+   user 2026-11-25: i dont like goo sounds, it should be differnly named
+   files: agent-editor/canvas/drag-drop.html, pc-link/memory/memory.md, pc-link/memory/decide-then-show-options.md, agent-editor/canvas/project.md
+[Calla v1.0] short sender names on tmux-bridge · project file-popup
+   user 2026-11-28: Ideally i want like an icon [ icon Lark v2.0 ] with no tmux ... text
+   user 2026-11-28: I have a qustion you see i have 2 harnesse like [􀁊􀁋 Calla v1.0] [agent-audit] Calla v1.0: complete 85%, clean 50%. Round 3 of 3. - B7 stale: passed 11-28 05:43,
+   files: claude code/file-popup/project.md, .smux/bin/tmux-bridge, plugin/fonts/mascot_font.py, plugin/fonts/install-mascot-font.sh
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H2
+agent-dispatch: "when I detonate a chat its subagent transcripts are still left on disk afterwards"
+ #  session                state      ctx cmp last   fit  why
+ 1  Flint v1.0             closed     43%   0  27d  0.93  built 9/9 files of detonate-session; last wrote detonate-session 10-31; paths: detonate; subline/name: detonate; user said: detonate, subagent, left
+ 2  Twin v1.0              closed     56%   1  23d  0.22  built 7/7 files of project-cleanup; user said: detonate, subagent, transcript, afterward
+ 3  Rudius v1.0            closed     60%   1  14d  0.09  user said: detonate, subagent, transcript, left
+ 4  Doc Hudson v2.0        closed     11%   1  20d  0.07  paths: transcript; user said: subagent, transcript, left
+ 5  Tarn v1.0              closed     60%   2  14d  0.07  user said: left, disk  [2 compactions: only for its own issue]
+decision: resume Flint v1.0 (closed; good)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Flint v1.0] detonate-session builder
+   user 2026-10-30: hey claude name this buddy a Flint
+   user 2026-10-31: set the version to v1.0
+   files: agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, .local/bin/detonate-session
+[Twin v1.0] pc-link: sync, rollout, co-tests · 2 PCs · project pc-link
+   user 2026-10-31: can you open app called parces for me
+   user 2026-11-03: I closed rudius agent, can you open him bak
+   files: demch/.codex/session_index.jsonl, pc-link/memory/privacy-settings-run.md, pc-link/memory/memory.md, agent-files/notes/fixes.md
+[Rudius v1.0] agent tabs: outlines, work groups, close/reopen · project cleanup-signal
+   user 2026-11-01: hey claude i got 3 ideas which i want to implement into my vs code as a function. i created an images to show you kind of how the function should look like at l
+   user 2026-11-07: Sounds good.Another project I want to take on: is there a way to objectively, with some sort of logical connection, get information on the cleanup? I have an id
+   files: browser-claude-bridge/scripts/agent-project, browser-claude-bridge/tests/test_agent_project.py, demch/.claude/agent-projects.json, claude code/cleanup-signal/project.md
+[Doc Hudson v2.0] agent editor builder · project agent-editor
+   user 2026-11-05: Okay, here's what I want to do. We use VS Code. I want to make a copy of VS Code. Instead of using VS Code, I want to use my system, but it should be similar to
+   user 2026-11-07: /compact
+   files: windows/agent-tabs/test-core.js, extensions/local.agent-tabs/core.js, windows/agent-tabs/core.js, agent-files/notes/fixes.md
+[Tarn v1.0] Agent Files index owner · project voice-library
+   user 2026-11-13: From Sorrel (pane %516), for Erik: a display bug in the Agent Files sidebar, filter Sorrel v1.0. When Erik expands plugin > art, the tree shows __pycache__ (gre
+   user 2026-11-14: Hey Claude, can you open up a new Claude session?
+   files: agent editor/user/settings.json, voice-library/tests/gestures.js, agent-editor/voice-library/readme.md, agent-editor/voice-library/project.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H3
+agent-dispatch: "on the Agents page the mascot cards aren't split into columns by project anymore, everythi"
+ #  session                state      ctx cmp last   fit  why
+ 1  Roster v1.0            closed     49%   0  21d  0.71  built 12/12 files of extension; wrote extension.js 11-06; paths: agent, project; subline/name: agent, mascot, card; user said: agent, page, card, column
+ 2  Tarn v1.0              closed     60%   2  14d  0.54  built 1/12 files of extension; last wrote roster.html 11-13; paths: agent, project; subline/name: agent, page; user said: agent, page, mascot, everyth
+ 3  Keeper v1.0            closed     42%   0  18d  0.53  built 2/12 files of extension; last wrote extension.js 11-08; paths: agent, project; subline/name: agent; user said: agent, everyth
+ 4  Forge v1.0             closed     84%   1   2d  0.21  paths: agent, page, project; subline/name: agent, page, everyth; user said: agent, page, mascot, card  [context 84%: only for its own issue]
+ 5  Oliver v5.1            closed     68%   2  18d  0.18  paths: agent, page, mascot, card; subline/name: agent; user said: agent, page, mascot, card  [2 compactions: only for its own issue]
+not usable: Forge v1.0 (context 84%: only for its own issue); Oliver v5.1 (2 compactions: only for its own issue)
+decision: resume Roster v1.0 (closed; good)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Roster v1.0] agent roster tab builder · project roster
+   user 2026-11-05: One of the things I want is that whenever I click the people icon or the close button right here, I take a screenshot. For reference screenshots are then going 
+   user 2026-11-06: Okay, I took a screenshot of the things that I don't like. The first thing I don't like is how it's designed right now. You see the box for the response? I real
+   files: roster/tests/throwaway.sh, agent-editor/roster/tests, agent-editor/roster/project.md, roster/extension/readme.md
+[Tarn v1.0] Agent Files index owner · project voice-library
+   user 2026-11-13: From Sorrel (pane %516), for Erik: a display bug in the Agent Files sidebar, filter Sorrel v1.0. When Erik expands plugin > art, the tree shows __pycache__ (gre
+   user 2026-11-14: Hey Claude, can you open up a new Claude session?
+   files: agent editor/user/settings.json, voice-library/tests/gestures.js, agent-editor/voice-library/readme.md, agent-editor/voice-library/project.md
+[Keeper v1.0] closed-tab agent reaper · project agent-lifecycle
+   user 2026-11-07: Yes, go ahead, do that.
+   user 2026-11-09: Mmm, I still don't see it. Can you do research on this for me? Why am I not seeing Fable 2.5.2? I took a screenshot of what I'm seeing.
+   files: demch/.codex/session_index.jsonl, demch/.codex/history.jsonl, roster/extension/extension.js, roster/extension/roster.html
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Oliver v5.1] Agent Sessions builder
+   user 2026-10-30: [tmux-bridge from:%4 pane:%4 at:claude-1:0.1 — load the smux skill to reply] Test for Agent Files (from Oliver v4.1, pane 4). Run these steps exactly, one tool 
+   user 2026-11-08: Make sure that the system is optimized. If there is anything that should be automatically cleaned up, clean those up. Make sure that you are at a high level for
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H4
+agent-dispatch: "people who installed the beta of the editor don't get the new version when we push an upda"
+ #  session                state      ctx cmp last   fit  why
+ 1  Caesar v1.0            closed     45%   0  14d  0.26  paths: install, beta, editor, update; subline/name: beta, editor; user said: people, beta, don, push
+ 2  Guts v2 [Opus 5.5]     closed     92%   1   5d  0.20  paths: install, editor, version, update; subline/name: editor; user said: people, install, editor, don  [context 92%: only for its own issue]
+ 3  Forge v1.0             closed     84%   1   2d  0.17  paths: editor; subline/name: editor; user said: people, install, editor, don  [context 84%: only for its own issue]
+ 4  Lark v2.0              open       66%   0  31m  0.15  paths: install, editor; subline/name: editor; user said: people, install, editor, don
+ 5  Lark v1.0              closed     34%   1  11h  0.14  paths: install, editor; subline/name: editor; user said: people, editor, don, version
+not usable: Guts v2 [Opus 5.5] (context 92%: only for its own issue); Forge v1.0 (context 84%: only for its own issue)
+decision: resume Caesar v1.0 (closed; good)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Caesar v1.0] Agent Editor public beta release · project release
+   user 2026-11-09: Hey, what model are you?
+   user 2026-11-13: So I'm going to show you the difference. There is still an issue with the spacing between the text "mascot review" and the mascot itself, right? Look at the top
+   files: agent-editor/release/project.md, agenteditorrelease/cache/box-state.sh, agenteditorrelease/cdp/cdp.js, agent-files/notes/fixes.md
+[Guts v2 [Opus 5.5]] hard parts and review · project agent-editor-restore
+   user 2026-11-15: go ahead finish up
+   user 2026-11-22: there should be an anget ccalled larp can you open him up
+   files: yaml/syntaxes/yaml.tmlanguage.json, yaml/syntaxes/yaml-embedded.tmlanguage.json, yaml/syntaxes/yaml-1.3.tmlanguage.json, yaml/syntaxes/yaml-1.2.tmlanguage.json
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Lark v2.0] 8-10 agents without lag · project agent-dispatch
+   user 2026-11-26: i want to do an optimization run like here is the problem when i run angets like up to 6 at the same time my system starts lagging, we need to make sure that i 
+   user 2026-11-28: i haven't checked yet but it's fine for now, will check later. one thing. you see with in this view i have more agents more then 4 but they dont fit the whole p
+   files: pc-link/memory/memory.md, pc-link/memory/report-percent-done.md, claude code/agent-dispatch/project.md, agent-dispatch/research/findings.md
+[Lark v1.0] agent voice: fix silent replies, then speaking animation · project dictation
+   user 2026-11-25: can you open the page
+   user 2026-11-27: Okay, I see how you have done it. It's not, it's actually, actually this is something that I would like to work on. It's kind of redesigning, kind of, in, you s
+   files: agent-editor/redesign/brief.md, agent-editor/dictation/project.md, dictation/extension/dictd.exe, extensions/local.dictations/dictd.exe
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H5
+agent-dispatch: "our own side-panel browser agent in Chrome shows the yellow 'started debugging this browse"
+ #  session                state      ctx cmp last   fit  why
+ 1  Forge v1.0             closed     84%   1   2d  0.44  built 10/10 files of agent-browser-chromium (its PROJECT.md agent); paths: browser, agent, bar; subline/name: browser, agent, bar; user said: side, panel, browser, agent  [context 84%: only for its own issue]
+ 2  Vega v1.0              closed     57%   0  20d  0.37  built 61/61 files of agent-panel (its PROJECT.md agent); paths: panel, browser, agent, chrome; subline/name: side, panel, browser; user said: side, panel, browser, agent
+ 3  Gordon v1.0            closed     15%   1   2d  0.35  built 1/1 files of browser-login; paths: panel, browser, agent, chrome; subline/name: agent; user said: side, panel, browser, agent
+ 4  Calla v1.0             open       39%   0  23m  0.28  built 1/1 files of bridge-fix; paths: browser, agent; subline/name: agent; user said: side, browser, agent, start
+ 5  Mashi v1.1             closed     18%   1  30d  0.27  built 1/1 files of browser-login; paths: panel, browser, agent, chrome; subline/name: agent; user said: side, panel, browser, agent
+not usable: Forge v1.0 (context 84%: only for its own issue)
+decision: resume Vega v1.0 (closed; context 57%)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Vega v1.0] agent-panel extension planner · project agent-panel
+   user 2026-11-06: I want you to think through these questions yourself and choose the best answer. Make the best decision, then continue. And of course, do research on them as we
+   user 2026-11-07: Sounds good. I would like to do another test, something more complex and something that should take, let's say, five minutes. I want a bigger, longer type of ta
+   files: claude code/agent-panel/project.md, docs/observe/compare-long.html, agent-panel/hub/browser_prompt.md, agent-panel/extension/background.js
+[Gordon v1.0] agent-voice builder · project agent-voice
+   user 2026-11-04: hey can you attach a pinned buddy to this session.
+   user 2026-11-25: Erik reports agent voice is not speaking replies (seen 2026-11-25 on pane %345, agent "206"): the VOICE box is drawn but no audio. Evidence: ~/.cache/agent-voic
+   files: .claude/scripts/agent-voice-player.ps1, .claude/scripts/agent-voice, agent-voice/tests/test_agent_voice.py, agent-voice/bin/agent-voice
+[Calla v1.0] short sender names on tmux-bridge · project file-popup
+   user 2026-11-28: Ideally i want like an icon [ icon Lark v2.0 ] with no tmux ... text
+   user 2026-11-28: I have a qustion you see i have 2 harnesse like [􀁊􀁋 Calla v1.0] [agent-audit] Calla v1.0: complete 85%, clean 50%. Round 3 of 3. - B7 stale: passed 11-28 05:43,
+   files: claude code/file-popup/project.md, .smux/bin/tmux-bridge, plugin/fonts/mascot_font.py, plugin/fonts/install-mascot-font.sh
+[Mashi v1.1] Fade TikTok audio down when VS Code takes focus · project work-groups
+   user 2026-10-29: hey claude can you name your mascot to Mashi
+   user 2026-10-29: [tmux-bridge from:%7 pane:%7 at:7:0.1 — load the smux skill to reply] From pane 7 (Erik's request): please update the browser-claude-bridge GitHub repo (github.
+   files: browser-claude-bridge/windows/window-keys.ps1, windows/notify/send.cs, windows/notify/host.manifest, windows/notify/host.cs
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H6
+agent-dispatch: "add the 2016 to 2020 cartoons to my cartoon movie page, same cards with the yes and no but"
+ #  session                state      ctx cmp last   fit  why
+ 1  WALL-E                 closed     22%   0  23d  0.25  paths: cartoon; subline/name: cartoon, movie; user said: cartoon, movie, page, card
+ 2  Gordon v1.0            closed     15%   1   2d  0.18  paths: page; user said: add, cartoon, movie, page
+ 3  Forge v1.0             closed     84%   1   2d  0.13  paths: page; subline/name: page; user said: add, page, card, button  [context 84%: only for its own issue]
+ 4  Oliver v5.1            closed     68%   2  18d  0.12  paths: page, card; user said: add, page, card, button  [2 compactions: only for its own issue]
+ 5  Kerr v1.0              closed      3%   1   2d  0.11  subline/name: card; user said: add, page, card, button
+decision: resume WALL-E (closed; good)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[WALL-E] cartoon movie picks + character archive
+   user 2026-11-04: Hey claude can you create 1 htlm file and do this within 1 folder. i want you to create that htmll with cards of most popular catoon movies i want you to collec
+   user 2026-11-04: can you rename the folder cartoom movies to something that better fits the project
+   files: desktop/cartoon-character-archive/characters.md, desktop/cartoon-character-archive/character-images, desktop/cartoon-character-archive/_sections, onedrive/desktop/cartoon-character-archive
+[Gordon v1.0] agent-voice builder · project agent-voice
+   user 2026-11-04: hey can you attach a pinned buddy to this session.
+   user 2026-11-25: Erik reports agent voice is not speaking replies (seen 2026-11-25 on pane %345, agent "206"): the VOICE box is drawn but no audio. Evidence: ~/.cache/agent-voic
+   files: .claude/scripts/agent-voice-player.ps1, .claude/scripts/agent-voice, agent-voice/tests/test_agent_voice.py, agent-voice/bin/agent-voice
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Oliver v5.1] Agent Sessions builder
+   user 2026-10-30: [tmux-bridge from:%4 pane:%4 at:claude-1:0.1 — load the smux skill to reply] Test for Agent Files (from Oliver v4.1, pane 4). Run these steps exactly, one tool 
+   user 2026-11-08: Make sure that the system is optimized. If there is anything that should be automatically cleaned up, clean those up. Make sure that you are at a high level for
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py
+[Kerr v1.0] found and sped up the black hole code · project mascot-wheel
+   user 2026-11-25: hey claude can you close all session, only you should be opned
+   user 2026-11-25: okay good the closer works, how i asked you to do a voice fix, like i dont hear when agents talk to me. and i want to do a nice animation on that. we might need
+   files: agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, claude code/agent-voice/handoff-2026-11-25.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H7
+agent-dispatch: "when I alt-tab from Chrome to the editor the TikTok sound doesn't fade down anymore, it ke"
+ #  session                state      ctx cmp last   fit  why
+ 1  Mashi v1.1             closed     18%   1  30d  0.21  paths: tab, chrome, editor, fade; subline/name: tab, editor, tiktok; user said: alt, tab, chrome, tiktok
+ 2  Quill v1.0             working    80%   0   0m  0.21  paths: editor; subline/name: tab, editor, tiktok; user said: alt, tab, chrome, editor  [context 80%: only for its own issue]
+ 3  Forge v1.0             closed     84%   1   2d  0.16  paths: editor; subline/name: editor, play; user said: alt, tab, chrome, editor  [context 84%: only for its own issue]
+ 4  Snapper v1.0           closed     87%   0   2d  0.15  paths: editor; subline/name: tab, editor, sound; user said: tab, chrome, editor, tiktok  [context 87%: only for its own issue]
+ 5  Gordon v1.0            closed     15%   1   2d  0.14  paths: tab, chrome, editor, fade; subline/name: tab, editor, keep; user said: tab, chrome, editor, sound
+not usable: Quill v1.0 (context 80%: only for its own issue); Forge v1.0 (context 84%: only for its own issue); Snapper v1.0 (context 87%: only for its own issue)
+decision: resume Mashi v1.1 (closed; good)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Mashi v1.1] Fade TikTok audio down when VS Code takes focus · project work-groups
+   user 2026-10-29: hey claude can you name your mascot to Mashi
+   user 2026-10-29: [tmux-bridge from:%7 pane:%7 at:7:0.1 — load the smux skill to reply] From pane 7 (Erik's request): please update the browser-claude-bridge GitHub repo (github.
+   files: browser-claude-bridge/windows/window-keys.ps1, windows/notify/send.cs, windows/notify/host.manifest, windows/notify/host.cs
+[Quill v1.0] editor canvas · sticky windows, snap sounds, fly-in transition, agent tabs · project canvas
+   user 2026-11-21: hey claude can you check which agents have been working with last like just give me a list of them last 5 agents. which were working on this project agents edit
+   user 2026-11-25: i dont like goo sounds, it should be differnly named
+   files: agent-editor/canvas/drag-drop.html, pc-link/memory/memory.md, pc-link/memory/decide-then-show-options.md, agent-editor/canvas/project.md
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Snapper v1.0] own dictation + snap for Agent Editor · project dictation
+   user 2026-11-05: Okay, we can. Yeah, go.
+   user 2026-11-25: Hello, hello. Yeah, I think this is better. Yeah, yeah, yeah, this is better. Okay, I mean, that's it then, and that means we're done with this task, at least a
+   files: agent-editor/dictation/project.md, dictation/extension/dictd.exe, pc-link/memory/auto-cleanup-systems.md, dictation/extension/dictd.cs
+[Gordon v1.0] agent-voice builder · project agent-voice
+   user 2026-11-04: hey can you attach a pinned buddy to this session.
+   user 2026-11-25: Erik reports agent voice is not speaking replies (seen 2026-11-25 on pane %345, agent "206"): the VOICE box is drawn but no audio. Evidence: ~/.cache/agent-voic
+   files: .claude/scripts/agent-voice-player.ps1, .claude/scripts/agent-voice, agent-voice/tests/test_agent_voice.py, agent-voice/bin/agent-voice
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H8
+agent-dispatch: "the two colored lines that show where one project's tabs end and the next project's begin "
+ #  session                state      ctx cmp last   fit  why
+ 1  Snapper v1.0           closed     87%   0   2d  0.21  paths: project; subline/name: line; user said: color, project, tabs, end  [context 87%: only for its own issue]
+ 2  Quill v1.0             working    80%   0   0m  0.19  paths: project; subline/name: tabs; user said: color, line, project, tabs  [context 80%: only for its own issue]
+ 3  Forge v2.0             closed     21%   2  53m  0.17  paths: tabs; user said: color, line, project, tabs  [2 compactions: only for its own issue]
+ 4  Rudius v1.0            closed     60%   1  14d  0.17  paths: project, tabs; subline/name: tabs; user said: color, line, project, tabs
+ 5  Otter v1.0             open       65%   0   1m  0.16  paths: line, project, tabs; subline/name: tabs; user said: color, line, project, tabs
+not usable: Snapper v1.0 (context 87%: only for its own issue); Quill v1.0 (context 80%: only for its own issue); Forge v2.0 (2 compactions: only for its own issue)
+decision: resume Rudius v1.0 (closed; context 60%)
+close call: the next session fits almost as well; ask the user which one, unless the brief settles it
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Snapper v1.0] own dictation + snap for Agent Editor · project dictation
+   user 2026-11-05: Okay, we can. Yeah, go.
+   user 2026-11-25: Hello, hello. Yeah, I think this is better. Yeah, yeah, yeah, this is better. Okay, I mean, that's it then, and that means we're done with this task, at least a
+   files: agent-editor/dictation/project.md, dictation/extension/dictd.exe, pc-link/memory/auto-cleanup-systems.md, dictation/extension/dictd.cs
+[Quill v1.0] editor canvas · sticky windows, snap sounds, fly-in transition, agent tabs · project canvas
+   user 2026-11-21: hey claude can you check which agents have been working with last like just give me a list of them last 5 agents. which were working on this project agents edit
+   user 2026-11-25: i dont like goo sounds, it should be differnly named
+   files: agent-editor/canvas/drag-drop.html, pc-link/memory/memory.md, pc-link/memory/decide-then-show-options.md, agent-editor/canvas/project.md
+[Forge v2.0] Agent Editor canvas + own browser builder
+   user 2026-11-25: can you check if forge v1 is fully closed rightnow, not like he is running on the background
+   user 2026-11-25: [tmux-bridge from:%345 pane:%345 at:206:0.1 — load the smux skill to reply] Kerr -> Forge v2. Erik picked a new close look (D3a 'frame fold', see agent-editor/c
+   files: tools/canvas-test/browser-canvas-steps.mjs, agenteditor/browser/agentcanvas.ts, tools/canvas-test/printwin-throwaway.ps1, source-build/patches/98-agent-browser.patch
+[Rudius v1.0] agent tabs: outlines, work groups, close/reopen · project cleanup-signal
+   user 2026-11-01: hey claude i got 3 ideas which i want to implement into my vs code as a function. i created an images to show you kind of how the function should look like at l
+   user 2026-11-07: Sounds good.Another project I want to take on: is there a way to objectively, with some sort of logical connection, get information on the cleanup? I have an id
+   files: browser-claude-bridge/scripts/agent-project, browser-claude-bridge/tests/test_agent_project.py, demch/.claude/agent-projects.json, claude code/cleanup-signal/project.md
+[Otter v1.0] agent editor redesign · project redesign
+   user 2026-11-27: Can you open it?
+   user 2026-11-27: Actually, Death Stranding is a really good game. I think it's a very good reference. And the different references from those pages are good, from what I'm seein
+   files: agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, agent-editor/redesign/project.md, redesign/live/outline-replica.html
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H9
+agent-dispatch: "the whoosh sound when a window flies onto the canvas is still way too loud"
+ #  session                state      ctx cmp last   fit  why
+ 1  Quill v1.0             working    80%   0   0m  0.18  paths: canva; subline/name: sound, window, canva; user said: sound, window, canva  [context 80%: only for its own issue]
+ 2  Forge v1.0             closed     84%   1   2d  0.15  paths: window, canva; subline/name: window, canva; user said: sound, window, canva  [context 84%: only for its own issue]
+ 3  Forge v2.0             closed     21%   2  53m  0.15  paths: window, canva; subline/name: canva; user said: window, canva  [2 compactions: only for its own issue]
+ 4  Lark v2.0              open       66%   0  31m  0.11  paths: window, canva; subline/name: window; user said: window, canva
+ 5  Kerr v1.0              closed      3%   1   2d  0.10  paths: canva; subline/name: canva; user said: sound, window, canva
+not usable: Quill v1.0 (context 80%: only for its own issue); Forge v1.0 (context 84%: only for its own issue)
+decision: new claude session (best fit Quill v1.0 is not usable (context 80%: only for its own issue))
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Quill v1.0] editor canvas · sticky windows, snap sounds, fly-in transition, agent tabs · project canvas
+   user 2026-11-21: hey claude can you check which agents have been working with last like just give me a list of them last 5 agents. which were working on this project agents edit
+   user 2026-11-25: i dont like goo sounds, it should be differnly named
+   files: agent-editor/canvas/drag-drop.html, pc-link/memory/memory.md, pc-link/memory/decide-then-show-options.md, agent-editor/canvas/project.md
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Forge v2.0] Agent Editor canvas + own browser builder
+   user 2026-11-25: can you check if forge v1 is fully closed rightnow, not like he is running on the background
+   user 2026-11-25: [tmux-bridge from:%345 pane:%345 at:206:0.1 — load the smux skill to reply] Kerr -> Forge v2. Erik picked a new close look (D3a 'frame fold', see agent-editor/c
+   files: tools/canvas-test/browser-canvas-steps.mjs, agenteditor/browser/agentcanvas.ts, tools/canvas-test/printwin-throwaway.ps1, source-build/patches/98-agent-browser.patch
+[Lark v2.0] 8-10 agents without lag · project agent-dispatch
+   user 2026-11-26: i want to do an optimization run like here is the problem when i run angets like up to 6 at the same time my system starts lagging, we need to make sure that i 
+   user 2026-11-28: i haven't checked yet but it's fine for now, will check later. one thing. you see with in this view i have more agents more then 4 but they dont fit the whole p
+   files: pc-link/memory/memory.md, pc-link/memory/report-percent-done.md, claude code/agent-dispatch/project.md, agent-dispatch/research/findings.md
+[Kerr v1.0] found and sped up the black hole code · project mascot-wheel
+   user 2026-11-25: hey claude can you close all session, only you should be opned
+   user 2026-11-25: okay good the closer works, how i asked you to do a voice fix, like i dont hear when agents talk to me. and i want to do a nice animation on that. we might need
+   files: agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, claude code/agent-voice/handoff-2026-11-25.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H10
+agent-dispatch: "the benchmark checklist agents write before a build keeps leaving out the measured numbers"
+ #  session                state      ctx cmp last   fit  why
+ 1  Doc Hudson v1.0        closed     85%   0  23d  0.36  built 15/15 files of task-benchmark; paths: benchmark, agent, baseline; subline/name: benchmark; user said: benchmark, agent, number, target
+ 2  Argus v1.0             closed     79%   0  20d  0.17  built 3/15 files of task-benchmark; paths: benchmark, agent; subline/name: agent; user said: benchmark, agent, keep, leav  [context 79%: only for its own issue]
+ 3  Tempo v1.0             closed      3%   1   3d  0.15  built 1/15 files of task-benchmark; paths: benchmark, agent; subline/name: benchmark, agent, keep; user said: agent, keep, measur, number
+ 4  Oliver v5.1            closed     68%   2  18d  0.13  paths: agent; subline/name: agent; user said: benchmark, agent, write, keep  [2 compactions: only for its own issue]
+ 5  Sable v1.0             closed     20%   1  17m  0.13  paths: agent; subline/name: benchmark, agent, keep; user said: benchmark, agent, write, measur
+not usable: Argus v1.0 (context 79%: only for its own issue)
+decision: resume Doc Hudson v1.0 (closed; context 85%: owner, allowed)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Doc Hudson v1.0] benchmark skill from Erik's steering patterns
+   user 2026-11-04: hey claude i want to create a skill, this still should describe to my agents on how to bench mark a task that we are doing. when we are doing a task we should h
+   user 2026-11-05: Can you create a new Claude session? I want it to be named after you, so I want it to be a continuation of your work, but he's actually not going to continue an
+   files: agent-skills/double-check/skill.md, agent-skills/task-benchmark/skill.md, task-benchmark/scripts/test_bench.py, task-benchmark/scripts/session_metrics.py
+[Argus v1.0] agent-audit: complete % and clean % checker · project agent-audit
+   user 2026-11-06: Before you start working on this project, can you make sure to read the project docs and understand how we run it? I want you to also have benchmarks specific t
+   user 2026-11-07: Sounds good. Now can you redesign these metrics in terms of how they're placed out? I want them to be more closely related to the layout in this screenshot. I t
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-skills/agent-audit/skill.md, pc-link/memory/auto-cleanup-systems.md
+[Tempo v1.0] fast build-test loop for Agent Editor · project agent-editor
+   user 2026-11-23: hey is the optimization process ready and we are able to track the improments?
+   user 2026-11-24: open up parces
+   files: html-file/references/feedback-log.md, html-file/assets/page.js, html-file/assets/components.css, fast/plan/body.html
+[Oliver v5.1] Agent Sessions builder
+   user 2026-10-30: [tmux-bridge from:%4 pane:%4 at:claude-1:0.1 — load the smux skill to reply] Test for Agent Files (from Oliver v4.1, pane 4). Run these steps exactly, one tool 
+   user 2026-11-08: Make sure that the system is optimized. If there is anything that should be automatically cleaned up, clean those up. Make sure that you are at a high level for
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py
+[Sable v1.0] video review for the voice app · project agent-self-close
+   user 2026-11-26: hey can you watch this video https://www.youtube.com/watch?v=YOsQULgqgNA i want to see if we can implement this into our app, i want you to take lead of impleme
+   user 2026-11-28: so in an hour you will check if it will work? yes or no set a remider for your self in notes
+   files: claude code/agent-self-close/project.md, claude code/harness-memory/project.md, harness-memory/daily/brief.md, harness-memory/daily/idle.ps1
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H11
+agent-dispatch: "make me a small app that logs my gym workouts and shows my weekly progress as a chart"
+ #  session                state      ctx cmp last   fit  why
+ 1  Caesar v1.0            closed     45%   0  14d  0.09  paths: app, progres; subline/name: weekly; user said: app, weekly
+ 2  Oliver v5.1            closed     68%   2  18d  0.07  paths: app; user said: small, app, progres, chart  [2 compactions: only for its own issue]
+ 3  Lark v2.0              open       66%   0  31m  0.06  user said: small, app, logs, progres
+ 4  Oliver v4.1            closed     59%   4  22d  0.05  user said: small, app, logs, progres  [4 compactions: never reused]
+ 5  Sable v1.0             closed     20%   1  17m  0.05  subline/name: app; user said: app
+decision: new claude session (no session fits this issue)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Caesar v1.0] Agent Editor public beta release · project release
+   user 2026-11-09: Hey, what model are you?
+   user 2026-11-13: So I'm going to show you the difference. There is still an issue with the spacing between the text "mascot review" and the mascot itself, right? Look at the top
+   files: agent-editor/release/project.md, agenteditorrelease/cache/box-state.sh, agenteditorrelease/cdp/cdp.js, agent-files/notes/fixes.md
+[Oliver v5.1] Agent Sessions builder
+   user 2026-10-30: [tmux-bridge from:%4 pane:%4 at:claude-1:0.1 — load the smux skill to reply] Test for Agent Files (from Oliver v4.1, pane 4). Run these steps exactly, one tool 
+   user 2026-11-08: Make sure that the system is optimized. If there is anything that should be automatically cleaned up, clean those up. Make sure that you are at a high level for
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py
+[Lark v2.0] 8-10 agents without lag · project agent-dispatch
+   user 2026-11-26: i want to do an optimization run like here is the problem when i run angets like up to 6 at the same time my system starts lagging, we need to make sure that i 
+   user 2026-11-28: i haven't checked yet but it's fine for now, will check later. one thing. you see with in this view i have more agents more then 4 but they dont fit the whole p
+   files: pc-link/memory/memory.md, pc-link/memory/report-percent-done.md, claude code/agent-dispatch/project.md, agent-dispatch/research/findings.md
+[Oliver v4.1] pinned-buddy + agent-files builder
+   user 2026-10-28: hey claude can you look at this video to see if this is acutally true information https://www.youtube.com/shorts/WIGIraRSbq8?feature=share
+   user 2026-11-01: Okay, this process of giving the crown or removing the crown should be an easy kind of task, fast and optimized for agents to do. If it's not already done, see 
+   files: agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, plugin/.claude-plugin/plugin.json, claude code/pinned-buddy/changelog.md
+[Sable v1.0] video review for the voice app · project agent-self-close
+   user 2026-11-26: hey can you watch this video https://www.youtube.com/watch?v=YOsQULgqgNA i want to see if we can implement this into our app, i want you to take lead of impleme
+   user 2026-11-28: so in an hour you will check if it will work? yes or no set a remider for your self in notes
+   files: claude code/agent-self-close/project.md, claude code/harness-memory/project.md, harness-memory/daily/brief.md, harness-memory/daily/idle.ps1
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H12
+agent-dispatch: "I want a script that sorts the photos from my phone into folders by month and deletes the "
+ #  session                state      ctx cmp last   fit  why
+ 1  Oliver v5.1            closed     68%   2  18d  0.13  paths: script; user said: script, sort, folder, month  [2 compactions: only for its own issue]
+ 2  Forge v1.0             closed     84%   1   2d  0.12  paths: script; subline/name: script, delet; user said: script, photo, folder, delet  [context 84%: only for its own issue]
+ 3  Argi v1.1              closed      3%   1  27d  0.09  paths: script; subline/name: folder; user said: folder, delet
+ 4  Doc Hudson v2.0        closed     11%   1  20d  0.09  paths: script; subline/name: script; user said: script, folder, month, delet
+ 5  Caesar v1.0            closed     45%   0  14d  0.09  paths: script; user said: script, sort, delet, duplicat
+decision: new claude session (no session fits this issue)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Oliver v5.1] Agent Sessions builder
+   user 2026-10-30: [tmux-bridge from:%4 pane:%4 at:claude-1:0.1 — load the smux skill to reply] Test for Agent Files (from Oliver v4.1, pane 4). Run these steps exactly, one tool 
+   user 2026-11-08: Make sure that the system is optimized. If there is anything that should be automatically cleaned up, clean those up. Make sure that you are at a high level for
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Argi v1.1] wsl folder cleanup · project pc-link
+   user 2026-10-30: hey claude can you delete this whole folder '/home/demch/.answer-me-with-html'
+   user 2026-10-31: alright now. let's do the connection/the main projet. so here it is, okay so i have 2 computers both are on the different next work and locations and both pcs i
+   files: claude code/pc-link/project.md, project-run/evals/evals.json, agent-skills/project-run/skill.md, project-run/references/testing.md
+[Doc Hudson v2.0] agent editor builder · project agent-editor
+   user 2026-11-05: Okay, here's what I want to do. We use VS Code. I want to make a copy of VS Code. Instead of using VS Code, I want to use my system, but it should be similar to
+   user 2026-11-07: /compact
+   files: windows/agent-tabs/test-core.js, extensions/local.agent-tabs/core.js, windows/agent-tabs/core.js, agent-files/notes/fixes.md
+[Caesar v1.0] Agent Editor public beta release · project release
+   user 2026-11-09: Hey, what model are you?
+   user 2026-11-13: So I'm going to show you the difference. There is still an issue with the spacing between the text "mascot review" and the mascot itself, right? Look at the top
+   files: agent-editor/release/project.md, agenteditorrelease/cache/box-state.sh, agenteditorrelease/cdp/cdp.js, agent-files/notes/fixes.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H13
+agent-dispatch: "can we build a shared grocery list that splits the cost between my roommates"
+ #  session                state      ctx cmp last   fit  why
+ 1  Forge v1.0             closed     84%   1   2d  0.13  paths: cost; subline/name: list; user said: shar, list, split, between  [context 84%: only for its own issue]
+ 2  Oliver v5.1            closed     68%   2  18d  0.09  user said: shar, list, split, cost  [2 compactions: only for its own issue]
+ 3  Guts v2 [Opus 5.5]     closed     92%   1   5d  0.09  paths: shar; user said: shar, cost, between  [context 92%: only for its own issue]
+ 4  Quill v1.0             working    80%   0   0m  0.07  user said: shar, list, split, between  [context 80%: only for its own issue]
+ 5  Oliver v4.1            closed     59%   4  22d  0.06  user said: shar, list, cost, between  [4 compactions: never reused]
+decision: new claude session (no session fits this issue)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Oliver v5.1] Agent Sessions builder
+   user 2026-10-30: [tmux-bridge from:%4 pane:%4 at:claude-1:0.1 — load the smux skill to reply] Test for Agent Files (from Oliver v4.1, pane 4). Run these steps exactly, one tool 
+   user 2026-11-08: Make sure that the system is optimized. If there is anything that should be automatically cleaned up, clean those up. Make sure that you are at a high level for
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py
+[Guts v2 [Opus 5.5]] hard parts and review · project agent-editor-restore
+   user 2026-11-15: go ahead finish up
+   user 2026-11-22: there should be an anget ccalled larp can you open him up
+   files: yaml/syntaxes/yaml.tmlanguage.json, yaml/syntaxes/yaml-embedded.tmlanguage.json, yaml/syntaxes/yaml-1.3.tmlanguage.json, yaml/syntaxes/yaml-1.2.tmlanguage.json
+[Quill v1.0] editor canvas · sticky windows, snap sounds, fly-in transition, agent tabs · project canvas
+   user 2026-11-21: hey claude can you check which agents have been working with last like just give me a list of them last 5 agents. which were working on this project agents edit
+   user 2026-11-25: i dont like goo sounds, it should be differnly named
+   files: agent-editor/canvas/drag-drop.html, pc-link/memory/memory.md, pc-link/memory/decide-then-show-options.md, agent-editor/canvas/project.md
+[Oliver v4.1] pinned-buddy + agent-files builder
+   user 2026-10-28: hey claude can you look at this video to see if this is acutally true information https://www.youtube.com/shorts/WIGIraRSbq8?feature=share
+   user 2026-11-01: Okay, this process of giving the crown or removing the crown should be an easy kind of task, fast and optimized for agents to do. If it's not already done, see 
+   files: agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, plugin/.claude-plugin/plugin.json, claude code/pinned-buddy/changelog.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H14
+agent-dispatch: "the TikTok filter is still letting through the kind of videos it's supposed to skip"
+ #  session                state      ctx cmp last   fit  why
+ 1  Forge v1.0             closed     84%   1   2d  0.16  user said: tiktok, filter, lett, through  [context 84%: only for its own issue]
+ 2  Snapper v1.0           closed     87%   0   2d  0.15  subline/name: kind; user said: tiktok, lett, through, kind  [context 87%: only for its own issue]
+ 3  Quill v1.0             working    80%   0   0m  0.15  subline/name: tiktok; user said: tiktok, lett, through, kind  [context 80%: only for its own issue]
+ 4  Desktop                closed     73%   0  20d  0.13  paths: tiktok, filter; user said: tiktok, filter, kind, video
+ 5  Kerr v1.0              closed      3%   1   2d  0.13  user said: tiktok, kind, video, suppos
+not usable: Forge v1.0 (context 84%: only for its own issue)
+decision: new claude session (best fit Forge v1.0 is not usable (context 84%: only for its own issue))
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Snapper v1.0] own dictation + snap for Agent Editor · project dictation
+   user 2026-11-05: Okay, we can. Yeah, go.
+   user 2026-11-25: Hello, hello. Yeah, I think this is better. Yeah, yeah, yeah, this is better. Okay, I mean, that's it then, and that means we're done with this task, at least a
+   files: agent-editor/dictation/project.md, dictation/extension/dictd.exe, pc-link/memory/auto-cleanup-systems.md, dictation/extension/dictd.cs
+[Quill v1.0] editor canvas · sticky windows, snap sounds, fly-in transition, agent tabs · project canvas
+   user 2026-11-21: hey claude can you check which agents have been working with last like just give me a list of them last 5 agents. which were working on this project agents edit
+   user 2026-11-25: i dont like goo sounds, it should be differnly named
+   files: agent-editor/canvas/drag-drop.html, pc-link/memory/memory.md, pc-link/memory/decide-then-show-options.md, agent-editor/canvas/project.md
+[Desktop] general session, pane %227
+   user 2026-11-02: attached a pinned buddy please
+   user 2026-11-04: hey claude can you open up a new claude session for me and attach a pinned buddy to him
+   files: logo/final/build.js, logo/trace/positions.template.html, logo/trace/build_positions.py, tiktok-feed-filter/logo/trace
+[Kerr v1.0] found and sped up the black hole code · project mascot-wheel
+   user 2026-11-25: hey claude can you close all session, only you should be opned
+   user 2026-11-25: okay good the closer works, how i asked you to do a voice fix, like i dont hear when agents talk to me. and i want to do a nice animation on that. we might need
+   files: agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, claude code/agent-voice/handoff-2026-11-25.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H15
+agent-dispatch: "the mushroom in my pin blinks every time I type and its cap always tilts the same way"
+ #  session                state      ctx cmp last   fit  why
+ 1  Sorrel v1.0            closed     84%   1  14d  0.24  paths: mushroom, time; subline/name: pin; user said: mushroom, blink, time, type  [context 84%: only for its own issue]
+ 2  Oliver v4.1            closed     59%   4  22d  0.15  paths: mushroom, pin, type; subline/name: pin; user said: mushroom, pin, time, type  [4 compactions: never reused]
+ 3  Gordon v1.0            closed     15%   1   2d  0.14  paths: type; subline/name: time; user said: mushroom, pin, time, type
+ 4  Guts v1 [Fable 5.2]    closed     19%   1  10d  0.09  paths: pin; user said: mushroom, pin, time, type
+ 5  Lark v2.0              open       66%   0  31m  0.08  paths: pin; user said: pin, time, type, alway
+not usable: Sorrel v1.0 (context 84%: only for its own issue); Oliver v4.1 (4 compactions: never reused)
+decision: new claude session (best fit Sorrel v1.0 is not usable (context 84%: only for its own issue))
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Sorrel v1.0] detailed pixel-art mascots for the pin
+   user 2026-11-10: KLiISdhFaOlQMZpwRPJ7GO2o2RVRXmIVt2Pd3AsMWYAPm8pN#9qOBcpVX9HWIBdulJgq8Rbm1xZv214XM3j0XOI3YYkw you see image 1 is the refenrece of what i want you to do for me, y
+   user 2026-11-11: When I said different mushrooms, I meant the same species, but different. A bit different in size, a bit different in shape, variations on that, a bit smaller s
+   files: plugin/strip/strip.py, agent-files/notes/fixes.md, agent-files/indexer/test_sessions.py, agent-files/indexer/agent_files_tests.py
+[Oliver v4.1] pinned-buddy + agent-files builder
+   user 2026-10-28: hey claude can you look at this video to see if this is acutally true information https://www.youtube.com/shorts/WIGIraRSbq8?feature=share
+   user 2026-11-01: Okay, this process of giving the crown or removing the crown should be an easy kind of task, fast and optimized for agents to do. If it's not already done, see 
+   files: agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, plugin/.claude-plugin/plugin.json, claude code/pinned-buddy/changelog.md
+[Gordon v1.0] agent-voice builder · project agent-voice
+   user 2026-11-04: hey can you attach a pinned buddy to this session.
+   user 2026-11-25: Erik reports agent voice is not speaking replies (seen 2026-11-25 on pane %345, agent "206"): the VOICE box is drawn but no audio. Evidence: ~/.cache/agent-voic
+   files: .claude/scripts/agent-voice-player.ps1, .claude/scripts/agent-voice, agent-voice/tests/test_agent_voice.py, agent-voice/bin/agent-voice
+[Guts v1 [Fable 5.2]] leads the editor browser build
+   user 2026-11-14: Can you switch to your paint body attachment to a mushroom random color and random name? Also, there's a Codex session open next to you. Give it a paint body at
+   user 2026-11-15: do a reasech to find out how we can make it work
+   files: agent editor/user/settings.json, agent-editor/build/package.py, agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py
+[Lark v2.0] 8-10 agents without lag · project agent-dispatch
+   user 2026-11-26: i want to do an optimization run like here is the problem when i run angets like up to 6 at the same time my system starts lagging, we need to make sure that i 
+   user 2026-11-28: i haven't checked yet but it's fine for now, will check later. one thing. you see with in this view i have more agents more then 4 but they dont fit the whole p
+   files: pc-link/memory/memory.md, pc-link/memory/report-percent-done.md, claude code/agent-dispatch/project.md, agent-dispatch/research/findings.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE H16
+agent-dispatch: "a friend tried to add the pinned-buddy plugin from its GitHub marketplace in plain Claude "
+ #  session                state      ctx cmp last   fit  why
+ 1  Oliver v4.1            closed     59%   4  22d  0.17  paths: pinn, buddy, plugin, github; subline/name: pinn, buddy; user said: add, pinn, buddy, plugin  [4 compactions: never reused]
+ 2  Oliver v5.1            closed     68%   2  18d  0.12  paths: pinn, buddy, plugin; user said: add, pinn, buddy, plugin  [2 compactions: only for its own issue]
+ 3  Lark v2.0              open       66%   0  31m  0.12  paths: pinn, buddy, plugin; user said: tried, add, pinn, buddy
+ 4  Forge v1.0             closed     84%   1   2d  0.10  paths: github; subline/name: github; user said: tried, add, github, plain  [context 84%: only for its own issue]
+ 5  Calla v1.0             open       39%   0  23m  0.09  paths: pinn, buddy, plugin; user said: add, pinn, buddy, plain
+not usable: Oliver v4.1 (4 compactions: never reused)
+decision: new claude session (best fit Oliver v4.1 is not usable (4 compactions: never reused))
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Oliver v4.1] pinned-buddy + agent-files builder
+   user 2026-10-28: hey claude can you look at this video to see if this is acutally true information https://www.youtube.com/shorts/WIGIraRSbq8?feature=share
+   user 2026-11-01: Okay, this process of giving the crown or removing the crown should be an easy kind of task, fast and optimized for agents to do. If it's not already done, see 
+   files: agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, plugin/.claude-plugin/plugin.json, claude code/pinned-buddy/changelog.md
+[Oliver v5.1] Agent Sessions builder
+   user 2026-10-30: [tmux-bridge from:%4 pane:%4 at:claude-1:0.1 — load the smux skill to reply] Test for Agent Files (from Oliver v4.1, pane 4). Run these steps exactly, one tool 
+   user 2026-11-08: Make sure that the system is optimized. If there is anything that should be automatically cleaned up, clean those up. Make sure that you are at a high level for
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py
+[Lark v2.0] 8-10 agents without lag · project agent-dispatch
+   user 2026-11-26: i want to do an optimization run like here is the problem when i run angets like up to 6 at the same time my system starts lagging, we need to make sure that i 
+   user 2026-11-28: i haven't checked yet but it's fine for now, will check later. one thing. you see with in this view i have more agents more then 4 but they dont fit the whole p
+   files: pc-link/memory/memory.md, pc-link/memory/report-percent-done.md, claude code/agent-dispatch/project.md, agent-dispatch/research/findings.md
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Calla v1.0] short sender names on tmux-bridge · project file-popup
+   user 2026-11-28: Ideally i want like an icon [ icon Lark v2.0 ] with no tmux ... text
+   user 2026-11-28: I have a qustion you see i have 2 harnesse like [􀁊􀁋 Calla v1.0] [agent-audit] Calla v1.0: complete 85%, clean 50%. Round 3 of 3. - B7 stale: passed 11-28 05:43,
+   files: claude code/file-popup/project.md, .smux/bin/tmux-bridge, plugin/fonts/mascot_font.py, plugin/fonts/install-mascot-font.sh
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V1
+agent-dispatch: "the black hole behind the canvas cards zooms in wrong, it should pull in slower and not fi"
+ #  session                state      ctx cmp last   fit  why
+ 1  Photon v1.0            closed      3%   1   2d  1.24  built 12/12 files of blackhole-background (its PROJECT.md agent); last wrote blackhole-bg.src.js 11-25; subline/name: black, hole, behind; user said: black, hole, behind, canva
+ 2  Kerr v1.0              closed      3%   1   2d  0.31  built 7/16 files of canvas; paths: canva; subline/name: black, hole, behind; user said: black, hole, behind, canva
+ 3  Forge v1.0             closed     84%   1   2d  0.25  built 4/16 files of canvas; paths: canva; subline/name: canva; user said: black, hole, behind, canva  [context 84%: only for its own issue]
+ 4  Forge v2.0             closed     21%   2  53m  0.25  built 1/16 files of canvas; paths: canva; subline/name: canva; user said: black, hole, behind, canva  [2 compactions: only for its own issue]
+ 5  Quill v1.0             working    80%   0   1m  0.21  built 5/16 files of canvas; paths: canva; subline/name: canva, card, zoom; user said: behind, canva, card, zoom  [context 80%: only for its own issue]
+not usable: Forge v1.0 (context 84%: only for its own issue); Forge v2.0 (2 compactions: only for its own issue); Quill v1.0 (context 80%: only for its own issue)
+decision: resume Photon v1.0 (closed; good)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Photon v1.0] live black hole behind terminal cards · project blackhole-background
+   user 2026-11-25: all defaults go ahead
+   user 2026-11-25: okay the black hole works nicelly. the zoom in isnt what exactly what i want, but we will work on that later. once we do a thing, before can you find me an agen
+   files: claude code/blackhole-background/project.md, blackhole-background/test/strips.mjs, claude code/blackhole-background/test, blackhole-background/test/strips.py
+[Kerr v1.0] found and sped up the black hole code · project mascot-wheel
+   user 2026-11-25: hey claude can you close all session, only you should be opned
+   user 2026-11-25: okay good the closer works, how i asked you to do a voice fix, like i dont hear when agents talk to me. and i want to do a nice animation on that. we might need
+   files: agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, claude code/agent-voice/handoff-2026-11-25.md
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Forge v2.0] Agent Editor canvas + own browser builder
+   user 2026-11-25: can you check if forge v1 is fully closed rightnow, not like he is running on the background
+   user 2026-11-25: [tmux-bridge from:%345 pane:%345 at:206:0.1 — load the smux skill to reply] Kerr -> Forge v2. Erik picked a new close look (D3a 'frame fold', see agent-editor/c
+   files: tools/canvas-test/browser-canvas-steps.mjs, agenteditor/browser/agentcanvas.ts, tools/canvas-test/printwin-throwaway.ps1, source-build/patches/98-agent-browser.patch
+[Quill v1.0] editor canvas · sticky windows, snap sounds, fly-in transition, agent tabs · project canvas
+   user 2026-11-21: hey claude can you check which agents have been working with last like just give me a list of them last 5 agents. which were working on this project agents edit
+   user 2026-11-25: i dont like goo sounds, it should be differnly named
+   files: agent-editor/canvas/drag-drop.html, pc-link/memory/memory.md, pc-link/memory/decide-then-show-options.md, agent-editor/canvas/project.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V2
+agent-dispatch: "I told an agent to close itself and come back in an hour and it never reopened"
+ #  session                state      ctx cmp last   fit  why
+ 1  Sable v1.0             closed     20%   1  17m  0.54  built 1/1 files of agent-self-close; paths: agent, close; subline/name: agent, close, itself; user said: agent, close, itself, come
+ 2  Rudius v1.0            closed     60%   1  14d  0.48  built 1/1 files of work-groups (its PROJECT.md agent); last wrote vscode-close-reopen.md 11-03; paths: agent, close, reopen; subline/name: agent, close, come; user said: agent, close, come, never
+ 3  Dusk v1.0              open        9%   0  14m  0.45  built 1/1 files of agent-self-close (its PROJECT.md agent); paths: agent, close; subline/name: agent, close, itself
+ 4  Gordon v1.0            closed     15%   1   2d  0.28  built 1/1 files of work-groups; paths: agent, close, never; subline/name: agent, close, come; user said: agent, close, come
+ 5  Forge v1.0             closed     84%   1   2d  0.26  paths: agent, hour; subline/name: agent; user said: told, agent, close, itself  [context 84%: only for its own issue]
+not usable: Forge v1.0 (context 84%: only for its own issue)
+decision: resume Sable v1.0 (closed; good)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Sable v1.0] video review for the voice app · project agent-self-close
+   user 2026-11-26: hey can you watch this video https://www.youtube.com/watch?v=YOsQULgqgNA i want to see if we can implement this into our app, i want you to take lead of impleme
+   user 2026-11-28: so in an hour you will check if it will work? yes or no set a remider for your self in notes
+   files: claude code/agent-self-close/project.md, claude code/harness-memory/project.md, harness-memory/daily/brief.md, harness-memory/daily/idle.ps1
+[Rudius v1.0] agent tabs: outlines, work groups, close/reopen · project cleanup-signal
+   user 2026-11-01: hey claude i got 3 ideas which i want to implement into my vs code as a function. i created an images to show you kind of how the function should look like at l
+   user 2026-11-07: Sounds good.Another project I want to take on: is there a way to objectively, with some sort of logical connection, get information on the cleanup? I have an id
+   files: browser-claude-bridge/scripts/agent-project, browser-claude-bridge/tests/test_agent_project.py, demch/.claude/agent-projects.json, claude code/cleanup-signal/project.md
+[Dusk v1.0] agent self-close and reopen builder · project agent-self-close
+   files: claude code/agent-self-close/project.md
+[Gordon v1.0] agent-voice builder · project agent-voice
+   user 2026-11-04: hey can you attach a pinned buddy to this session.
+   user 2026-11-25: Erik reports agent voice is not speaking replies (seen 2026-11-25 on pane %345, agent "206"): the VOICE box is drawn but no audio. Evidence: ~/.cache/agent-voic
+   files: .claude/scripts/agent-voice-player.ps1, .claude/scripts/agent-voice, agent-voice/tests/test_agent_voice.py, agent-voice/bin/agent-voice
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V3
+agent-dispatch: "our own Chrome side panel extension doesn't show the browser agent's answer, the panel sta"
+ #  session                state      ctx cmp last   fit  why
+ 1  Vega v1.0              closed     57%   0  20d  0.47  built 61/61 files of agent-panel (its PROJECT.md agent); paths: chrome, panel, extension, browser; subline/name: chrome, side, panel; user said: side, panel, extension, browser
+ 2  Gordon v1.0            closed     15%   1   2d  0.42  built 1/1 files of tmux-browser-bridge; paths: chrome, panel, extension, browser; subline/name: agent; user said: chrome, side, panel, extension
+ 3  Guts v2 [Opus 5.5]     closed     92%   1   5d  0.32  paths: chrome, panel, extension, browser; subline/name: browser, agent, empty; user said: chrome, side, extension, doesn  [context 92%: only for its own issue]
+ 4  Calla v1.0             open       39%   0  23m  0.31  built 1/1 files of bridge-fix; paths: browser, agent; subline/name: agent; user said: side, browser, agent, stay
+ 5  Mashi v1.1             closed     18%   1  30d  0.30  built 1/1 files of browser-login; paths: chrome, panel, extension, browser; subline/name: agent; user said: chrome, side, panel, extension
+not usable: Guts v2 [Opus 5.5] (context 92%: only for its own issue)
+decision: resume Vega v1.0 (closed; context 57%)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Vega v1.0] agent-panel extension planner · project agent-panel
+   user 2026-11-06: I want you to think through these questions yourself and choose the best answer. Make the best decision, then continue. And of course, do research on them as we
+   user 2026-11-07: Sounds good. I would like to do another test, something more complex and something that should take, let's say, five minutes. I want a bigger, longer type of ta
+   files: claude code/agent-panel/project.md, docs/observe/compare-long.html, agent-panel/hub/browser_prompt.md, agent-panel/extension/background.js
+[Gordon v1.0] agent-voice builder · project agent-voice
+   user 2026-11-04: hey can you attach a pinned buddy to this session.
+   user 2026-11-25: Erik reports agent voice is not speaking replies (seen 2026-11-25 on pane %345, agent "206"): the VOICE box is drawn but no audio. Evidence: ~/.cache/agent-voic
+   files: .claude/scripts/agent-voice-player.ps1, .claude/scripts/agent-voice, agent-voice/tests/test_agent_voice.py, agent-voice/bin/agent-voice
+[Guts v2 [Opus 5.5]] hard parts and review · project agent-editor-restore
+   user 2026-11-15: go ahead finish up
+   user 2026-11-22: there should be an anget ccalled larp can you open him up
+   files: yaml/syntaxes/yaml.tmlanguage.json, yaml/syntaxes/yaml-embedded.tmlanguage.json, yaml/syntaxes/yaml-1.3.tmlanguage.json, yaml/syntaxes/yaml-1.2.tmlanguage.json
+[Calla v1.0] short sender names on tmux-bridge · project file-popup
+   user 2026-11-28: Ideally i want like an icon [ icon Lark v2.0 ] with no tmux ... text
+   user 2026-11-28: I have a qustion you see i have 2 harnesse like [􀁊􀁋 Calla v1.0] [agent-audit] Calla v1.0: complete 85%, clean 50%. Round 3 of 3. - B7 stale: passed 11-28 05:43,
+   files: claude code/file-popup/project.md, .smux/bin/tmux-bridge, plugin/fonts/mascot_font.py, plugin/fonts/install-mascot-font.sh
+[Mashi v1.1] Fade TikTok audio down when VS Code takes focus · project work-groups
+   user 2026-10-29: hey claude can you name your mascot to Mashi
+   user 2026-10-29: [tmux-bridge from:%7 pane:%7 at:7:0.1 — load the smux skill to reply] From pane 7 (Erik's request): please update the browser-claude-bridge GitHub repo (github.
+   files: browser-claude-bridge/windows/window-keys.ps1, windows/notify/send.cs, windows/notify/host.manifest, windows/notify/host.cs
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V4
+agent-dispatch: "the study of why I keep sending agents back never finished, I still don't have the finding"
+ #  session                state      ctx cmp last   fit  why
+ 1  Twin v1.0              closed     56%   1  23d  0.26  built 5/5 files of co-test; paths: agent, page, skill; subline/name: keep, agent; user said: keep, send, agent, never
+ 2  Gordon v1.0            closed     15%   1   2d  0.23  paths: send, agent, never, page; subline/name: keep, agent, never; user said: study, keep, send, agent
+ 3  Calla v1.0             open       39%   0  23m  0.21  paths: agent, skill; subline/name: send, agent; user said: keep, send, agent, never
+ 4  Lark v2.0              open       66%   0  31m  0.20  paths: agent, finding, skill; subline/name: agent; user said: keep, send, agent, never
+ 5  Lark v1.0              closed     34%   1  11h  0.19  paths: send, agent, skill; subline/name: agent, never, page; user said: keep, send, agent, finish
+decision: resume Twin v1.0 (closed; context 56%)
+close call: the next session fits almost as well; ask the user which one, unless the brief settles it
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Twin v1.0] pc-link: sync, rollout, co-tests · 2 PCs · project pc-link
+   user 2026-10-31: can you open app called parces for me
+   user 2026-11-03: I closed rudius agent, can you open him bak
+   files: demch/.codex/session_index.jsonl, pc-link/memory/privacy-settings-run.md, pc-link/memory/memory.md, agent-files/notes/fixes.md
+[Gordon v1.0] agent-voice builder · project agent-voice
+   user 2026-11-04: hey can you attach a pinned buddy to this session.
+   user 2026-11-25: Erik reports agent voice is not speaking replies (seen 2026-11-25 on pane %345, agent "206"): the VOICE box is drawn but no audio. Evidence: ~/.cache/agent-voic
+   files: .claude/scripts/agent-voice-player.ps1, .claude/scripts/agent-voice, agent-voice/tests/test_agent_voice.py, agent-voice/bin/agent-voice
+[Calla v1.0] short sender names on tmux-bridge · project file-popup
+   user 2026-11-28: Ideally i want like an icon [ icon Lark v2.0 ] with no tmux ... text
+   user 2026-11-28: I have a qustion you see i have 2 harnesse like [􀁊􀁋 Calla v1.0] [agent-audit] Calla v1.0: complete 85%, clean 50%. Round 3 of 3. - B7 stale: passed 11-28 05:43,
+   files: claude code/file-popup/project.md, .smux/bin/tmux-bridge, plugin/fonts/mascot_font.py, plugin/fonts/install-mascot-font.sh
+[Lark v2.0] 8-10 agents without lag · project agent-dispatch
+   user 2026-11-26: i want to do an optimization run like here is the problem when i run angets like up to 6 at the same time my system starts lagging, we need to make sure that i 
+   user 2026-11-28: i haven't checked yet but it's fine for now, will check later. one thing. you see with in this view i have more agents more then 4 but they dont fit the whole p
+   files: pc-link/memory/memory.md, pc-link/memory/report-percent-done.md, claude code/agent-dispatch/project.md, agent-dispatch/research/findings.md
+[Lark v1.0] agent voice: fix silent replies, then speaking animation · project dictation
+   user 2026-11-25: can you open the page
+   user 2026-11-27: Okay, I see how you have done it. It's not, it's actually, actually this is something that I would like to work on. It's kind of redesigning, kind of, in, you s
+   files: agent-editor/redesign/brief.md, agent-editor/dictation/project.md, dictation/extension/dictd.exe, extensions/local.dictations/dictd.exe
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V5
+agent-dispatch: "the new grey and cyan look on the Agent Sessions panel is too dark and the cyan text is ha"
+ #  session                state      ctx cmp last   fit  why
+ 1  Otter v1.0             open       65%   0   1m  1.04  built 9/9 files of live; last wrote apply_bracket.py 11-27; paths: agent, session; subline/name: agent, session, panel; user said: agent, session, panel
+ 2  Tarn v1.0              closed     60%   2  14d  0.68  built 7/10 files of extension; wrote sessions.js 11-13; paths: agent, session; subline/name: agent; user said: grey, agent, session, dark
+ 3  Oliver v4.1            closed     59%   4  22d  0.55  built 10/10 files of extension; wrote sessions.js 11-01; paths: agent, session, panel; subline/name: agent; user said: grey, agent, session, dark  [4 compactions: never reused]
+ 4  Oliver v5.1            closed     68%   2  18d  0.54  built 4/10 files of extension; wrote sessions.js 11-08; paths: agent, session; subline/name: agent, session; user said: grey, agent, session, panel  [2 compactions: only for its own issue]
+ 5  Wren v1.0              closed     33%   0  20d  0.50  built 2/10 files of extension; wrote sessions.js 11-08; paths: agent, session; subline/name: agent, session, panel; user said: grey, agent, session, panel
+not usable: Oliver v4.1 (4 compactions: never reused); Oliver v5.1 (2 compactions: only for its own issue)
+decision: message Otter v1.0 (open, idle; context 65%)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Otter v1.0] agent editor redesign · project redesign
+   user 2026-11-27: Can you open it?
+   user 2026-11-27: Actually, Death Stranding is a really good game. I think it's a very good reference. And the different references from those pages are good, from what I'm seein
+   files: agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, agent-editor/redesign/project.md, redesign/live/outline-replica.html
+[Tarn v1.0] Agent Files index owner · project voice-library
+   user 2026-11-13: From Sorrel (pane %516), for Erik: a display bug in the Agent Files sidebar, filter Sorrel v1.0. When Erik expands plugin > art, the tree shows __pycache__ (gre
+   user 2026-11-14: Hey Claude, can you open up a new Claude session?
+   files: agent editor/user/settings.json, voice-library/tests/gestures.js, agent-editor/voice-library/readme.md, agent-editor/voice-library/project.md
+[Oliver v4.1] pinned-buddy + agent-files builder
+   user 2026-10-28: hey claude can you look at this video to see if this is acutally true information https://www.youtube.com/shorts/WIGIraRSbq8?feature=share
+   user 2026-11-01: Okay, this process of giving the crown or removing the crown should be an easy kind of task, fast and optimized for agents to do. If it's not already done, see 
+   files: agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, plugin/.claude-plugin/plugin.json, claude code/pinned-buddy/changelog.md
+[Oliver v5.1] Agent Sessions builder
+   user 2026-10-30: [tmux-bridge from:%4 pane:%4 at:claude-1:0.1 — load the smux skill to reply] Test for Agent Files (from Oliver v4.1, pane 4). Run these steps exactly, one tool 
+   user 2026-11-08: Make sure that the system is optimized. If there is anything that should be automatically cleaned up, clean those up. Make sure that you are at a high level for
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py
+[Wren v1.0] Agent Sessions panel builder
+   user 2026-11-08: Hey Claude, I want you to work on Agent's session tab. You can take a look at the agent. There is a transcript from another session, which was mostly working on
+   user 2026-11-08: Okay, it does. But now the issue is, let's say I want to open a dictation, which opens within the right window. Whenever I want to have it like here, like this,
+   files: voice-library/extension/extension.js, source-build/patches/96-maximize-pages.patch, dictation/extension/extension.js, agent-voice/tests/test_agent_voice.py
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V6
+agent-dispatch: "when I open a new window it should ask me terminal, claude or codex, but it just opens a p"
+ #  session                state      ctx cmp last   fit  why
+ 1  Forge v1.0             closed     84%   1   2d  0.32  paths: window, terminal; subline/name: window; user said: window, ask, terminal, plain  [context 84%: only for its own issue]
+ 2  Quill v1.0             working    80%   0   1m  0.27  subline/name: window, terminal; user said: window, ask, terminal, plain  [context 80%: only for its own issue]
+ 3  Rudius v1.0            closed     60%   1  14d  0.24  paths: window; subline/name: window; user said: window, ask, terminal, plain
+ 4  Forge v2.0             closed     21%   2  53m  0.23  paths: window, terminal; user said: window, ask, terminal  [2 compactions: only for its own issue]
+ 5  Calla v1.0             open       39%   0  23m  0.23  subline/name: window; user said: window, ask, terminal, plain
+not usable: Forge v1.0 (context 84%: only for its own issue); Quill v1.0 (context 80%: only for its own issue); Forge v2.0 (2 compactions: only for its own issue)
+decision: message Calla v1.0 (open, idle; good)
+close call: the next session fits almost as well; ask the user which one, unless the brief settles it
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Quill v1.0] editor canvas · sticky windows, snap sounds, fly-in transition, agent tabs · project canvas
+   user 2026-11-21: hey claude can you check which agents have been working with last like just give me a list of them last 5 agents. which were working on this project agents edit
+   user 2026-11-25: i dont like goo sounds, it should be differnly named
+   files: agent-editor/canvas/drag-drop.html, pc-link/memory/memory.md, pc-link/memory/decide-then-show-options.md, agent-editor/canvas/project.md
+[Rudius v1.0] agent tabs: outlines, work groups, close/reopen · project cleanup-signal
+   user 2026-11-01: hey claude i got 3 ideas which i want to implement into my vs code as a function. i created an images to show you kind of how the function should look like at l
+   user 2026-11-07: Sounds good.Another project I want to take on: is there a way to objectively, with some sort of logical connection, get information on the cleanup? I have an id
+   files: browser-claude-bridge/scripts/agent-project, browser-claude-bridge/tests/test_agent_project.py, demch/.claude/agent-projects.json, claude code/cleanup-signal/project.md
+[Forge v2.0] Agent Editor canvas + own browser builder
+   user 2026-11-25: can you check if forge v1 is fully closed rightnow, not like he is running on the background
+   user 2026-11-25: [tmux-bridge from:%345 pane:%345 at:206:0.1 — load the smux skill to reply] Kerr -> Forge v2. Erik picked a new close look (D3a 'frame fold', see agent-editor/c
+   files: tools/canvas-test/browser-canvas-steps.mjs, agenteditor/browser/agentcanvas.ts, tools/canvas-test/printwin-throwaway.ps1, source-build/patches/98-agent-browser.patch
+[Calla v1.0] short sender names on tmux-bridge · project file-popup
+   user 2026-11-28: Ideally i want like an icon [ icon Lark v2.0 ] with no tmux ... text
+   user 2026-11-28: I have a qustion you see i have 2 harnesse like [􀁊􀁋 Calla v1.0] [agent-audit] Calla v1.0: complete 85%, clean 50%. Round 3 of 3. - B7 stale: passed 11-28 05:43,
+   files: claude code/file-popup/project.md, .smux/bin/tmux-bridge, plugin/fonts/mascot_font.py, plugin/fonts/install-mascot-font.sh
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V7
+agent-dispatch: "the reply speed page shows the wrong time from my prompt to the spoken answer"
+ #  session                state      ctx cmp last   fit  why
+ 1  Tempo v1.0             closed      3%   1   3d  0.65  built 6/6 files of response-bench (its PROJECT.md agent); last wrote speed-page.py 11-23; paths: speed, page; subline/name: reply, time, prompt; user said: speed, page, answer
+ 2  Gordon v1.0            closed     15%   1   2d  0.33  built 21/26 files of agent-voice; paths: reply, page; subline/name: reply, time; user said: reply, speed, page, time
+ 3  Snapper v1.0           closed     87%   0   2d  0.31  built 1/6 files of response-bench; paths: speed; subline/name: reply, page, time; user said: reply, speed, page, time  [context 87%: only for its own issue]
+ 4  Lark v1.0              closed     34%   1  11h  0.22  built 9/26 files of agent-voice; paths: reply; subline/name: reply, page, time; user said: page, time
+ 5  Lark v2.0              open       66%   0  31m  0.17  paths: prompt; user said: reply, speed, page, time
+not usable: Snapper v1.0 (context 87%: only for its own issue)
+decision: resume Tempo v1.0 (closed; good)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Tempo v1.0] fast build-test loop for Agent Editor · project agent-editor
+   user 2026-11-23: hey is the optimization process ready and we are able to track the improments?
+   user 2026-11-24: open up parces
+   files: html-file/references/feedback-log.md, html-file/assets/page.js, html-file/assets/components.css, fast/plan/body.html
+[Gordon v1.0] agent-voice builder · project agent-voice
+   user 2026-11-04: hey can you attach a pinned buddy to this session.
+   user 2026-11-25: Erik reports agent voice is not speaking replies (seen 2026-11-25 on pane %345, agent "206"): the VOICE box is drawn but no audio. Evidence: ~/.cache/agent-voic
+   files: .claude/scripts/agent-voice-player.ps1, .claude/scripts/agent-voice, agent-voice/tests/test_agent_voice.py, agent-voice/bin/agent-voice
+[Snapper v1.0] own dictation + snap for Agent Editor · project dictation
+   user 2026-11-05: Okay, we can. Yeah, go.
+   user 2026-11-25: Hello, hello. Yeah, I think this is better. Yeah, yeah, yeah, this is better. Okay, I mean, that's it then, and that means we're done with this task, at least a
+   files: agent-editor/dictation/project.md, dictation/extension/dictd.exe, pc-link/memory/auto-cleanup-systems.md, dictation/extension/dictd.cs
+[Lark v1.0] agent voice: fix silent replies, then speaking animation · project dictation
+   user 2026-11-25: can you open the page
+   user 2026-11-27: Okay, I see how you have done it. It's not, it's actually, actually this is something that I would like to work on. It's kind of redesigning, kind of, in, you s
+   files: agent-editor/redesign/brief.md, agent-editor/dictation/project.md, dictation/extension/dictd.exe, extensions/local.dictations/dictd.exe
+[Lark v2.0] 8-10 agents without lag · project agent-dispatch
+   user 2026-11-26: i want to do an optimization run like here is the problem when i run angets like up to 6 at the same time my system starts lagging, we need to make sure that i 
+   user 2026-11-28: i haven't checked yet but it's fine for now, will check later. one thing. you see with in this view i have more agents more then 4 but they dont fit the whole p
+   files: pc-link/memory/memory.md, pc-link/memory/report-percent-done.md, claude code/agent-dispatch/project.md, agent-dispatch/research/findings.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V8
+agent-dispatch: "the Anthropic buy on my new Wealthsimple account, how much did we end up putting in and is"
+ #  session                state      ctx cmp last   fit  why
+ 1  Ledger v1.0            closed     15%   0   6d  0.34  subline/name: anthropic, buy, wealthsimple; user said: anthropic, buy, wealthsimple, account
+ 2  Oliver v4.1            closed     59%   4  22d  0.09  user said: account, end, putt, order  [4 compactions: never reused]
+ 3  Oliver v5.1            closed     68%   2  18d  0.07  user said: end, putt, order, fill  [2 compactions: only for its own issue]
+ 4  Lark v2.0              open       66%   0  31m  0.07  user said: anthropic, order, fill
+ 5  Guts v2 [Opus 5.5]     closed     92%   1   5d  0.06  paths: account; user said: account, order  [context 92%: only for its own issue]
+decision: resume Ledger v1.0 (closed; good)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Ledger v1.0] Wealthsimple Anthropic buy
+   user 2026-11-21: hey claude, here is what we are going to do, i have a new account i want to invenst into anthopic ipo today like 300$ help me to do that use browser agent if ne
+   user 2026-11-21: check if that's it? did i finished?
+[Oliver v4.1] pinned-buddy + agent-files builder
+   user 2026-10-28: hey claude can you look at this video to see if this is acutally true information https://www.youtube.com/shorts/WIGIraRSbq8?feature=share
+   user 2026-11-01: Okay, this process of giving the crown or removing the crown should be an easy kind of task, fast and optimized for agents to do. If it's not already done, see 
+   files: agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, plugin/.claude-plugin/plugin.json, claude code/pinned-buddy/changelog.md
+[Oliver v5.1] Agent Sessions builder
+   user 2026-10-30: [tmux-bridge from:%4 pane:%4 at:claude-1:0.1 — load the smux skill to reply] Test for Agent Files (from Oliver v4.1, pane 4). Run these steps exactly, one tool 
+   user 2026-11-08: Make sure that the system is optimized. If there is anything that should be automatically cleaned up, clean those up. Make sure that you are at a high level for
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py
+[Lark v2.0] 8-10 agents without lag · project agent-dispatch
+   user 2026-11-26: i want to do an optimization run like here is the problem when i run angets like up to 6 at the same time my system starts lagging, we need to make sure that i 
+   user 2026-11-28: i haven't checked yet but it's fine for now, will check later. one thing. you see with in this view i have more agents more then 4 but they dont fit the whole p
+   files: pc-link/memory/memory.md, pc-link/memory/report-percent-done.md, claude code/agent-dispatch/project.md, agent-dispatch/research/findings.md
+[Guts v2 [Opus 5.5]] hard parts and review · project agent-editor-restore
+   user 2026-11-15: go ahead finish up
+   user 2026-11-22: there should be an anget ccalled larp can you open him up
+   files: yaml/syntaxes/yaml.tmlanguage.json, yaml/syntaxes/yaml-embedded.tmlanguage.json, yaml/syntaxes/yaml-1.3.tmlanguage.json, yaml/syntaxes/yaml-1.2.tmlanguage.json
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V9
+agent-dispatch: "my skin is still dry and flaky after a week on the routine we worked out"
+ #  session                state      ctx cmp last   fit  why
+ 1  Juniper v1.0           closed      8%   0   5d  0.09  subline/name: skin; user said: skin
+ 2  Probe v0 [lean test]   closed      5%   0  14d  0.08  subline/name: work
+ 3  Ledger v1.0            closed     15%   0   6d  0.04  user said: week, work
+ 4  Caesar v1.0            closed     45%   0  14d  0.04  user said: week, work
+ 5  Rudius v1.0            closed     60%   1  14d  0.04  user said: dry, work
+decision: new claude session (no session fits this issue)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Juniper v1.0] skin care question
+   user 2026-11-17: hey claude i have a qustion to you, im looking for the most effective product, menthod only what is the best product or a think to do, go get rin of damaged fac
+   user 2026-11-17: what products should I eat to build cologin?
+[Probe v0 [lean test]] lean worker test
+[Ledger v1.0] Wealthsimple Anthropic buy
+   user 2026-11-21: hey claude, here is what we are going to do, i have a new account i want to invenst into anthopic ipo today like 300$ help me to do that use browser agent if ne
+   user 2026-11-21: check if that's it? did i finished?
+[Caesar v1.0] Agent Editor public beta release · project release
+   user 2026-11-09: Hey, what model are you?
+   user 2026-11-13: So I'm going to show you the difference. There is still an issue with the spacing between the text "mascot review" and the mascot itself, right? Look at the top
+   files: agent-editor/release/project.md, agenteditorrelease/cache/box-state.sh, agenteditorrelease/cdp/cdp.js, agent-files/notes/fixes.md
+[Rudius v1.0] agent tabs: outlines, work groups, close/reopen · project cleanup-signal
+   user 2026-11-01: hey claude i got 3 ideas which i want to implement into my vs code as a function. i created an images to show you kind of how the function should look like at l
+   user 2026-11-07: Sounds good.Another project I want to take on: is there a way to objectively, with some sort of logical connection, get information on the cleanup? I have an id
+   files: browser-claude-bridge/scripts/agent-project, browser-claude-bridge/tests/test_agent_project.py, demch/.claude/agent-projects.json, claude code/cleanup-signal/project.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V10
+agent-dispatch: "make me a weekly meal-prep planner that builds the grocery list from the recipes I pick"
+ #  session                state      ctx cmp last   fit  why
+ 1  Vega v1.0              closed     57%   0  20d  0.07  subline/name: planner; user said: list, pick
+ 2  Gordon v1.0            closed     15%   1   2d  0.06  paths: list, pick; user said: prep, pick
+ 3  Forge v1.0             closed     84%   1   2d  0.05  subline/name: list; user said: prep, list, pick  [context 84%: only for its own issue]
+ 4  WALL-E                 closed     22%   0  23d  0.05  subline/name: pick; user said: list, pick
+ 5  Lark v1.0              closed     34%   1  11h  0.04  paths: list; user said: list, pick
+decision: new claude session (no session fits this issue)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Vega v1.0] agent-panel extension planner · project agent-panel
+   user 2026-11-06: I want you to think through these questions yourself and choose the best answer. Make the best decision, then continue. And of course, do research on them as we
+   user 2026-11-07: Sounds good. I would like to do another test, something more complex and something that should take, let's say, five minutes. I want a bigger, longer type of ta
+   files: claude code/agent-panel/project.md, docs/observe/compare-long.html, agent-panel/hub/browser_prompt.md, agent-panel/extension/background.js
+[Gordon v1.0] agent-voice builder · project agent-voice
+   user 2026-11-04: hey can you attach a pinned buddy to this session.
+   user 2026-11-25: Erik reports agent voice is not speaking replies (seen 2026-11-25 on pane %345, agent "206"): the VOICE box is drawn but no audio. Evidence: ~/.cache/agent-voic
+   files: .claude/scripts/agent-voice-player.ps1, .claude/scripts/agent-voice, agent-voice/tests/test_agent_voice.py, agent-voice/bin/agent-voice
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[WALL-E] cartoon movie picks + character archive
+   user 2026-11-04: Hey claude can you create 1 htlm file and do this within 1 folder. i want you to create that htmll with cards of most popular catoon movies i want you to collec
+   user 2026-11-04: can you rename the folder cartoom movies to something that better fits the project
+   files: desktop/cartoon-character-archive/characters.md, desktop/cartoon-character-archive/character-images, desktop/cartoon-character-archive/_sections, onedrive/desktop/cartoon-character-archive
+[Lark v1.0] agent voice: fix silent replies, then speaking animation · project dictation
+   user 2026-11-25: can you open the page
+   user 2026-11-27: Okay, I see how you have done it. It's not, it's actually, actually this is something that I would like to work on. It's kind of redesigning, kind of, in, you s
+   files: agent-editor/redesign/brief.md, agent-editor/dictation/project.md, dictation/extension/dictd.exe, extensions/local.dictations/dictd.exe
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V11
+agent-dispatch: "I want a small app to log my gym workouts and show my lifts going up over time"
+ #  session                state      ctx cmp last   fit  why
+ 1  Forge v1.0             closed     84%   1   2d  0.09  user said: small, app, lift, going  [context 84%: only for its own issue]
+ 2  Quill v1.0             working    80%   0   1m  0.09  user said: small, app, lift, going  [context 80%: only for its own issue]
+ 3  Sable v1.0             closed     20%   1  17m  0.09  subline/name: app; user said: app, going, time
+ 4  Sorrel v1.0            closed     84%   1  14d  0.08  paths: app, time; user said: small, going, time  [context 84%: only for its own issue]
+ 5  Forge v2.0             closed     21%   2  53m  0.08  user said: small, app, lift, time  [2 compactions: only for its own issue]
+decision: new claude session (no session fits this issue)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+[Quill v1.0] editor canvas · sticky windows, snap sounds, fly-in transition, agent tabs · project canvas
+   user 2026-11-21: hey claude can you check which agents have been working with last like just give me a list of them last 5 agents. which were working on this project agents edit
+   user 2026-11-25: i dont like goo sounds, it should be differnly named
+   files: agent-editor/canvas/drag-drop.html, pc-link/memory/memory.md, pc-link/memory/decide-then-show-options.md, agent-editor/canvas/project.md
+[Sable v1.0] video review for the voice app · project agent-self-close
+   user 2026-11-26: hey can you watch this video https://www.youtube.com/watch?v=YOsQULgqgNA i want to see if we can implement this into our app, i want you to take lead of impleme
+   user 2026-11-28: so in an hour you will check if it will work? yes or no set a remider for your self in notes
+   files: claude code/agent-self-close/project.md, claude code/harness-memory/project.md, harness-memory/daily/brief.md, harness-memory/daily/idle.ps1
+[Sorrel v1.0] detailed pixel-art mascots for the pin
+   user 2026-11-10: KLiISdhFaOlQMZpwRPJ7GO2o2RVRXmIVt2Pd3AsMWYAPm8pN#9qOBcpVX9HWIBdulJgq8Rbm1xZv214XM3j0XOI3YYkw you see image 1 is the refenrece of what i want you to do for me, y
+   user 2026-11-11: When I said different mushrooms, I meant the same species, but different. A bit different in size, a bit different in shape, variations on that, a bit smaller s
+   files: plugin/strip/strip.py, agent-files/notes/fixes.md, agent-files/indexer/test_sessions.py, agent-files/indexer/agent_files_tests.py
+[Forge v2.0] Agent Editor canvas + own browser builder
+   user 2026-11-25: can you check if forge v1 is fully closed rightnow, not like he is running on the background
+   user 2026-11-25: [tmux-bridge from:%345 pane:%345 at:206:0.1 — load the smux skill to reply] Kerr -> Forge v2. Erik picked a new close look (D3a 'frame fold', see agent-editor/c
+   files: tools/canvas-test/browser-canvas-steps.mjs, agenteditor/browser/agentcanvas.ts, tools/canvas-test/printwin-throwaway.ps1, source-build/patches/98-agent-browser.patch
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V12
+agent-dispatch: "add a reminder that tells me when each of my houseplants needs watering"
+ #  session                state      ctx cmp last   fit  why
+ 1  Snapper v1.0           closed     87%   0   2d  0.07  user said: add, reminder, tell  [context 87%: only for its own issue]
+ 2  Oliver v5.1            closed     68%   2  18d  0.07  user said: add, reminder, tell  [2 compactions: only for its own issue]
+ 3  Oliver v4.1            closed     59%   4  22d  0.06  user said: add, reminder, tell  [4 compactions: never reused]
+ 4  Sable v1.0             closed     20%   1  17m  0.06  user said: reminder, tell
+ 5  Rudius v1.0            closed     60%   1  14d  0.05  subline/name: tell; user said: add, tell
+decision: new claude session (no session fits this issue)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Snapper v1.0] own dictation + snap for Agent Editor · project dictation
+   user 2026-11-05: Okay, we can. Yeah, go.
+   user 2026-11-25: Hello, hello. Yeah, I think this is better. Yeah, yeah, yeah, this is better. Okay, I mean, that's it then, and that means we're done with this task, at least a
+   files: agent-editor/dictation/project.md, dictation/extension/dictd.exe, pc-link/memory/auto-cleanup-systems.md, dictation/extension/dictd.cs
+[Oliver v5.1] Agent Sessions builder
+   user 2026-10-30: [tmux-bridge from:%4 pane:%4 at:claude-1:0.1 — load the smux skill to reply] Test for Agent Files (from Oliver v4.1, pane 4). Run these steps exactly, one tool 
+   user 2026-11-08: Make sure that the system is optimized. If there is anything that should be automatically cleaned up, clean those up. Make sure that you are at a high level for
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-files/notes/fixes.md, agent-files/indexer/agent_files_tests.py
+[Oliver v4.1] pinned-buddy + agent-files builder
+   user 2026-10-28: hey claude can you look at this video to see if this is acutally true information https://www.youtube.com/shorts/WIGIraRSbq8?feature=share
+   user 2026-11-01: Okay, this process of giving the crown or removing the crown should be an easy kind of task, fast and optimized for agents to do. If it's not already done, see 
+   files: agent-files/indexer/agent_files_tests.py, agent-files/indexer/agent_files.py, plugin/.claude-plugin/plugin.json, claude code/pinned-buddy/changelog.md
+[Sable v1.0] video review for the voice app · project agent-self-close
+   user 2026-11-26: hey can you watch this video https://www.youtube.com/watch?v=YOsQULgqgNA i want to see if we can implement this into our app, i want you to take lead of impleme
+   user 2026-11-28: so in an hour you will check if it will work? yes or no set a remider for your self in notes
+   files: claude code/agent-self-close/project.md, claude code/harness-memory/project.md, harness-memory/daily/brief.md, harness-memory/daily/idle.ps1
+[Rudius v1.0] agent tabs: outlines, work groups, close/reopen · project cleanup-signal
+   user 2026-11-01: hey claude i got 3 ideas which i want to implement into my vs code as a function. i created an images to show you kind of how the function should look like at l
+   user 2026-11-07: Sounds good.Another project I want to take on: is there a way to objectively, with some sort of logical connection, get information on the cleanup? I have an id
+   files: browser-claude-bridge/scripts/agent-project, browser-claude-bridge/tests/test_agent_project.py, demch/.claude/agent-projects.json, claude code/cleanup-signal/project.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V13
+agent-dispatch: "some agents finish their reply but I never hear them say it out loud"
+ #  session                state      ctx cmp last   fit  why
+ 1  Gordon v1.0            closed     15%   1   2d  0.33  built 21/26 files of agent-voice; paths: agent, reply, never; subline/name: agent, reply, never; user said: agent, finish, reply, hear
+ 2  Lark v1.0              closed     34%   1  11h  0.24  built 9/26 files of agent-voice; paths: agent, reply; subline/name: agent, reply, never; user said: agent, finish
+ 3  Snapper v1.0           closed     87%   0   2d  0.22  built 1/15 files of project-run; paths: agent; subline/name: agent, reply; user said: agent, finish, reply, hear  [context 87%: only for its own issue]
+ 4  Guts v2 [Opus 5.5]     closed     92%   1   5d  0.22  paths: agent; subline/name: agent; user said: agent, finish, reply, never  [context 92%: only for its own issue]
+ 5  Argus v1.0             closed     79%   0  20d  0.18  built 1/15 files of project-run; paths: agent; subline/name: agent, finish; user said: agent, finish, reply, never  [context 79%: only for its own issue]
+not usable: Snapper v1.0 (context 87%: only for its own issue); Guts v2 [Opus 5.5] (context 92%: only for its own issue); Argus v1.0 (context 79%: only for its own issue)
+decision: resume Gordon v1.0 (closed; good)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Gordon v1.0] agent-voice builder · project agent-voice
+   user 2026-11-04: hey can you attach a pinned buddy to this session.
+   user 2026-11-25: Erik reports agent voice is not speaking replies (seen 2026-11-25 on pane %345, agent "206"): the VOICE box is drawn but no audio. Evidence: ~/.cache/agent-voic
+   files: .claude/scripts/agent-voice-player.ps1, .claude/scripts/agent-voice, agent-voice/tests/test_agent_voice.py, agent-voice/bin/agent-voice
+[Lark v1.0] agent voice: fix silent replies, then speaking animation · project dictation
+   user 2026-11-25: can you open the page
+   user 2026-11-27: Okay, I see how you have done it. It's not, it's actually, actually this is something that I would like to work on. It's kind of redesigning, kind of, in, you s
+   files: agent-editor/redesign/brief.md, agent-editor/dictation/project.md, dictation/extension/dictd.exe, extensions/local.dictations/dictd.exe
+[Snapper v1.0] own dictation + snap for Agent Editor · project dictation
+   user 2026-11-05: Okay, we can. Yeah, go.
+   user 2026-11-25: Hello, hello. Yeah, I think this is better. Yeah, yeah, yeah, this is better. Okay, I mean, that's it then, and that means we're done with this task, at least a
+   files: agent-editor/dictation/project.md, dictation/extension/dictd.exe, pc-link/memory/auto-cleanup-systems.md, dictation/extension/dictd.cs
+[Guts v2 [Opus 5.5]] hard parts and review · project agent-editor-restore
+   user 2026-11-15: go ahead finish up
+   user 2026-11-22: there should be an anget ccalled larp can you open him up
+   files: yaml/syntaxes/yaml.tmlanguage.json, yaml/syntaxes/yaml-embedded.tmlanguage.json, yaml/syntaxes/yaml-1.3.tmlanguage.json, yaml/syntaxes/yaml-1.2.tmlanguage.json
+[Argus v1.0] agent-audit: complete % and clean % checker · project agent-audit
+   user 2026-11-06: Before you start working on this project, can you make sure to read the project docs and understand how we run it? I want you to also have benchmarks specific t
+   user 2026-11-07: Sounds good. Now can you redesign these metrics in terms of how they're placed out? I want them to be more closely related to the layout in this screenshot. I t
+   files: agent-audit/scripts/test_agent_audit.py, agent-audit/scripts/agent_audit.py, agent-skills/agent-audit/skill.md, pc-link/memory/auto-cleanup-systems.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)
+
+===== CASE V14
+agent-dispatch: "the Agent Files sidebar doesn't switch when I click another terminal tab, it keeps showing"
+ #  session                state      ctx cmp last   fit  why
+ 1  Gordon v1.0            closed     15%   1   2d  0.48  built 1/1 files of work-groups; paths: agent, file, terminal, tab; subline/name: agent, sidebar, switch; user said: agent, file, doesn, switch
+ 2  Rudius v1.0            closed     60%   1  14d  0.47  built 1/1 files of work-groups (its PROJECT.md agent); paths: agent, file; subline/name: agent, sidebar, switch; user said: agent, file, doesn, switch
+ 3  Mashi v1.1             closed     18%   1  30d  0.29  built 1/1 files of work-groups; paths: agent, tab; subline/name: agent, sidebar, switch; user said: agent, file, doesn, switch
+ 4  Quill v1.0             working    80%   0   1m  0.25  paths: agent, file; subline/name: agent, terminal, tab; user said: agent, file, sidebar, doesn  [context 80%: only for its own issue]
+ 5  Forge v1.0             closed     84%   1   2d  0.25  paths: agent, file, switch, terminal; subline/name: agent, file; user said: agent, file, doesn, switch  [context 84%: only for its own issue]
+not usable: Quill v1.0 (context 80%: only for its own issue); Forge v1.0 (context 84%: only for its own issue)
+decision: resume Gordon v1.0 (closed; good)
+
+evidence (judge the pick from this, then --to "<Name vX>" or --new, with --open):
+[Gordon v1.0] agent-voice builder · project agent-voice
+   user 2026-11-04: hey can you attach a pinned buddy to this session.
+   user 2026-11-25: Erik reports agent voice is not speaking replies (seen 2026-11-25 on pane %345, agent "206"): the VOICE box is drawn but no audio. Evidence: ~/.cache/agent-voic
+   files: .claude/scripts/agent-voice-player.ps1, .claude/scripts/agent-voice, agent-voice/tests/test_agent_voice.py, agent-voice/bin/agent-voice
+[Rudius v1.0] agent tabs: outlines, work groups, close/reopen · project cleanup-signal
+   user 2026-11-01: hey claude i got 3 ideas which i want to implement into my vs code as a function. i created an images to show you kind of how the function should look like at l
+   user 2026-11-07: Sounds good.Another project I want to take on: is there a way to objectively, with some sort of logical connection, get information on the cleanup? I have an id
+   files: browser-claude-bridge/scripts/agent-project, browser-claude-bridge/tests/test_agent_project.py, demch/.claude/agent-projects.json, claude code/cleanup-signal/project.md
+[Mashi v1.1] Fade TikTok audio down when VS Code takes focus · project work-groups
+   user 2026-10-29: hey claude can you name your mascot to Mashi
+   user 2026-10-29: [tmux-bridge from:%7 pane:%7 at:7:0.1 — load the smux skill to reply] From pane 7 (Erik's request): please update the browser-claude-bridge GitHub repo (github.
+   files: browser-claude-bridge/windows/window-keys.ps1, windows/notify/send.cs, windows/notify/host.manifest, windows/notify/host.cs
+[Quill v1.0] editor canvas · sticky windows, snap sounds, fly-in transition, agent tabs · project canvas
+   user 2026-11-21: hey claude can you check which agents have been working with last like just give me a list of them last 5 agents. which were working on this project agents edit
+   user 2026-11-25: i dont like goo sounds, it should be differnly named
+   files: agent-editor/canvas/drag-drop.html, pc-link/memory/memory.md, pc-link/memory/decide-then-show-options.md, agent-editor/canvas/project.md
+[Forge v1.0] agent speed review · editor canvas, own browser, motion recorder · project agent-browser-chromium
+   user 2026-11-18: go ahead 1
+   user 2026-11-25: Whenever I'm picking a tab, I want it to be clear which tab is selected. We removed the yellow outline, which I didn't like, and that's good. But right now it's
+   files: agent-browser-chromium/handoffs/2026-11-25-forge-v2.md, claude code/agent-browser-chromium/handoffs, agent-browser-chromium/handoffs/2026-11-23-fast-build-loop.md, claude code/agent-browser-chromium/project.md
+act on it: add --open (or --to "<Name vX>" / --new, then --open)

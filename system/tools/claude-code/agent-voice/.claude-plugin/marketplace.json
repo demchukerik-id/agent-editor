@@ -1,0 +1,8 @@
+{
+  "name": "agent-voice",
+  "owner": { "name": "Erik" },
+  "plugins": [
+    { "name": "voice-box", "source": "./plugin", "description": "Draws each agent's spoken VOICE: line as a box in its pinned-buddy mascot color" }
+  ],
+  "description": "agent-voice add-ons for Claude Code"
+}

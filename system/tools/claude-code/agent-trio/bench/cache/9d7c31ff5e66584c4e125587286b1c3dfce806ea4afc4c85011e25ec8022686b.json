@@ -1,0 +1,55 @@
+{
+ "task": "logparse",
+ "arm": "notes-opus",
+ "brief": false,
+ "quality": 1.0,
+ "passed": 22,
+ "total": 22,
+ "cost_usd": 0.6505,
+ "wall_s": 114.3,
+ "tokens": {
+  "claude-fable-5-2": {
+   "inputTokens": 6,
+   "outputTokens": 5280,
+   "cacheReadInputTokens": 25253,
+   "cacheCreationInputTokens": 10357
+  },
+  "claude-opus-5-5": {
+   "inputTokens": 12,
+   "outputTokens": 7172,
+   "cacheReadInputTokens": 72541,
+   "cacheCreationInputTokens": 13806
+  }
+ },
+ "calls": 2,
+ "steps": [
+  {
+   "id": "plan",
+   "model": "claude-fable-5-2",
+   "cost_usd": 0.382,
+   "wall_s": 55.3,
+   "turns": 4,
+   "tokens": {
+    "in": 6,
+    "out": 5280,
+    "cache_write": 10357,
+    "cache_read": 25253
+   }
+  },
+  {
+   "id": "build",
+   "model": "claude-opus-5-5",
+   "cost_usd": 0.2684,
+   "wall_s": 58.9,
+   "turns": 6,
+   "tokens": {
+    "in": 12,
+    "out": 7172,
+    "cache_write": 13806,
+    "cache_read": 72541
+   }
+  }
+ ],
+ "error": "",
+ "key": "9d7c31ff5e66584c4e125587286b1c3dfce806ea4afc4c85011e25ec8022686b"
+}

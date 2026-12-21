@@ -1,0 +1,27 @@
+{
+  "aid": "261128083003-d9d5",
+  "at": "2026-11-28",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "agent_files.py argv_writes counts Path(sys.argv[N]).write_text/write_bytes and a name bound to that Path (one-line form too); mentioned_files excludes agent-resume --context-file like agent-spawn; tests added (196 pass)",
+  "why": "Otter's live edits to borders.js and test-borders.js via python3 -I script.py <file> and the canvas brief passed to agent-resume were flagged as missing from the index",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py"
+  ],
+  "predicted": [
+    "agent-files check shows no items for session 0c7c4021 for those commands; borders.js credited to Otter; the brief not credited as written"
+  ],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "agent_files_tests.py 200/200 pass, regression cases included"
+    ],
+    "missed": [
+      "the live agent-files check on the named session was not re-run"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

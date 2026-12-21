@@ -1,0 +1,25 @@
+{
+  "aid": "261218193009-b941",
+  "at": "2026-12-18",
+  "by": "Kestrel v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "",
+  "what": "agent_files.py mentioned_files ignores .exe arguments of python commands; test case added; index rebuilt",
+  "why": "agent-files hook flagged DesktopAgent.exe as missed after 'python3 tests/m1_act.py <exe>' (Kestrel, 2026-12-18)",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer"
+  ],
+  "predicted": [
+    "agent-files check shows no missed files for that command; 237 indexer tests pass"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "helper report: 237 cases pass, agent-files check shows no missed files"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "8d988777-1363-4ea7-badb-2b8750178326"
+}

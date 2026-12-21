@@ -1,0 +1,24 @@
+{
+  "id": "P-261103-05d5",
+  "name": "tmux still counted a closing window's tab as attached",
+  "opened": "2026-11-03",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-03",
+      "by": "Rudius v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "during a restart, decide \"shown somewhere else\" from what the other live processes record about themselves (their own state files, checked by pid), not from a shared counter that the dying process updates last.",
+      "why": "On Reload Window, the new window asked tmux which sessions were attached, to skip those another window shows. The old window's client had not detached yet, so `castor-codex` counted as shown elsewhere and its tab never came back. The co-test caught it; unit tests had faked tmux as already detached.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- The workbench's own CSP essentials: Trusted Types on (any innerHTML throws), media only from self, fetch over https. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob: https:; media-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; require-trusted-types-for 'script'; trusted-types none">
+<title>mascot wheel harness</title>
+<style>
+  body { margin: 0; background: #1b1a1f; color: #c9cbd1; font: 14px Consolas, monospace; }
+  .monaco-workbench { position: fixed; inset: 0; }
+  #term { position: absolute; left: 40px; top: 180px; width: 900px; height: 520px; background: #141317; border: 1px solid #2c2d33; }
+  #mascot { position: absolute; left: 10px; top: 6px; cursor: grab; }
+  #label { position: absolute; left: 110px; top: 10px; line-height: 1.35; }
+  #label .nm { font-weight: 700; } #label .ver { color: #6c6e78; }
+  #log { position: absolute; left: 40px; top: 720px; color: #6c6e78; white-space: pre; }
+</style></head>
+<body><div class="monaco-workbench">
+<div id="term"><canvas id="mascot"></canvas><div id="label"><span class="nm" id="nm"></span> <span class="ver" id="ver"></span><div id="sub"></div></div></div>
+<div id="log"></div></div>
+<script src="../docs/spec/voices/pool.js"></script>
+<script src="../renderer/mascot-wheel.js"></script>
+<script>
+const agent = { name: 'Testbird', version: 'v1.0', subline: 'a fake agent for the wheel', color: 'heather', mascot: 'puff' };
+window.applied = []; window.keysSeen = [];
+document.addEventListener('keydown', e => keysSeen.push(e.key));   // what would reach the terminal
+addEventListener('wheel', () => keysSeen.push('scroll'));
+window.clicks = 0; document.getElementById('term').addEventListener('click', () => clicks++);
+const stand = document.createElement('textarea'); stand.id = 'stand'; document.getElementById('term').append(stand);   // stands in for the terminal's input
+const mc = document.getElementById('mascot');
+function draw() {
+  MascotWheel.paintMascot(mc, agent.mascot, MascotWheel.COLORS[agent.color], 6);
+  document.getElementById('nm').textContent = agent.name; document.getElementById('nm').style.color = MascotWheel.COLORS[agent.color];
+  document.getElementById('ver').textContent = agent.version; document.getElementById('sub').textContent = agent.subline;
+}
+draw();
+const api = {
+  voices: async () => window.POOL.slice(0, 40),
+  apply: async ch => { applied.push(ch); if (!ch.voice) Object.assign(agent, ch); draw(); document.getElementById('log').textContent = JSON.stringify(applied); if (window.applyDelay) await new Promise(r => setTimeout(r, window.applyDelay)); return window.failNext ? { ok: false, error: 'pin failed (test)' } : { ok: true }; },
+};
+// the agent as the extension's mascotWheel.get returns it, a moment later
+const load = () => new Promise(r => setTimeout(() => r({ ok: true, ...agent, names: ['Orin', 'Vela', 'Juno', 'Sable'], sublines: ['mascot wheel harness', 'tested the wheel'] }), window.loadDelay ?? 50));
+let down = null;
+mc.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, id: e.pointerId }; e.preventDefault(); });
+addEventListener('pointermove', e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 6) return;
+  const r = mc.getBoundingClientRect(), l = document.getElementById('nm').getBoundingClientRect();
+  down = null;
+  window.wheel = MascotWheel.open({ x: r.left + r.width / 2, y: r.top + r.height / 2, agent: window.loadFail ? Promise.resolve({ ok: false, error: 'no pinned agent in tab x' }) : load(), api, font: 'Consolas, monospace', fontSize: 14,
+    mascotRect: { left: r.left, top: r.top, width: r.width, height: r.height }, labelRect: { left: l.left, top: l.top } });
+  dispatchEvent(new PointerEvent('pointermove', { clientX: e.clientX, clientY: e.clientY }));
+});
+addEventListener('pointerup', () => { down = null; });
+// a double-click opens the brass ring in the middle of the agent's window (Erik, 2026-12-13)
+mc.addEventListener('dblclick', () => {
+  const t = document.getElementById('term').getBoundingClientRect(), r = mc.getBoundingClientRect(), l = document.getElementById('nm').getBoundingClientRect();
+  window.wheel = MascotWheel.open({ x: 0, y: 0, area: { left: t.left, top: t.top, width: t.width, height: t.height }, agent: load(), api, font: 'Consolas, monospace',
+    mascotRect: { left: r.left, top: r.top, width: r.width, height: r.height }, labelRect: { left: l.left, top: l.top } });
+});
+</script></body></html>

@@ -1,0 +1,184 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>C · Plum Pixel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Fragment+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/base.css">
+<style>
+:root {
+  --ink: #efe5cb; --mute: #a596a3; --faint: #6c5d6b; --green: #b9e0a2; --green2: #8fb87e;
+  --plum: #2a2129; --plum2: #332832; --plum3: #3d303c; --edge: #4b3c4a; --edge2: #67566a;
+  --warn: #e8c66e; --high: #e48a7a;
+  --notch: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));
+  --px: 'Silkscreen', monospace; --mono: 'Fragment Mono', ui-monospace, monospace;
+}
+body { background: #1c161c; color: var(--ink); font: 12.5px/1.5 var(--mono); }
+.sec-h, .stat small, .kicker, .day-h, .sk, .plabel, .side-foot, .acol-h, .hcard dt, .side-head .title, .foot-note, .hc-audit, .tab, .btn, .seg button {
+  font: 8px/1 var(--px); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); -webkit-font-smoothing: none; }
+
+/* Plum night with a pixel starfield. */
+.board-window, .stage-bg {
+  background-color: var(--plum);
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, #cbb9c8 99%, transparent), radial-gradient(1px 1px at 34% 72%, #9c8a9a 99%, transparent),
+    radial-gradient(1px 1px at 58% 22%, #cbb9c8 99%, transparent), radial-gradient(1px 1px at 81% 64%, #9c8a9a 99%, transparent),
+    radial-gradient(1px 1px at 72% 88%, #cbb9c8 99%, transparent), radial-gradient(1px 1px at 91% 12%, #9c8a9a 99%, transparent),
+    radial-gradient(2px 2px at 46% 46%, #b9e0a2 99%, transparent);
+  background-size: 180px 140px, 220px 170px, 150px 210px, 260px 190px, 200px 160px, 170px 230px, 610px 470px;
+}
+.board { image-rendering: pixelated; }
+
+/* Notched pixel frames: 2px border, corners cut by a 2px step. */
+.frame { position: relative; border: 2px solid var(--edge); clip-path: var(--notch); }
+
+.activity { background: #231b22; border-right: 2px solid var(--edge); }
+.ab { color: var(--faint); } .ab:hover { color: var(--ink); }
+.ab.on { color: var(--green); background: var(--plum3); }
+
+.side { margin: 10px 0 10px 10px; background: var(--plum2); }
+.side-head { padding: 12px 12px 12px 14px; border-bottom: 2px solid var(--edge); background: #2e242d; }
+.side-head .title { color: var(--ink); font-size: 9px; }
+.ib { color: var(--mute); } .ib:hover, .ib.on { color: var(--green); }
+.sec { padding: 12px 8px 4px; }
+.sec-h { padding: 0 6px 10px; }
+.sec-h .chev { color: var(--green2); }
+.groups ul { padding-bottom: 8px; }
+.group { padding: 5px 8px 5px 20px; color: var(--mute); position: relative; }
+.group:hover { color: var(--ink); }
+.group.showing { color: var(--ink); background: var(--plum3); }
+.group.showing::before { content: '▸'; position: absolute; left: 6px; color: var(--green); }
+.gdot { width: 6px; height: 6px; background: var(--faint); }
+.group.showing .gdot { background: var(--green); }
+.gcount { color: var(--faint); }
+.sessions { border-top: 2px solid var(--edge); }
+.stats { margin: 0 6px 10px; background: #2e242d; padding: 12px 0 10px; }
+.stat { gap: 7px; }
+.stat + .stat { border-left: 2px dotted var(--edge); }
+.stat b { font: 16px/1 var(--px); color: var(--green); letter-spacing: 0; -webkit-font-smoothing: none; }
+.row { padding: 7px 6px 7px 0; grid-template-columns: 58px 1fr; }
+.row:hover { background: rgba(61, 48, 60, .55); }
+.row.selected { background: var(--plum3); box-shadow: inset 2px 0 0 var(--green); }
+.row.closed { opacity: .45; }
+.live { width: 4px; height: 4px; background: var(--green); animation: blink 1.6s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.name { color: var(--ink); }
+.ver, .proj, .pct, .vol { font-size: 10.5px; color: var(--faint); }
+.pct { color: var(--mute); }
+.crown { color: var(--warn); }
+/* Context: pixel blocks. */
+.l2 .bar { display: none; }
+.l2 .segs { display: flex; gap: 2px; height: 6px; }
+.l2 .segs i { background: #4a3a49; }
+.l2 .segs i.on { background: var(--green); }
+.l2.warn .segs i.on { background: var(--warn); } .l2.high .segs i.on { background: var(--high); }
+.pip { width: 4px; height: 4px; background: var(--mute); }
+.wave i { background: var(--agent); width: 3px; animation-timing-function: steps(3); }
+.side-foot { margin-top: auto; padding: 10px 12px; border-top: 2px solid var(--edge); justify-content: space-between; font-size: 8px; color: var(--faint); background: #2e242d; }
+.side-foot span { display: inline-flex; gap: 5px; align-items: center; }
+.okdot { width: 4px; height: 4px; background: var(--green); display: inline-block; }
+
+.editor { padding: 10px; }
+.tabs { gap: 4px; padding-bottom: 6px; }
+.tab { padding: 0 12px; height: 28px; font-size: 8px; color: var(--mute); border: 2px solid transparent; }
+.tab .ico { display: none; }
+.tab:hover { color: var(--ink); }
+.tab.on { background: var(--plum2); color: var(--green); border: 2px solid var(--edge); clip-path: var(--notch); }
+.tab.on::before { content: '▸'; color: var(--green); font-family: var(--mono); font-size: 11px; }
+.tab .tx { color: var(--faint); }
+.pages { background: var(--plum2); }
+.page { padding: 26px 36px; }
+.ph { padding-bottom: 18px; margin-bottom: 20px; border-bottom: 2px dotted var(--edge); }
+.ph-l { gap: 12px; }
+.kicker { color: var(--green2); }
+.ph-title { font: 26px/1 var(--px); color: var(--ink); -webkit-font-smoothing: none; }
+.chip { height: 26px; padding: 0 10px; font-size: 8px; color: var(--mute); background: #2e242d; }
+.chip.warn { color: var(--high); } .chip.warn .okdot { background: var(--high); }
+.search { height: 26px; padding: 0 8px; background: #241c23; color: var(--mute); }
+.search input { font-size: 11.5px; } .search input::placeholder { color: var(--faint); }
+.gear { color: var(--mute); }
+.day { margin-bottom: 20px; }
+.day-h { padding: 0 0 10px; color: var(--green2); }
+.day-n { color: var(--faint); }
+.card { background: #2e242d; }
+.drow { padding: 12px 14px; }
+.drow + .drow { border-top: 2px dotted var(--edge); }
+.drow.hover, .drow:hover { background: var(--plum3); }
+.time { font-size: 10.5px; line-height: 1.9; color: var(--green2); }
+.text { color: #ddd2b9; line-height: 1.65; }
+.acts .ib { color: var(--green); }
+.vgrid { gap: 10px; }
+.vcard { padding: 12px; }
+.vcard.adjust { border-color: var(--green2); }
+.play { width: 30px; height: 30px; color: var(--green); background: var(--plum3); }
+.play .ico { width: 11px; height: 11px; }
+.vname { display: flex; gap: 8px; align-items: baseline; }
+.vlvl { font-size: 10px; color: var(--green2); }
+.vtag { font-size: 11px; color: var(--mute); }
+.vtrack { height: 4px; background: #4a3a49; }
+.vtrack i { background: var(--green); }
+.vtrack b { width: 8px; height: 10px; border-radius: 0; background: var(--ink); }
+.acols { gap: 12px; }
+.acol { background: #2e242d; padding: 12px; }
+.acol-h { display: flex; justify-content: space-between; color: var(--green2); padding-bottom: 12px; }
+.acards { gap: 8px; }
+.acard { padding: 10px 4px 8px; gap: 6px; background: var(--plum3); border-color: transparent; }
+.acard:hover { border-color: var(--green2); }
+.acard.closed { opacity: .45; }
+.acard b { font-weight: 400; font-size: 11.5px; } .acard small { font-size: 9.5px; color: var(--faint); }
+.seg { padding: 2px; background: #241c23; }
+.seg button { padding: 6px 10px; font-size: 8px; }
+.seg button.on { background: var(--plum3); color: var(--green); }
+.btn { height: 28px; padding: 0 12px; font-size: 8px; color: var(--ink); background: var(--plum3); border-color: var(--edge2); }
+.btn:hover { border-color: var(--green2); color: var(--green); }
+.btn.ghost { background: transparent; border-color: var(--edge); color: var(--mute); min-width: 92px; }
+.btn.primary { background: var(--green); color: #22301c; border-color: var(--green); }
+.btn[disabled] { opacity: .3; }
+kbd { font: 8px var(--px); padding: 4px 6px; color: var(--ink); background: var(--plum3); border-color: var(--edge2); border-bottom-width: 3px; }
+
+.overlay { background: rgba(20, 14, 19, .7); }
+.dialog { background: var(--plum2); border-color: var(--edge2); }
+.dh { padding: 18px 22px 16px; border-bottom: 2px solid var(--edge); background: #2e242d; }
+.dh .kicker { display: block; margin-bottom: 10px; }
+.dt { font: 20px/1 var(--px); -webkit-font-smoothing: none; }
+.x { color: var(--mute); }
+.drows { padding: 4px 22px; }
+.srow { padding: 15px 0; }
+.srow + .srow { border-top: 2px dotted var(--edge); }
+.sl { gap: 9px; }
+.hint, .plus { color: var(--mute); font-size: 11px; }
+.opts { margin-top: 12px; padding: 4px; background: #241c23; }
+.opts li { padding: 7px 10px 7px 26px; color: var(--mute); position: relative; }
+.opts li .ico { position: absolute; left: 8px; color: var(--green); }
+.opts li.sel { color: var(--green); background: var(--plum3); }
+.opts li:hover { color: var(--ink); }
+.opts li.find { font: 8px var(--px); letter-spacing: .08em; text-transform: uppercase; color: var(--green2); border-top: 2px dotted var(--edge); margin-top: 4px; padding-top: 11px; }
+.df { padding: 12px 22px; border-top: 2px solid var(--edge); background: #2e242d; }
+.foot-note { color: var(--green2); font-size: 8px; }
+
+.board-detail { background: #241c23; }
+.hcard { padding: 12px 14px; width: 280px; font-size: 11.5px; background: var(--plum2); border-color: var(--edge2); }
+.hc-h { padding-bottom: 10px; border-bottom: 2px dotted var(--edge); margin-bottom: 10px; }
+.hc-h b { color: var(--agent); }
+.hc-n { color: var(--faint); font-size: 10px; }
+.hcard dl { row-gap: 6px; }
+.hcard dt { font-size: 8px; padding-top: 3px; }
+.hcard dd.num { color: var(--green); }
+.hc-audit { margin-top: 10px; padding-top: 10px; border-top: 2px dotted var(--edge); font-size: 8px; }
+.hc-audit b { font: 11px var(--mono); color: var(--green); margin-left: 4px; }
+.parts { gap: 18px; } .part { gap: 10px; }
+.plabel { color: var(--green2); }
+.l2 { width: 100%; }
+.switch { width: 30px; height: 16px; background: #241c23; }
+.switch i { left: 3px; width: 8px; height: 8px; background: var(--faint); transition: left .2s steps(3); }
+.switch.on { border-color: var(--green2); } .switch.on i { left: 17px; background: var(--green); }
+
+</style>
+<div id="mock"></div>
+<script src="shared/sprites.js"></script>
+<script src="shared/data.js"></script>
+<script src="shared/render.js"></script>
+<script>
+// Every framed element gets the notched pixel frame.
+window.DECOR = root => root.querySelectorAll('.side, .pages, .card, .dialog, .hcard, .stats, .opts, .acol, .btn, .chip, .search, kbd, .seg, .play, .switch, .acard').forEach(el => el.classList.add('frame'));
+renderMock();
+</script>

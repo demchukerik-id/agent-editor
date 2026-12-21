@@ -1,0 +1,134 @@
+{
+  "name": "Katana item batches",
+  "description": "Log in through 1Password if needed, open Katana's Batches tab, set the location, filter by SKU or by batch number, and write every matching batch row (batch number, in stock, expiry, created date) to out. Read-only apart from the grid filter. Built 2026-09-20 from a live probe.",
+  "start_url": "https://factory.katanamrp.com/batches",
+  "params": [
+    "sku",
+    "batch",
+    "expires",
+    "location",
+    "empty",
+    "out"
+  ],
+  "private": true,
+  "popups": false,
+  "verified": false,
+  "steps": [
+    {
+      "action": "wait_until",
+      "js": "!!document.querySelector('[data-testid=\"variantSkuFilterInput\"]') || !!document.querySelector('[id=\"1-email\"]')",
+      "timeout": 90,
+      "expect_after": "Batches settled: either its grid is up, or Katana redirected to sign-in"
+    },
+    {
+      "action": "op_fill",
+      "field": "[id=\"1-email\"]",
+      "password": "[id=\"1-password\"]",
+      "entry": "Katana",
+      "skip_if": "!!document.querySelector('[data-testid=\"variantSkuFilterInput\"]')",
+      "expect_after": "1Password filled the Katana credentials"
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('button, input[type=submit]')].find(b => (b.innerText || b.value || '').trim() === 'Sign in')",
+      "real": true,
+      "optional": true,
+      "skip_if": "!!document.querySelector('[data-testid=\"variantSkuFilterInput\"]')",
+      "done_if": "!!document.querySelector('[data-testid=\"variantSkuFilterInput\"]')",
+      "done_wait": 60,
+      "expect_after": "Katana is signing in"
+    },
+    {
+      "action": "goto",
+      "url": "https://factory.katanamrp.com/batches",
+      "skip_if": "location.pathname === '/batches' && !!document.querySelector('[data-testid=\"variantSkuFilterInput\"]')",
+      "done_if": "location.pathname === '/batches'",
+      "done_wait": 45,
+      "expect_after": "the Batch Stock page is open"
+    },
+    {
+      "action": "wait_until",
+      "js": "!!document.querySelector('[data-testid=\"variantSkuFilterInput\"]')",
+      "timeout": 90,
+      "expect_after": "the Batches grid and its filter row are up"
+    },
+    {
+      "action": "click_js",
+      "js": "(() => { const b = document.querySelector('[data-testid=\"locationPickerButton\"]'); return (b && !b.innerText.includes('{location}')) ? b : null; })()",
+      "real": true,
+      "optional": true,
+      "skip_if": "document.querySelector('[data-testid=\"locationPickerButton\"]').innerText.includes('{location}')",
+      "done_if": "[...document.querySelectorAll('[data-testid^=\"locationPickerMenuItem\"]')].some(e => e.getBoundingClientRect().height > 0)",
+      "expect_after": "the location menu is open"
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('[data-testid^=\"locationPickerMenuItem\"]')].find(e => e.innerText.trim() === '{location}')",
+      "real": true,
+      "optional": true,
+      "skip_if": "document.querySelector('[data-testid=\"locationPickerButton\"]').innerText.includes('{location}')",
+      "done_if": "document.querySelector('[data-testid=\"locationPickerButton\"]').innerText.includes('{location}')",
+      "done_wait": 30,
+      "expect_after": "the location button reads the wanted location"
+    },
+    {
+      "action": "click_js",
+      "js": "(() => { const lbl = [...document.querySelectorAll('label')].find(e => (e.innerText||'').trim() === 'Show empty batches');\n  return lbl ? lbl.querySelector('input[type=checkbox]') : null; })()",
+      "real": true,
+      "optional": true,
+      "skip_if": "(() => { const i = (() => { const lbl = [...document.querySelectorAll('label')].find(e => (e.innerText||'').trim() === 'Show empty batches');\n  return lbl ? lbl.querySelector('input[type=checkbox]') : null; })(); return !i || i.checked === ('{empty}'.toLowerCase() === 'yes'); })()",
+      "done_if": "(() => { const i = (() => { const lbl = [...document.querySelectorAll('label')].find(e => (e.innerText||'').trim() === 'Show empty batches');\n  return lbl ? lbl.querySelector('input[type=checkbox]') : null; })(); return !!i && i.checked === ('{empty}'.toLowerCase() === 'yes'); })()",
+      "done_wait": 10,
+      "expect_after": "the Show empty batches switch matches what was asked for"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;\n            const put = (tid, val) => { const el = document.querySelector(`[data-testid=\"${tid}\"]`); if (!el) return false;\n              if (el.value !== val) { set.call(el, val); el.dispatchEvent(new Event('input', {bubbles: true})); }\n              return el.value === val; };\n            return put('variantSkuFilterInput', '{sku}') && put('batchNumberFilterInput', '{batch}'); })()",
+      "timeout": 30,
+      "expect_after": "the Variant code and Batch number filters hold the wanted values"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const sku = '{sku}'.toUpperCase(), bn = '{batch}'.toUpperCase();\n   const inp = t => { const e = document.querySelector(`[data-testid=\"${t}\"]`); return e ? e.value.toUpperCase() : null; };\n   if (inp('variantSkuFilterInput') !== sku || inp('batchNumberFilterInput') !== bn) return false;\n   const val = (r, id) => { const c = r.querySelector(`[col-id=\"${id}\"]`); return c ? c.innerText.trim().toUpperCase() : ''; };\n   const rows = [...document.querySelectorAll('.ag-center-cols-container .ag-row')];\n   if (sku && rows.some(r => val(r, 'variantSku') !== sku)) return false;\n   if (bn && rows.some(r => !val(r, 'batchNumber').includes(bn))) return false;\n   return true; })()",
+      "timeout": 45,
+      "expect_after": "the filters hold the wanted values and no rendered row contradicts them, zero rows included"
+    },
+    {
+      "action": "click_js",
+      "js": "(() => { const lbl = [...document.querySelectorAll('label')].find(e => (e.innerText||'').trim() === 'Show empty batches');\n  return lbl ? lbl.querySelector('input[type=checkbox]') : null; })()",
+      "real": true,
+      "optional": true,
+      "skip_if": "(() => { if (!('{batch}' || '{expires}')) return true;\n        if ((() => { const norm = s => (s||'').replace(/[^0-9]/g, '');\n  const want_b = '{batch}'.trim().toUpperCase(), want_e = norm('{expires}');\n  const rows = [...document.querySelectorAll('.ag-center-cols-container .ag-row')];\n  const val = (r, id) => { const c = r.querySelector(`[col-id=\"${id}\"]`); return c ? c.innerText.replace(/\\s+/g,' ').trim() : ''; };\n  return rows.find(r => {\n    if (want_b && val(r, 'batchNumber').toUpperCase() !== want_b) return false;\n    if (want_e && norm(val(r, 'batchExpirationDate')) !== want_e) return false;\n    return !!want_b || !!want_e; }) || null; })()) return true; const i = (() => { const lbl = [...document.querySelectorAll('label')].find(e => (e.innerText||'').trim() === 'Show empty batches');\n  return lbl ? lbl.querySelector('input[type=checkbox]') : null; })(); return !i || i.checked; })()",
+      "done_if": "(() => { const i = (() => { const lbl = [...document.querySelectorAll('label')].find(e => (e.innerText||'').trim() === 'Show empty batches');\n  return lbl ? lbl.querySelector('input[type=checkbox]') : null; })(); return !!i && i.checked; })()",
+      "done_wait": 10,
+      "expect_after": "the wanted batch was not visible, so empty batches are now shown"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { if (!('{batch}' || '{expires}')) return true;\n   if ((() => { const norm = s => (s||'').replace(/[^0-9]/g, '');\n  const want_b = '{batch}'.trim().toUpperCase(), want_e = norm('{expires}');\n  const rows = [...document.querySelectorAll('.ag-center-cols-container .ag-row')];\n  const val = (r, id) => { const c = r.querySelector(`[col-id=\"${id}\"]`); return c ? c.innerText.replace(/\\s+/g,' ').trim() : ''; };\n  return rows.find(r => {\n    if (want_b && val(r, 'batchNumber').toUpperCase() !== want_b) return false;\n    if (want_e && norm(val(r, 'batchExpirationDate')) !== want_e) return false;\n    return !!want_b || !!want_e; }) || null; })()) return true;\n   const i = (() => { const lbl = [...document.querySelectorAll('label')].find(e => (e.innerText||'').trim() === 'Show empty batches');\n  return lbl ? lbl.querySelector('input[type=checkbox]') : null; })(); if (!i || !i.checked) return false;\n   window.__batchWaitFrom = window.__batchWaitFrom || Date.now();\n   return Date.now() - window.__batchWaitFrom > 5000; })()",
+      "timeout": 45,
+      "expect_after": "the wanted batch is on screen, or empty batches have been shown for 5 s and it is genuinely not there"
+    },
+    {
+      "action": "extract",
+      "js": "(() => { const cell = (r, id) => { const c = r.querySelector(`[col-id=\"${id}\"]`); return c ? c.innerText.replace(/\\s+/g,' ').trim() : ''; };\n            const seen = {}; const rows = [];\n            [...document.querySelectorAll('.ag-center-cols-container .ag-row')].forEach(r => {\n              const sku = cell(r, 'variantSku'), bn = cell(r, 'batchNumber');\n              if (!bn && !sku) return;\n              if ('{sku}' && sku.toUpperCase() !== '{sku}'.toUpperCase()) return;\n              if ('{batch}' && !bn.toUpperCase().includes('{batch}'.toUpperCase())) return;\n              const key = sku + '|' + bn; if (seen[key]) return; seen[key] = 1;\n              rows.push({sku, name: cell(r, 'variantNameWithoutSku'), batch: bn,\n                in_stock: cell(r, 'batchInventoryLevelsInStock'), expires: cell(r, 'batchExpirationDate'),\n                created: cell(r, 'batchCreatedDate'), recall: cell(r, 'recall')}); });\n            const sw = (() => { const l = [...document.querySelectorAll('label')].find(e => (e.innerText||'').trim() === 'Show empty batches');\n              return l ? l.querySelector('input[type=checkbox]') : null; })();\n            const norm = s => (s||'').replace(/[^0-9]/g, '');\n            const wb = '{batch}'.trim().toUpperCase(), we = norm('{expires}');\n            const wanted = (wb || we) ? (rows.find(r => (!wb || (r.batch||'').toUpperCase() === wb) && (!we || norm(r.expires) === we)) || null) : null;\n            const loc = document.querySelector('[data-testid=\"locationPickerButton\"]');\n            return JSON.stringify({sku: '{sku}', batch_filter: '{batch}', expires_wanted: '{expires}',\n              empty_batches_shown: !!(sw && sw.checked),\n              wanted_found: !!wanted, wanted: wanted,\n              searched_url: location.href, location: loc ? loc.innerText.replace(/\\s+/g,' ').trim() : null,\n              url: location.href, batches: rows.length, rows}); })()",
+      "out": "{out}",
+      "expect_after": "not used, the runner reads this"
+    },
+    {
+      "action": "click_js",
+      "js": "(() => { const r = (() => { const norm = s => (s||'').replace(/[^0-9]/g, '');\n  const want_b = '{batch}'.trim().toUpperCase(), want_e = norm('{expires}');\n  const rows = [...document.querySelectorAll('.ag-center-cols-container .ag-row')];\n  const val = (r, id) => { const c = r.querySelector(`[col-id=\"${id}\"]`); return c ? c.innerText.replace(/\\s+/g,' ').trim() : ''; };\n  return rows.find(r => {\n    if (want_b && val(r, 'batchNumber').toUpperCase() !== want_b) return false;\n    if (want_e && norm(val(r, 'batchExpirationDate')) !== want_e) return false;\n    return !!want_b || !!want_e; }) || null; })(); if (!r) return null;\n        return r.querySelector('a[href^=\"/product/\"]') || r.querySelector('[col-id=\"batchNumber\"]') || r; })()",
+      "real": true,
+      "optional": true,
+      "done_if": "true",
+      "done_wait": 4,
+      "expect_after": "the wanted batch row has been clicked, which opens its product page"
+    },
+    {
+      "action": "wait_until",
+      "js": "true",
+      "timeout": 5,
+      "expect_after": "settled after the click"
+    }
+  ]
+}

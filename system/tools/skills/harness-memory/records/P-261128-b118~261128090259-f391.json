@@ -1,0 +1,28 @@
+{
+  "aid": "261128090259-f391",
+  "at": "2026-11-28",
+  "by": "Lark v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "pinned-buddy",
+  "what": "new Claude chat pins (register.tsx session start) and a Codex thread's first pin (bin/pinned-buddy-pin) take a random character name from new hooks/names.ts that no pin has had (saved pins plus ~/.local/state/pinned-buddy/names-used), v1.0; pinned-buddy-prune now removes pins with no subline after 7 untouched days with no window showing the chat; plugin.json version bump to 0.3.31",
+  "why": "Erik 2026-11-27 (transcript abcfb4ab): 'I want the name to be randomized ... it's just kind of like a just random name for the agent', like the mascot names Lark and Sable",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/hooks/names.ts",
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/hooks/register.tsx",
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/bin/pinned-buddy-pin",
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/bin/pinned-buddy-prune",
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/.claude-plugin/plugin.json"
+  ],
+  "predicted": [
+    "recorded after the fact by the daily check: every new Claude or Codex chat starts with a unique character name instead of claude-pane-N; no name is given twice, also after its pin is pruned; Lark v1.0 tested one new chat that started as Bolt v1.0"
+  ],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "since 2026-11-28 every new chat pin has its own character name (Swift, Shale, Saffron, Sable, Rowan, Quill, Pebble...); Lark appears twice only as the same agent v1/v2"
+    ],
+    "missed": [],
+    "note": "checked by Echo 2026-11-29 from ~/.local/state/pinned-buddy"
+  },
+  "backfilled": false
+}

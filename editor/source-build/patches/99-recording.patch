@@ -1,0 +1,397 @@
+diff --git a/src/vs/workbench/contrib/agentRecording/browser/agentRecording.contribution.ts b/src/vs/workbench/contrib/agentRecording/browser/agentRecording.contribution.ts
+new file mode 100644
+index 00000000..bd5f1edd
+--- /dev/null
++++ b/src/vs/workbench/contrib/agentRecording/browser/agentRecording.contribution.ts
+@@ -0,0 +1,252 @@
++/*---------------------------------------------------------------------------------------------
++ *  Copyright (c) Microsoft Corporation. All rights reserved.
++ *  Licensed under the MIT License. See License.txt in the project root for license information.
++ *--------------------------------------------------------------------------------------------*/
++
++// Agent Editor: what the user sees of a recording. The Agent Recorder extension records (ffmpeg on this window) and
++// pushes its state here with `agentEditor.recording.setState`; this draws the record button in the title bar (a
++// viewfinder whose corners lock on, the timer, and the mascot and name of the agent the video is for), a red frame
++// with two lights circling the window, and a halo and click ripples on the cursor so the video shows what the user
++// points at. Nothing shows until the extension reports, so without it this contribution is inert.
++// `agentEditor.recording.info` gives the extension this window's handle and the agent whose terminal was used last.
++
++import { $, addDisposableListener } from '../../../../base/browser/dom.js';
++import { mainWindow } from '../../../../base/browser/window.js';
++import { getZoomFactor } from '../../../../base/browser/browser.js';
++import { Disposable, toDisposable } from '../../../../base/common/lifecycle.js';
++import { CommandsRegistry, ICommandService } from '../../../../platform/commands/common/commands.js';
++import { INativeHostService } from '../../../../platform/native/common/native.js';
++import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
++import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
++import { IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
++import { ITerminalService } from '../../terminal/browser/terminal.js';
++import { TerminalEditorInput } from '../../terminal/browser/terminalEditorInput.js';
++import { agentLooks } from '../../terminal/browser/terminalCanvasHost.js';
++import './media/agentRecording.css';
++
++interface RecState {
++	readonly state: 'idle' | 'starting' | 'recording' | 'stopping';
++	readonly target?: string | null;
++	readonly started?: string;
++	readonly liveAt?: string;
++	readonly mic?: string | null;
++	readonly color?: string;   // the agent's pin colour: marker badge, title-bar line, ring
++	readonly error?: string;
++	readonly window?: { app?: string; title?: string } | null;   // another app is recorded: no frame or halo in the editor
++}
++
++let instance: AgentRecording | undefined;
++
++class AgentRecording extends Disposable implements IWorkbenchContribution {
++	static readonly ID = 'workbench.contrib.agentRecording';
++
++	private st: RecState = { state: 'idle' };
++	private lastTab: string | undefined;          // the terminal (tmux session) of the agent used last
++	private readonly btn = $('button.agent-rec-btn');
++	private readonly layer = $('.agent-rec-layer');
++	private readonly line = $('.agent-rec-line');   // while recording: a thin line in the agent's colour under the title bar
++	private readonly halo = $('.agent-rec-halo');
++	private tick: ReturnType<typeof setInterval> | undefined;
++	private follow: ReturnType<typeof setInterval> | undefined;
++	private lastMove = 0;
++	private screenOffset: { x: number; y: number } | undefined;
++
++	constructor(
++		@IWorkbenchLayoutService private readonly layout: IWorkbenchLayoutService,
++		@ICommandService private readonly commands: ICommandService,
++		@ITerminalService private readonly terminals: ITerminalService,
++		@INativeHostService private readonly native: INativeHostService,
++		@IEditorGroupsService private readonly groups: IEditorGroupsService,
++	) {
++		super();
++		instance = this;
++		this._register(toDisposable(() => { instance = undefined; this.stopTimers(); this.btn.remove(); this.layer.remove(); this.halo.remove(); }));
++		this.btn.style.display = 'none';
++		this.layer.style.display = 'none';   // nothing shows until the extension reports
++		this.btn.title = 'Record this window and your cursor, for the agent whose terminal you used last';
++		this._register(addDisposableListener(this.btn, 'click', () => this.commands.executeCommand('agentRecorder.toggle')));
++		this.layer.append($('.sweep'), $('.sweep.twin'));
++		const doc = mainWindow.document;
++		this.attach();
++		// No title bar (window.customTitleBarVisibility 'never'): the button moves to the side bar's header, the line to the
++		// window's top edge, and agentRecording.css makes that header and the empty tab rows drag the window.
++		this._register(this.layout.onDidChangePartVisibility(e => { if (e.partId === Parts.TITLEBAR_PART || e.partId === Parts.SIDEBAR_PART) { this.attach(); } }));
++		doc.body.append(this.layer, this.halo);
++
++		const remember = (i = this.terminals.activeInstance) => { if (i && agentLooks.has(i.title)) { this.lastTab = i.title; this.mark(); this.draw(); } };
++		remember();
++		this._register(this.terminals.onDidChangeActiveInstance(i => remember(i)));
++
++		// The halo follows the pointer; over a webview the page gets no events, so the OS cursor position is read
++		// instead (only while recording, and only when no event came for a moment).
++		this._register(addDisposableListener(mainWindow, 'pointermove', e => {
++			this.lastMove = Date.now();
++			const z = getZoomFactor(mainWindow);
++			this.screenOffset = { x: e.screenX - e.clientX * z, y: e.screenY - e.clientY * z };
++			this.place(e.clientX, e.clientY);
++		}, true));
++		this._register(addDisposableListener(mainWindow, 'pointerdown', e => {
++			if (!this.inEditor()) { return; }
++			this.halo.classList.add('down');
++			const r = $('.agent-rec-ripple');
++			r.style.left = `${e.clientX}px`; r.style.top = `${e.clientY}px`;
++			doc.body.appendChild(r);
++			setTimeout(() => r.remove(), 600);
++		}, true));
++		this._register(addDisposableListener(mainWindow, 'pointerup', () => this.halo.classList.remove('down'), true));
++		this._register(addDisposableListener(mainWindow, 'resize', () => { if (this.inEditor()) { this.placeLayer(); } }));
++	}
++
++	// In the title bar's right-hand row, just before its own icons, so neither covers the other; the whole part as a
++	// fallback (absolute, clear of the window controls). The title bar rebuilds that row at times (seen once after
++	// startup), dropping the button: setState puts it back.
++	private attach(): void {
++		const bar = this.layout.getContainer(mainWindow, Parts.TITLEBAR_PART);
++		const titled = !!bar && this.layout.isVisible(Parts.TITLEBAR_PART, mainWindow);
++		mainWindow.document.body.classList.toggle('agent-no-titlebar', !titled);
++		(titled ? bar : mainWindow.document.body)?.appendChild(this.line);
++		const head = titled ? undefined : this.layout.getContainer(mainWindow, Parts.SIDEBAR_PART)?.querySelector('.composite.title');
++		if (head) {
++			this.btn.classList.remove('floating');
++			head.insertBefore(this.btn, head.querySelector('.title-actions'));
++			return;
++		}
++		const right = bar?.querySelector('.titlebar-right'), icons = right?.querySelector('.action-toolbar-container');
++		this.btn.classList.toggle('floating', !(right && icons));
++		if (right && icons) { right.insertBefore(this.btn, icons); } else { bar?.appendChild(this.btn); }
++	}
++
++	private recording(): boolean { return this.st.state === 'recording' || this.st.state === 'starting'; }
++	private inEditor(): boolean { return this.recording() && !this.st.window; }
++
++	private place(x: number, y: number): void {
++		this.halo.style.left = `${x}px`;
++		this.halo.style.top = `${y}px`;
++		this.halo.classList.add('placed');   // hidden until the pointer's real place is known
++	}
++
++	targetLabel(): string | undefined {
++		const look = this.lastTab ? agentLooks.get(this.lastTab) : undefined;
++		return look ? `${look.name} ${look.version}`.trim() : this.lastTab;
++	}
++
++	// How far the window hangs off its screen, in CSS pixels (seen: a window placed at -8,-8 that is not maximized hides
++	// its top 8 px). The ring is drawn inside the visible part so all four sides show, equally.
++	private overhang(): { top: number; right: number; bottom: number; left: number } {
++		const w = mainWindow, z = getZoomFactor(w);
++		const sc = w.screen as unknown as { left?: number; top?: number; availLeft?: number; availTop?: number; width: number; height: number };   // left/top: Chromium
++		const monL = sc.left ?? sc.availLeft ?? 0, monT = sc.top ?? sc.availTop ?? 0;
++		const x = w.screenX, y = w.screenY, cw = w.innerWidth * z, ch = w.innerHeight * z;
++		return {
++			left: Math.max(0, monL - x) / z, top: Math.max(0, monT - y) / z,
++			right: Math.max(0, x + cw - (monL + sc.width)) / z, bottom: Math.max(0, y + ch - (monT + sc.height)) / z,
++		};
++	}
++
++	private placeLayer(): void {
++		const o = this.overhang();
++		this.layer.style.inset = `${o.top}px ${o.right}px ${o.bottom}px ${o.left}px`;
++	}
++
++	async info(): Promise<{ hwnd?: string; target?: string; tab?: string; crop: number; ringPx: number; cropBox: { left: number; top: number; right: number; bottom: number } }> {
++		const buf = await this.native.getNativeWindowHandle(mainWindow.vscodeWindowId);
++		let hwnd: bigint | undefined;
++		if (buf) {
++			hwnd = 0n;
++			for (let i = buf.byteLength - 1; i >= 0; i--) { hwnd = (hwnd << 8n) | BigInt(buf.buffer[i]); }
++		}
++		// the frame reaches 6 CSS px in from the edge: in video (device) pixels that grows with display scaling and zoom
++		const dpr = mainWindow.devicePixelRatio, o = this.overhang(), ring = 7;
++		const px = (v: number) => Math.ceil((v + ring) * dpr);
++		return {
++			hwnd: hwnd ? hwnd.toString() : undefined, target: this.targetLabel(), tab: this.lastTab, crop: Math.ceil(ring * dpr),
++			ringPx: Math.ceil(ring * dpr),                                                                  // the ring, for a screen-area capture
++			cropBox: { left: px(o.left), top: px(o.top), right: px(o.right), bottom: px(o.bottom) },     // ring + overhang, for a window capture
++		};
++	}
++
++	// Returns whether the title-bar button can be seen, so the extension keeps its status bar control otherwise
++	// (a native or hidden title bar).
++	setState(st: RecState): boolean {
++		const was = this.recording();
++		this.st = st && typeof st.state === 'string' ? st : { state: 'idle' };
++		if (!this.btn.isConnected) { this.attach(); }
++		this.btn.style.display = '';
++		const on = this.inEditor();
++		mainWindow.document.body.classList.toggle('agent-rec-on', on);
++		const running = this.recording();   // the button's timer ticks for any recording; the halo only for the editor's own
++		if (running && !was) { this.startTimers(); } else if (!running && was) { this.stopTimers(); }
++		if (on) { this.placeLayer(); }
++		this.mark();
++		this.draw();
++		const part = this.btn.closest('.part.sidebar') ? Parts.SIDEBAR_PART : Parts.TITLEBAR_PART;
++		return this.btn.isConnected && this.btn.getClientRects().length > 0 && this.layout.isVisible(part, mainWindow);
++	}
++
++	private startTimers(): void {
++		this.tick = setInterval(() => this.drawTime(), 250);
++		let asking = false;
++		this.follow = setInterval(async () => {
++			if (asking || !this.inEditor() || Date.now() - this.lastMove < 150 || !this.screenOffset) { return; }
++			asking = true;
++			try {
++				const { point } = await this.native.getCursorScreenPoint();
++				const z = getZoomFactor(mainWindow), o = this.screenOffset;
++				if (o) { this.place((point.x - o.x) / z, (point.y - o.y) / z); }
++			} catch { /* the cursor position is only cosmetic */ } finally { asking = false; }
++		}, 60);
++	}
++
++	private stopTimers(): void {
++		clearInterval(this.tick);
++		clearInterval(this.follow);
++		this.tick = this.follow = undefined;
++	}
++
++	private time(): string {
++		const from = Date.parse(this.st.liveAt || this.st.started || '') || Date.now();
++		const s = Math.max(0, Math.floor((Date.now() - from) / 1000));
++		return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
++	}
++
++	private drawTime(): void {
++		const tm = this.btn.querySelector('.tm');
++		if (tm && this.st.state === 'recording') { tm.textContent = this.time(); }
++	}
++
++	private draw(): void {
++		const s = this.st.state;
++		this.btn.className = `agent-rec-btn ${s}${this.btn.classList.contains('floating') ? ' floating' : ''}`;
++		const look = this.lastTab ? agentLooks.get(this.lastTab) : undefined;
++		const name = this.st.target || this.targetLabel() || '';
++		const shown = look && (!this.st.target || this.st.target.startsWith(look.name)) ? look : undefined;
++		const text = s === 'recording' ? this.time() : s === 'stopping' ? 'SAVE' : 'REC';
++		// the chosen marker: the agent's mascot with a red badge, then the timer (grey mascot and REC while idle)
++		const tm = $('span.tm'); tm.textContent = text;
++		const ms = $('span.ms');
++		if (shown?.icon) { const img = $('img') as HTMLImageElement; img.src = shown.icon.toString(true); ms.appendChild(img); } else { ms.appendChild($('i.none')); }
++		ms.appendChild($('i.badge'));
++		this.btn.replaceChildren(ms, tm);
++		const color = /^#[0-9a-f]{6}$/i.test(this.st.color || '') ? this.st.color! : '#e0533c';
++		const n = parseInt(color.slice(1), 16), rgb = `${n >> 16},${n >> 8 & 255},${n & 255}`;
++		for (const el of [this.btn, this.line, this.layer]) { el.style.setProperty('--agent-rec', rgb); }
++		this.line.classList.toggle('on', this.recording());
++		void name;
++		this.btn.title = s === 'idle' ? (this.st.error ? `Last recording: ${this.st.error}` : 'Record this window and your cursor, for the agent whose terminal you used last')
++			: s === 'stopping' ? 'Saving the recording' : `Recording ${this.st.window ? `${this.st.window.app || 'another window'} ` : ''}for ${name || 'no agent'}${this.st.mic ? ' with the microphone' : ''}: click to stop`;
++		this.layer.style.display = this.inEditor() ? '' : 'none';
++	}
++
++	// The column that shows the target agent gets a thin red edge while recording.
++	private mark(): void {
++		for (const g of this.groups.groups) {
++			const has = this.inEditor() && !!this.lastTab && g.editors.some(e => e instanceof TerminalEditorInput && e.terminalInstance?.title === this.lastTab);
++			g.element.classList.toggle('agent-rec-target', has);
++		}
++	}
++}
++
++registerWorkbenchContribution2(AgentRecording.ID, AgentRecording, WorkbenchPhase.AfterRestored);
++
++CommandsRegistry.registerCommand('agentEditor.recording.info', () => instance?.info());
++CommandsRegistry.registerCommand('agentEditor.recording.setState', (_accessor, st: RecState) => instance?.setState(st) ?? false);
+diff --git a/src/vs/workbench/contrib/agentRecording/browser/media/agentRecording.css b/src/vs/workbench/contrib/agentRecording/browser/media/agentRecording.css
+new file mode 100644
+index 00000000..267ae4a7
+--- /dev/null
++++ b/src/vs/workbench/contrib/agentRecording/browser/media/agentRecording.css
+@@ -0,0 +1,107 @@
++/*---------------------------------------------------------------------------------------------
++ *  Copyright (c) Microsoft Corporation. All rights reserved.
++ *  Licensed under the MIT License. See License.txt in the project root for license information.
++ *--------------------------------------------------------------------------------------------*/
++
++/* Agent Editor recording, from the approved mockup (record-button-approved.html: button B1, frame V3 with motion M2). */
++
++/* B1: a viewfinder (four corner marks) around a red dot; the corners snap in like a lock-on and then breathe. */
++.agent-rec-btn {
++	flex: none; align-self: center; margin-right: 6px;
++	-webkit-app-region: no-drag;
++	display: flex; align-items: center; gap: 6px; height: 19px; padding: 0 9px 0 7px;
++	border: 1px solid #3b4754; background: linear-gradient(#181e29, #10141c); color: #9aa6ac;
++	font: 10px Consolas, 'Cascadia Mono', monospace; cursor: pointer;
++	transition: border-color .15s, color .15s, box-shadow .25s;
++}
++.agent-rec-btn:hover { border-color: #56697a; color: #e6edf2; }
++.agent-rec-btn:active { transform: translateY(1px); }
++/* in the title bar's right row: pushed right against its icons (the icons' own auto margin moves to the button) */
++.monaco-workbench .part.titlebar > .titlebar-container > .titlebar-right > .agent-rec-btn { margin-left: auto; position: relative; z-index: 2500; }   /* above the drag region, as the title bar's own items */
++.monaco-workbench .part.titlebar > .titlebar-container > .titlebar-right > .agent-rec-btn + .action-toolbar-container { margin-left: 0; }
++.agent-rec-btn.floating { position: absolute; top: 50%; right: 190px; transform: translateY(-50%); z-index: 20; margin: 0; }
++.agent-rec-btn.floating:active { transform: translateY(calc(-50% + 1px)); }
++.agent-rec-btn.recording, .agent-rec-btn.starting, .agent-rec-btn.stopping {
++	border-color: rgba(224, 83, 60, .75); color: #ffb3a8;
++	box-shadow: 0 0 0 1px rgba(224, 83, 60, .12), 0 0 12px rgba(224, 83, 60, .28);
++}
++.agent-rec-btn .tm { font-variant-numeric: tabular-nums; letter-spacing: .1em; min-width: 31px; text-align: left; }
++.agent-rec-btn .vf { position: relative; width: 14px; height: 14px; flex: none; display: grid; place-items: center; }
++.agent-rec-btn .vf .c { position: absolute; width: 4px; height: 4px; border: 0 solid currentColor; }
++.agent-rec-btn .vf .c.tl { top: 0; left: 0; border-width: 1px 0 0 1px; --x: 1.5px; --y: 1.5px; }
++.agent-rec-btn .vf .c.tr { top: 0; right: 0; border-width: 1px 1px 0 0; --x: -1.5px; --y: 1.5px; }
++.agent-rec-btn .vf .c.bl { bottom: 0; left: 0; border-width: 0 0 1px 1px; --x: 1.5px; --y: -1.5px; }
++.agent-rec-btn .vf .c.br { bottom: 0; right: 0; border-width: 0 1px 1px 0; --x: -1.5px; --y: -1.5px; }
++.agent-rec-btn .vf .dot { width: 6px; height: 6px; border-radius: 50%; background: #a0463c; transition: background .2s; }
++.agent-rec-btn.recording .vf .c { border-color: #ff6a4f; animation: agent-rec-snap .38s cubic-bezier(.2, .9, .3, 1.4), agent-rec-lock 2s .38s ease-in-out infinite; }
++.agent-rec-btn.starting .vf .c { border-color: #ff6a4f; animation: agent-rec-snap .6s cubic-bezier(.2, .9, .3, 1.4) infinite; }
++.agent-rec-btn.recording .vf .dot { background: #ff5a3c; animation: agent-rec-pulse 2s ease-in-out infinite; }
++.agent-rec-btn.stopping .vf .dot { background: #ff5a3c; }
++@keyframes agent-rec-snap { from { transform: translate(calc(var(--x) * -2.2), calc(var(--y) * -2.2)); opacity: 0; } }
++@keyframes agent-rec-lock { 0%, 100% { transform: none; } 50% { transform: translate(var(--x), var(--y)); } }
++@keyframes agent-rec-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 90, 60, .7); } 50% { box-shadow: 0 0 0 3px rgba(255, 90, 60, 0), 0 0 6px rgba(255, 90, 60, .6); } }
++
++/* who the video is for: the agent's mascot and name inside the button */
++.agent-rec-btn .who { display: flex; align-items: center; gap: 4px; padding-left: 6px; border-left: 1px solid rgba(224, 83, 60, .35); color: #e6edf2; letter-spacing: .02em; animation: agent-rec-who .3s cubic-bezier(.2, .9, .3, 1.2); }
++.agent-rec-btn .who img { width: 11px; height: 11px; image-rendering: pixelated; }
++@keyframes agent-rec-who { from { opacity: 0; transform: translateX(-4px); } }
++
++/* the column of the agent the video is for: a thin red edge */
++.monaco-workbench .editor-group-container.agent-rec-target { box-shadow: inset 0 0 0 1px rgba(224, 83, 60, .55); }
++
++/* V3 with motion M2: a faint red track around the window, two lights circling in opposite directions and crossing */
++@property --agent-rec-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
++.agent-rec-layer { position: fixed; inset: 0; pointer-events: none; z-index: 100000; }   /* above the title bar and its controls */
++.agent-rec-layer .sweep {
++	position: absolute; inset: 0 2px 3px 2px; padding: 3px;   /* kept off the very bottom edge, where a screen often cuts it */
++	background: conic-gradient(from var(--agent-rec-a), rgba(224, 83, 60, .32) 0 74%, rgba(224, 83, 60, .7) 88%, #ff7a5f 97%, rgba(224, 83, 60, .32) 100%);
++	-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
++	animation: agent-rec-orbit 2.6s linear infinite;
++}
++.agent-rec-layer .sweep.twin { animation-direction: reverse; animation-delay: -1.3s; }
++@keyframes agent-rec-orbit { to { --agent-rec-a: 360deg; } }
++
++/* the cursor as it shows in the video: a soft halo, and a ripple on each click */
++.agent-rec-halo {
++	position: fixed; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%;
++	background: rgba(255, 214, 90, .22); border: 1px solid rgba(255, 214, 90, .55);
++	pointer-events: none; z-index: 100001; display: none; transition: transform .08s ease-out;
++}
++body.agent-rec-on .agent-rec-halo.placed { display: block; }
++body.agent-rec-on .agent-rec-halo.down { transform: scale(.75); }
++.agent-rec-ripple {
++	position: fixed; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid rgba(255, 214, 90, .9);
++	pointer-events: none; z-index: 100001; animation: agent-rec-ripple .55s ease-out forwards;
++}
++@keyframes agent-rec-ripple { to { transform: scale(4.5); opacity: 0; } }
++
++/* The chosen marker (record-marker.html, 2026-12-01): the agent's mascot with a red badge and the timer; a thin
++   line in the agent's colour sweeps under the title bar while recording. --agent-rec: the agent's colour (r,g,b). */
++.agent-rec-btn { --agent-rec: 224,83,60; border: 0 !important; background: none !important; box-shadow: none !important; gap: 6px; padding: 0 6px; }
++.agent-rec-btn .vf { display: none; }
++.agent-rec-btn .ms { position: relative; display: inline-flex; width: 12px; height: 12px; }
++.agent-rec-btn .ms img { width: 12px; height: 12px; image-rendering: pixelated; }
++.agent-rec-btn .ms .none { width: 8px; height: 8px; margin: 2px; border-radius: 50%; background: #5a6570; }
++.agent-rec-btn .ms .badge { position: absolute; right: -3px; top: -2px; width: 6px; height: 6px; border-radius: 50%; background: #e0533c; border: 1px solid var(--vscode-titleBar-activeBackground, #151a23); display: none; }
++.agent-rec-btn.recording .ms .badge, .agent-rec-btn.starting .ms .badge { display: block; animation: agent-rec-pulse 2s ease-in-out infinite; }
++.agent-rec-btn.idle .ms { filter: grayscale(1) opacity(.6); }
++.agent-rec-btn.recording .tm { color: rgb(var(--agent-rec)); filter: brightness(1.35); }
++.agent-rec-btn .who { display: none; }
++.agent-rec-line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none; z-index: 2600; opacity: 0; transition: opacity .3s;
++	background: linear-gradient(90deg, transparent, rgba(var(--agent-rec, 224,83,60), .9) 50%, transparent); background-size: 200% 100%; }
++.agent-rec-line.on { opacity: 1; animation: agent-rec-sweep 2.6s linear infinite; }
++@keyframes agent-rec-sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
++/* the editor's own ring takes the agent's colour too */
++.agent-rec-layer { --agent-rec: 224,83,60; }
++.agent-rec-layer .sweep { background: conic-gradient(from var(--agent-rec-a), rgba(var(--agent-rec), .3) 0 74%, rgba(var(--agent-rec), .7) 88%, rgb(var(--agent-rec)) 97%, rgba(var(--agent-rec), .3) 100%); filter: blur(.6px); }
++
++/* No title bar (window.customTitleBarVisibility 'never'): the line runs along the window's top edge, the button sits in
++   the side bar's header, and that header plus the empty part of every tab row drag the window (double-click maximizes). */
++body.agent-no-titlebar > .agent-rec-line { position: fixed; top: 0; bottom: auto; }
++.agent-no-titlebar .monaco-workbench .part.sidebar > .composite.title > .agent-rec-btn { margin: 0 4px 0 auto; height: 18px; }
++.agent-no-titlebar .monaco-workbench .part.sidebar > .composite.title,
++.agent-no-titlebar .monaco-workbench .part.editor > .content .editor-group-container > .title { -webkit-app-region: drag; }
++.agent-no-titlebar .monaco-workbench .part.sidebar > .composite.title .action-item,
++.agent-no-titlebar .monaco-workbench .part.editor > .content .editor-group-container > .title .tab,
++.agent-no-titlebar .monaco-workbench .part.editor > .content .editor-group-container > .title .action-item,
++.agent-no-titlebar .monaco-workbench .part.editor > .content .editor-group-container > .title .scrollbar { -webkit-app-region: no-drag; }
+diff --git a/src/vs/workbench/services/layout/browser/layoutService.ts b/src/vs/workbench/services/layout/browser/layoutService.ts
+index 6851c3b5..186ae77b 100644
+--- a/src/vs/workbench/services/layout/browser/layoutService.ts
++++ b/src/vs/workbench/services/layout/browser/layoutService.ts
+@@ -743,7 +743,7 @@ export function shouldShowCustomTitleBar(configurationService: IConfigurationSer
+ 
+ 	if (!isWeb) {
+ 		const showCustomTitleBar = configurationService.getValue<CustomTitleBarVisibility>(TitleBarSetting.CUSTOM_TITLE_BAR_VISIBILITY);
+-		if (showCustomTitleBar === CustomTitleBarVisibility.NEVER && nativeTitleBarEnabled || showCustomTitleBar === CustomTitleBarVisibility.WINDOWED && inFullscreen) {
++		if (showCustomTitleBar === CustomTitleBarVisibility.NEVER && (nativeTitleBarEnabled || !isMacintosh) || showCustomTitleBar === CustomTitleBarVisibility.WINDOWED && inFullscreen) {   // Agent Editor: 'never' also hides the custom bar on Windows/Linux (tab rows and the sidebar header drag the window)
+ 			return false;
+ 		}
+ 	}
+diff --git a/src/vs/workbench/workbench.desktop.main.ts b/src/vs/workbench/workbench.desktop.main.ts
+--- a/src/vs/workbench/workbench.desktop.main.ts
++++ b/src/vs/workbench/workbench.desktop.main.ts
+@@ -212,6 +212,9 @@
+ // System-wide (OS global) Keybindings
+ import './contrib/keybindings/electron-browser/systemWideKeybindings.contribution.js';
+ 
++// Agent Editor: recording indicator (button, frame, cursor halo) for the Agent Recorder extension
++import './contrib/agentRecording/browser/agentRecording.contribution.js';
++
+ //#endregion
+ 
+ 

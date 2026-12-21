@@ -1,0 +1,10 @@
+{
+  "id": "P-261101-5b4c",
+  "name": "restored terminals lose the mouse mode",
+  "opened": "2026-11-01",
+  "status": "closed",
+  "domain": "project process",
+  "notes": [
+    "2026-11-29 closed: attempt 1 fixed, nothing missed"
+  ]
+}

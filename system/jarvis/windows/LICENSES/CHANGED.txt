@@ -1,0 +1,5 @@
+deskdive.exe is built from DeskDive 0.4.1 (https://github.com/lymvista/DeskDive, MIT OR Apache-2.0) with changes:
+a different look, no approval questions, typing blocked in terminals and agent chats, a resume file, and DESKDIVE_* switches.
+
+The wake word model is not in this folder. setup.ps1 downloads it from openWakeWord's release page (dscripka/openWakeWord).
+Its code is Apache-2.0; its trained models are CC BY-NC-SA 4.0: not for commercial use.

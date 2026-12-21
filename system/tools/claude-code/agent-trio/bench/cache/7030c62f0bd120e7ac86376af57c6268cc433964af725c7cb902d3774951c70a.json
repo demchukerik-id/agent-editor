@@ -1,0 +1,36 @@
+{
+ "task": "tinykv",
+ "arm": "solo-fable",
+ "brief": false,
+ "quality": 1.0,
+ "passed": 69,
+ "total": 69,
+ "cost_usd": 1.0613,
+ "wall_s": 153.1,
+ "tokens": {
+  "claude-fable-5-2": {
+   "inputTokens": 10,
+   "outputTokens": 16844,
+   "cacheReadInputTokens": 77441,
+   "cacheCreationInputTokens": 23246
+  }
+ },
+ "calls": 1,
+ "steps": [
+  {
+   "id": "build",
+   "model": "claude-fable-5-2",
+   "cost_usd": 1.0613,
+   "wall_s": 153.1,
+   "turns": 5,
+   "tokens": {
+    "in": 10,
+    "out": 16844,
+    "cache_write": 23246,
+    "cache_read": 77441
+   }
+  }
+ ],
+ "error": "",
+ "key": "7030c62f0bd120e7ac86376af57c6268cc433964af725c7cb902d3774951c70a"
+}

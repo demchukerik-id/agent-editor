@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-03",
+  "by": "Rudius v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "in a fresh window, create the first terminal, wait for its tab, then the rest; check every tab shows and retry the ones that did not.",
+  "why": "In a brand-new window, the first terminal starts VS Code's terminal backend. A second terminal created in the same tick got a blank tab that never ran its command; in a window already running, all opened fine.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "core.js opens the first tab alone, waits, then the rest and retries blank ones; test 'a tab that stays blank is opened again' PASS; co-test vscode-close-reopen PASS."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: windows/agent-tabs/core.js:126-138; node test-core.js"
+  },
+  "backfilled": true,
+  "aid": "261103000000-i001"
+}

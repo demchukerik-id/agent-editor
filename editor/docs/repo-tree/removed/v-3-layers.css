@@ -1,0 +1,40 @@
+
+/* view 3 (Marsh): the PC after setup as layers, each numbered with the step that adds it */
+#v3 { margin-top:30px; --s-us:var(--violet); --s-ms:#3d7fb8; --s-ca:#c0583a; --s-an:#b5477c; --s-oa:#3f8a6e; }
+.v3-maker { margin-left:auto; display:inline-flex; align-items:center; gap:6px; text-transform:none; letter-spacing:0; font-size:10.5px; color:var(--txt-faint); }
+.v3-maker svg { width:18px; height:11px; image-rendering:pixelated; }
+.v3-maker b { color:var(--txt-dim); font-weight:600; }
+.v3-frame { border:1px solid var(--line); background:var(--bg-panel); padding:14px; }
+.v3-grid { display:grid; grid-template-columns:270px 76px 1fr; grid-template-rows:repeat(8, 36px); gap:3px 0; }
+.v3-us { --c:var(--s-us); } .v3-ms { --c:var(--s-ms); } .v3-ca { --c:var(--s-ca); } .v3-an { --c:var(--s-an); } .v3-oa { --c:var(--s-oa); }
+.v3-ok { --c:var(--cyan); } .v3-act { --c:var(--gold); } .v3-base { --c:var(--txt-faint); }
+.v3-key { grid-column:1; grid-row:1 / span 2; display:flex; flex-direction:column; justify-content:center; gap:4px; font-size:10px; color:var(--txt-faint); }
+.v3-key span { display:flex; align-items:center; gap:7px; }
+.v3-key span:first-child { text-transform:uppercase; letter-spacing:.6px; }
+.v3-dash { display:inline-block; width:22px; height:11px; border:1.5px dashed var(--txt-faint); }
+.v3-ly { grid-column:3; display:flex; align-items:center; gap:7px; padding:0 10px; min-width:0; font-size:12px; white-space:nowrap; cursor:help;
+  background:color-mix(in srgb, var(--c) 11%, var(--bg-panel)); border:1px solid color-mix(in srgb, var(--c) 60%, var(--line)); }
+.v3-ly:hover, .v3-app:hover { background:color-mix(in srgb, var(--c) 19%, var(--bg-panel)); }
+.v3-ly b, .v3-apt b { color:var(--hi); font-weight:600; }
+.v3-opt { border-style:dashed; border-width:1.5px; }
+.v3-pair { grid-column:3; display:grid; grid-template-columns:1fr 1fr; gap:3px; }
+.v3-pair .v3-ly { grid-column:auto; }
+.v3-base { grid-column:1 / -1; grid-row:8; }
+.v3-n { font-style:normal; display:inline-grid; place-items:center; min-width:16px; height:16px; padding:0 2px; flex:none; background:var(--violet); color:var(--on-violet); font-size:9.5px; }
+.v3-ch { font-size:10.5px; color:var(--txt-dim); border:1px solid var(--line); background:var(--bg-panel); padding:0 6px; line-height:17px; }
+.v3-if { font-size:10.5px; color:var(--txt-faint); }
+.v3-tags { margin-left:auto; display:inline-flex; align-items:center; gap:5px; }
+.v3-src { font-style:normal; font-size:9px; letter-spacing:.7px; text-transform:uppercase; color:var(--c); border:1px solid var(--c); padding:0 5px; line-height:15px; }
+.v3-you { font-style:normal; font-size:9.5px; letter-spacing:.3px; font-weight:600; background:var(--gold); color:var(--bg-panel); padding:0 6px; line-height:16px; white-space:nowrap; }
+.v3-app { grid-column:1; grid-row:3 / span 5; display:grid; grid-template-rows:subgrid; padding:0; cursor:help;
+  background:color-mix(in srgb, var(--c) 11%, var(--bg-panel)); border:1px solid color-mix(in srgb, var(--c) 60%, var(--line)); }
+.v3-in { margin:5px 8px 0; display:flex; align-items:center; padding:0 9px; font-size:11.5px; color:var(--txt-dim); border:1px solid var(--line); background:var(--bg-panel); }
+.v3-in.v3-pk { margin:5px 0 5px 8px; border-color:var(--c); border-right:none; color:var(--c); font-weight:600; }
+.v3-apt { display:flex; align-items:center; gap:5px; padding:0 9px; font-size:12px; white-space:nowrap; }
+.v3-apt b { margin-left:2px; }
+.v3-arrow { grid-column:2; grid-row:3; position:relative; align-self:center; height:0; border-top:1.5px solid var(--s-us); margin-right:7px; cursor:help; }
+.v3-arrow::after { content:""; position:absolute; right:-7px; top:-5.5px; border-left:8px solid var(--s-us); border-top:5px solid transparent; border-bottom:5px solid transparent; }
+.v3-arrow span { position:absolute; left:0; right:0; top:-17px; text-align:center; font-size:9px; letter-spacing:.6px; text-transform:uppercase; color:var(--s-us); }
+@media (max-width:720px) { .v3-grid { grid-template-columns:1fr; grid-template-rows:none; grid-auto-rows:minmax(36px, auto); }
+  .v3-grid > * { grid-column:1 !important; grid-row:auto !important; } .v3-arrow { display:none; } .v3-app { grid-template-rows:none; grid-auto-rows:36px; }
+  .v3-ly { flex-wrap:wrap; white-space:normal; padding:6px 10px; } .v3-pair { grid-template-columns:1fr; } }

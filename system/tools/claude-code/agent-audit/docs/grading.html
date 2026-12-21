@@ -1,0 +1,123 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proof Checker Grading</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* Layout: one narrow reading column of report cards, a sticky tally bar on top. MMH paper-terminal look. */
+:root {
+  --bg: #eef1ec; --panel: #fbfcfa; --line: #c2cec6; --line-soft: #dde4dd;
+  --txt: #1b2b24; --dim: #4a6459; --faint: #8ba093;
+  --violet: #63549b; --violet-a: rgba(99,84,155,.11); --on-violet: #ffffff;
+  --red: #a4503f; --red-a: rgba(164,80,63,.10); --green: #2e5f49; --green-a: rgba(46,95,73,.10);
+  --gold: #9a7a2e; --gold-a: rgba(154,122,46,.10);
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --bg: #141a17; --panel: #1b221e; --line: #34413a; --line-soft: #29332e;
+  --txt: #dbe5df; --dim: #a1b2a8; --faint: #6d8077;
+  --violet: #a698e0; --violet-a: rgba(166,152,224,.15); --on-violet: #15131f;
+  --red: #e3907d; --red-a: rgba(227,144,125,.13); --green: #8fc7a9; --green-a: rgba(143,199,169,.13);
+  --gold: #d4b46a; --gold-a: rgba(212,180,106,.13);
+} }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141a17; --panel: #1b221e; --line: #34413a; --line-soft: #29332e;
+  --txt: #dbe5df; --dim: #a1b2a8; --faint: #6d8077;
+  --violet: #a698e0; --violet-a: rgba(166,152,224,.15); --on-violet: #15131f;
+  --red: #e3907d; --red-a: rgba(227,144,125,.13); --green: #8fc7a9; --green-a: rgba(143,199,169,.13);
+  --gold: #d4b46a; --gold-a: rgba(212,180,106,.13);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--txt); font: 15px/1.55 var(--sans);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 720px; margin: 0 auto; padding-block: 24px 64px; display: flex; flex-direction: column; gap: 18px; }
+.label { font: 10px/1.4 var(--mono); letter-spacing: 1.4px; text-transform: uppercase; color: var(--dim); }
+h1 { margin: 0; font: 600 22px/1.25 var(--sans); text-wrap: balance; }
+.lead { margin: 0; color: var(--dim); max-width: 62ch; }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 10px;
+  border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  font: 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--dim); }
+.bar b { color: var(--txt); font-weight: 600; }
+.meter { flex: 1 1 140px; height: 4px; background: var(--line-soft); }
+.meter i { display: block; height: 100%; width: 0; background: var(--violet); transition: width .2s; }
+.note { font: 12px var(--mono); color: var(--red); }
+.card { background: var(--panel); border: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.card.done { border-color: var(--line-soft); }
+.head { display: flex; justify-content: space-between; gap: 8px; }
+.quote { margin: 0; padding-left: 12px; border-left: 2px solid var(--line); color: var(--txt); font-size: 14px; }
+.gap { margin: 0; padding: 8px 10px; background: var(--gold-a); color: var(--txt); font-size: 14px; }
+.gap .label { color: var(--gold); display: block; margin-bottom: 2px; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices button { font: 11px var(--mono); letter-spacing: .6px; text-transform: uppercase; padding: 8px 12px; cursor: pointer;
+  background: transparent; color: var(--dim); border: 1px solid var(--line); }
+.choices button:hover { color: var(--txt); border-color: var(--dim); }
+.choices button:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.choices button[aria-pressed="true"][data-v="real"] { background: var(--red-a); color: var(--red); border-color: var(--red); }
+.choices button[aria-pressed="true"][data-v="fine"] { background: var(--green-a); color: var(--green); border-color: var(--green); }
+.choices button[aria-pressed="true"][data-v="unsure"] { background: var(--violet-a); color: var(--violet); border-color: var(--violet); }
+.copy { font: 11px var(--mono); letter-spacing: .6px; text-transform: uppercase; padding: 6px 10px; cursor: pointer; background: var(--violet); color: var(--on-violet); border: 0; }
+.copy:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.saved { font: 10px var(--mono); color: var(--faint); min-height: 1em; }
+@media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+</style>
+<div class="wrap">
+  <div class="label">agent-audit · proof checker</div>
+  <h1>Was the checker right?</h1>
+  <p class="lead">Each card is a real report an agent gave you, and the claim the proof checker says it never proved. Mark whether that was a real gap, meaning the agent should have shown proof before telling you. About ten minutes. Your answers stay in this browser as you click. When you are done, press Copy answers and paste them to Argus.</p>
+  <div class="bar"><span><b id="n">0</b> of <b id="t">15</b> graded</span><span class="meter"><i id="m"></i></span><button type="button" id="copy" class="copy">Copy answers</button><span id="store" class="note" hidden></span></div>
+  <div id="list" style="display:flex;flex-direction:column;gap:14px"></div>
+</div>
+<script>
+const ITEMS = [{"id": "g01", "agent": "Rudius", "report": "Found it. Every fix after the first one (same-width bars, glow, top layer) never reached your screen. VS Code kept loading a cached copy of the first version, which drew 1 or 2 pixels depending on where the divider fell. The capture confirmed it: no glow anywhere, and the same widths as the first version. The script tag now carries a version stamp (`agent-borders.js?v=1d64c00bb9a6`), so any chang", "gap": "Cache-busting version stamp's effect on the running VS Code is not shown."}, {"id": "g02", "agent": "Twin", "report": "MMH-012 finished step 4 and is now live. Its watcher is running and its skill changes are on GitHub, re-applied on the new layout. A round-trip test is running: 1. A test file from this PC reached GitHub in 19 s. 2. MMH-012's agent is now confirming it arrived and deleting it. 3. I'm waiting for that deletion to come back here. One thing needs your call. MMH-012's commit `5009349` added 17 copies", "gap": "Round-trip 19s push shown, but MMH-012 confirmation and deletion not shown."}, {"id": "g03", "agent": "Twin", "report": "The remote-bridge change is on GitHub. claude-code `master` is now at `f4fa1b4`, and no keys were found in it. - **What went up:** all 4 remote-bridge commits, not just `pull-now`. The earlier 3 (the bridge itself, file sharing, resumed-pane detection) had never been pushed either, and `pull-now` builds on them. - **How:** GitHub had one newer commit (agent-management, from Sept 19). I placed the", "gap": "Push to f4fa1b4 and 'no keys found' not shown."}, {"id": "g04", "agent": "Twin", "report": "A4 is done: MMH-012 now runs the same tool repos as this PC, and plugins are shared again. Its agent reported 3 problems, all confirmed and fixed: - **I4:** two cld-commands scripts weren't marked executable in git, so a fresh copy couldn't run them. Fixed and pushed as `98a359c`. - **I5:** a cron job (`all setup-save`) had been failing every minute on both PCs since cld-commands replaced sessions", "gap": "No output shows commit pushed, cron removed, or effort now medium."}, {"id": "g05", "agent": "Rudius", "report": "Installed live (hot reload). Then a check before the test: - Neither open window is marked closed. - The reaper now finds out whether VS Code is open from the extension's own files instead of calling Windows, so a run takes 0.27 s instead of 0.55 s. - `62` and `63` stay alive because they are in a hidden work group, which is correct. How opening changed (Twin's targets T1\u2013T6): - **One path:** rel", "gap": "Claim all test suites pass, including new tests, not shown by output."}, {"id": "g06", "agent": "Rudius", "report": "Done. All 12 tests pass, including toggling twice, and the lines are on now. - **`/claim-group`** with nothing after it flips the lines, so one command switches them either way. - **`/claim-group on`** and **`/claim-group off`** still set them directly. The command menu now shows `[on|off]` as a hint when you type `/claim-group`. No reload needed, and the command already works in this session. T", "gap": "Bare /claim-group toggle works in session; only tests of agent-project shown."}, {"id": "g07", "agent": "Twin", "report": "\u2022 **Removal completed on this PC:** all 7 extensions are uninstalled. MMH-012 is offline, so its copy waits. | # | Step | Detail | Status | |---:|---|---|---| | 1 | Uninstall U1\u2013U6 | `gruvbox-material-icon-theme`, `glassit`, `doki-theme`, `material-icon-theme`, `fcd-material-icon-theme`, `remote-containers`, `vscode-containers` | Done | | 2 | Remove their two settings | Deleted `glassit.alpha` an", "gap": "Extension uninstalls and push 6bd6308 not shown in proof"}, {"id": "g08", "agent": "Rudius", "report": "The window test passed. The new window reopened `64` and `65` from the closed window's list (the log says \"reopened 2 agent tabs of a closed window\"), and the list was then deleted. I uninstalled the Serenade extension, which opened that welcome tab on every start and reload. The tab disappears from the next reload. I kept the Sunset Serenade color theme, which is a separate extension and looks l", "gap": "Uninstall of Serenade and welcome tab disappearing not shown; only a message sent."}, {"id": "g09", "agent": "Twin", "report": "I added the practice to the skills, and every agent can now answer \"what cleanup systems do we have\" from one shared list. **The practice:** - **Where:** `project-run`, the skill for building systems. Its step 8 now says anything that writes files gets its cleanup, built and tested together with it. Details are in `references/resource-safety.md`, rule 8. - **How:** the code that writes the files", "gap": "Proof output truncated; no evidence skills pushed or check passes beyond 'pc-link: ok'."}, {"id": "g10", "agent": "Twin", "report": "The setup-restore check is closed: MMH-012 has the full, current feature and it works as designed. - **Oct 23 snapshot:** MMH-012's tmux server has been running since Oct 29. The only snapshot from an earlier server with tabs saved is the Oct 23 one, so the dry run picks it. That's the intended rule, not a bug. - **Same code on both PCs:** cld-commands `98a359c`, and agent-tabs is byte-identical t", "gap": "Proof shows only message sends; no evidence of snapshot, commit match, or dry run."}, {"id": "g11", "agent": "Twin", "report": "(claude) Castor confirmed. When the close-and-reopen test ends, it deletes all four of its test sessions: - `claude-pane-235` and `claude-pane-236`, which the test is using now. - `claude-pane-233` and `claude-pane-234`, left from a first attempt that opened in the wrong window. It will then remove `~/ct-close` and send me the list. (codex) Castor hasn't replied yet about removing `codex-pane-203", "gap": "No proof Castor confirmed deletion plan; message send output empty"}, {"id": "g12", "agent": "Twin", "report": "I've stopped counting skill edits that are mid-sync as differences. Once MMH-012 pulls that fix on its next sync, the table will show only the real gaps: - pinned-buddy's uncommitted indexer work here - MMH-012's 6 uncommitted bridge files, including the `group` command (R2) - the two commands built from those files Your calls: - **R2:** push MMH-012's `browser-bridge group` command, or drop it?", "gap": "No before/after run showing mid-sync skill edits are no longer counted."}, {"id": "g13", "agent": "Twin", "report": "The reboot recovery worked for everything except Codex. I fixed the Codex cause, but your three Codex chats now need one click from you. **What worked:** - When VS Code opened, agent-tabs saw that tmux had no sessions and ran `all setup-restore` by itself. - All 7 tabs came back in their columns 3.8 s after the extension started. - All 6 Claude chats resumed. That includes me, though my pane id c", "gap": "Trust prompt shown, but clean-shell codex resolution and reboot restoring chats not demonstrated."}, {"id": "g14", "agent": "Twin", "report": "Live skill sharing works on both PCs, and O1 is done. **Round trip** - **This PC to MMH-012:** the test file arrived there about 5 s after I committed it. - **MMH-012 to this PC:** its watcher committed the deletion 11 s after the file was removed, and it arrived here 4 s later, at 22:14:43. **O1** (commit `da28ad7`): the 17 page copies are out of git and ignored again, and both PCs still have t", "gap": "No output showing watcher restart test or f94136e fix working."}, {"id": "g15", "agent": "Rudius", "report": "Your reload ran the extension at 14:01:57, but VS Code still used the old copy of the extension's settings file (its manifest, which lists the buttons), so you got the old buttons. This is a known VS Code habit: the first reload after a manifest change often loads the cached copy, and a second one loads the new one. I should have warned you before the first reload. The installed files are correct:", "gap": "Claims installed manifest is correct; proof shows only activation log, no manifest comparison."}];
+const LABELS = { real: "Real gap", fine: "No proof needed", unsure: "Can't tell" };
+const grades = {};
+let db = null;
+const list = document.getElementById("list");
+function render() {
+  let n = 0;
+  for (const it of ITEMS) {
+    const card = document.getElementById("c-" + it.id);
+    const v = grades[it.id];
+    if (v) n++;
+    card.classList.toggle("done", !!v);
+    for (const b of card.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.v === v));
+  }
+  document.getElementById("n").textContent = n;
+  document.getElementById("m").style.width = (100 * n / ITEMS.length) + "%";
+}
+for (const [k, it] of ITEMS.entries()) {
+  const card = document.createElement("article");
+  card.className = "card"; card.id = "c-" + it.id;
+  card.innerHTML = '<div class="head"><span class="label"></span><span class="label"></span></div>' +
+    '<p class="quote"></p><p class="gap"><span class="label">Checker: unproven</span><span class="g"></span></p>' +
+    '<div class="choices"></div>';
+  const [a, b] = card.querySelectorAll(".head .label");
+  a.textContent = "Report " + (k + 1) + " of " + ITEMS.length; b.textContent = it.agent;
+  card.querySelector(".quote").textContent = "\u2026" + it.report;
+  card.querySelector(".g").textContent = it.gap;
+  const ch = card.querySelector(".choices");
+  for (const v of Object.keys(LABELS)) {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.id = "b-" + it.id + "-" + v; btn.dataset.v = v; btn.textContent = LABELS[v];
+    btn.addEventListener("click", () => choose(it.id, v));
+    ch.appendChild(btn);
+  }
+  list.appendChild(card);
+}
+document.getElementById("t").textContent = ITEMS.length;
+function choose(id, v) {
+  grades[id] = v; render();
+  try { localStorage.setItem("proof-grading", JSON.stringify(grades)); } catch (e) {}
+}
+try { Object.assign(grades, JSON.parse(localStorage.getItem("proof-grading") || "{}")); } catch (e) {}
+document.getElementById("copy").addEventListener("click", async () => {
+  const line = "grades: " + ITEMS.map(it => it.id + "=" + (grades[it.id] || "-")).join(" ");
+  const note = document.getElementById("store");
+  note.hidden = false;
+  try { await navigator.clipboard.writeText(line); note.textContent = "Copied. Paste it to Argus."; }
+  catch (e) { note.textContent = line; }
+});
+render();
+</script>

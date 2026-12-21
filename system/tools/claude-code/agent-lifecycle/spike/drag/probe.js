@@ -1,0 +1,1 @@
+(() => [...document.querySelectorAll('iframe.webview')].map(f => { const c = []; let e = f; for (let i = 0; i < 6 && e; i++, e = e.parentElement) c.push(e.tagName + (e.id ? '#' + e.id : '') + '.' + String(e.className).split(' ').slice(0, 2).join('.')); return c.join(' < '); }).join('\n'))()

@@ -1,0 +1,73 @@
+{
+ "round": 1,
+ "round_start": "2026-12-13T15:00:00-07:00",
+ "rules_v": 1,
+ "metrics": {
+  "install_s": {
+   "baseline": null,
+   "target": 30,
+   "source": "sample",
+   "how": "sample"
+  },
+  "manual_installs": {
+   "baseline": 11,
+   "target": 0,
+   "source": "sample",
+   "how": "sample"
+  },
+  "panel_s": {
+   "baseline": null,
+   "target": 20,
+   "source": "sample",
+   "how": "sample"
+  },
+  "oneoff_scripts": {
+   "baseline": 19,
+   "target": 5,
+   "source": "sample",
+   "how": "sample"
+  },
+  "ask_wait_min": {
+   "baseline": 17.8,
+   "target": 0,
+   "source": "sample",
+   "how": "sample"
+  },
+  "longest_wait_min": {
+   "baseline": 8.9,
+   "target": 3,
+   "source": "sample",
+   "how": "sample"
+  },
+  "tool_error_pct": {
+   "baseline": null,
+   "target": 5,
+   "source": "sample",
+   "how": "sample"
+  },
+  "blocked_tests": {
+   "baseline": 2,
+   "target": 0,
+   "source": "sample",
+   "how": "sample"
+  },
+  "flaky_checks": {
+   "baseline": null,
+   "target": 0,
+   "source": "sample",
+   "how": "sample"
+  },
+  "s5_pct": {
+   "baseline": 91.7,
+   "target": 90,
+   "source": "sample",
+   "how": "sample"
+  },
+  "bugs_after_install": {
+   "baseline": 0,
+   "target": 0,
+   "source": "sample",
+   "how": "sample"
+  }
+ }
+}

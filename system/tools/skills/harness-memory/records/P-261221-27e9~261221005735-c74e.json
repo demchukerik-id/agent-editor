@@ -1,0 +1,29 @@
+{
+  "aid": "261221005735-c74e",
+  "at": "2026-12-21",
+  "by": "demch (session f68ea441)",
+  "model": "",
+  "domain": "",
+  "what": "shell_targets skips 'timeout [-k/-s opt] DURATION' and the python flags -u -I -B -E -s -S before it looks for the command word; one test case added",
+  "why": "after-desktop.json, written by 'timeout 220 python3 -u browser_speed.py --out FILE', was missing from the index",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/notes/fixes.md"
+  ],
+  "predicted": [
+    "the parser returns the --out file for that command, the test suite stays green, and agent-files who after-desktop.json names Kestrel v2.0"
+  ],
+  "observed": {
+    "at": "2026-12-21",
+    "fixed": [
+      "test suite 243/243; the helper that made the fix reports shell_targets returns the --out file for the real recorded command"
+    ],
+    "missed": [
+      "not seen yet: agent-files who <...>/browser-speed-2026-12-21/after-desktop.json must name Kestrel v2.0; the full rebuild emptied the index for every agent and it was still refilling at 01:10 (52 cache files, about 12 per 40 s)"
+    ],
+    "note": "side effect: 'agent-files rebuild' (step 4 of FIXING.md) leaves the sidebar's file lists nearly empty for all agents until the refill is done"
+  },
+  "backfilled": false,
+  "session": "f68ea441-0dc0-4235-90ff-a902645a33e0"
+}

@@ -1,0 +1,30 @@
+{
+  "aid": "261219173143-bd44",
+  "at": "2026-12-19",
+  "by": "Kestrel v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "voice",
+  "what": "agent-voice: enqueue skips a normal spoken line whose content words mostly (>=60%, 4+ words) match a line another agent queued in the last 15 min (said.jsonl, 60 entries). INSTRUCTION gets one clause against re-telling. global-rules Don't list gets the no-repeat and show-only-what-serves-the-goal line.",
+  "why": "Erik 2026-12-19: information should not be repeated unless he asks; second nature, light on the system",
+  "files": [
+    "~/agent-editor/tools/claude-code/agent-voice/bin/agent-voice",
+    "~/.claude/global-rules.md",
+    "~/.claude/scripts/agent-voice",
+    "~/agent-editor/tools/claude-code/agent-voice/tests/test_agent_voice.py"
+  ],
+  "predicted": [
+    "Relayed status lines from a second agent are logged as repeat-skipped and not spoken; Erik's own 'repeat' still replays; no false skips on distinct lines in a week of logs"
+  ],
+  "observed": {
+    "at": "2026-12-19",
+    "fixed": [
+      "unit tests 62/62: a near-copy of Yew's line from Kestrel is repeat-skipped, distinct lines, needs-you and own repeats still queue; installed copy cmp-equal; prompt hook prints the new instruction"
+    ],
+    "missed": [
+      "not seen yet: live voice log over a few days: grep repeat-skipped in ~/.cache/agent-voice log, check no new information was dropped and that relayed status lines were"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "8d988777-1363-4ea7-badb-2b8750178326"
+}

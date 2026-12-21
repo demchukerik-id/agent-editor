@@ -1,0 +1,40 @@
+
+/* view 2 (Marsh): downloads as one bar, width = size, colour = sender */
+#v2 { margin-top:30px; --s-us:var(--violet); --s-ms:#3d7fb8; --s-ca:#c0583a; --s-an:#b5477c; --s-oa:#3f8a6e; }
+.v2-maker { margin-left:auto; display:inline-flex; align-items:center; gap:6px; text-transform:none; letter-spacing:0; font-size:10.5px; color:var(--txt-faint); }
+.v2-maker svg { width:18px; height:11px; image-rendering:pixelated; }
+.v2-maker b { color:var(--txt-dim); font-weight:600; }
+.v2-frame { border:1px solid var(--line); background:var(--bg-panel); padding:10px 14px 14px; }
+.v2-top { display:flex; align-items:center; gap:10px; font-size:10px; letter-spacing:.6px; text-transform:uppercase; color:var(--txt-faint); margin-bottom:14px; }
+.v2-r { margin-left:auto; display:inline-flex; align-items:center; gap:6px; }
+.v2-r b { margin-left:12px; color:var(--txt); font-size:12px; letter-spacing:0; text-transform:none; font-weight:600; cursor:help; }
+.v2-sw { display:inline-block; width:16px; height:10px; margin-left:8px; background-color:var(--txt-faint); }
+.v2-us { --c:var(--s-us); --on:var(--on-violet); } .v2-ms { --c:var(--s-ms); } .v2-ca { --c:var(--s-ca); } .v2-an { --c:var(--s-an); } .v2-oa { --c:var(--s-oa); } .v2-oth { --c:var(--txt-faint); }
+.v2-est { background-image:repeating-linear-gradient(135deg, transparent 0 5px, rgba(255,255,255,.2) 5px 7px); }
+.v2-sw.v2-unk { background:none; border:1.5px dashed var(--txt-faint); }
+.v2-bar { display:flex; gap:3px; align-items:stretch; padding-top:24px; }
+.v2-seg { flex:1 1 0; min-width:0; display:grid; grid-template-rows:18px 46px auto; align-content:start; gap:5px; cursor:help; }
+.v2-seg.v2-fix { flex:0 0 104px; }
+.v2-seg.v2-sm { min-width:122px; }
+.v2-nm { display:flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600; color:var(--hi); white-space:nowrap; }
+.v2-n { font-style:normal; display:inline-grid; place-items:center; width:16px; height:16px; flex:none; background:var(--violet); color:var(--on-violet); font-size:9.5px; font-weight:400; }
+.v2-blk { display:grid; place-items:center; text-align:center; background-color:var(--c); color:var(--on, #fff); font-size:12px; font-weight:600; padding:0 4px; line-height:1.25; text-shadow:0 0 3px rgba(0,0,0,.35); }
+.v2-blk.v2-unk { background:color-mix(in srgb, var(--c) 12%, transparent); border:1.5px dashed var(--c); color:var(--c); font-size:10px; font-weight:400; text-shadow:none; }
+.v2-seg:hover .v2-blk { outline:2px solid var(--hi); outline-offset:-2px; }
+.v2-from { font-size:10px; letter-spacing:.5px; text-transform:uppercase; color:var(--c); line-height:1.35; }
+.v2-from em { display:block; font-style:normal; color:var(--txt-faint); text-transform:none; letter-spacing:0; }
+.v2-none { margin-top:10px; font-size:10.5px; color:var(--txt-faint); cursor:help; width:max-content; }
+.v2-later { margin-top:14px; border-top:1px solid var(--line-soft); padding-top:10px; }
+.v2-lh { font-size:10px; letter-spacing:.6px; text-transform:uppercase; color:var(--txt-faint); margin-bottom:6px; }
+.v2-row { display:grid; grid-template-columns:330px 1fr 190px; gap:14px; align-items:center; font-size:11.5px; padding:2px 0; }
+.v2-k { color:var(--txt-faint); white-space:nowrap; } .v2-k b { color:var(--txt); font-weight:600; margin-right:6px; }
+.v2-track { display:flex; height:12px; background:var(--line-soft); }
+.v2-track i { background-color:var(--c); }
+.v2-v { text-align:right; font-weight:600; color:var(--txt); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.v2-tiny { position:relative; }
+.v2-tiny .v2-nm { position:absolute; left:0; top:-24px; height:18px; }
+.v2-tiny .v2-nm b { font-weight:600; color:var(--c); margin-left:4px; }
+.v2-tiny .v2-nm em { font-style:normal; font-weight:400; font-size:10px; letter-spacing:.5px; text-transform:uppercase; color:var(--c); margin-left:4px; }
+.v2-tiny .v2-blk { grid-row:2; padding:0; }
+.v2-tiny::before { content:""; position:absolute; left:0; top:-6px; height:29px; border-left:1px solid var(--c); }
+@media (max-width:720px) { .v2-bar { flex-wrap:wrap; } .v2-seg, .v2-seg.v2-fix { flex:1 1 130px; } .v2-row { grid-template-columns:1fr 70px; } .v2-track { grid-column:1 / -1; grid-row:2; } .v2-k { white-space:normal; } .v2-top { flex-wrap:wrap; } }

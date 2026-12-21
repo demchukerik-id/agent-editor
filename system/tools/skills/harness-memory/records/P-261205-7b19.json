@@ -1,0 +1,11 @@
+{
+  "id": "P-261205-7b19",
+  "name": "the agent setup is spread over 11 places (WSL ~/.claude, ~/.codex, OneDrive claude code, ~/browser-claude-bridge, ~/agent-skills, state/config, Windows .claude, AgentBrowser, dictation, Linux disk); Erik wants everything inside one Agent Editor app folder",
+  "opened": "2026-12-05",
+  "status": "open",
+  "domain": "",
+  "notes": [
+    "2026-12-05 closed: attempt 5 fixed, nothing missed",
+    "2026-12-18 closed: attempt 1 fixed, nothing missed"
+  ]
+}

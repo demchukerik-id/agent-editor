@@ -1,0 +1,547 @@
+#!/usr/bin/env python3
+"""agent-trio: one planner and two builders, each on its own model, sharing one board.
+
+State lives in <project>/.trio/board.json. Spec: SPEC.md section 3; usage: `agent-trio -h` and the agent-trio skill.
+"""
+import argparse, contextlib, datetime, fcntl, json, os, re, shlex, subprocess, sys, tempfile, time
+
+DRY = os.environ.get("AGENT_TRIO_DRY") == "1"
+ROLES = ("planner", "opus", "sonnet")
+DEFAULT_ROLES = {
+    "planner": {"pane": "", "model": "claude-fable-5-2", "label": "Fable 5.2", "version": "v1", "color": "steel"},
+    "opus": {"pane": "", "model": "claude-opus-5-5", "label": "Opus 5.5", "version": "v2", "color": "amber"},
+    "sonnet": {"pane": "", "model": "claude-sonnet-5-5", "label": "Sonnet 5.5", "version": "v3", "color": "cherry"},
+}
+ROLE_LINE = {"planner": "plans and hands out tasks", "opus": "hard parts and review", "sonnet": "bulk parts"}
+ROLE_WORD = {"opus": "hard-parts", "sonnet": "bulk-parts"}
+FAKE_PANE = {"planner": "%9001", "opus": "%9002", "sonnet": "%9003"}
+# One event per command, written to the event log by main() (SPEC.md 3).
+EVENTS_MAX, EVENTS_KEEP = int(os.environ.get("AGENT_TRIO_EVENTS_MAX", 2 * 1024 * 1024)), 8000
+EV = {"project": "", "role": "", "task": "", "owner": "", "verdict": "", "sends": [], "spawns": []}
+
+BRIEF = """You are {name} {version} [{label}], the {role} builder in an agent trio. Planner: pane {planner_pane}.
+First, pin yourself with your pin tool, exactly: name {name}, version "{version} [{label}]", mascot {mascot}, color {color}, subline "{role_line}". Do not pick another name.
+Rules:
+1. Wait for a task message. Read it with: agent-trio show T<n>. Read the plan file it names once.
+2. Touch only the files listed in your task. If you need another file, ask the planner in one line. A trio-watch ticket sent to you counts as a task for the target's bin/, tests/ and skill/.
+3. Never read another agent's pane or transcript. `agent-trio show` is how you see what the others changed.
+4. When finished and tested: agent-trio done T<n> "<one line: what changed and how you checked it>".
+5. The planner reports to the user. You do not.
+{role_extra}
+"""
+OPUS_EXTRA = ("6. On a review message, read the changed files (not the other agent's chat), "
+              "fix what is wrong yourself, then: agent-trio review T<n> pass|fixed \"<notes>\".")
+
+PLAN_TEMPLATE = """# {name}: plan
+
+## Goal
+
+What is being built and why, in two or three lines.
+
+## Pieces
+
+One section per task: what it does, its files, and how to check it.
+
+## Change log
+"""
+
+
+class Fail(Exception):
+    def __init__(self, msg, code=1):
+        super().__init__(msg)
+        self.code = code
+
+
+def now():
+    return datetime.datetime.now().replace(microsecond=0).isoformat()
+
+
+# ---------- external commands ----------
+
+def run(cmd):
+    """Run an external command. Returns (ok, stdout). Dry mode prints it instead."""
+    if DRY:
+        print("DRY: " + shlex.join(cmd), flush=True)
+        return True, ""
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, str(e)
+    return p.returncode == 0, p.stdout + (p.stderr if p.returncode else "")
+
+
+def alive(pane):
+    if not pane:
+        return False
+    if DRY:  # AGENT_TRIO_DEAD=%1,%2 makes those panes dead in dry mode (tests)
+        return pane not in split_files(os.environ.get("AGENT_TRIO_DEAD"))
+    ok, out = run(["tmux", "display-message", "-p", "-t", pane, "#{pane_id}"])
+    return ok and out.strip() == pane
+
+
+def my_pane():
+    return os.environ.get("TMUX_PANE") or (FAKE_PANE["planner"] if DRY else "")
+
+
+def worker_rules(role):
+    """The BRIEF rules, so a worker whose context was cleared reads them again with its task."""
+    rules = BRIEF.split("Rules:\n", 1)[1].replace("{role_extra}", OPUS_EXTRA if role == "opus" else "")
+    return "Worker rules:\n" + rules.strip()
+
+
+def clear_worker(board, role):
+    """Start a task in a fresh context (SPEC.md 3). Only into an empty composer; True when /clear was sent."""
+    pane = board["roles"].get(role, {}).get("pane", "")
+    if not pane or os.environ.get("AGENT_TRIO_NO_CLEAR") == "1" or pane == os.environ.get("TMUX_PANE"):
+        return False
+    ok, state = run(["agent-spawn", "composer", pane])
+    if not DRY and state.strip() != "empty":
+        return False
+    if not (run(["tmux", "send-keys", "-t", pane, "-l", "/clear"])[0] and run(["tmux", "send-keys", "-t", pane, "Enter"])[0]):
+        return False
+    for _ in range(0 if DRY else 20):  # wait until the cleared composer is idle again
+        time.sleep(1)
+        if run(["agent-spawn", "composer", pane])[1].strip() == "empty":
+            break
+    return True
+
+
+def send(board, me, role, text):
+    """Message a role's pane, 3 tries 5 s apart (a pane showing a prompt refuses typing for a while).
+    A failure only warns: the board is already written. The event keeps the tries and the reason."""
+    pane = board["roles"].get(role, {}).get("pane", "")
+    if not pane or role == me or pane == os.environ.get("TMUX_PANE"):
+        return
+    fails = int(os.environ.get("AGENT_TRIO_SEND_FAIL") or 0) if DRY else 0  # tests: first n tries fail
+    for tries in range(1, 4):
+        if tries > 1 and not DRY:
+            time.sleep(5)
+        run(["tmux-bridge", "read", pane])
+        ok, out = run(["tmux-bridge", "message", pane, text])
+        if tries <= fails:
+            ok, out = False, f"error: {pane} shows a prompt or login screen; not typing into it"
+        if ok:
+            break
+    sent = {"to": role, "ok": ok, "tries": tries}
+    if not ok:
+        sent["why"] = (out.strip().splitlines() or [""])[-1][:160]
+    EV["sends"].append(sent)
+    if not ok:
+        print(f"agent-trio: warning: message to {role} ({pane}) failed: {out.strip()[:200]}", file=sys.stderr)
+
+
+# ---------- board ----------
+
+def find_project():
+    """$TRIO_DIR when set (it must hold the board), else the nearest folder with a board from here up."""
+    fixed = os.environ.get("TRIO_DIR")
+    d = os.path.abspath(fixed or os.getcwd())
+    while not os.path.isfile(os.path.join(d, ".trio", "board.json")):
+        if fixed:
+            raise Fail(f"no .trio/board.json in TRIO_DIR {d}", 2)
+        if os.path.dirname(d) == d:
+            raise Fail("no .trio/board.json here or above; run agent-trio start first", 2)
+        d = os.path.dirname(d)
+    EV["project"] = d
+    return d
+
+
+def load(project):
+    path = os.path.join(project, ".trio", "board.json")
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        raise Fail(f"cannot read {path}: {e}")
+
+
+def save(project, board):
+    d = os.path.join(project, ".trio")
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".board-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(board, f, indent=1)
+            f.write("\n")
+        os.replace(tmp, os.path.join(d, "board.json"))
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+@contextlib.contextmanager
+def locked(project):
+    """The board's write lock (<project>/.trio/lock)."""
+    os.makedirs(os.path.join(project, ".trio"), exist_ok=True)
+    with open(os.path.join(project, ".trio", "lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def update(project, fn):
+    """Lock, re-read, change with fn(board), write atomically. Returns (board, fn's result)."""
+    with locked(project):
+        board = load(project)
+        result = fn(board)
+        save(project, board)
+        return board, result
+
+
+def whoami(board):
+    EV["role"] = role_of(board)
+    return EV["role"]
+
+
+def role_of(board):
+    role = os.environ.get("TRIO_ROLE")
+    if role:
+        if role not in board["roles"]:
+            raise Fail(f"TRIO_ROLE {role} is not one of {', '.join(ROLES)}", 2)
+        return role
+    pane = os.environ.get("TMUX_PANE", "")
+    for name, r in board["roles"].items():
+        if pane and r.get("pane") == pane:
+            return name
+    raise Fail(f"this pane ({pane or 'no TMUX_PANE'}) has no role on the board; set TRIO_ROLE", 2)
+
+
+def need_role(board, *allowed):
+    me = whoami(board)
+    if me not in allowed:
+        raise Fail(f"only {' or '.join(allowed)} can do this, you are {me}", 2)
+    return me
+
+
+def get_task(board, tid):
+    for t in board["tasks"]:
+        if t["id"] == tid.upper():
+            EV["task"], EV["owner"] = t["id"], t["owner"]
+            return t
+    raise Fail(f"no task {tid}", 2)
+
+
+def add_log(board, who, task, text, files):
+    board["log"].append({"t": now(), "who": who, "task": task, "text": text, "files": files})
+
+
+def split_files(s):
+    return [f.strip() for f in (s or "").split(",") if f.strip()]
+
+
+# ---------- commands ----------
+
+def cmd_start(a):
+    EV["role"] = "planner"
+    project = EV["project"] = os.path.abspath(a.dir or os.getcwd())
+    if not os.path.isdir(project):
+        raise Fail(f"no directory {project}", 2)
+    trio = os.path.join(project, ".trio")
+    os.makedirs(trio, exist_ok=True)
+    if not os.path.isfile(os.path.join(trio, "board.json")):
+        pane = my_pane()
+        if not pane:
+            raise Fail("start must run inside a tmux pane (no TMUX_PANE)", 2)
+        roles = json.loads(json.dumps(DEFAULT_ROLES))
+        roles["planner"]["pane"] = pane
+        with locked(project):
+            if not os.path.isfile(os.path.join(trio, "board.json")):
+                save(project, {"name": a.name, "mascot": a.mascot, "plan": "PLAN.md",
+                               "roles": roles, "tasks": [], "log": []})
+    board = load(project)
+    me = my_pane()
+    old = board["roles"]["planner"].get("pane", "")
+    if me and old != me and not alive(old):  # a new planner chat takes over an old board
+
+        def claim(b):
+            b["roles"]["planner"]["pane"] = me
+            add_log(b, "planner", "", f"planner pane {old or '-'} is gone, now {me}", [])
+        board, _ = update(project, claim)
+    plan = os.path.join(project, board.get("plan", "PLAN.md"))
+    if not os.path.exists(plan):
+        with open(plan, "w") as f:
+            f.write(PLAN_TEMPLATE.format(name=board["name"]))
+
+    for role in ("opus", "sonnet"):
+        r = board["roles"][role]
+        if alive(r.get("pane", "")):
+            continue
+        brief_path = os.path.join(trio, f"brief-{role}.md")
+        with open(brief_path, "w") as f:
+            f.write(BRIEF.format(name=board["name"], version=r["version"], label=r["label"],
+                                 role=ROLE_WORD[role], planner_pane=board["roles"]["planner"]["pane"],
+                                 mascot=board["mascot"], color=r["color"], role_line=ROLE_LINE[role],
+                                 role_extra=OPUS_EXTRA if role == "opus" else "").rstrip() + "\n")
+        ok, out = run(["agent-spawn", "claude", project, "--model", r["model"],
+                       "--extend", "--context-file", brief_path, "--lean"])
+        m = re.search(r"^\s*peer:\s*\S+\s*=\s*(%\d+)", out, re.M)
+        EV["spawns"].append({"role": role, "ok": DRY or bool(ok and m)})
+        if DRY:
+            pane = FAKE_PANE[role]
+        else:
+            if not ok or not m:
+                raise Fail(f"agent-spawn for {role} gave no pane id: {out.strip()[-300:]}")
+            pane = m.group(1)
+
+        def set_pane(b, role=role, pane=pane):
+            b["roles"][role]["pane"] = pane
+        board, _ = update(project, set_pane)
+
+    p = board["roles"]["planner"]
+    print(f'pin yourself: name {board["name"]}, version "{p["version"]} [{p["label"]}]", '
+          f'mascot {board["mascot"]}, color {p["color"]}, subline "{ROLE_LINE["planner"]}"')
+    for role in ROLES:
+        r = board["roles"][role]
+        print(f"{role:<8}{r['pane'] or '-':<8}{r['model']}")
+
+
+def cmd_task(a):
+    project = find_project()
+    owner = a.owner
+    files = split_files(a.files)
+    if not files:
+        raise Fail("--files needs at least one file", 2)
+    if a.plan and not os.path.isfile(os.path.join(project, a.plan)):
+        raise Fail(f"--plan file not found: {a.plan}", 2)
+
+    def add(b):
+        need_role(b, "planner")
+        if not a.force:
+            for t in b["tasks"]:
+                clash = sorted(set(t["files"]) & set(files))
+                if t["status"] != "done" and t["owner"] != owner and clash:
+                    raise Fail(f"{t['id']} ({t['owner']}, {t['status']}) also lists {', '.join(clash)}; "
+                               f"use --force to add anyway", 2)
+        n = 1 + max([int(t["id"][1:]) for t in b["tasks"] if t["id"][1:].isdigit()] or [0])
+        EV["task"], EV["owner"] = f"T{n}", owner
+        task = {"id": f"T{n}", "owner": owner, "title": a.title, "detail": a.detail or "", "files": files,
+                "status": "todo", "changed": [], "summary": "", "review": ""}
+        if a.plan:
+            task["plan"] = a.plan
+        b["tasks"].append(task)
+        add_log(b, "planner", task["id"], f"added for {owner}: {a.title}", files)
+        return task
+    board, task = update(project, add)
+    print(f"{task['id']}  {owner}  {task['title']}")
+    busy = [t for t in board["tasks"] if t["id"] != task["id"] and t["status"] != "done"
+            and (t["owner"] == owner or (owner == "opus" and t["status"] == "review"))]
+    EV["cleared"] = owner != "planner" and not busy and clear_worker(board, owner)
+    send(board, "planner", owner, f"{task['id']} is yours: {task['title']}. Run: agent-trio show {task['id']}")
+
+
+def cmd_show(a):
+    project = find_project()
+    board = load(project)
+    plan = os.path.join(project, board.get("plan", "PLAN.md"))
+    if a.id:
+        t = get_task(board, a.id)
+        try:
+            me = role_of(board)
+        except Fail:
+            me = ""
+        if me and me == t["owner"]:
+            print(worker_rules(me) + "\n")
+        print(f"{t['id']}: {t['title']}")
+        for k in ("owner", "status"):
+            print(f"{k}: {t[k]}")
+        print(f"files: {', '.join(t['files'])}")
+        if t["changed"]:
+            print(f"changed: {', '.join(t['changed'])}")
+        for k in ("detail", "summary", "review"):
+            if t[k]:
+                print(f"{k}: {t[k]}")
+        print(f"plan: {os.path.join(project, t['plan']) if t.get('plan') else plan}")
+        return
+    print(f"plan: {plan}")
+    for t in board["tasks"]:
+        print(f"{t['id']:<4}{t['owner']:<8}{t['status']:<8}{t['title']}")
+    if board["log"]:
+        print("log:")
+    for e in board["log"][-15:]:
+        files = f"  [{', '.join(e['files'])}]" if e.get("files") else ""
+        print(f"{e['t']}  {e['who']:<7} {e.get('task') or '-':<4} {e['text']}{files}")
+
+
+def cmd_done(a):
+    project = find_project()
+
+    def finish(b):
+        t = get_task(b, a.id)
+        me = whoami(b)
+        if me != t["owner"]:
+            raise Fail(f"{t['id']} belongs to {t['owner']}, you are {me}", 2)
+        if t["status"] != "todo":
+            raise Fail(f"{t['id']} is already {t['status']}", 2)
+        t["changed"] = split_files(a.files) or list(t["files"])
+        t["summary"] = a.summary
+        t["status"] = "review" if t["owner"] == "sonnet" else "done"
+        add_log(b, me, t["id"], f"{t['status']}: {a.summary}", t["changed"])
+        return me, dict(t)
+    board, (me, t) = update(project, finish)
+    print(f"{t['id']} {t['status']}")
+    if t["status"] == "review":
+        send(board, me, "opus", f"Review {t['id']} (sonnet): {t['title']}. Run: agent-trio show {t['id']}")
+    send(board, me, "planner", f"{t['id']} {t['status']} by {me}: {a.summary}")
+
+
+def cmd_review(a):
+    project = find_project()
+
+    EV["verdict"] = a.verdict
+
+    def rev(b):
+        me = need_role(b, "opus", "planner")
+        t = get_task(b, a.id)
+        if t["status"] != "review":
+            by = t.get("reviewed_by")
+            raise Fail(f"{t['id']} is {t['status']}, not review" + (f" (already reviewed by {by}: skip it)" if by else ""), 2)
+        t["status"] = "done"
+        t["review"] = a.notes
+        t["reviewed_by"] = me
+        extra = split_files(a.files)
+        t["changed"] += [f for f in extra if f not in t["changed"]]
+        add_log(b, me, t["id"], f"reviewed ({a.verdict}): {a.notes}", extra)
+        return dict(t), me
+    board, (t, me) = update(project, rev)
+    print(f"{t['id']} done ({a.verdict})")
+    send(board, me, "planner", f"{t['id']} reviewed ({a.verdict}): {a.notes}")
+    if me == "planner":  # opus still holds the review request for this task
+        send(board, me, "opus", f"{t['id']} was reviewed by the planner, skip it")
+
+
+def cmd_log(a):
+    project = find_project()
+
+    def add(b):
+        me = whoami(b)
+        if a.task:
+            get_task(b, a.task)
+        add_log(b, me, a.task.upper() if a.task else "", a.text, split_files(a.files))
+    update(project, add)
+
+
+def cmd_stop(a):
+    project = find_project()
+    board = load(project)
+    need_role(board, "planner")
+    closed = []
+    for role in ("opus", "sonnet"):
+        pane = board["roles"][role].get("pane", "")
+        if alive(pane):
+            ok, out = run(["agent-close", pane])
+            if not ok:
+                print(f"agent-trio: warning: agent-close {pane} failed: {out.strip()[:200]}", file=sys.stderr)
+            closed.append(role)
+
+    def clear(b):
+        for role in closed:
+            b["roles"][role]["pane"] = ""
+        add_log(b, "planner", "", "stopped " + (", ".join(closed) or "nothing"), [])
+    update(project, clear)
+    print("stopped: " + (", ".join(closed) or "nothing alive"))
+
+
+def cmd_idea(a):
+    try:
+        find_project()
+    except Fail:
+        pass
+    EV["text"] = a.text
+    EV["verdict"] = "big" if a.big else ""
+    print("idea recorded")
+
+
+def write_event(cmd, rc, err, started):
+    """Append one event line. Never raises: logging must not change the command's result."""
+    path = os.environ.get("AGENT_TRIO_EVENTS")
+    if not path and DRY:
+        return
+    try:
+        if not EV["project"]:
+            try:
+                find_project()
+            except Fail:
+                pass
+        if not EV["role"] and EV["project"]:
+            try:
+                EV["role"] = role_of(load(EV["project"]))
+            except Fail:
+                pass
+        path = path or os.path.expanduser("~/.local/state/agent-trio/events.jsonl")
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        ev = {"t": now(), "project": EV["project"], "role": EV["role"], "pane": os.environ.get("TMUX_PANE", ""),
+              "cmd": cmd, "task": EV["task"], "owner": EV["owner"], "verdict": EV["verdict"], "rc": rc,
+              "ms": int((time.monotonic() - started) * 1000), "err": " ".join(err.split())[:300] if rc else "",
+              "sends": EV["sends"], "spawns": EV["spawns"]}
+        for k in ("text", "cleared"):
+            if k in EV:
+                ev[k] = EV[k]
+        with open(path, "a+") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            f.write(json.dumps(ev) + "\n")
+            f.flush()
+            if os.fstat(f.fileno()).st_size > EVENTS_MAX:  # C6: cap the log without cron, under the same lock
+                f.seek(0)
+                keep = f.readlines()[-EVENTS_KEEP:]
+                f.seek(0)
+                f.truncate()
+                f.writelines(keep)
+    except Exception as e:  # noqa: BLE001 - a broken log must never break the command
+        print(f"agent-trio: warning: event log not written: {e}", file=sys.stderr)
+
+
+# ---------- cli ----------
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise Fail(message, 2)
+
+
+def main():
+    p = Parser(prog="agent-trio", description="Planner plus two builders, each on its own model, sharing one board.")
+    sub = p.add_subparsers(dest="cmd", required=True, parser_class=Parser)
+    s = sub.add_parser("start", help="create the board, spawn missing builders")
+    s.add_argument("dir", nargs="?")
+    s.add_argument("--name", default="Trio", help="the agents' pin name (an existing board keeps its own)")
+    s.add_argument("--mascot", default="morel")
+    s = sub.add_parser("task", help="planner: add a task and message its owner")
+    s.add_argument("owner", choices=ROLES)
+    s.add_argument("title")
+    s.add_argument("--files", required=True)
+    s.add_argument("--detail")
+    s.add_argument("--plan", help="spec file for this task (relative to the project), instead of the board plan")
+    s.add_argument("--force", action="store_true")
+    sub.add_parser("show", help="board overview, or one task").add_argument("id", nargs="?")
+    for name, text, args in (("done", "owner: finish a task", ("id", "summary")),
+                             ("review", "opus or planner: close a sonnet task in review", ("id", "verdict", "notes")),
+                             ("log", "any role: add a log line", ("text",))):
+        s = sub.add_parser(name, help=text)
+        for x in args:
+            s.add_argument(x, **({"choices": ("pass", "fixed")} if x == "verdict" else {}))
+        s.add_argument("--files")
+    s.add_argument("--task")
+    sub.add_parser("stop", help="planner: close the builder panes")
+    s = sub.add_parser("idea", help="anyone: record an improvement idea for agent-trio")
+    s.add_argument("text")
+    s.add_argument("--big", action="store_true")
+    cmd = next((x for x in sys.argv[1:] if not x.startswith("-")), "")
+    started, rc, err = time.monotonic(), 0, ""
+    try:
+        a = p.parse_args()
+        globals()["cmd_" + a.cmd](a)
+    except Fail as e:
+        rc, err = e.code, str(e)
+    except SystemExit as e:  # -h
+        rc = e.code if isinstance(e.code, int) else 1
+        cmd = ""
+    except Exception as e:  # noqa: BLE001
+        rc, err = 1, f"{type(e).__name__}: {e}"
+    finally:
+        if cmd in sub.choices and cmd != "show":
+            write_event(cmd, rc, err, started)
+    if err:
+        print(f"agent-trio: {err}", file=sys.stderr)
+    sys.exit(rc)
+
+
+if __name__ == "__main__":
+    main()

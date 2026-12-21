@@ -1,0 +1,229 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src {{csp}}; style-src 'unsafe-inline'; script-src 'nonce-{{nonce}}'">
+<style>
+  :root {
+    --bg: var(--vscode-editor-background);
+    --fg: var(--vscode-foreground);
+    --muted: var(--vscode-descriptionForeground);
+    --line: var(--vscode-panel-border, var(--vscode-widget-border, rgba(128, 128, 128, .35)));
+    --hover: var(--vscode-list-hoverBackground);
+    --input: var(--vscode-input-background);
+    --input-line: var(--vscode-input-border, var(--line));
+    --focus: var(--vscode-focusBorder);
+    --ok: var(--vscode-testing-iconPassed, #73c991);
+    --bad: var(--vscode-errorForeground, #f48771);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 13px var(--vscode-font-family, system-ui, sans-serif); }
+  main { max-width: 980px; margin: 0 auto; padding: 26px 28px 40px; }
+  .head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; }
+  h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .day { margin: 22px 0 10px; }
+  input { width: 220px; background: var(--input); color: var(--fg); border: 1px solid var(--input-line); border-radius: 4px; padding: 5px 9px; font: inherit; outline: none; }
+  input:focus { border-color: var(--focus); }
+  .card { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .it { display: grid; grid-template-columns: 72px 1fr 92px; gap: 14px; padding: 15px 18px; border-top: 1px solid var(--line); align-items: center; }
+  .it:first-child { border-top: 0; }
+  .it:hover { background: var(--hover); }
+  .time { color: var(--muted); font-size: 12px; }
+  .txt { line-height: 1.55; white-space: pre-wrap; user-select: text; }
+  .acts { display: flex; gap: 6px; justify-content: flex-end; opacity: 0; }
+  .it:hover .acts { opacity: 1; }
+  button { background: none; border: 0; color: var(--fg); cursor: pointer; padding: 4px 6px; border-radius: 4px; font-size: 14px; }
+  button:hover { background: var(--line); }
+  .empty { color: var(--muted); padding: 30px 0; }
+  .tools { display: flex; align-items: center; gap: 8px; }
+  .gear { position: relative; display: flex; padding: 5px; color: var(--muted); }
+  .gear:hover { color: var(--fg); }
+  .gear svg { width: 16px; height: 16px; }
+  .gear.bad::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
+  .veil { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 24px;
+          background: rgba(0, 0, 0, .6); backdrop-filter: blur(3px); animation: fade .12s ease-out; }
+  .veil[hidden] { display: none; }
+  @keyframes fade { from { opacity: 0; } }
+  .dialog { position: relative; width: min(620px, 100%); max-height: 100%; overflow: auto; padding: 28px 32px 32px; border-radius: 16px;
+            background: var(--vscode-editorWidget-background, var(--bg)); border: 1px solid var(--line); box-shadow: 0 24px 64px rgba(0, 0, 0, .45); }
+  .dialog h1 { margin: 0 0 20px; font-size: 22px; font-weight: 400; }
+  .x { position: absolute; top: 18px; right: 18px; color: var(--muted); font-size: 16px; }
+  .rows { border-radius: 12px; background: var(--vscode-sideBar-background, rgba(128, 128, 128, .06)); border: 1px solid var(--line); }
+  .row { border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .head2 { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; }
+  .t { font-weight: 600; margin-bottom: 5px; }
+  .v { color: var(--muted); line-height: 1.5; }
+  .v.bad { color: var(--bad); }
+  .change { flex: none; min-width: 150px; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 500;
+            background: color-mix(in srgb, var(--fg) 9%, transparent); color: var(--fg); }
+  .change:hover { background: color-mix(in srgb, var(--fg) 15%, transparent); }
+  .opts { padding: 0 12px 12px; }
+  .opt:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .opt { display: flex; width: 100%; align-items: center; gap: 10px; padding: 8px; font-size: 13px; text-align: left; }
+  .opt .tick { width: 14px; color: var(--ok); }
+  .opt.dim { color: var(--muted); }
+  .link { margin: 4px 8px 0; padding: 4px 0; font-size: 12px; color: var(--vscode-textLink-foreground); }
+  kbd { font: 11px var(--vscode-editor-font-family, monospace); color: var(--fg); border: 1px solid var(--input-line); border-bottom-width: 2px; border-radius: 4px; padding: 2px 6px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="head"><h2 id="first">Today's dictations</h2>
+    <div class="tools"><button class="gear" id="gear" title="Dictation settings"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M9.1 1h-2.2l-.4 1.9a5.5 5.5 0 0 0-1.3.8L3.4 3 2.3 4.9l1.4 1.3a5.6 5.6 0 0 0 0 1.6L2.3 9.1 3.4 11l1.8-.7c.4.3.8.6 1.3.8l.4 1.9h2.2l.4-1.9c.5-.2.9-.5 1.3-.8l1.8.7 1.1-1.9-1.4-1.3a5.6 5.6 0 0 0 0-1.6l1.4-1.3L12.6 3l-1.8.7a5.5 5.5 0 0 0-1.3-.8L9.1 1zM8 5.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z" transform="translate(0 1)"/></svg></button>
+    <input id="q" placeholder="Search" spellcheck="false"></div></div>
+  <div id="list"></div>
+</main>
+<div class="veil" id="veil" hidden>
+  <div class="dialog" role="dialog" aria-label="Dictation settings">
+    <button class="x" id="close" title="Close (Esc)">✕</button>
+    <h1>Dictation</h1>
+    <div class="rows">
+      <div class="row" data-k="shortcut"><div class="head2"><div><div class="t">Shortcut</div><div class="v" id="vShortcut"></div></div><button class="change">Change</button></div><div class="opts" hidden></div></div>
+      <div class="row" data-k="mic"><div class="head2"><div><div class="t">Microphone</div><div class="v" id="vMic"></div></div><button class="change">Change</button></div><div class="opts" hidden></div></div>
+      <div class="row" data-k="language"><div class="head2"><div><div class="t">Language</div><div class="v" id="vLang"></div></div><button class="change">Change</button></div><div class="opts" hidden></div></div>
+    </div>
+  </div>
+</div>
+<script nonce="{{nonce}}">
+  const vscode = acquireVsCodeApi();
+  let items = (vscode.getState() || {}).items || [], audioBase = '', player;
+  const list = document.getElementById('list'), q = document.getElementById('q');
+  const dayKey = t => t.slice(0, 10);
+  const label = key => {
+    const local = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);  // server times are local
+    const d = new Date(), today = local(d);
+    d.setDate(d.getDate() - 1);
+    if (key === today) return "Today's dictations";
+    if (key === local(d)) return 'Yesterday';
+    return new Date(key + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  };
+  const clock = t => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(' ', '').toLowerCase();
+  function render() {
+    const f = q.value.trim().toLowerCase();
+    const shown = f ? items.filter(i => i.text.toLowerCase().includes(f)) : items;
+    list.textContent = '';
+    if (!shown.length) { list.innerHTML = '<div class="empty">' + (f ? 'No dictation matches.' : 'No dictations yet. Press Right Shift + / or snap to start one.') + '</div>'; return; }
+    let card, day;
+    shown.forEach((i, n) => {
+      if (dayKey(i.t) !== day) {
+        day = dayKey(i.t);
+        if (n) { const h = document.createElement('h2'); h.className = 'day'; h.textContent = label(day); list.append(h); }
+        else document.getElementById('first').textContent = label(day);
+        card = document.createElement('div'); card.className = 'card'; list.append(card);
+      }
+      const row = document.createElement('div'); row.className = 'it';
+      row.innerHTML = '<div class="time"></div><div class="txt"></div><div class="acts"></div>';
+      row.children[0].textContent = clock(i.t); row.children[1].textContent = i.text;
+      const acts = row.children[2];
+      const btn = (glyph, title, fn) => { const b = document.createElement('button'); b.textContent = glyph; b.title = title; b.onclick = fn; acts.append(b); };
+      if (i.audio) btn('▶', 'Play', () => { if (player) player.pause(); player = new Audio(audioBase + '/' + i.id + '.wav'); player.play(); });
+      btn('⧉', 'Copy', () => vscode.postMessage({ type: 'copy', text: i.text }));
+      btn('↵', 'Paste into the active terminal', () => vscode.postMessage({ type: 'paste', text: i.text }));
+      card.append(row);
+    });
+  }
+  // Settings (gear, like Wispr Flow's): Shortcut, Microphone, Language, each with Change, which opens its choices
+  // under it. The gear shows a red dot while the mic is not working, and the dialog opens by itself once then.
+  const gear = document.getElementById('gear'), veil = document.getElementById('veil');
+  const LANGS = [['auto', 'Detect automatically'], ['en', 'English'], ['uk', 'Ukrainian'], ['ru', 'Russian'], ['es', 'Spanish'],
+                 ['fr', 'French'], ['de', 'German'], ['pt', 'Portuguese'], ['it', 'Italian'], ['pl', 'Polish']];
+  // Browser key codes to Windows virtual keys (what dictd's keyboard hook sees), and how each is shown.
+  const VK = { ShiftLeft: [0xA0, 'Left Shift'], ShiftRight: [0xA1, 'Right Shift'], ControlLeft: [0xA2, 'Left Ctrl'], ControlRight: [0xA3, 'Right Ctrl'],
+    AltLeft: [0xA4, 'Left Alt'], AltRight: [0xA5, 'Right Alt'], MetaLeft: [0x5B, 'Win'], MetaRight: [0x5C, 'Right Win'],
+    Slash: [0xBF, '/'], Backslash: [0xDC, '\\'], Period: [0xBE, '.'], Comma: [0xBC, ','], Semicolon: [0xBA, ';'], Quote: [0xDE, "'"],
+    BracketLeft: [0xDB, '['], BracketRight: [0xDD, ']'], Minus: [0xBD, '-'], Equal: [0xBB, '='], Backquote: [0xC0, '`'], Space: [0x20, 'Space'],
+    Insert: [0x2D, 'Insert'], Pause: [0x13, 'Pause'], ScrollLock: [0x91, 'Scroll Lock'], Home: [0x24, 'Home'], End: [0x23, 'End'],
+    PageUp: [0x21, 'Page Up'], PageDown: [0x22, 'Page Down'] };
+  for (let c = 65; c <= 90; c++) VK['Key' + String.fromCharCode(c)] = [c, String.fromCharCode(c)];
+  for (let d = 0; d <= 9; d++) VK['Digit' + d] = [0x30 + d, String(d)];
+  for (let f = 1; f <= 24; f++) VK['F' + f] = [0x6F + f, 'F' + f];
+  const MODS = new Set([0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C]);
+  const NAME = Object.fromEntries(Object.values(VK).map(([vk, n]) => [vk, n]));
+  const short = n => { const m = /\(([^()]+)\)$/.exec(n || ''); return m ? m[1] : n; };  // "Desktop Microphone (RØDE NT-USB Mini)" -> "RØDE NT-USB Mini"
+  let mic = { mics: [], pick: null, state: 'starting' }, set = { shortcut: [0xA1, 0xBF], language: 'en' };
+  let open = null, capture = null, autoOpened = false;
+
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const row = k => veil.querySelector(`.row[data-k="${k}"]`);
+  function keysView(keys) {
+    const v = document.createDocumentFragment();
+    keys.forEach((vk, i) => { if (i) v.append(' + '); v.append(el('kbd', '', NAME[vk] || '#' + vk)); });
+    v.append(keys.length > 1 ? ' starts and stops a dictation.' : ' starts and stops a dictation.');
+    return v;
+  }
+  const micBad = () => mic.state === 'missing' || mic.state === 'silent';
+  function renderSettings() {
+    const vS = document.getElementById('vShortcut'); vS.textContent = '';
+    if (capture) vS.append(capture.keys.length ? keysView(capture.keys) : 'Press the new shortcut. Esc cancels.');
+    else vS.append(keysView(set.shortcut));
+    if (capture && capture.error) { vS.append(el('div', 'v bad', capture.error)); }
+    row('shortcut').querySelector('.change').textContent = capture ? 'Cancel' : 'Change';
+    const vM = document.getElementById('vMic');
+    vM.textContent = mic.pick || (mic.mics.length ? "Windows' default microphone" : 'No microphone connected');
+    vM.className = 'v';
+    if (micBad()) vM.append(el('div', 'v bad', mic.state === 'missing' ? 'Not connected. Plug it in and press Find, or pick another.' : 'It stopped sending sound. Check its cable or pick another.'));
+    document.getElementById('vLang').textContent = (LANGS.find(l => l[0] === set.language) || [, set.language])[1];
+    gear.classList.toggle('bad', micBad());
+    gear.title = micBad() ? 'Dictation settings: the microphone is not working' : 'Dictation settings';
+    for (const k of ['shortcut', 'mic', 'language']) {
+      const box = row(k).querySelector('.opts');
+      box.hidden = open !== k || k === 'shortcut';
+      if (box.hidden) continue;
+      box.textContent = '';
+      const opt = (text, on, fn, dim) => { const b = el('button', 'opt' + (dim ? ' dim' : '')); b.append(el('span', 'tick', on ? '✓' : ''), text); b.onclick = fn; box.append(b); };
+      if (k === 'mic') {
+        const same = m => mic.pick && m.toLowerCase() === mic.pick.toLowerCase();
+        opt("Windows' default microphone", !mic.pick, () => pickMic(null));
+        mic.mics.forEach(m => opt(m, same(m), () => pickMic(m)));
+        if (mic.pick && !mic.mics.some(same)) opt(mic.pick + ' (not connected)', true, () => {}, true);
+        const find = el('button', 'link', 'Find microphones'); box.append(find);
+        find.onclick = () => { vscode.postMessage({ type: 'findMic' }); find.textContent = 'Looking…'; setTimeout(() => { find.textContent = 'Find microphones'; }, 3000); };
+      } else LANGS.forEach(([code, name]) => opt(name, set.language === code, () => { set.language = code; vscode.postMessage({ type: 'setLanguage', code }); open = null; renderSettings(); }));
+    }
+  }
+  function pickMic(name) { vscode.postMessage({ type: 'pickMic', name }); mic.pick = name; open = null; renderSettings(); }
+  function showDialog(on) { veil.hidden = !on; if (!on) { open = null; capture = null; } renderSettings(); }
+  gear.onclick = () => showDialog(true);
+  document.getElementById('close').onclick = () => showDialog(false);
+  veil.onclick = e => { if (e.target === veil) showDialog(false); };
+  veil.querySelectorAll('.change').forEach(b => b.onclick = () => {
+    const k = b.closest('.row').dataset.k;
+    if (k === 'shortcut') { capture = capture ? null : { keys: [], held: [] }; open = null; }
+    else { capture = null; open = open === k ? null : k; }
+    renderSettings();
+  });
+  // Shortcut capture: modifiers held, then one key. A plain letter, digit or symbol alone would fire while typing,
+  // so it needs a modifier; F-keys and the like may stand alone.
+  window.addEventListener('keydown', e => {
+    if (veil.hidden) return;
+    if (!capture) { if (e.key === 'Escape') showDialog(false); return; }
+    e.preventDefault(); e.stopPropagation();
+    if (e.key === 'Escape') { capture = null; return renderSettings(); }
+    const k = VK[e.code]; if (!k) return;
+    if (MODS.has(k[0])) { if (!capture.held.includes(k[0])) capture.held.push(k[0]); capture.keys = capture.held.slice(); capture.error = ''; return renderSettings(); }
+    const keys = [...capture.held, k[0]];
+    const typing = keys.length === 1 && !(k[0] >= 0x70 && k[0] <= 0x87) && ![0x13, 0x91, 0x2D].includes(k[0]);
+    if (typing) { capture.keys = []; capture.held = []; capture.error = 'That key alone would fire while typing: hold Shift, Ctrl or Alt with it, or use an F-key.'; return renderSettings(); }
+    set.shortcut = keys; capture = null;
+    vscode.postMessage({ type: 'setShortcut', keys });
+    renderSettings();
+  }, true);
+  window.addEventListener('keyup', e => { if (capture && VK[e.code]) { capture.held = capture.held.filter(v => v !== VK[e.code][0]); } }, true);
+  window.addEventListener('message', e => {
+    if (e.data.type !== 'data') return;
+    items = e.data.items; audioBase = e.data.audioBase;
+    if (e.data.mic) mic = e.data.mic;
+    if (e.data.settings) set = e.data.settings;
+    if (micBad() && !autoOpened) { autoOpened = true; showDialog(true); }
+    if (!micBad()) autoOpened = false;
+    renderSettings();
+    vscode.setState({ items });
+    render();
+  });
+  q.oninput = render;
+  render();
+  vscode.postMessage({ type: 'ready' });
+</script>
+</body>
+</html>

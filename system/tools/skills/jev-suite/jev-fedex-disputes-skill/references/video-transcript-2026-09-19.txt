@@ -1,0 +1,84 @@
+# 2026-09-19 23-27-17.mp4 | language=en p=1.00 | duration=350.2s | model=large-v3-turbo
+[00:01.0 -> 00:09.2] All right, so since the recording is confirmed, I'm going to do an actual action right now.
+[00:09.7 -> 00:12.3] So first that we need to do is we need to go to FedEx.
+[00:13.7 -> 00:14.2] FedEx.
+[00:15.0 -> 00:20.1] I'm going to go to this page, the one that I clicked.
+[00:21.2 -> 00:21.7] Okay.
+[00:22.5 -> 00:24.6] Then I'm going to log in.
+[00:26.8 -> 00:31.6] And what I have on my computer is I have one password, which you can see here, FedEx.
+[00:31.6 -> 00:36.4] Basically, if you click this, you will automatically log in into the account.
+[00:37.5 -> 00:43.4] This pops up whenever the one password is logged in, which usually it should.
+[00:43.6 -> 00:45.8] If it's not, then you shouldn't continue.
+[00:47.6 -> 00:49.8] All right, then we're going to go to...
+[00:49.8 -> 00:54.9] Actually, I'm going to have to find the page.
+[00:55.5 -> 01:02.6] You can ignore whatever I'm doing right now because I need to find a page to where we should go to.
+[01:03.0 -> 01:17.2] All right, let's continue here.
+[01:17.2 -> 01:19.9] So this should be...
+[01:19.9 -> 01:20.9] Maybe not this page.
+[01:21.1 -> 01:21.6] One sec.
+[01:22.8 -> 01:25.1] I'll actually open the page that we should open.
+[01:25.7 -> 01:27.0] Okay, here you go.
+[01:27.2 -> 01:31.7] FedEx.com online billing CBC invoices.
+[01:32.2 -> 01:36.9] So, okay, this is the page that our job should open.
+[01:37.7 -> 01:39.2] And, okay, here's what we have.
+[01:39.2 -> 01:45.9] We see two, seven, four, eight, three, eight, four, nine, three.
+[01:47.0 -> 01:49.3] And then below, there's another invoice.
+[01:49.5 -> 01:50.9] And then there's another invoice in there.
+[01:51.0 -> 01:52.0] And there's another invoice.
+[01:53.0 -> 01:57.5] And basically, we have like 100 invoices here and more, you know.
+[01:58.4 -> 02:00.2] Okay, so that's one.
+[02:00.2 -> 02:01.7] So we have invoices here.
+[02:01.9 -> 02:03.6] And then we have invoice type.
+[02:04.2 -> 02:06.0] That's what's important for us to know.
+[02:06.9 -> 02:08.4] And invoice date.
+[02:08.7 -> 02:09.6] That's important.
+[02:10.2 -> 02:14.0] Basically, we don't need to open transportation invoices.
+[02:14.5 -> 02:16.0] Don't worry about those.
+[02:16.5 -> 02:17.9] That shouldn't be in the skill.
+[02:18.0 -> 02:20.3] We only need duty and taxes invoices.
+[02:21.2 -> 02:22.9] Okay, so here's what we need to do.
+[02:23.0 -> 02:35.2] We need to, usually, I'm going to be asking you to deploy a Jav agent to go and scan last 10 invoices, sometimes last 7 invoices.
+[02:35.4 -> 02:39.6] I'll specify that in the prompt whenever I'm going to be asking you to do that.
+[02:40.3 -> 02:40.7] All right.
+[02:40.7 -> 02:46.6] So then I want Jav to go to FedEx, right, log in, go to this invoices page.
+[02:47.1 -> 02:49.7] And then I want him to go, okay, click invoice.
+[02:50.3 -> 02:52.0] On that blue thing.
+[02:53.9 -> 02:54.2] All right.
+[02:54.2 -> 02:56.6] And then he can scroll down and you can see shipments.
+[02:56.7 -> 02:59.9] And you see this dashboard of shipments.
+[03:00.2 -> 03:05.7] These are the tracking IDs that are inside this invoice that we are able to dispute.
+[03:07.3 -> 03:08.8] So there are many of them.
+[03:08.8 -> 03:12.2] There can be 156 here.
+[03:12.9 -> 03:13.2] All right.
+[03:13.5 -> 03:17.8] And then if you scroll down and you can see this dispute activity.
+[03:17.8 -> 03:26.9] If you open this, if the tracking ID is already disputed there, it will show up here.
+[03:27.2 -> 03:28.6] And I will show you how that will look.
+[03:29.1 -> 03:35.0] On this one, there is no disputed because we haven't disputed a single dispute yet.
+[03:35.0 -> 03:39.2] So there is a bug on FedEx.
+[03:39.2 -> 03:43.5] When you scroll down like this, there can be tracking IDs that are just simply skipped.
+[03:43.8 -> 03:50.8] So we need to make sure that you see 156 tracking IDs here.
+[03:50.8 -> 03:55.8] We should be able to find a unique tracking IDs, which should be 156.
+[03:56.4 -> 03:57.2] That's a must.
+[03:57.4 -> 04:05.9] If it's hard to find, you can use this loop or like a search button and you can search the tracking ID number there.
+[04:05.9 -> 04:15.6] So let me show you now how the dispute activity looks like and what is information valuable there.
+[04:15.6 -> 04:24.2] So here, this invoice is loading.
+[04:24.2 -> 04:28.0] Sometimes when it loads, you have to wait.
+[04:28.0 -> 04:34.8] If it does a load for like two minutes, then, you know, you can skip this one.
+[04:39.2 -> 04:43.3] Like either skip or yeah, finish the work.
+[04:44.6 -> 04:45.3] All right.
+[04:45.3 -> 04:46.8] Let me go to dispute activity.
+[04:47.4 -> 04:47.9] Okay.
+[04:47.9 -> 04:50.0] This one also doesn't have any dispute activity.
+[04:50.6 -> 04:51.7] Let me go back.
+[04:52.0 -> 04:55.5] All I want to show you right now is how the dispute activity looks like.
+[04:55.9 -> 05:04.0] There you go.
+[05:04.6 -> 05:10.1] So here you can see dispute ID, dispute ID and airway bill number.
+[05:10.5 -> 05:18.1] So that's, that's the tracking ID and then dispute ID is the dispute ID.
+[05:19.1 -> 05:21.6] So all of these are in dispute activity.
+[05:21.6 -> 05:26.3] You know that those, that they have been disputed.
+[05:28.7 -> 05:28.9] All right.
+[05:28.9 -> 05:30.3] And so here's our sheet.
+[05:31.6 -> 05:35.1] Here's our sheet, how we kind of maintain all of these.
+[05:36.7 -> 05:37.8] You can see this sheet.
+[05:39.9 -> 05:40.4] All right.
+[05:40.4 -> 05:47.8] So that's pretty much it.

@@ -1,0 +1,27 @@
+{
+  "aid": "261128084542-0332",
+  "at": "2026-11-28",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "agent_files.py mentioned_files drops sim.py --files and its value (sim only records the name)",
+  "why": "recording a harness change with sim attempt --files <path> was indexed as a write of that path",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py"
+  ],
+  "predicted": [
+    "sim attempt/files commands no longer show up as file writes in agent-files check; 198 indexer tests pass"
+  ],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "agent_files_tests.py 200/200 pass, regression cases included"
+    ],
+    "missed": [
+      "the live agent-files check on the named session was not re-run"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

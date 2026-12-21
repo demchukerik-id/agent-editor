@@ -1,0 +1,27 @@
+{
+  "at": "2026-11-04",
+  "by": "pc-link and VS Code features",
+  "model": "",
+  "domain": "project process",
+  "what": "write the checks before building and pass `bench score` before saying done (`task-benchmark` skill). A lesson that only sits in a file gets skipped. A check in the gate does not.",
+  "why": "Reading both transcripts showed the same misses again and again: \"installed\" claimed while a cache ran the old code, no look at the real screen, one PC only, no restart after the last change, leftovers. The manifest-cache lesson above was already written and still missed.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "rule at lessons.md:91; agents keep writing checks first: 7 BENCH.json since 11-28 (agent-audit, agent-dispatch, harness-memory, response-bench, file-popup, recording, browser-canvas)"
+    ],
+    "missed": [
+      "pass-before-done not followed: 4 of those 7 still GATE FAIL on bench score, and the ledger has 1 closed task since the change (bench history), so send-back rate is still unmeasured"
+    ],
+    "note": ""
+  },
+  "backfilled": true,
+  "aid": "261104000000-i001",
+  "notes": [
+    "2026-11-29 unknown from here. bench score gate exists (22 tests pass), but only 1 task closed after the change (0/11 sent back) of ~14 BENCH.json since 11-05; more bench close entries would tell. checked 2026-11-29: bench.py history; test_bench.py"
+  ]
+}

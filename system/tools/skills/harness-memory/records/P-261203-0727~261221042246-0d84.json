@@ -1,0 +1,28 @@
+{
+  "aid": "261221042246-0d84",
+  "at": "2026-12-21",
+  "by": "Fig",
+  "model": "gpt-6.3-astra",
+  "domain": "",
+  "what": "Record the approved step 1 and the step 2 button removal.",
+  "why": "Keep the approved layout as the baseline for later changes.",
+  "files": [
+    "~/.agents/skills/html-file",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/log.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/report.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/shots/v4-listening.png"
+  ],
+  "predicted": [
+    "The new screenshot shows the same layout with an uninterrupted lower border."
+  ],
+  "observed": {
+    "at": "2026-12-21",
+    "fixed": [
+      "At 1280 by 720, only pixels in the old controls area changed. The lower border is continuous."
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "01a2982d-3d7a-7390-9684-3695216a5c4e"
+}

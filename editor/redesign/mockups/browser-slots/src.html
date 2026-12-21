@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Browser slots · Axel mockup</title>
+<style>
+:root { --bg:#2c3338; --bg2:#343c42; --ink:#eef2f4; --ink2:#cdd5d9; --muted:#9aa6ac; --faint:#6b777e; --line:rgba(230,240,245,.1); --line2:rgba(230,240,245,.18); --line3:rgba(230,240,245,.3);
+ --accent:#7cc8ea; --accent-f:rgba(124,200,234,.09); --warn:#e6c77f; --high:#ec9a83; --amber:#e0a84a; --ease:cubic-bezier(.2,.8,.2,1); --mono:Consolas,monospace; --page:#0e121a; }
+* { box-sizing:border-box; }
+body { margin:0; height:100vh; overflow:hidden; background:#0d0b0a; color:var(--ink2); font:12px/1.45 var(--mono); display:grid; grid-template:24px 1fr / 44px 312px 1fr; user-select:none; }
+.made { grid-column:1/-1; display:flex; align-items:center; gap:8px; padding:0 10px; background:#100d0c; color:var(--faint); font-size:11px; }
+.made b { color:#8fa8c4; font-weight:normal; }
+.act { background:#101722; } .act i { display:block; width:18px; height:18px; margin:16px auto; border:1px solid #46515c; } .act i:nth-child(2) { border-color:var(--amber); box-shadow:-13px 0 0 -12px var(--amber); }
+/* side panel */
+.side { background:var(--bg); overflow:hidden; position:relative; }
+.side h4 { margin:0; height:26px; display:flex; align-items:center; gap:7px; padding:0 10px; font-weight:normal; letter-spacing:.17em; font-size:11px; color:var(--ink2); border-bottom:1px dotted var(--line3); }
+.side h4::before { content:''; width:5px; height:5px; border:solid var(--accent); border-width:0 1px 1px 0; transform:rotate(45deg) translateY(-2px); }
+.side h4.t { border:0; height:32px; padding-left:18px; } .side h4.t::before { display:none; }
+.side h4 span { margin-left:auto; color:var(--faint); letter-spacing:0; }
+.grp { padding:5px 16px; font-size:13px; } .grp div { padding:2px 0; } .grp em { color:var(--faint); font-style:normal; }
+.tot { display:grid; grid-template-columns:repeat(3,1fr); margin:8px 10px 4px; padding:9px 0; text-align:center; color:var(--accent); font-size:16px; }
+.tot small { display:block; color:var(--muted); font-size:9px; letter-spacing:.16em; }
+.ag { display:grid; grid-template-columns:60px 1fr 34px; align-items:center; gap:0 10px; padding:9px 10px 9px 18px; border-top:1px solid var(--line); }
+.ag canvas, .made canvas, .ch canvas { image-rendering:pixelated; justify-self:center; }
+.ag b { color:var(--ink); } .ag em { color:var(--faint); font-style:normal; font-size:11px; }
+.ag .bar { display:flex; gap:3px; margin-top:6px; } .ag .bar i { flex:1; height:6px; background:rgba(230,240,245,.13); } .ag .pc { align-self:end; font-size:10.5px; color:var(--muted); text-align:right; }
+/* ---- browser slots ---- */
+#slots { padding:10px; display:grid; gap:10px; grid-template-columns:1fr 1fr; }
+.slot { position:relative; min-width:0; cursor:pointer; color:var(--muted); }
+.shot { position:relative; height:84px; overflow:hidden; background:#262d32; outline:1px solid var(--line2); outline-offset:0; transition:outline-color .12s; }
+.shot .pic { position:absolute; left:0; top:0; transform-origin:0 0; pointer-events:none; }
+.cap { display:flex; align-items:center; gap:6px; height:20px; padding-top:3px; font-size:11px; white-space:nowrap; }
+.cap .no { flex:none; color:var(--c,var(--faint)); } .cap .nm { overflow:hidden; text-overflow:ellipsis; color:var(--ink2); }
+.slot.in .shot { outline-color:var(--c); }
+.slot.in:hover .shot { outline-width:2px; }
+.slot.empty .shot, .slot.out .shot { background:none; outline:1px dashed var(--line2); display:grid; place-items:center; }
+.slot.out .shot { outline-color:color-mix(in srgb,var(--c) 60%,transparent); }
+.slot.out .nm { color:var(--faint); }
+.slot .mid { font-size:11px; color:var(--faint); text-align:center; } .slot.empty:hover .mid { color:var(--accent); }
+.slot.target .shot { outline:2px solid var(--accent); background:var(--accent-f); }
+.slot .x { position:absolute; right:3px; top:3px; width:18px; height:18px; display:none; place-items:center; background:#0d1118e0; color:var(--ink); z-index:1; } .slot.in:hover .x { display:grid; } .slot .x:hover { color:var(--high); }
+/* rows */
+.s2 #slots { grid-template-columns:1fr; gap:6px; } .s2 .slot { display:grid; grid-template-columns:62px 1fr; gap:10px; align-items:center; } .s2 .shot { height:38px; } .s2 .mid { font-size:0; } .s2 .cap { padding:0; font-size:12.5px; } .s2 .slot .x { right:2px; top:10px; }
+/* numbers */
+.s3 #slots { grid-template-columns:repeat(4,1fr); gap:8px; } .s3 .shot { height:40px; } .s3 .cap { justify-content:center; } .s3 .cap span:not(.no) { display:none; } .s3 .mid { font-size:0; } .s3 .x { width:14px; height:14px; font-size:10px; }
+/* agent columns */
+.cols { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; padding:0 6px 6px; min-width:0; }
+.col { display:flex; flex-direction:column; min-width:0; min-height:0; }
+.ct { height:20px; width:120px; padding:0 9px; display:flex; align-items:center; justify-content:space-between; color:var(--m); font-size:11px; border:1px solid color-mix(in srgb,var(--m) 55%,transparent); border-bottom:0; background:#171519; }
+.cw { flex:1; min-height:0; overflow:hidden; border:1px solid color-mix(in srgb,var(--m) 45%,transparent); background:#171519; }
+.ch { display:flex; gap:14px; padding:10px 16px; align-items:center; white-space:nowrap; } .ch b { color:var(--m); font-weight:normal; }
+.cb { padding:4px 16px; white-space:pre-wrap; color:#a69b92; font-size:11.5px; }
+/* browser window: framed as the agent windows are, tab on the frame line, one line in its colour */
+.win { position:fixed; z-index:20; left:0; top:0; display:flex; flex-direction:column; contain:layout style; }
+.win.fly { z-index:40; pointer-events:none; will-change:transform,clip-path; transform-origin:0 0; }
+.tabs { height:22px; display:flex; flex:none; cursor:grab; position:relative; }
+.tb { display:flex; align-items:center; gap:7px; padding:0 9px; min-width:120px; font-size:11.5px; color:var(--faint); background:#12161f; border:1px solid color-mix(in srgb,var(--tc) 35%,transparent); border-bottom:0; cursor:grab; }
+.tb.on { color:var(--ink); border-color:var(--tc); } .tb .x { margin-left:auto; padding:0 2px; cursor:pointer; } .tb .x:hover { color:var(--high); }
+.pl { width:26px; display:grid; place-items:center; cursor:pointer; color:var(--ink2); background:#12161f; } .pl:hover { background:#26304a; } .fl { flex:1; }
+.pl { background:none; }
+.br { flex:1; min-height:0; border:1px solid var(--c); display:flex; flex-direction:column; background:var(--page); }
+.st { height:30px; flex:none; background:#10151f; padding:4px 8px 0; } .st div { width:220px; height:26px; background:var(--page); padding:4px 12px; }
+.ad { height:36px; flex:none; display:flex; align-items:center; gap:12px; padding:0 10px; color:var(--muted); } .ad span { flex:1; height:25px; background:#0b0f17; border:1px solid #1e2535; padding:3px 10px; color:var(--ink2); }
+.pg { flex:1; min-height:0; overflow:hidden; position:relative; }
+/* the pages */
+.P { width:100%; height:100%; padding:26px 34px; font-family:'Segoe UI',sans-serif; font-size:14px; }
+.P h2 { margin:0 0 16px; font-weight:600; font-size:24px; }
+.P.rew { background:#11161d; color:#cfd8de; } .rew .v { height:62%; background:linear-gradient(120deg,#2c3338 0 24%,#1a1c22 24% 46%,#221a20 46% 72%,#18211c 72%); display:grid; place-items:center; font-size:56px; color:#fff9; } .rew .tl { height:46px; margin-top:16px; background:repeating-linear-gradient(90deg,#7cc8ea 0 3px,#24303a 3px 9px); position:relative; } .rew .tl::after { content:''; position:absolute; left:68%; top:-6px; bottom:-6px; width:3px; background:#e0a84a; }
+.P.ord { background:#f3f5f4; color:#26302c; } .ord .r { display:grid; grid-template-columns:110px 1fr 130px 100px; padding:11px 14px; background:#fff; border-bottom:1px solid #dfe5e1; } .ord .r i { font-style:normal; color:#fff; background:#2f7d5b; padding:1px 9px; justify-self:start; font-size:12px; } .ord .r.w i { background:#b8792a; }
+.P.doc { background:#fff; color:#222; } .doc p { height:11px; background:#d9dde2; margin:0 0 12px; } .doc .im { height:190px; margin:20px 0; background:linear-gradient(160deg,#8fb7c9,#d7b98a 70%,#8a6d4b); }
+.P.new { background:#0e121a; color:#8d99a4; display:grid; place-items:center; } .new div { width:460px; padding:12px 18px; border:1px solid #2a3548; }
+/* frame lines used by "frame first" */
+.fr { position:fixed; left:0; top:0; z-index:39; pointer-events:none; transform-origin:0 0; background:var(--c); will-change:transform; width:100px; height:100px; }
+/* option tags */
+.tags { position:fixed; z-index:10; left:364px; display:grid; gap:4px; justify-items:start; }
+.tag { display:flex; background:#0d0b0af2; border:1px dotted var(--amber); color:var(--faint); font-size:11.5px; } .tag span { padding:3px 8px; color:#a8803e; } .tag button { font:inherit; border:0; background:none; color:var(--muted); padding:3px 8px; cursor:pointer; } .tag button:hover { color:var(--ink); } .tag button.on { color:var(--amber); } .tag button.on::before { content:'● '; }
+body.notags .tags { display:none; }
+.demo { position:fixed; z-index:50; right:10px; bottom:10px; display:flex; background:#100d0c; border:1px solid #2f2925; } .demo button { font:inherit; color:var(--ink2); background:none; border:0; border-right:1px solid #2f2925; padding:6px 11px; cursor:pointer; } .demo button:hover { background:#241d19; } .demo button.on { color:var(--amber); }
+#cur { position:fixed; left:0; top:0; z-index:60; pointer-events:none; display:none; width:18px; height:22px; background:#fff; clip-path:polygon(0 0,0 78%,24% 60%,42% 100%,58% 92%,42% 54%,72% 52%); }
+body.drag, body.drag * { cursor:grabbing !important; }
+</style></head><body class="s1">
+<div class="made"><span id="mk"></span><span>Browser slots, clickable mockup · made by <b>Axel v1.0</b> · updated <span id="upd"></span></span></div>
+<div class="act"><i></i><i></i><i></i></div>
+<aside class="side" id="side">
+ <h4 class="t">AGENT SESSIONS</h4>
+ <h4>GROUPS</h4><div class="grp"><div><span style="color:var(--accent)">◆</span> group-01 <em>11</em></div><div>◇ group-02 <em>1</em></div></div>
+ <h4 id="bh">BROWSERS <span id="cnt"></span></h4><div id="slots"></div>
+ <div id="sess"><h4>SESSIONS</h4><div class="tot"><div>12<small>SESSIONS</small></div><div>7h 41m<small>WORKED</small></div><div>1.0M<small>TOKENS</small></div></div><div id="ags"></div></div>
+</aside>
+<main class="cols" id="cols"></main>
+<div class="win" id="win"></div>
+<div class="tags" id="tags"></div>
+<div class="demo" id="demo"></div><div id="cur"></div>
+<script>
+const MAS = /*MASCOTS*/{}, AG = /*AGENTS*/[];
+const $ = id => document.getElementById(id), E = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.firstElementChild; };
+function sprite(key, px, py) { const c = document.createElement('canvas'), m = MAS[key]; if (!m) return c; const ys = m.map((r,y)=>r&&r.some(Boolean)?y:-1).filter(y=>y>=0), xs=[...m[0].keys()].filter(x=>m.some(r=>r&&r[x])); const y0=ys[0], x0=xs[0], w=xs.at(-1)-x0+1, h=ys.at(-1)-y0+1; c.width=w; c.height=h; c.style.width=w*px+'px'; c.style.height=h*py+'px'; const g=c.getContext('2d'); m.forEach((r,y)=>r&&r.forEach((p,x)=>{ if(p){ g.fillStyle=p; g.fillRect(x-x0,y-y0,1,1);} })); return c; }
+$('mk').append(sprite('parasol #6E86A0', 1, 2)); $('upd').textContent = document.lastModified.slice(0,16);
+for (const a of AG) { const col = a.p>84?'var(--high)':a.p>60?'var(--warn)':'var(--accent)'; const e = E(`<div class="ag"><span style="display:grid"></span><div><b>${a.n}</b> <em>${a.v}</em><div class="bar">${[...Array(10).keys()].map(k=>`<i style="${k<a.p/10?'background:'+col:''}"></i>`).join('')}</div></div><div class="pc">${a.p}%</div></div>`); e.firstElementChild.append(sprite(a.k,3,6)); $('ags').append(e); }
+const TXT = ['Okay, this is how I want the browser also to\nbe outlined.\n\n• Handed off: a new agent is starting on the\n  browser slots with my brief.\n\n✻ Worked for 1m 58s','• The browser round is installed.\n\n✻ Worked for 13s · done 8:11 PM\n\n• Live dictation is installed, so both parts\n  you asked for are now in place.','• New recorder ready. Say "record" and I\n  start it on your whole screen.\n\n✻ Worked for 6s','• The last 10 minutes of your screen are\n  always kept, light on the PC.\n\n✻ Worked for 4m 2s'];
+['Drift','Kestrel','Rush','Dune'].forEach((n,i)=>{ const a = AG.filter(x=>x.n===n).at(-1); if(!a) return; const e=E(`<div class="col" style="--m:${a.c}"><div class="ct">${a.n} ${a.v}<span>×</span></div><div class="cw"><div class="ch"><div><b>${a.n}</b> ${a.v}<br>${a.d}</div></div><div class="cb"></div></div></div>`); e.querySelector('.ch').prepend(sprite(a.k,3,6)); e.querySelector('.cb').textContent=TXT[i]; $('cols').append(e); });
+
+/* ---- state ---- */
+const HEAD = 22+1+30+36, COL = ['#6E86A0','#C98E3A','#B04A5A','#7FA08A','#8E7CC3','#7A7F3A'];
+const PAGES = { rew:'<div class="P rew"><h2>Screen rewind</h2><div class="v">▶</div><div class="tl"></div></div>',
+ ord:'<div class="P ord"><h2>Orders</h2>'+[['#103347','Herbal balm, 2 items','Shipped'],['#103348','Night cream','Waiting'],['#103349','Gift set, 3 items','Shipped'],['#103350','Lip balm, 6 items','Shipped'],['#103351','Body oil','Waiting'],['#103352','Herbal balm','Shipped'],['#103353','Bath salt, 2 items','Shipped'],['#103354','Night cream','Waiting'],['#103355','Gift set','Shipped']].map(r=>`<div class="r ${r[2]==='Waiting'?'w':''}"><b>${r[0]}</b><span>${r[1]}</span><span>Dec 20</span><i>${r[2]}</i></div>`).join('')+'</div>',
+ doc:'<div class="P doc"><h2>Packaging ideas</h2><p style="width:92%"></p><p style="width:84%"></p><div class="im"></div><p></p><p style="width:88%"></p><p style="width:60%"></p></div>',
+ new:'<div class="P new"><div>Ask Google or type a URL</div></div>' };
+const OPT = { slot:'s1', move:'m1', keep:'k1', count:'n1' };
+let B, slots, tabs, on, R, seq, busy = false, SLOW = 1;
+function reset() { B = { a:{n:'Screen rewind',c:COL[0],u:'127.0.0.1:8794',p:'rew'}, b:{n:'Orders',c:COL[1],u:'orders.example.com',p:'ord'} }; seq = 2;
+ slots = [{b:'b',out:false},{b:null}]; tabs = ['a']; on = 'a';
+ const L = 390, w = Math.min(900, innerWidth-L-60); R = { x:L+Math.max(20,(innerWidth-L-w)/2), y:275, w, h:Math.max(320,Math.min(560, innerHeight-345)) }; draw(false,true); }
+const slotOf = id => slots.findIndex(s => s.b === id);
+function norm() { const min = OPT.count==='n2' ? 4 : 2; while (slots.length > min && !slots.at(-1).b && !slots.at(-2).b) slots.pop(); while (slots.length < min || slots.every(s=>s.b)) slots.push({b:null}); }
+
+/* ---- drawing ---- */
+const winHTML = (ids, act) => { const b = B[act]; return `<div class="tabs">${ids.map(i=>`<div class="tb${i===act?' on':''}" data-tab="${i}" style="--tc:${B[i].c}">◍ ${B[i].n}<span class="x" data-close="${i}">×</span></div>`).join('')}<div class="pl" data-new title="New browser">+</div><div class="fl"></div></div><div class="br"><div class="st"><div>${b.n}</div></div><div class="ad">← → ⟳<span>${b.u}</span>⋮</div><div class="pg">${PAGES[b.p]}</div></div>`; };
+function draw(skipWin,still) {
+ norm();
+ const had = $('sess').getBoundingClientRect().top;
+ $('slots').innerHTML = slots.map((s,k)=>{ const b = B[s.b];
+  if (!b) return `<div class="slot empty" data-slot="${k}"><div class="shot"><div class="mid">drop a browser</div></div><div class="cap"><span class="no">${k+1}</span><span>Browser ${k+1}</span></div></div>`;
+  return `<div class="slot ${s.out?'out':'in'}" data-slot="${k}" style="--c:${b.c}" title="${s.out?'It is open. Click to put it back':'Click to open, or drag it out'}"><div class="x" data-close="${s.b}">✕</div><div class="shot">${s.out?'<div class="mid">open</div>':`<div class="pic">${PAGES[b.p]}</div>`}</div><div class="cap"><span class="no">${k+1}</span><span class="nm">${b.n}</span></div></div>`; }).join('');
+ for (const p of document.querySelectorAll('.shot .pic')) { const w = p.parentNode.clientWidth; Object.assign(p.style,{ width:R.w-2+'px', height:R.h-HEAD-1+'px', transform:`scale(${w/(R.w-2)})` }); }
+ const n = slots.filter(s=>s.b&&!s.out).length; $('cnt').textContent = n ? n + ' parked' : '';
+ const now = $('sess').getBoundingClientRect().top; if (!still && Math.abs(now-had) > 1) $('sess').animate([{transform:`translateY(${had-now}px)`},{transform:'none'}],{duration:220*SLOW,easing:'cubic-bezier(.2,.8,.2,1)'});
+ $('win').style.display = tabs.length ? 'flex' : 'none';
+ if (tabs.length && !skipWin) { $('win').innerHTML = winHTML(tabs,on); place($('win'),R); $('win').style.setProperty('--c',B[on].c); }
+ $('tags').style.top = $('bh').getBoundingClientRect().top + 'px';
+}
+function place(e,r) { Object.assign(e.style,{ width:r.w+'px', height:r.h+'px', transform:`translate(${r.x}px,${r.y}px)` }); }
+
+/* ---- one pose rule for every motion: box = what shows on screen, q = 0 picture in a slot, 1 whole window ---- */
+const mix = (a,b,t) => a+(b-a)*t, mixR = (a,b,t) => ({ x:mix(a.x,b.x,t), y:mix(a.y,b.y,t), w:mix(a.w,b.w,t), h:mix(a.h,b.h,t) });
+function flyer(id) { const e = document.createElement('div'); e.className='win fly'; e.innerHTML = winHTML([id],id); e.style.setProperty('--c',B[id].c); e.style.width=R.w+'px'; e.style.height=R.h+'px'; e.W=R.w; e.H=R.h; document.body.append(e); return e; }
+function pose(f,box,q) { const side = 1-q, vis = f.W-2*side, s = box.w/vis, top = HEAD*(1-q), bot = Math.max(side, f.H-top-box.h/s); f.box=box; f.q=q;
+ f.style.transform = `translate(${box.x-side*s}px,${box.y-top*s}px) scale(${s})`; f.style.clipPath = `inset(${top}px ${side}px ${bot}px ${side}px)`; }
+const rectOf = k => { const r = document.querySelector(`[data-slot="${k}"] .shot`).getBoundingClientRect(); return { x:r.left,y:r.top,w:r.width,h:r.height }; };
+function bez(x1,y1,x2,y2) { const f=(a,b,t)=>3*(1-t)*(1-t)*t*a+3*(1-t)*t*t*b+t*t*t; return x => { if(x<=0) return 0; if(x>=1) return 1; let l=0,h=1; for(let i=0;i<22;i++){ const m=(l+h)/2; f(x1,x2,m)<x?l=m:h=m; } return f(y1,y2,(l+h)/2); }; }
+const GLIDE = bez(.32,.02,.12,1), SOFT = bez(.3,0,.2,1), spring = t => 1-Math.exp(-6.5*t)*Math.cos(7.2*t)*(1-t);
+function run(ms,step) { return new Promise(done => { let t0; const f = now => { t0 ??= now; const t = Math.min(1,(now-t0)/(ms*SLOW)); step(t); t<1 ? requestAnimationFrame(f) : done(); }; requestAnimationFrame(f); }); }
+async function travel(f,to,q1) { const from=f.box, q0=f.q, up=q1>q0, m=OPT.move;
+ if (m==='m2') { const L=[0,1,2,3].map(()=>{ const e=document.createElement('div'); e.className='fr'; e.style.setProperty('--c',f.style.getPropertyValue('--c')); document.body.append(e); return e; });
+  const lines=b=>{ [[b.x,b.y,b.w,1.5],[b.x,b.y+b.h-1.5,b.w,1.5],[b.x,b.y,1.5,b.h],[b.x+b.w-1.5,b.y,1.5,b.h]].forEach(([x,y,w,h],i)=>L[i].style.transform=`translate(${x}px,${y}px) scale(${w/100},${h/100})`); };
+  lines(from); await run(up?520:400, t=>{ lines(mixR(from,to,GLIDE(t/.55))); const p=GLIDE((t-.25)/.75); pose(f,mixR(from,to,p),mix(q0,q1,p)); }); L.forEach(e=>e.remove()); return; }
+ if (m==='m3' && up) return run(620, t=>{ const p=spring(t); pose(f,mixR(from,to,p),Math.min(1,mix(q0,q1,p))); });
+ return run(up?440:340, t=>{ const p=GLIDE(t); pose(f,mixR(from,to,p),mix(q0,q1,p)); }); }
+
+/* ---- in and out of the slots ---- */
+function leaveSlot(id) { const k=slotOf(id); if(k<0) return; if (OPT.keep==='k1') slots[k].out=true; else slots[k]={b:null}; }
+function takeSlot(id,k) { const old=slotOf(id); if (k==null) k = old>=0 ? old : slots.findIndex(s=>!s.b); const there=slots[k]; if (old!==k) { const move={...there}; if (old>=0) slots[old]=move; else if (there.b) { const e=slots.findIndex((s,i)=>!s.b&&i!==k); e>=0?slots[e]=move:slots.push(move); } } slots[k]={b:id,out:true}; return k; }
+function dropTab(id) { tabs=tabs.filter(t=>t!==id); if(on===id) on=tabs.at(-1); }
+async function park(id,k,f) { if(busy) return; busy=true; if(!f){ f=flyer(id); pose(f,R,1); } dropTab(id); k=takeSlot(id,k); draw(); await travel(f,rectOf(k),0); slots[k].out=false; draw(true); f.remove(); busy=false; }
+async function expand(id,f,at) { if(busy) return; busy=true; if(!f){ f=flyer(id); pose(f,rectOf(slotOf(id)),0); } leaveSlot(id); draw(true); if(at&&!tabs.length) R=at; await travel(f,R,1); if(!tabs.includes(id)) tabs.push(id); on=id; draw(); f.remove(); busy=false; }
+async function fresh(k) { const id='n'+(++seq); B[id]={n:'New tab',c:COL[seq%COL.length],u:'',p:'new'}; if(k==null){ tabs.push(id); on=id; return draw(); } slots[k]={b:id,out:true}; draw(true); const r=rectOf(k), f=flyer(id); pose(f,r,0); await expand(id,f); }
+function shut(id) { dropTab(id); const k=slotOf(id); if(k>=0) slots[k]={b:null}; draw(); }
+
+/* ---- pointer ---- */
+const edge = () => $('side').getBoundingClientRect().right;
+function slotAt(x,y,id) { let best=null,d=1e9; const box=$('slots').getBoundingClientRect(); if(x>edge()) return null; if(y>box.top-20&&y<box.bottom+10) slots.forEach((s,k)=>{ const r=rectOf(k), e=Math.hypot(x-r.x-r.w/2,y-r.y-r.h/2); if(e<d){d=e;best=k;} }); if(best!=null) return best; const o=slotOf(id); return o>=0?o:slots.findIndex(s=>!s.b); }
+document.addEventListener('pointerdown', e => {
+ if (e.button || busy) return; const q=s=>e.target.closest(s), opt=q('[data-opt]'); if (opt||q('.demo')) return;
+ const x0=e.clientX, y0=e.clientY, cl=q('[data-close]'), sl=q('[data-slot]'), tb=q('[data-tab]'), bar=q('#win .tabs'), small=q('[data-new]');
+ const click = () => { if(cl) return shut(cl.dataset.close); if(q('[data-new]')) return fresh(); if(tb){ on=tb.dataset.tab; return draw(); }
+  if(sl){ const s=slots[+sl.dataset.slot]; if(!s.b) return fresh(+sl.dataset.slot); s.out?park(s.b,+sl.dataset.slot):expand(s.b); } };
+ const id = cl||small ? null : sl ? (slots[+sl.dataset.slot].out?null:slots[+sl.dataset.slot].b) : tb ? tb.dataset.tab : bar ? on : null;
+ if (!id && !sl && !bar) return; e.preventDefault();
+ let f=null, px=x0, py=y0, q0=sl?0:1, last, stop=false, hot=null, gx=bar?(x0-R.x)/R.w:.5, gy=bar?y0-R.y:11, tear=tb&&tabs.length>1;
+ const card=rectOf(0);
+ const tick = now => { if(stop) return; const dt=Math.min(40,now-(last??now)); last=now; const want=px<edge()?0:1; q0+=(want-q0)*(1-Math.exp(-dt/(70*SLOW))); if(Math.abs(want-q0)<.002) q0=want;
+  pose(f, mixR({x:px-card.w/2,y:py-card.h/2,w:card.w,h:card.h},{x:px-gx*R.w,y:py-gy,w:R.w,h:R.h},q0), q0);
+  const k=slotAt(px,py,id); if(k!==hot){ hot=k; document.querySelectorAll('.slot').forEach((s,i)=>s.classList.toggle('target',i===k)); } requestAnimationFrame(tick); };
+ const mv = m => { px=m.clientX; py=m.clientY; if(!f&&id&&Math.hypot(px-x0,py-y0)>4){ document.body.classList.add('drag'); f=flyer(id); if(sl){ pose(f,rectOf(+sl.dataset.slot),0); sl.querySelector('.pic').style.visibility='hidden'; } else { pose(f,R,1); if(tear){ const rest=tabs.filter(t=>t!==id), a=on===id?rest.at(-1):on; $('win').innerHTML=winHTML(rest,a); $('win').style.setProperty('--c',B[a].c); } else $('win').style.display='none'; } requestAnimationFrame(tick); } };
+ const up = () => { removeEventListener('pointermove',mv); removeEventListener('pointerup',up); removeEventListener('pointercancel',up); document.body.classList.remove('drag'); if(!f) return click(); stop=true; const k=slotAt(px,py,id);
+  if(k!=null) return void park(id,k,f);
+  const at={ ...R, x:Math.max(edge()+8,Math.min(innerWidth-160,px-gx*R.w)), y:Math.max(28,Math.min(innerHeight-60,py-gy)) };
+  if(sl) return void expand(id,f,at);
+  if(!tear) R=at; busy=true; travel(f,R,1).then(()=>{ draw(); f.remove(); busy=false; }); };
+ addEventListener('pointermove',mv); addEventListener('pointerup',up); addEventListener('pointercancel',up);
+});
+
+/* ---- options and demo ---- */
+const OPTS = [['slot','slots',{s1:'pictures',s2:'rows',s3:'small'}],['move','opening',{m1:'glide',m2:'frame first',m3:'spring'}],['keep','while open',{k1:'slot is kept',k2:'slot is free'}],['count','empty slots',{n1:'one waiting',n2:'always four'}]];
+function tags() { $('tags').innerHTML = OPTS.map(([k,l,o])=>`<div class="tag"><span>${l}</span>${Object.entries(o).map(([v,t])=>`<button data-opt="${k}:${v}" class="${OPT[k]===v?'on':''}">${t}</button>`).join('')}</div>`).join(''); }
+$('tags').onclick = async e => { const o=e.target.closest('[data-opt]'); if(!o||busy) return; const [k,v]=o.dataset.opt.split(':'); OPT[k]=v; if(k==='slot') document.body.className=document.body.className.replace(/s\d/,v); if(k==='keep'&&v==='k2') slots.forEach((s,i)=>{ if(s.out) slots[i]={b:null}; }); tags(); draw(); if(k==='move') { if(tabs.length) await park(on); const s=slots.find(s=>s.b&&!s.out); if(s) { await wait(200); expand(s.b); } } };
+const wait = ms => new Promise(r=>setTimeout(r,ms));
+async function hand(a,b,ms=700) { const c=$('cur'), send=(t,p,el)=>(el||window).dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:p[0],clientY:p[1],button:0,cancelable:true})); c.style.display='block'; const put=p=>c.style.transform=`translate(${p[0]}px,${p[1]}px)`; put(a); await wait(200); send('pointerdown',a,document.elementFromPoint(...a)); await run(ms,t=>{ const p=SOFT(t), at=[mix(a[0],b[0],p),mix(a[1],b[1],p)]; put(at); send('pointermove',at); }); await wait(180*SLOW); send('pointerup',b); await wait(600*SLOW); c.style.display='none'; }
+const mid = r => [r.x+r.w/2,r.y+r.h/2];
+const DEMO = [['1 Put in slot',async()=>{ if(!tabs.length) { reset(); await wait(200);} await park(on); }],
+ ['2 Open it',async()=>{ const s=slots.find(s=>s.b&&!s.out); if(s) await expand(s.b); }],
+ ['3 Drag in',async()=>{ reset(); await wait(150); await hand([R.x+260,R.y+11],mid(rectOf(1)),900); }],
+ ['4 Drag out',async()=>{ if(!slots.some(s=>s.b&&!s.out)||tabs.length){ reset(); tabs=[]; on=null; draw(); await wait(150);} const k=slots.findIndex(s=>s.b&&!s.out); await hand(mid(rectOf(k)),[R.x+R.w/2,R.y+11],900); }],
+ ['5 Swap slots',async()=>{ reset(); await wait(100); await park('a'); await wait(200); await hand(mid(rectOf(1)),mid(rectOf(0)),600); }],
+ ['Slow motion',null],['Options',null],['Reset',async()=>reset()]];
+$('demo').innerHTML = DEMO.map(([n],i)=>`<button data-d="${i}">${n}</button>`).join(''); $('demo').children[6].classList.add('on');
+$('demo').onclick = e => { const b=e.target.closest('button'); if(!b) return; const i=+b.dataset.d; if(i===5){ SLOW=SLOW===1?4:1; return b.classList.toggle('on',SLOW>1); } if(i===6){ document.body.classList.toggle('notags'); return b.classList.toggle('on'); } if(!busy) DEMO[i][1](); };
+window.PAGE_ERRORS=[]; addEventListener('error',e=>PAGE_ERRORS.push(e.message)); addEventListener('unhandledrejection',e=>PAGE_ERRORS.push(String(e.reason)));
+try { Object.assign(OPT, JSON.parse(sessionStorage.opt||'{}')); } catch {}
+// the editor's file viewer zooms the page (60%); undo it, so sizes and the pointer agree
+let lastZ=1; const unzoom=()=>{ const z=1/(parseFloat(document.documentElement.style.zoom)||1); if(z!==lastZ){ lastZ=z; document.body.style.zoom=z; return true; } };
+unzoom(); new MutationObserver(()=>unzoom()&&reset()).observe(document.documentElement,{attributes:true,attributeFilter:['style']});
+document.body.className=OPT.slot; tags(); reset(); addEventListener('resize',reset);
+// draw one flight unseen at load, so the first real one does not wait for the browser's first-time setup
+for (const id of ['a','b']) { const f=flyer(id), r=rectOf(0); f.style.opacity=.01; run(200,t=>pose(f,mixR(r,R,t),t)).then(()=>f.remove()); }
+setInterval(()=>{ const s=document.createElement('script'); s.src='browser-slots.version.js?'+Date.now(); s.onload=()=>{ s.remove(); window.V0??=window.PAGE_VERSION; if(V0!==PAGE_VERSION){ sessionStorage.opt=JSON.stringify(OPT); location.reload(); } }; s.onerror=()=>s.remove(); document.head.append(s); },1000);
+</script></body></html>

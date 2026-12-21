@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>No title bar · mockup</title>
+<style>
+:root{--bg:#1e2230;--tabrow:#16181f;--term:#181a20;--line:#2c3140;--text:#c9ccd6;--dim:#7d8394;--amber:#f0b429;--rec:#c792ea;--accent:#4d9de0}
+*{box-sizing:border-box}
+body{margin:0;background:#0e1016;color:var(--text);font:13px/1.4 "Cascadia Mono",Consolas,monospace;padding:14px 22px 40px}
+.made{display:flex;gap:10px;align-items:center;color:var(--dim);font-size:12px;margin-bottom:10px}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:2px 9px 2px 4px;color:var(--text);cursor:pointer}
+.chip svg{width:16px;height:16px;image-rendering:pixelated}
+.demo{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.demo button,.sw{background:#232838;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:4px 10px;font:inherit;cursor:pointer}
+.demo button:hover{border-color:var(--accent)}
+.sw{margin-left:auto}
+.stage{position:relative;height:560px;background:#0b0c10;border:1px solid #222;overflow:hidden}
+.win{position:absolute;left:30px;top:24px;width:1180px;height:500px;background:var(--bg);display:flex;flex-direction:column;box-shadow:0 10px 40px #000a;transition:all .22s ease}
+.win.max{left:0;top:0;width:100%;height:100%}
+.win.min{transform:translateY(560px) scale(.3);opacity:0}
+.win.closed{opacity:0;transform:scale(.96)}
+.recline{position:absolute;left:0;right:0;top:0;height:2px;background:var(--rec);opacity:0;transition:opacity .2s;z-index:6}
+.rec-on .recline{opacity:1}
+/* title bar (before) */
+.titlebar{height:26px;display:flex;align-items:center;background:var(--bg);border-bottom:1px solid #00000040;flex:none}
+.after .titlebar{display:none}
+.appicon{width:14px;height:14px;margin:0 8px;background:linear-gradient(135deg,#e06c75 50%,#61afef 50%);border-radius:2px}
+.tb-fill{flex:1;align-self:stretch}
+.wc{display:flex;align-self:stretch}
+.wc button{width:46px;background:none;border:0;color:var(--text);font:14px Segoe UI,sans-serif;cursor:pointer}
+.wc button:hover{background:#ffffff18}.wc button.x:hover{background:#e81123}
+.tool{white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:var(--dim);font:10px inherit;cursor:pointer;padding:0 6px;height:22px;border-radius:3px;letter-spacing:.06em}
+.tool:hover{background:#ffffff14;color:var(--text)}
+.rec-on .rec{color:var(--rec)}
+.grid{width:14px;height:14px;display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.grid i{background:currentColor;border-radius:1px}
+.canvas-view .grid{grid-template-columns:1fr}
+/* body */
+.body{flex:1;display:flex;min-height:0}
+.act{width:40px;background:#1a1d28;display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:12px;flex:none}
+.act span{width:18px;height:18px;border:2px solid #4a5063;border-radius:3px}
+.act .slot{display:flex;flex-direction:column;gap:6px;align-items:center}
+.side{width:250px;background:#1c2030;border-right:1px solid var(--line);flex:none}
+.side-h{height:28px;display:flex;align-items:center;padding:0 8px 0 14px;color:var(--dim);font-size:11px;letter-spacing:.12em}
+.side-h .sp{flex:1;align-self:stretch}
+.sess{padding:8px 14px;color:var(--dim)}
+.sess div{padding:9px 0;border-bottom:1px solid #ffffff08}
+.cols{flex:1;display:flex;gap:3px;background:#0d0e12;min-width:0}
+.col{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--term)}
+.tabs{height:28px;background:var(--tabrow);display:flex;align-items:flex-end;flex:none;position:relative}
+.tab{height:24px;padding:0 10px;display:flex;align-items:center;gap:6px;background:var(--term);border:1px solid #3a3f50;border-bottom:0;border-radius:4px 4px 0 0;margin-left:6px;font-size:11px;white-space:nowrap}
+.tabs .sp{flex:1;align-self:stretch}
+.term{flex:1;padding:12px 14px;color:var(--dim);font-size:12px}
+.term b{color:var(--text);font-weight:normal}
+/* floating window controls (after) */
+.after .wc-float{display:flex}
+.wc-float{display:none;position:absolute;right:0;top:0;height:28px;z-index:5}
+.wc-float button{width:40px}
+/* tool slots per option */
+.slot-tools{display:none;align-items:center}
+.after.p-side .s-side, .after.p-act .s-act, .after.p-wc .s-wc{display:flex}
+.after.p-act .s-act{flex-direction:column;gap:8px}
+.after.p-act .s-act .tool{padding:0;width:26px;justify-content:center}
+/* drag zones */
+.showdrag .drag{background:repeating-linear-gradient(135deg,#4d9de033 0 6px,transparent 6px 12px);outline:1px dashed #4d9de0aa;outline-offset:-1px}
+.after.d-side .tabs .drag{background:none!important;outline:none!important}
+.drag{cursor:grab}
+.before .tabs .drag,.before .side-h .drag{background:none!important;outline:none!important;cursor:default}
+.after .titlebar .drag{display:none}
+/* option tags */
+.tag{position:absolute;z-index:20;display:flex;gap:4px;font:11px Segoe UI,sans-serif}
+.tag button{background:#2a2410;color:var(--amber);border:1px solid #8a6a17;border-radius:10px;padding:1px 8px;cursor:pointer;white-space:nowrap}
+.tag button.on{background:var(--amber);color:#1a1405}
+.tag button.on::before{content:"● "}
+.notags .tag{display:none}
+.isbefore .tag{display:none}
+.state{position:absolute;right:10px;bottom:8px;color:var(--dim);font-size:11px;z-index:30}
+.badge{position:fixed;right:10px;bottom:8px;display:flex;gap:6px;align-items:center;color:var(--dim);font-size:11px;opacity:.8}
+.badge svg{width:14px;height:14px;image-rendering:pixelated}
+</style>
+</head>
+<body>
+<div class="made">No title bar · mockup ·
+  <span class="chip" title="Made by Delta v1.0: the whole mockup"><svg viewBox="0 0 8 8"><rect x="1" y="1" width="6" height="2" fill="#9b8bb4"/><rect x="0" y="2" width="8" height="2" fill="#9b8bb4"/><rect x="2" y="2" width="1" height="1" fill="#e8e0f0"/><rect x="5" y="3" width="1" height="1" fill="#e8e0f0"/><rect x="3" y="4" width="2" height="4" fill="#d9c9a8"/></svg>Delta v1.0 · all parts · Dec 6</span>
+  <span id="upd"></span>
+</div>
+<div class="demo">
+  <button data-d="1">1 Before</button>
+  <button data-d="2">2 After</button>
+  <button data-d="3">3 Drag areas</button>
+  <button data-d="4">4 Drag the window</button>
+  <button data-d="5">5 Record</button>
+  <button data-d="6">6 Columns / canvas</button>
+  <button data-d="7">7 Window buttons</button>
+  <button data-d="0">Reset</button>
+  <button class="sw" id="tagsw">Options: on</button>
+</div>
+
+<div class="stage" id="stage">
+ <div class="win after p-side d-tabs" id="win">
+  <div class="recline"></div>
+  <div class="titlebar">
+    <div class="appicon"></div>
+    <div class="tb-fill drag"></div>
+    <button class="tool rec" title="Record">⬤ REC</button>
+    <button class="tool view" title="Columns / canvas"><span class="grid"><i></i><i></i><i></i><i></i></span></button>
+    <div class="wc"><button class="mn">—</button><button class="mx">▢</button><button class="x">✕</button></div>
+  </div>
+  <div class="body">
+    <div class="act">
+      <div class="slot-tools s-act" id="slot-act"></div>
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="side">
+      <div class="side-h">AGENT SESSIONS<div class="sp drag"></div><div class="slot-tools s-side" id="slot-side"></div><span style="padding:0 4px">···</span></div>
+      <div class="sess"><div>Cairn v1.0</div><div>Delta v1.0</div><div>Finch v1.0</div><div>Rook v1.0</div><div>Hopper v1.0</div></div>
+    </div>
+    <div class="cols">
+      <div class="col"><div class="tabs"><div class="tab">Cairn v1.0 <span style="color:var(--dim)">×</span></div><div class="sp drag"></div></div><div class="term"><b>Cairn v1.0</b> · disk space map<br><br>❯</div></div>
+      <div class="col"><div class="tabs"><div class="tab">Hopper v1.0 <span style="color:var(--dim)">×</span></div><div class="sp drag"></div></div><div class="term"><b>Hopper v1.0</b> · screen tool demo<br><br>❯</div></div>
+      <div class="col"><div class="tabs" id="lasttabs"><div class="tab">Delta v1.0 <span style="color:var(--dim)">×</span></div><div class="sp drag"></div>
+        <div class="slot-tools s-wc" id="slot-wc" style="margin-right:126px;align-self:center"></div>
+        <div class="wc wc-float"><button class="mn">—</button><button class="mx">▢</button><button class="x">✕</button></div>
+      </div><div class="term"><b>Delta v1.0</b> · title bar mockup<br><br>❯</div></div>
+    </div>
+  </div>
+ </div>
+ <div class="tag" id="tag-tools"></div>
+ <div class="tag" id="tag-drag"></div>
+ <div class="state" id="state"></div>
+</div>
+<div class="badge" title="Made by Delta v1.0"><svg viewBox="0 0 8 8"><rect x="0" y="2" width="8" height="2" fill="#9b8bb4"/><rect x="1" y="1" width="6" height="1" fill="#9b8bb4"/><rect x="3" y="4" width="2" height="4" fill="#d9c9a8"/></svg>Delta v1.0 · no title bar</div>
+
+<script>
+const win=document.getElementById('win'), stage=document.getElementById('stage'), st=document.getElementById('state');
+document.getElementById('upd').textContent='· updated '+document.lastModified;
+const S=JSON.parse(sessionStorage.getItem('ntb')||'{}');
+const OPTS={
+  tools:{label:'REC + view button',el:'tag-tools',pick:'side',choices:{side:'Session list header',act:'Activity bar',wc:'Beside window buttons'}},
+  drag:{label:'Drag area',el:'tag-drag',pick:'tabs',choices:{tabs:'Empty tab rows + list header',side:'List header only'}}
+};
+const cur={tools:S.tools||OPTS.tools.pick, drag:S.drag||OPTS.drag.pick};
+// move the one REC and view button between the three places
+const rec=win.querySelector('.titlebar .rec'), view=win.querySelector('.titlebar .view'), tb=win.querySelector('.titlebar');
+function placeTools(){
+  const after=win.classList.contains('after');
+  const host=after?document.getElementById('slot-'+cur.tools):tb;
+  if(after){host.append(rec,view);} else {tb.insertBefore(view,tb.querySelector('.wc'));tb.insertBefore(rec,view);}
+  win.classList.remove('p-side','p-act','p-wc'); win.classList.add('p-'+cur.tools);
+  win.classList.remove('d-tabs','d-side'); win.classList.add('d-'+cur.drag);
+  placeTags(); save();
+}
+function placeTags(){
+  const sr=stage.getBoundingClientRect();
+  for(const k in OPTS){
+    const o=OPTS[k], t=document.getElementById(o.el); t.innerHTML='';
+    for(const c in o.choices){const b=document.createElement('button');b.textContent=o.choices[c];b.className=c===cur[k]?'on':'';b.title=o.label+(c===o.pick?' · Delta\'s pick':'');b.onclick=()=>{cur[k]=c;placeTools();};t.append(b);}
+    // tags sit just above the window, over the part they change, so they never cover its content
+    const wr=win.getBoundingClientRect(), top=Math.max(2,wr.top-sr.top-21)+'px';
+    let r;
+    if(k==='tools'){r=rec.getBoundingClientRect(); t.style.left=(cur.tools==='wc'?wr.right-sr.left-t.offsetWidth:Math.max(6,r.left-sr.left-10))+'px';}
+    else {r=document.querySelectorAll('.tabs .drag')[cur.tools==='wc'?0:1].getBoundingClientRect(); t.style.left=(r.left-sr.left)+'px';}
+    t.style.top=top;
+  }
+}
+function mode(after){document.body.classList.toggle("isbefore",!after);win.classList.toggle("after",after);win.classList.toggle('before',!after);placeTools();say(after?'After: no title bar':'Before: today\'s title bar');}
+function say(t){st.textContent=t;}
+function save(){sessionStorage.setItem('ntb',JSON.stringify({...cur,after:win.classList.contains('after'),tags:!document.body.classList.contains('notags')}));}
+// window buttons (both sets)
+win.querySelectorAll('.mn').forEach(b=>b.onclick=()=>{win.classList.add('min');say('Minimized: comes back in 1 s');setTimeout(()=>win.classList.remove('min'),1000);});
+win.querySelectorAll('.mx').forEach(b=>b.onclick=()=>{win.classList.toggle('max');say(win.classList.contains('max')?'Maximized':'Restored');setTimeout(placeTags,240);});
+win.querySelectorAll('.x').forEach(b=>b.onclick=()=>{win.classList.add('closed');say('Closed: comes back in 1 s');setTimeout(()=>win.classList.remove('closed'),1000);});
+rec.onclick=()=>{let on=win.classList.toggle('rec-on');let s=0;clearInterval(rec.t);if(on){rec.innerHTML='⬤ 0:00';rec.t=setInterval(()=>{s++;rec.innerHTML='⬤ 0:'+String(s).padStart(2,'0');},1000);say('Recording: thin line along the top edge');}else{rec.innerHTML='⬤ REC';say('Recording saved');}};
+view.onclick=()=>{let c=win.classList.toggle('canvas-view');say(c?'Canvas view':'Columns view');};
+// drag: active drag areas move the window, double-click maximizes
+function dragOk(el){if(!win.classList.contains('after'))return el.closest('.titlebar');if(win.classList.contains('d-side'))return el.closest('.side-h');return true;}
+win.addEventListener('dblclick',e=>{const d=e.target.closest('.drag');if(d&&dragOk(d)){win.classList.toggle('max');say('Double-click: maximize / restore');setTimeout(placeTags,240);}});
+win.addEventListener('pointerdown',e=>{const d=e.target.closest('.drag');if(!d||!dragOk(d)||win.classList.contains('max'))return;
+  const x0=e.clientX-win.offsetLeft,y0=e.clientY-win.offsetTop;document.querySelectorAll('.tag').forEach(t=>t.style.visibility='hidden');
+  const mv=ev=>{win.style.transition='none';win.style.left=(ev.clientX-x0)+'px';win.style.top=Math.max(0,ev.clientY-y0)+'px';say('Dragging the window');};
+  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);win.style.transition='';document.querySelectorAll('.tag').forEach(t=>t.style.visibility='');placeTags();};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);});
+const tagsw=document.getElementById('tagsw');
+function tags(on){document.body.classList.toggle('notags',!on);tagsw.textContent='Options: '+(on?'on':'off');save();}
+tagsw.onclick=()=>tags(document.body.classList.contains('notags'));
+function reset(){win.className='win after';win.style.left='';win.style.top='';stage.classList.remove('showdrag');document.body.classList.remove('showdrag');cur.tools=OPTS.tools.pick;cur.drag=OPTS.drag.pick;clearInterval(rec.t);rec.innerHTML='⬤ REC';mode(true);}
+async function flash(sel){const t=win.querySelector(sel);if(!t)return;t.animate([{outline:'2px solid #f0b429'},{outline:'2px solid transparent'}],{duration:900,iterations:2});}
+document.querySelectorAll('.demo [data-d]').forEach(b=>b.onclick=async()=>{
+  const d=b.dataset.d;
+  if(d==='0')return reset();
+  if(d==='1')return mode(false);
+  if(d==='2')return mode(true);
+  if(d==='3'){mode(true);document.body.classList.toggle('showdrag');say(document.body.classList.contains('showdrag')?'Blue stripes: you can drag the window here':'Drag areas hidden');return;}
+  if(d==='4'){mode(true);win.classList.remove('max');const L=win.offsetLeft;for(let i=0;i<=30;i++){win.style.transition='none';win.style.left=(L+Math.sin(i/30*Math.PI)*120)+'px';await new Promise(r=>setTimeout(r,16));}win.style.transition='';say('Dragged by an empty tab row');placeTags();return;}
+  if(d==='5'){mode(true);rec.click();flash('.rec');return;}
+  if(d==='6'){mode(true);view.click();flash('.view');return;}
+  if(d==='7'){mode(true);flash('.wc-float');say('Window buttons: minimize, maximize, close');return;}
+});
+document.body.classList.toggle('showdrag',false);
+if(S.tags===false)tags(false);
+mode(S.after!==false);
+addEventListener('resize',placeTags);
+// live reload: index.version.js sets PAGE_VERSION
+let V;setInterval(()=>{const s=document.createElement('script');s.src='index.version.js?'+Date.now();s.onload=()=>{if(V===undefined)V=window.PAGE_VERSION;else if(window.PAGE_VERSION!==V){save();location.reload();}s.remove();};s.onerror=()=>s.remove();document.head.append(s);},1000);
+</script>
+</body>
+</html>

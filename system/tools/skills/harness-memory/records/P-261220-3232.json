@@ -1,0 +1,7 @@
+{
+  "id": "P-261220-3232",
+  "name": "Agent Files indexer: text_of did not resolve a string literal with .replace(placeholder, value), so text written by a script that fills a template was not recorded",
+  "opened": "2026-12-20",
+  "status": "open",
+  "domain": "agent-files"
+}

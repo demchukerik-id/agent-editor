@@ -1,0 +1,7 @@
+{
+  "id": "P-261202-1821",
+  "name": "agent-voice can only speak ElevenLabs voices; the user wants an agent to speak in a locally cloned voice (voice G, F5-TTS) that ElevenLabs cannot host on his plan",
+  "opened": "2026-12-02",
+  "status": "open",
+  "domain": "agent-voice"
+}

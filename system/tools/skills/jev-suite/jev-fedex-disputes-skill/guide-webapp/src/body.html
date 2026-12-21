@@ -1,0 +1,278 @@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="1"/><path d="M12 4v4M9 13h.01M15 13h.01M9.5 16.5h5"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><path d="M4 9h16M4 14h16M10 9v11"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M7 6.5a7 7 0 1 0 10 0"/></symbol>
+  <symbol id="i-rule" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
+  <symbol id="i-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/></symbol>
+</svg>
+
+<div class="wrap">
+  <div class="hdr">
+    <span class="hdr-title">MMH · FedEx dispute bot</span>
+    <span class="rule"></span>
+    <span class="pill ok">verified 2026-10-05</span>
+    <span class="pill">system guide</span>
+    <button class="btn" id="theme">dark</button>
+  </div>
+
+  <header class="hero hero2">
+    <h1>The FedEx dispute system</h1>
+    <p>Every Monday, one command files MMH's <b>FedEx duty/tax disputes</b> in FedEx Billing Online. Each dispute gets the <b>reason for the parcel's destination country</b>, and every dispute is <b>logged in a Google Sheet</b>.</p>
+    <div class="chips3"><span>every monday</span><span>reason by country</span><span>logged in a google sheet</span></div>
+  </header>
+
+  <nav class="toc">
+    <a href="#system"><span class="n2">1</span>who does what</a><a href="#jev"><span class="n2">2</span>what jev is</a>
+    <a href="#reasons"><span class="n2">3</span>reasons</a><a href="#ledger"><span class="n2">4</span>the ledger</a><span class="sep"></span>
+    <a href="#start">run it</a><a href="#change">if fedex changes</a><a href="#key">jev api key</a><a href="#rules">rules</a><a href="#stops">if it stops</a><a href="#agents">for agents</a>
+  </nav>
+
+  <!-- 1 · THE SYSTEM -->
+  <section id="system">
+    <div class="label"><span class="step">1</span>who does what</div>
+    <h2>You start one command. The bot works in FedEx. The sheet keeps the record.</h2>
+    <div class="diagram">
+      <svg viewBox="0 0 980 300" xmlns="http://www.w3.org/2000/svg">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <rect class="zone" x="12" y="18" width="578" height="270"/><text class="zt" x="24" y="36">mmh-012 · wsl + windows chrome</text>
+        <rect class="zone" x="614" y="18" width="354" height="270"/><text class="zt" x="626" y="36">online</text>
+        <g class="node" data-tip="You start fedex-weekly-disputes every Monday, or tell Claude Code to run it. Disputes are real, so a person always starts the run."><rect class="box" x="30" y="58" width="168" height="62"/><text class="tb" x="44" y="84">You</text><text class="s" x="44" y="102">start the command</text></g>
+        <g class="node" data-tip="fedex-weekly-disputes finds every open Duty/Tax invoice with parcels not yet disputed, runs the bot on each, checks the result with FedEx, writes the week's ledger tab, prints the summary and saves it to summary.txt in the run folder."><rect class="box c" x="30" y="190" width="168" height="66"/><text class="tb" x="44" y="214">Weekly command</text><text class="s" x="44" y="232">finds the invoices</text><text class="s" x="44" y="246">writes the sheet</text></g>
+        <g class="node" data-tip="The runner (jev_run.py) follows a recorded path through FedEx, one step at a time. For each step it asks Jev which button to press, presses it, and checks the page changed as expected."><rect class="box v" x="240" y="112" width="160" height="80"/><text class="tb" x="254" y="140">Runner</text><text class="s" x="254" y="158">follows the path</text><text class="s" x="254" y="174">checks every step</text></g>
+        <g class="node" data-tip="The chrome-debug Chrome on Windows, erik@mymagichealer.com profile. 1Password fills the FedEx login; the bot never sees the password."><rect class="box" x="440" y="112" width="132" height="80"/><text class="tb" x="454" y="140">Chrome</text><text class="s" x="454" y="158">erik@ profile</text><text class="s" x="454" y="174">1Password login</text></g>
+        <g class="node" data-tip="Jev, TypeSafe's decision AI. The runner sends it the page and the buttons; Jev answers which one to press and how sure it is."><rect class="box g" x="632" y="58" width="150" height="62"/><text class="tb" x="646" y="84">Jev</text><text class="s" x="646" y="102">chooses the button</text></g>
+        <g class="node" data-tip="FedEx Billing Online, account 2027-4496-7: invoices, shipments, the dispute form and Dispute activity."><rect class="box" x="632" y="190" width="150" height="66"/><text class="tb" x="646" y="214">FedEx Billing</text><text class="s" x="646" y="232">invoices</text><text class="s" x="646" y="246">disputes</text></g>
+        <g class="node" data-tip="2026_Logistics_FedExDutyDisputes_Vol1: one tab per week, every dispute with its country, reason and outcome."><rect class="box c" x="812" y="190" width="140" height="66"/><text class="tb" x="826" y="214">Google Sheet</text><text class="s" x="826" y="232">dispute log</text><text class="s" x="826" y="246">1 tab / week</text></g>
+        <g color="var(--dim)">
+          <path class="wire" d="M114,120 V190" marker-end="url(#ar)"/>
+          <path class="wire" d="M198,223 H219 V152 H240" marker-end="url(#ar)"/>
+          <path class="wire" d="M400,152 H440" marker-end="url(#ar)"/>
+          <path class="wire" d="M572,152 H602 V223 H632" marker-end="url(#ar)"/>
+          <path class="wire" d="M198,248 H220 V278 H882 V256" marker-end="url(#ar)"/>
+        </g>
+        <g color="var(--gold)"><path class="wire dash" d="M320,112 V89 H632" stroke="var(--gold)" marker-end="url(#ar)" marker-start="url(#ar)"/></g>
+        <text class="wl" x="122" y="160">starts</text><text class="wl" x="214" y="186" text-anchor="end">runs</text><text class="wl" x="406" y="145">drives</text>
+        <text class="wl" x="420" y="82">page + buttons ⇄ which button, how sure</text><text class="wl" x="580" y="244">clicks</text><text class="wl" x="520" y="273">writes each dispute after the run</text>
+      </svg>
+    </div>
+    <div class="legend">
+      <span><i class="bdg">1</i><span><b>You</b>start one command; it finds the invoices</span></span>
+      <span><i class="bdg">2</i><span><b>Runner</b>goes through FedEx step by step</span></span>
+      <span><i class="bdg">3</i><span><b>Jev</b>says which button to press next, and how sure it is (0 to 100%)</span></span>
+      <span><i class="bdg">4</i><span><b>Google Sheet</b>logs every dispute; the summary is printed and saved to summary.txt</span></span>
+    </div>
+  </section>
+
+  <!-- 2 · WHAT JEV IS -->
+  <section id="jev">
+    <div class="label"><span class="step">2</span>what jev is</div>
+    <h2>Jev is an AI that only makes choices</h2>
+    <div class="facts" style="margin-bottom:12px">
+      <div><b>A decision AI, not a chat AI</b>Claude and ChatGPT write answers. Jev never writes anything: it gets a question and a list of options and picks one, like answering a multiple-choice question.</div>
+      <div><b>It says how sure it is</b>Every answer comes with a score from 0 to 1 (0 to 100%). The bot uses the top answer, then checks the page to make sure the click worked.</div>
+      <div><b>Fast and narrow</b>Made by TypeSafe ("System One", model jev-1.13.0). One choice takes about 0.1 to 0.2 seconds. It needs an API key (see below).</div>
+    </div>
+    <div class="connect">
+      <div class="mock">
+        <div class="win">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="body">
+            <div class="ttl">fedex · dispute shipment</div>
+            <div class="app">Tracking 382172049160</div>
+            <div class="fld"><span>dispute type</span><div>Incorrect charge</div></div>
+            <div class="fld"><span>dispute reason</span><div>Duty/Tax</div></div>
+            <div class="fld hl"><span>additional comments <em class="m">picked by country · GB</em></span><div>…preferential tariff treatment under CUKTCA…</div></div>
+            <div class="go">submit dispute</div>
+          </div>
+        </div>
+      </div>
+      <div class="explain">
+        <div class="row"><span class="n">1</span><div><b>The bot asks Jev a question</b><p>"Which button submits this dispute?" with the page text and every button on the page as the options. No screenshot, no password.</p></div></div>
+        <div class="row"><span class="n">2</span><div><b>Jev picks one and scores it</b><p>Here it is 100% sure the answer is SUBMIT DISPUTE and 0% for the rest, so the bot presses it.</p>
+          <div class="bars">
+            <div><span>SUBMIT DISPUTE</span><i style="--w:100%"></i><em>1.00</em></div>
+            <div><span>BACK</span><i style="--w:1%"></i><em>0.00</em></div>
+            <div><span>none of these</span><i style="--w:1%"></i><em>0.00</em></div>
+          </div></div></div>
+        <div class="row"><span class="n">3</span><div><b>The bot checks the result</b><p>Each step has proof that it worked, e.g. the page says "You have successfully submitted your dispute." No proof, no next step: the run stops instead of guessing.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · REASONS -->
+  <section id="reasons">
+    <div class="label"><span class="step">3</span>reasons</div>
+    <h2>The reason follows the parcel's destination</h2>
+    <div class="reasons">
+      <div class="rc"><div class="rt"><b>CUSMA</b><span class="flags"><i>US</i><i>MX</i></span></div><blockquote>Reason for dispute- Products are CUSMA compliant. COO is Canada. FTN CCP 10221998 / PWDBW 7702060 Database and USMCA on file.</blockquote></div>
+      <div class="rc pz"><div class="rt"><b>CUKTCA</b><span class="flags"><i>GB</i><i class="pzt">paused</i></span></div><blockquote>Reason for dispute- Products qualify for preferential tariff treatment under CUKTCA (Canada-UK Trade Continuity Agreement). COO is Canada. Origin statement on file.</blockquote></div>
+      <div class="rc pz"><div class="rt"><b>CETA</b><span class="flags"><i>DE</i><i>FR</i><i>NL</i><i>IE</i><i>DK</i><i title="all 27 EU countries">+22</i><i class="pzt">paused</i></span></div><blockquote>Reason for dispute- Products qualify for preferential tariff treatment under CETA (Canada-EU agreement). COO is Canada. Origin statement on file.</blockquote></div>
+      <div class="rc skip"><div class="rt"><b>skip</b><span class="flags"><i>AU</i><i>CH</i><i>NO</i><i>…</i></span></div><p>Not filed. Listed for review. To cover a new country, add one line to <code>fedex-dispute-comments.json</code>.</p></div>
+    </div>
+    <p class="note"><b>Why:</b> FedEx rejected two disputes that cited CUSMA for parcels to the UK and Germany. Approved by Harkirat and Erik on 2026-10-02.</p>
+    <p class="note"><b>Paused:</b> UK and EU parcels are skipped until an origin statement is on file. Both agreements only cover goods made in Canada, so they apply to the Salve, never the Witch Hazel. Harkirat is checking with FedEx.</p>
+  </section>
+
+  <!-- 4 · THE LEDGER -->
+  <section id="ledger">
+    <div class="label"><span class="step">4</span>the ledger</div>
+    <h2>A new tab every Monday, one row per dispute</h2>
+    <div class="ledger">
+      <table class="lg">
+        <colgroup><col style="width:15%"><col style="width:11%"><col style="width:9%"><col style="width:8%"><col style="width:10%"><col style="width:11%"><col style="width:11%"><col></colgroup>
+        <tr class="t"><td colspan="8">FEDEX DISPUTES · WEEK OF 2026-09-28</td></tr>
+        <tr class="k"><td colspan="8">REASONS SENT TO FEDEX</td></tr>
+        <tr class="kr"><td class="kc">CUSMA</td><td class="m">US, MX</td><td colspan="6">Reason for dispute- Products are CUSMA compliant. COO is Canada…</td></tr>
+        <tr class="h"><td>TRACKING ID</td><td>SHIPPED</td><td class="r">AMOUNT</td><td>COUNTRY</td><td>REASON</td><td>DISPUTE ID</td><td>FILED</td><td>OUTCOME</td></tr>
+        <tr class="g"><td colspan="8">INVOICE 2-749-48660 · 12 shipments · 14 disputes · $483.20</td></tr>
+        <tr class="d off"><td>382172049160</td><td>2026-06-22</td><td class="r">$80.40</td><td>GB</td><td>CUSMA</td><td>25823840</td><td>2026-09-28</td><td class="bad">Rejected · CUSMA not valid for GB</td></tr>
+        <tr class="d"><td><b>382172049160</b></td><td class="m">2026-06-22</td><td class="r">$80.40</td><td>GB</td><td><b class="vv">CUKFTA</b></td><td>25931941</td><td class="m">2026-10-02</td><td class="ok"><b>Re-filed with CUKFTA</b></td></tr>
+        <tr class="d"><td><b>383506617178</b></td><td class="m">2026-09-02</td><td class="r">$39.35</td><td>US</td><td><b>CUSMA</b></td><td>25823843</td><td class="m">2026-09-28</td><td></td></tr>
+      </table>
+    </div>
+    <div class="chips">
+      <div><svg class="ico"><use href="#i-flag"/></svg><span><b>Country + reason</b>on every row; hover a reason for the exact text FedEx saved</span></div>
+      <div><svg class="ico r"><use href="#i-block"/></svg><span><b>Rejected</b>rows grey out, outcome in red</span></div>
+      <div><svg class="ico g"><use href="#i-refresh"/></svg><span><b>Re-filed</b>shows in green with the dispute it replaces</span></div>
+      <div><svg class="ico"><use href="#i-sheet"/></svg><span><b>From FedEx's records</b>written and checked by the weekly command; duplicates marked "cancel"</span></div>
+    </div>
+  </section>
+
+  <div class="part">how to use it<i></i></div>
+
+  <!-- RUN IT -->
+  <section id="start">
+    <div class="label">run it</div>
+    <h2>Every Monday: check three things, then one command</h2>
+    <div class="ctrl">
+      <div><div class="ic"><svg class="ico"><use href="#i-pc"/></svg></div><b>PC on</b><p>MMH-012 is on and WSL is running (the bot runs in WSL). tmux is not needed.</p></div>
+      <div><div class="ic"><svg class="ico"><use href="#i-globe"/></svg></div><b>Chrome open</b><p>The chrome-debug Chrome, erik@mymagichealer.com profile. <code>bridge-up</code> starts it.</p></div>
+      <div><div class="ic"><svg class="ico"><use href="#i-lock"/></svg></div><b>1Password unlocked</b><p>In that Chrome window. Jev logs in through it.</p></div>
+      <div><div class="ic"><svg class="ico"><use href="#i-eye"/></svg></div><b>Preview (optional)</b><p><code>--dry-run</code> lists what would be filed, per invoice and country. Files nothing.</p></div>
+    </div>
+    <div class="lanes" style="margin-top:12px">
+      <div class="lane"><div class="who"><b>You</b><small>in Claude Code</small></div>
+        <div class="tr"><div class="flow"><span class="st v" data-tip="Paste the line below, or tell Claude Code: run the weekly FedEx disputes, you run it yourself.">run the command</span><span class="arr fast"><span>finds + files</span></span><span class="st" data-tip="Every open Duty/Tax invoice in the newest 40 with parcels not yet disputed. Already-disputed parcels and paused countries are skipped.">every open invoice</span><span class="arr"><span>checks</span></span><span class="st g" data-tip="Terminal output and summary.txt in the run folder: disputes filed, duplicates to cancel, parcels left, link to the new ledger tab.">Summary + ledger tab</span></div></div></div>
+    </div>
+    <div class="copy"><button class="cp">copy</button><pre>! fedex-weekly-disputes</pre></div>
+    <p class="note">About 20 s per parcel (150 parcels ≈ 1 hour). When it's done, the Monday calendar event "FedEx duty disputes" turns ✓ green with a link to the ledger tab. A rerun the same day only files what is left. Log: <code>~/projects/mmh/jev-traces/&lt;date&gt;-fedex-disputes/summary.txt</code></p>
+  </section>
+
+  <!-- FEDEX CHANGED -->
+  <section id="change">
+    <div class="label">when fedex changes its website</div>
+    <h2>If FedEx changes a page, the bot stops instead of guessing</h2>
+    <div class="facts">
+      <div><b>What you see</b>The report says <code>STOP at step N: … never held</code>. The same step fails for every parcel, so after 3 failures in a row the run stops.</div>
+      <div><b>What happened to the disputes</b>Parcels filed before the failing step are fine and already in Dispute activity. Nothing is filed half-way: a step that can't be proven never moves on.</div>
+      <div><b>Why it stops</b>Every step has proof that it worked (a new page, a message). If FedEx renamed a button or moved a field, that proof never appears.</div>
+    </div>
+    <div class="example">
+      <span class="cap2">example</span>
+      <div class="exrow"><span class="st y">FedEx renames "SUBMIT DISPUTE" to "Submit"</span><span class="arr"><span>agent reports it</span></span><span class="st">Claude updates that step of the playbook</span><span class="arr"><span>dry run passes</span></span><span class="st g">runs work again</span></div>
+    </div>
+    <h2 style="margin-top:22px">The fix, in five steps</h2>
+    <div class="track5">
+      <div class="stp"><span class="n">01</span><b>Log in to FedEx</b><p>In the chrome-debug Chrome. Browser agents refuse logins, so you do this one.</p></div>
+      <div class="stp"><span class="n">02</span><b>Send a browser agent</b><p>Easiest: tell Claude Code <i>"FedEx changed, send a browser agent"</i>. It opens Claude in Chrome on the FedEx tab and gives it the instruction below.</p></div>
+      <div class="stp"><span class="n">03</span><b>The agent walks the path</b><p>Read-only: opens the dispute form, reads every button and field, clicks BACK, reports what changed.</p></div>
+      <div class="stp"><span class="n">04</span><b>Claude Code fixes the bot</b><p>Compares the report with the playbook and updates only the steps that changed.</p></div>
+      <div class="stp"><span class="n">05</span><b>Test, then run</b><p><code>--dry-run</code> first, then one real dispute on a parcel you name. After that, normal runs.</p></div>
+    </div>
+    <div class="owners five"><div class="p">you</div><div class="p">you · claude code</div><div>browser agent</div><div class="a">claude code</div><div class="a">claude code · you</div></div>
+    <div class="agent">
+      <div class="copy"><span class="cap2">instruction for the browser agent · if you send it yourself</span><button class="cp">copy</button><pre>Read-only. In FedEx Billing Online (account 2027-4496-7), open invoice &lt;number&gt; and walk the dispute path for tracking ID &lt;id&gt;: Shipments search (magnifier), the one row's three-dot menu, Dispute, Dispute type, Dispute reason, Additional dispute comments. Open the form only to read it, then click BACK. Do not submit, save or pay anything. Record every page URL, the exact text of each button, menu item and field, the order of the steps, what shows when a step works, and where the recipient country and Dispute activity appear. Compare with the attached skill and list everything that changed. Take a screenshot of each page.</pre></div>
+      <div class="collect">
+        <span class="cap2">the agent's report has to include</span>
+        <div><svg class="ico"><use href="#i-globe"/></svg>every page URL</div>
+        <div><svg class="ico"><use href="#i-code"/></svg>exact button, menu and field text</div>
+        <div><svg class="ico"><use href="#i-log"/></svg>the order of the steps</div>
+        <div><svg class="ico"><use href="#i-check"/></svg>what shows when a step works</div>
+        <div><svg class="ico"><use href="#i-warn"/></svg>any popup</div>
+        <div><svg class="ico"><use href="#i-flag"/></svg>where country + Dispute activity appear</div>
+        <div class="att"><svg class="ico"><use href="#i-doc"/></svg>attach <code>jev-fedex-disputes-skill/SKILL.md</code></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- JEV KEY -->
+  <section id="key">
+    <div class="label">jev and its api key</div>
+    <h2>Jev only works with a TypeSafe API key</h2>
+    <div class="ctrl">
+      <div><div class="ic"><svg class="ico"><use href="#i-key"/></svg></div><b>1 · Get it</b><p>Sign in on the TypeSafe website and create an API key.</p></div>
+      <div><div class="ic"><svg class="ico"><use href="#i-lock"/></svg></div><b>2 · Store it</b><p>1Password, and on the PC in <code>~/.config/api-keys/typesafe.env</code> (mode 600).</p></div>
+      <div><div class="ic"><svg class="ico"><use href="#i-power"/></svg></div><b>3 · Load it</b><p>Every run does <code>source ~/.config/api-keys/load.sh typesafe</code>.</p></div>
+      <div><div class="ic r"><svg class="ico"><use href="#i-eye"/></svg></div><b>Private pages</b><p>Page text goes to TypeSafe. Only pages Erik approved; FedEx Billing is approved.</p></div>
+    </div>
+    <p class="note"><b>Model:</b> <code>jev-1.13.0</code> · never in code or messages · how Jev works in general: the <code>jev</code> skill.</p>
+  </section>
+
+  <!-- RULES -->
+  <section id="rules">
+    <div class="label">rules</div>
+    <h2>What the bot will and won't do</h2>
+    <div class="blocked">
+      <div class="cando" style="grid-column:1/-1">
+        <div class="y"><h4 class="y">always</h4><ul>
+          <li><i class="mk ok"><svg class="ico"><use href="#i-check"/></svg></i>file only when a person starts the run</li>
+          <li><i class="mk ok"><svg class="ico"><use href="#i-check"/></svg></i>read FedEx's records before and after</li>
+          <li><i class="mk ok"><svg class="ico"><use href="#i-check"/></svg></i>check the form is for the right parcel before typing</li>
+          <li><i class="mk ok"><svg class="ico"><use href="#i-check"/></svg></i>stop after 3 failures in a row</li></ul></div>
+        <div class="n"><h4 class="n">never</h4><ul>
+          <li><i class="mk no"><svg class="ico"><use href="#i-x"/></svg></i>retry a parcel once SUBMIT was pressed</li>
+          <li><i class="mk no"><svg class="ico"><use href="#i-x"/></svg></i>use CUSMA for a country it doesn't cover</li>
+          <li><i class="mk no"><svg class="ico"><use href="#i-x"/></svg></i>see or type a password</li>
+          <li><i class="mk no"><svg class="ico"><use href="#i-x"/></svg></i>put keys in messages</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- IF IT STOPS -->
+  <section id="stops">
+    <div class="label">if it stops</div>
+    <h2>Six messages and what to do</h2>
+    <div class="limits">
+      <div><span class="ic2"><svg class="ico"><use href="#i-lock"/></svg></span><div><b>1Password menu never opened</b><p>Unlock 1Password in the erik@ Chrome window and run again.</p></div></div>
+      <div><span class="ic2"><svg class="ico"><use href="#i-person"/></svg></span><div><b>Stuck on the FedEx login</b><p>FedEx asked for a verification code. Log in once by hand.</p></div></div>
+      <div><span class="ic2"><svg class="ico"><use href="#i-warn"/></svg></span><div><b>"STOP at step N"</b><p>FedEx changed that page. See "when FedEx changes its website".</p></div></div>
+      <div><span class="ic2"><svg class="ico"><use href="#i-flag"/></svg></span><div><b>"skipped by country" / "paused"</b><p>Working as intended: that country has no approved reason, or UK/EU is paused.</p></div></div>
+      <div><span class="ic2"><svg class="ico"><use href="#i-refresh"/></svg></span><div><b>"Duplicate &lt;parcel&gt;: cancel &lt;ID&gt;"</b><p>FedEx recorded one parcel twice. Cancel the ID named in FedEx; keep the lower one.</p></div></div>
+      <div><span class="ic2"><svg class="ico"><use href="#i-search"/></svg></span><div><b>Anything else</b><p>Ask Claude Code to read the run folder in <code>~/projects/mmh/jev-traces/</code>. Every step is logged with Jev's pick and confidence.</p></div></div>
+    </div>
+  </section>
+
+  <!-- FOR AGENTS -->
+  <section id="agents">
+    <div class="label">for agents · reference</div>
+    <h2>Skills and files</h2>
+    <div class="files">
+      <div><span>skills</span><p><code>jev</code> · <code>jev-fedex-disputes-skill</code> <em>in ~/agent-editor/tools/skills/</em></p></div>
+      <div><span>runner</span><p><code>engine/jev_run.py</code></p></div>
+      <div><span>playbooks</span><p><code>fedex-open-invoice.json</code> · <code>fedex-dispute-one.json</code></p></div>
+      <div><span>reasons</span><p><code>engine/playbooks/fedex-dispute-comments.json</code></p></div>
+      <div><span>weekly</span><p><code>fedex-weekly-disputes.py</code> <em>runs the scripts below</em></p></div>
+      <div><span>scripts</span><p><code>fedex-api.py</code> · <code>fedex-dispute-batch.sh</code> · <code>fedex-countries.py</code> · <code>fedex-ledger-source.py</code> · <code>fedex-ledger-tab.py</code></p></div>
+      <div><span>ledger</span><p><a href="https://docs.google.com/spreadsheets/d/10nUZPvYcm0XN-DFQnpXQZS23t6ROfE6PgpNRtPGp370/edit" target="_blank">2026_Logistics_FedExDutyDisputes_Vol1</a></p></div>
+      <div><span>run logs</span><p><code>~/projects/mmh/jev-traces/&lt;date&gt;-fedex-disputes/</code></p></div>
+    </div>
+  </section>
+
+  <footer class="foot2"><span>MMH IT · FedEx dispute bot · Jev (TypeSafe System One)</span><span>updated 2026-10-08</span></footer>
+</div>
+<div id="tip"></div>

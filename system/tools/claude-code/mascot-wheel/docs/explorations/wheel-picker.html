@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kerr wheel · voice picker</title>
+<style>
+  :root { --bg: #17181c; --panel: #1d1e23; --line: #34353c; --text: #c9cbd1; --dim: #6c6e78; --hot: #ffb070; --white: #fff4e8;
+          --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--mono); padding: 22px 18px 40px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .hint { color: var(--dim); margin: 0 0 14px; max-width: 760px; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .bar button { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+  .bar button.on { border-color: var(--hot); color: var(--white); }
+  .bar span { color: var(--dim); }
+  .stage { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; position: relative; height: 600px; max-width: 980px; overflow: hidden; touch-action: none; user-select: none; }
+  .mascot { position: absolute; width: 70px; height: 60px; cursor: grab; z-index: 3; transition: transform .14s ease; }
+  .stage.open .mascot { transform: scale(.88); }
+  .stage > canvas { position: absolute; inset: 0; pointer-events: none; }
+  canvas.back { z-index: 2; } canvas.front { z-index: 4; }
+  .status { position: absolute; left: 12px; right: 12px; bottom: 10px; color: var(--dim); font-size: 12px; z-index: 6; }
+  .status em { color: var(--white); font-style: normal; }
+
+  /* ---------- picker A: a small window with a scrolling list ---------- */
+  .pickA { position: absolute; z-index: 7; width: 300px; max-height: 360px; display: flex; flex-direction: column;
+           background: rgba(20,21,25,.96); border: 1px solid #3a3b43; border-radius: 6px; box-shadow: 0 18px 50px rgba(0,0,0,.55);
+           opacity: 0; transform: translateY(8px) scale(.98); transition: opacity .16s ease, transform .16s ease; pointer-events: none; }
+  .pickA.show { opacity: 1; transform: none; pointer-events: auto; }
+  .pickA .head { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border-bottom: 1px solid #2c2d33; color: var(--dim); font-size: 12px; }
+  .pickA .head b { color: var(--text); }
+  .pickA .head button { font: inherit; background: none; border: 0; color: var(--dim); cursor: pointer; padding: 0 2px; }
+  .pickA .list { overflow-y: auto; padding: 4px 0; scrollbar-width: thin; scrollbar-color: #3a3b43 transparent; }
+  .row { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 7px 12px; cursor: pointer; border-left: 2px solid transparent; }
+  .row:hover, .row.focus { background: rgba(255,176,112,.06); }
+  .row.cur { border-left-color: var(--hot); }
+  .row .nm { color: var(--text); }
+  .row .us { color: var(--dim); font-size: 11px; }
+  .row.cur .nm { color: var(--white); }
+  .row .play { width: 22px; height: 18px; }
+  .row .pick { font: inherit; font-size: 11px; color: var(--dim); background: none; border: 1px solid #34353c; border-radius: 3px; padding: 1px 7px; cursor: pointer; visibility: hidden; }
+  .row:hover .pick, .row.focus .pick { visibility: visible; }
+  .row .pick:hover { color: var(--white); border-color: var(--hot); }
+
+  /* ---------- picker B: voices orbit on the disc, scroll turns it ---------- */
+  .pickB { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+  .pickB.show { pointer-events: auto; }
+  .pickB .foot { position: absolute; left: 0; right: 0; text-align: center; color: var(--dim); font-size: 12px; opacity: 0; transition: opacity .2s; }
+  .pickB.show .foot { opacity: 1; }
+</style>
+</head>
+<body>
+<h1>Kerr wheel · pixel icons · voice picker</h1>
+<p class="hint">Press Kerr and drag toward a slot, let go. Voice opens the picker; the other three icons are placeholders to see how they look. Switch between the two picker ideas with the buttons. In both, the play button previews a voice (here only an animation) and Pick sets it.</p>
+<div class="bar"><span>Voice picker:</span><button id="bA" class="on">A · list window</button><button id="bB">B · voice orbit</button></div>
+
+<div class="stage" id="stage">
+  <canvas class="back"></canvas>
+  <svg class="mascot" id="mascot" shape-rendering="crispEdges"></svg>
+  <canvas class="front"></canvas>
+  <div class="pickA" id="pickA"><div class="head"><span><b>Voice</b> · Kerr</span><button id="closeA" title="Close">✕</button></div><div class="list" id="listA"></div></div>
+  <div class="pickB" id="pickB"><div class="foot" id="footB">scroll or ← → to turn · click the front voice or Enter to pick · Esc closes</div></div>
+  <div class="status" id="status">press Kerr and drag</div>
+</div>
+
+<script>
+// ---------- data: the real voice library and who uses each voice (names only) ----------
+const VOICES = [{"name": "Nathaniel care", "used": ["Gordon"]}, {"name": "Julian Vale", "used": ["Doc Hudson"]}, {"name": "Kenneth", "used": ["Keeper", "Caesar"]}, {"name": "Adam", "used": []}, {"name": "Mellow Matt", "used": []}, {"name": "Brian Overturf", "used": []}, {"name": "Aerisita", "used": ["Tallis"]}, {"name": "Ryan", "used": ["Guts"]}, {"name": "Liam", "used": []}, {"name": "Brian", "used": []}, {"name": "Andrew", "used": ["Tarn"]}, {"name": "Dayo", "used": ["Ferro"]}, {"name": "Justin", "used": ["Ledger", "Quill"]}, {"name": "Stokes", "used": []}];
+let current = null;   // Kerr is on a pool voice now, not one of these
+
+// ---------- Kerr: the real "puff" mascot from pinned-buddy (14 x 6, half-block pixels, heather) ----------
+const PUFF = ['....bbbbbb....', '.bbbbbbbbdbbb.', 'bbbbbbbbbbbbbb', 'bbbbbbbbbbbbbb', '.bbbbbbbbbbbb.', '....bbbbbb....'];
+const EYES = [[5, 3], [8, 3]];
+const C = { b: '#9A88A8', d: '#7f6f8e', k: '#17161c' };
+function drawPuff(svg, eyesClosed) {
+  let r = '';
+  PUFF.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') r += `<rect x="${x}" y="${y * 2}" width="1.02" height="2.04" fill="${C[c]}"/>`; }));
+  for (const [x, y] of EYES) r += eyesClosed ? `<rect x="${x}" y="${y * 2 + 1.3}" width="1.02" height=".7" fill="${C.k}"/>` : `<rect x="${x}" y="${y * 2}" width="1.02" height="2.04" fill="${C.k}"/>`;
+  svg.setAttribute('viewBox', '0 0 14 12'); svg.innerHTML = r;
+}
+
+// ---------- pixel icons, no frame (drawn on a 2.2 px grid, like the mascot) ----------
+const PX = 2.2;
+const ICONS = {
+  voice: ['.....1....', '....11..1.', '1111.1...1', '1111.1.1.1', '1111.1.1.1', '1111.1...1', '....11..1.', '.....1....'],
+  color: ['...111....', '..1...1...', '.1.2...1..', '1...3...1.', '1.4......1', '1....11..1', '.1..1..11.', '..111.....'],   // a palette, dots in four hues
+  mascot: ['..1111....', '.111111...', '11211211..', '11111111..', '.1....1...', '.111111...', '..1..1....', '..........'],
+  name: ['111111....', '1....11...', '1.11..11..', '1......11.', '1.111..1..', '1.....1...', '111111....', '..........'],     // a name tag
+};
+const HUE = { 2: '#ff9a7a', 3: '#7ac0ff', 4: '#ffd36a' };
+function drawPixelIcon(ctx, rows, h, t, kind) {
+  const w = rows[0].length, ht = rows.length;
+  ctx.save(); ctx.translate(-w * PX / 2, -ht * PX / 2);
+  if (h > .3) { ctx.shadowColor = '#ffa860'; ctx.shadowBlur = 10 * h; }
+  rows.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === '.') return;
+    if (kind === 'voice' && x >= 8 && h < .3) return;   // the outer wave appears only when chosen
+    ctx.fillStyle = HUE[c] || (h > .5 ? '#fff4e8' : '#cfc9db');
+    ctx.fillRect(x * PX, y * PX, PX - .35, PX - .35);
+  }));
+  ctx.restore();
+}
+
+// ---------- wheel geometry ----------
+const SLOTS = [{ id: 'voice', label: 'Voice' }, { id: 'color', label: 'Color' }, { id: 'mascot', label: 'Mascot' }, { id: 'name', label: 'Name' }];
+const N = 4, START = -90, SEG = 90, DEAD = 32, TILT = .5, SLOT_R = 176, SLOT_Y = .64;
+const SRC = (`def voice(agent): v = VOICES.get(agent.voice) or pick_free(VOICES); return speak(agent.line, voice=v, speed=1.1)
+def wheel(mascot, drag): a = atan2(drag.y, drag.x); i = round(a / SEG) % N; return SLOTS[i] if hypot(drag.x, drag.y) > DEAD else None`).replace(/\s+/g, ' ');
+const rad = d => d * Math.PI / 180, wrap = d => (d % 360 + 540) % 360 - 180, center = i => START + i * SEG;
+const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+const sliceOf = deg => ((Math.round(wrap(deg - START) / SEG) % N) + N) % N;
+const gap = deg => { const d = ((wrap(deg - START - SEG / 2) % SEG) + SEG) % SEG; return d < 5 || d > SEG - 5; };
+function heat(h, a) {
+  const s = [[126, 110, 158], [255, 150, 80], [255, 238, 218]];
+  const k = h < .6 ? h / .6 : (h - .6) / .4, [p, q] = h < .6 ? [s[0], s[1]] : [s[1], s[2]];
+  return `rgba(${p.map((v, j) => Math.round(v + (q[j] - v) * k)).join(',')},${a})`;
+}
+const BANDS = [{ r: 108 }, { r: 138 }].map(b => {   // glyphs every 10.5 px along each ellipse, as seen on screen
+  const M = 1440, cum = [0];
+  for (let j = 1; j <= M; j++) { const a0 = rad((j - 1) / M * 360), a1 = rad(j / M * 360); cum.push(cum[j - 1] + Math.hypot(b.r * (Math.cos(a1) - Math.cos(a0)), b.r * TILT * (Math.sin(a1) - Math.sin(a0)))); }
+  const L = cum[M], n = Math.round(L / 10.5);
+  const angleAt = s => { s = ((s % L) + L) % L; let lo = 0, hi = M; while (hi - lo > 1) { const mid = (lo + hi) >> 1; cum[mid] <= s ? lo = mid : hi = mid; } return lo / M * 360 + (s - cum[lo]) / (cum[lo + 1] - cum[lo] || 1) * 360 / M; };
+  return { r: b.r, n, L, angleAt };
+});
+function disc(ctx, cx, cy, st, back, dimAll) {
+  BANDS.forEach((b, bi) => {
+    const step = b.L / b.n, shift = st.t * (bi ? 9 : 12);
+    for (let k = 0; k < b.n; k++) {
+      const deg = b.angleAt(k * step + shift + bi * step / 2), a = rad(deg), depth = Math.sin(a);
+      if ((depth < 0) !== back || (!dimAll && gap(deg))) continue;
+      const i = sliceOf(deg), h = dimAll ? 0 : st.hot[i] * (1 - Math.min(1, Math.abs(wrap(deg - center(i))) / (SEG / 2)) * .5);
+      const o = ease(st.o * 1.3 - k / b.n * .3 - bi * .08); if (o <= 0) continue;
+      const r = b.r * o, x = cx + r * Math.cos(a), y = cy + r * Math.sin(a) * TILT;
+      const dop = .72 + .28 * Math.cos(a);
+      ctx.font = `600 ${(9 + (depth + 1)).toFixed(1)}px Consolas, monospace`;
+      ctx.shadowBlur = h > .45 ? 7 * h : 0; ctx.shadowColor = '#ff9a50';
+      ctx.fillStyle = heat(Math.max(h, .18 * dop), ((back ? .2 : .34) * dop + .62 * h) * o * (dimAll ? .55 : 1));
+      ctx.fillText(SRC[(k * 5 + bi * 17) % SRC.length], x, y);
+    }
+  });
+  ctx.shadowBlur = 0;
+}
+function photonRing(ctx, cx, cy, st, r = 44) {
+  ctx.save(); ctx.globalAlpha = st.o; ctx.shadowColor = '#ffc890'; ctx.shadowBlur = 9; ctx.strokeStyle = 'rgba(255,205,150,.6)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(cx, cy, r + .5 * Math.sin(st.t * 3), 0, 7); ctx.stroke(); ctx.restore();
+}
+function slots(ctx, cx, cy, st) {
+  SLOTS.forEach((sl, i) => {
+    const a = rad(center(i)), x = cx + SLOT_R * Math.cos(a), y = cy + SLOT_R * Math.sin(a) * SLOT_Y, h = st.hot[i];
+    ctx.save(); ctx.globalAlpha = st.o; ctx.translate(x, y);
+    // no frame: a soft dark glow behind the icon keeps it readable over the disc
+    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 30); g.addColorStop(0, 'rgba(23,24,28,.9)'); g.addColorStop(1, 'rgba(23,24,28,0)');
+    ctx.fillStyle = g; ctx.fillRect(-32, -32, 64, 64);
+    ctx.save(); ctx.translate(0, -6); drawPixelIcon(ctx, ICONS[sl.id], h, st.t, sl.id); ctx.restore();
+    ctx.font = '600 11px Consolas, monospace'; ctx.fillStyle = h > .5 ? '#fff4e8' : '#9a9cab'; ctx.fillText(sl.label, 0, 14);
+    ctx.restore();
+  });
+}
+
+// ---------- stage ----------
+const stage = document.getElementById('stage'), [bk, fr] = stage.querySelectorAll('canvas'), bx = bk.getContext('2d'), fx = fr.getContext('2d');
+const m = document.getElementById('mascot'), status = document.getElementById('status');
+let W, H, cx, cy, st = { sel: -1, hot: [0, 0, 0, 0], o: 0, t: 0 }, opening = false, raf = 0, last = 0, down = null, mode = 'A', picker = null;
+drawPuff(m, false);
+const size = () => {
+  const r = stage.getBoundingClientRect(), k = devicePixelRatio || 1; W = r.width; H = r.height; cx = W / 2; cy = H / 2 + 10;
+  for (const [c, x] of [[bk, bx], [fr, fx]]) { c.width = W * k; c.height = H * k; x.setTransform(k, 0, 0, k, 0, 0); x.textAlign = 'center'; x.textBaseline = 'middle'; }
+  m.style.left = (cx - 35) + 'px'; m.style.top = (cy - 30) + 'px';
+};
+new ResizeObserver(size).observe(stage);
+// blink now and then (one timer, no frames while idle)
+setInterval(() => { drawPuff(m, true); setTimeout(() => drawPuff(m, false), 140); }, 4200);
+
+const frame = now => {
+  const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; st.t += dt;
+  const want = opening || picker === 'B' ? 1 : 0;
+  st.o += (want - st.o) * Math.min(1, dt * (want ? 8 : 13));
+  st.hot = st.hot.map((h, i) => h + ((i === st.sel ? 1 : 0) - h) * Math.min(1, dt * 13));
+  bx.clearRect(0, 0, W, H); fx.clearRect(0, 0, W, H);
+  if (picker === 'B') drawOrbit(dt);
+  else { disc(bx, cx, cy, st, true); photonRing(bx, cx, cy, st); disc(fx, cx, cy, st, false); slots(fx, cx, cy, st); }
+  if (picker === 'A') drawEq();
+  if (opening || picker || st.o > .01) raf = requestAnimationFrame(frame); else { bx.clearRect(0, 0, W, H); fx.clearRect(0, 0, W, H); raf = 0; }
+};
+const kick = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
+
+m.addEventListener('pointerdown', e => { if (picker) return; down = { x: e.clientX, y: e.clientY }; m.setPointerCapture(e.pointerId); e.preventDefault(); });
+m.addEventListener('pointermove', e => {
+  if (!down) return;
+  const r = stage.getBoundingClientRect(), dx = e.clientX - r.left - cx, dy = (e.clientY - r.top - cy) / SLOT_Y;
+  if (!opening && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { opening = true; stage.classList.add('open'); st.t = 0; status.textContent = 'drag to a slot, let go to pick'; kick(); }
+  if (!opening) return;
+  st.sel = Math.hypot(dx, dy * SLOT_Y) > DEAD ? Math.round(((Math.atan2(dy, dx) * 180 / Math.PI - START + 360) % 360) / SEG) % N : -1;
+});
+m.addEventListener('pointerup', () => { if (opening) release(st.sel); down = null; });
+m.addEventListener('pointercancel', () => { if (opening) release(-1); down = null; });
+function release(pick) {
+  opening = false; stage.classList.remove('open'); st.sel = -1;
+  if (pick === 0) openPicker();
+  else status.innerHTML = pick > 0 ? `<em>${SLOTS[pick].label}</em> is a placeholder for now` : 'cancelled';
+  kick();
+}
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (opening) { release(-1); down = null; } else if (picker) closePicker('closed'); }
+  if (picker === 'B') {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') turn(1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') turn(-1);
+    if (e.key === 'Enter') choose(Math.round(orbit.pos));
+  }
+  if (picker === 'A' && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter')) navA(e);
+});
+document.getElementById('bA').onclick = () => setMode('A');
+document.getElementById('bB').onclick = () => setMode('B');
+function setMode(x) { mode = x; bA.classList.toggle('on', x === 'A'); bB.classList.toggle('on', x === 'B'); if (picker) { closePicker(''); openPicker(); } }
+
+let preview = -1, previewT = 0;
+function play(i) { preview = i; previewT = performance.now(); kick(); status.innerHTML = `previewing <em>${VOICES[i].name}</em> (a real clip plays here in the build)`; }
+function choose(i) { current = i; closePicker(`Kerr now speaks as <em>${VOICES[i].name}</em>`); }
+function openPicker() { picker = mode; preview = -1; if (mode === 'A') openA(); else openB(); kick(); }
+function closePicker(msg) {
+  if (picker === 'A') pickA.classList.remove('show'); else pickB.classList.remove('show');
+  picker = null; preview = -1; if (msg !== '') status.innerHTML = msg || 'closed'; kick();
+}
+
+// ---------- picker A: list window beside Kerr ----------
+const pickA = document.getElementById('pickA'), listA = document.getElementById('listA');
+let focusA = 0;
+function openA() {
+  listA.innerHTML = VOICES.map((v, i) => `<div class="row${i === current ? ' cur' : ''}" data-i="${i}">
+      <canvas class="play" width="44" height="36"></canvas>
+      <div><div class="nm">${v.name}</div><div class="us">${i === current ? 'Kerr · current' : v.used.length ? 'used by ' + v.used.join(', ') : 'free'}</div></div>
+      <button class="pick">Pick</button></div>`).join('');
+  listA.querySelectorAll('.row').forEach(row => {
+    const i = +row.dataset.i;
+    row.onclick = e => { if (e.target.classList.contains('pick')) choose(i); else { setFocusA(i); play(i); } };
+    row.ondblclick = () => choose(i);
+  });
+  pickA.style.left = Math.min(W - 312, cx + 70) + 'px'; pickA.style.top = Math.max(12, cy - 190) + 'px';
+  pickA.classList.add('show'); setFocusA(current ?? 0);
+  status.textContent = 'scroll the list · click a row to hear it · Pick or double-click to set · Esc closes';
+}
+function setFocusA(i) { focusA = i; listA.querySelectorAll('.row').forEach(r => r.classList.toggle('focus', +r.dataset.i === i)); listA.children[i]?.scrollIntoView({ block: 'nearest' }); }
+function navA(e) { e.preventDefault(); if (e.key === 'Enter') return choose(focusA); setFocusA((focusA + (e.key === 'ArrowDown' ? 1 : -1) + VOICES.length) % VOICES.length); play(focusA); }
+document.getElementById('closeA').onclick = () => closePicker('closed');
+function drawEq() {   // the play icon per row: pixel speaker, bars move on the row being previewed
+  listA.querySelectorAll('.row').forEach(row => {
+    const i = +row.dataset.i, c = row.querySelector('canvas'), x = c.getContext('2d'), on = i === preview && performance.now() - previewT < 2600;
+    x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, 22, 18);
+    x.fillStyle = on ? '#fff4e8' : i === focusA ? '#cfc9db' : '#6c6e78';
+    if (on) { x.shadowColor = '#ffa860'; x.shadowBlur = 6; }
+    for (let b = 0; b < 5; b++) { const hgt = on ? 3 + 11 * Math.abs(Math.sin(st.t * 8 + b * 1.7)) : [4, 7, 10, 6, 4][b] * .6; x.fillRect(2 + b * 4, 16 - hgt, 2.4, hgt); }
+    x.shadowBlur = 0;
+  });
+}
+
+// ---------- picker B: the voices ride the disc, scroll turns it, the front one is chosen ----------
+const pickB = document.getElementById('pickB'), footB = document.getElementById('footB');
+const orbit = { pos: 0, target: 0 };
+function openB() {
+  orbit.pos = orbit.target = current ?? 0; pickB.classList.add('show'); footB.style.top = (cy + 150) + 'px';
+  status.textContent = 'scroll or arrows to turn the disc · the voice in front is in focus';
+}
+function turn(d) { orbit.target += d; play(((Math.round(orbit.target) % VOICES.length) + VOICES.length) % VOICES.length); }
+pickB.addEventListener('wheel', e => { e.preventDefault(); turn(Math.sign(e.deltaY)); }, { passive: false });
+pickB.addEventListener('click', e => {   // click the front label to pick, any other label to bring it to the front
+  const hit = orbitHits.find(o => Math.abs(e.offsetX - o.x) < o.w / 2 && Math.abs(e.offsetY - o.y) < 14);
+  if (!hit) return;
+  const iv = ((hit.i % VOICES.length) + VOICES.length) % VOICES.length;
+  if (hit.front) choose(iv); else { orbit.target += hit.d; play(iv); }
+});
+let orbitHits = [];
+function drawOrbit(dt) {
+  orbit.pos += (orbit.target - orbit.pos) * Math.min(1, dt * 10);
+  disc(bx, cx, cy, st, true, true); photonRing(bx, cx, cy, st);
+  const n = VOICES.length, RX = 250, RY = 96, step = 360 / n, items = [];
+  for (let j = 0; j < n; j++) {
+    const d = wrap((j - orbit.pos) * step);                // 0 = front (bottom of the ellipse, nearest you)
+    const a = rad(90 + d), depth = Math.sin(a);           // +1 front, -1 back
+    items.push({ j, d, x: cx + RX * Math.cos(a), y: cy + RY * Math.sin(a), depth });
+  }
+  items.sort((p, q) => p.depth - q.depth);
+  orbitHits = [];
+  for (const it of items) {
+    const ctx = it.depth < 0 ? bx : fx, near = Math.exp(-Math.pow(it.d / step, 2) * .7), front = Math.abs(it.d) < step / 2;   // emphasis falls off with slots from the front
+    const v = VOICES[it.j], fs = 9.5 + 5.5 * near, a = (.16 + .84 * near) * (.55 + .45 * (it.depth + 1) / 2) * st.o;
+    ctx.save(); ctx.font = `${front ? 700 : 600} ${fs.toFixed(1)}px Consolas, monospace`;
+    if (front) { ctx.shadowColor = '#ff9a50'; ctx.shadowBlur = 12; }
+    ctx.fillStyle = front ? `rgba(255,244,232,${a})` : heat(.12 + .45 * near, a);
+    ctx.fillText(v.name, it.x, it.y);
+    if (front) {
+      ctx.shadowBlur = 0; ctx.font = '11px Consolas, monospace'; ctx.fillStyle = 'rgba(154,156,171,.95)';
+      ctx.fillText(it.j === current ? 'Kerr · current' : v.used.length ? 'used by ' + v.used.join(', ') : 'free', it.x, it.y + 18);
+      if (preview === it.j && performance.now() - previewT < 2600) {   // little equalizer under the name while previewing
+        ctx.fillStyle = '#ffb070'; for (let b = 0; b < 7; b++) { const hgt = 2 + 9 * Math.abs(Math.sin(st.t * 8 + b * 1.5)); ctx.fillRect(it.x - 17 + b * 5, it.y - 14 - hgt, 3, hgt); }
+      }
+    }
+    ctx.restore();
+    if (it.depth > -.2) orbitHits.push({ i: it.j, x: it.x, y: it.y, w: ctx.measureText(v.name).width * fs / 10 + 16, front, d: Math.round(it.d / step) });
+  }
+  disc(fx, cx, cy, st, false, true);
+}
+</script>
+</body>
+</html>

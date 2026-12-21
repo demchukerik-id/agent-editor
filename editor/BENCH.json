@@ -1,0 +1,224 @@
+{
+  "v": 2,
+  "id": "5554d8",
+  "host": "desktop-fpco25a",
+  "task": "Build Erik's own VS Code-based editor keeping only features he uses plus his custom agent features",
+  "said": "build me a copy of VS Code, my system, where I'm going to be able to do a custom build for my features, making sure that they work the way that I wanted them to",
+  "size": "1d",
+  "created": "2026-11-05T01:03:12-07:00",
+  "delivered": null,
+  "transcript": "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/ac51b3cf-21c7-44f0-83a0-d50af7b8342e.jsonl",
+  "checks": [
+    {
+      "id": "B1",
+      "cat": "intent",
+      "check": "**Separate app** runs side by side with VS Code",
+      "verify": "both open at once, own data dir and window; VS Code settings untouched (hash before/after)",
+      "said": "I want this to be separate",
+      "status": "pass",
+      "evidence": "Re-verified 11-07 after the last code write: own folders exist (Programs/AgentEditor, AppData/Roaming/Agent Editor, .agent-editor); AppData/Roaming/Code absent because Erik had VS Code uninstalled 11-05, after side by side passed 11-05 01:15",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "Agent Editor and VS Code ran at the same time; Agent Editor uses its own folders (AppData/Roaming/Agent Editor, .agent-editor); VS Code settings.json and keybindings.json md5 unchanged after install",
+          "at": "2026-11-05T01:15:50-07:00"
+        }
+      ],
+      "at": "2026-11-07T22:39:32-07:00"
+    },
+    {
+      "id": "B2",
+      "cat": "intent",
+      "check": "Keeps **features Erik uses** (tabs, splits, WSL, zoom, reload)",
+      "verify": "checklist from docs/research run in the app with screenshots",
+      "said": "Those that I have been using should stay",
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-05T01:06:49-07:00"
+    },
+    {
+      "id": "B3",
+      "cat": "intent",
+      "check": "**Unused features removed**, not just hidden",
+      "verify": "command ids of removed contribs absent from the bundle (grep out/), UI screenshots",
+      "said": "those that I haven't should not",
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-05T01:06:49-07:00"
+    },
+    {
+      "id": "B4",
+      "cat": "intent",
+      "check": "**Agent tabs, Sessions, Files** work as in VS Code",
+      "verify": "agent-spawn opens a tmux tab in Agent Editor; both panels render real data; screenshot",
+      "said": "making sure that they work the way that I wanted them to",
+      "status": "pass",
+      "evidence": "queue request for test session ae-test-1 opened a tab (log: 'open ae-test-1'); exthost.log shows local.agent-tabs, local.agent-files, local.snap-dictate activated",
+      "history": [],
+      "at": "2026-11-05T01:54:12-07:00"
+    },
+    {
+      "id": "B5",
+      "cat": "function",
+      "check": "**Outlines** drawn without runtime patching",
+      "verify": "outlines visible after reload; installed workbench.html unchanged by any extension at runtime",
+      "said": null,
+      "status": "pass",
+      "evidence": "installed workbench.html byte-identical to build output (cmp) after 2 restarts; agent-tabs.log has no 'borders: workbench patched' line",
+      "history": [],
+      "at": "2026-11-05T01:54:12-07:00"
+    },
+    {
+      "id": "B6",
+      "cat": "function",
+      "check": "**WSL** connection and Claude Code run",
+      "verify": "open folder in Ubuntu-24.04, Claude Code extension starts on remote side",
+      "said": null,
+      "status": "pass",
+      "evidence": "All agent tabs (Gordon, Argus, Vega, Snapper, Keeper, Oliver) run Claude Code in WSL inside Agent Editor; screenshot after the 11-07 22:18 restart",
+      "history": [],
+      "at": "2026-11-07T22:27:26-07:00"
+    },
+    {
+      "id": "B7",
+      "cat": "persist",
+      "check": "**Restart** restores tabs and layout",
+      "verify": "close app, reopen, compare tab list before/after",
+      "said": null,
+      "status": "pass",
+      "evidence": "package.py --restart 11-07: window StartTime 22:18:48 after last code write 22:13:28, host printed 'startup: 7 agent tabs back 3770 ms', screenshot shows tabs in their columns",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "Agent Editor closed for the rebuild and reopened on Desktop: log says 5 agent tabs back in 1.9 s, all 5 tmux sessions attached again",
+          "at": "2026-11-05T01:54:06-07:00"
+        }
+      ],
+      "at": "2026-11-07T22:27:26-07:00"
+    },
+    {
+      "id": "B8",
+      "cat": "deploy",
+      "check": "Same result on **second PC** from GitHub",
+      "verify": "co-test on mmh-012 installs release and passes B1-B7",
+      "said": null,
+      "status": "na",
+      "evidence": "Erik said no to the other PC and froze pc-link on 11-06",
+      "history": [],
+      "at": "2026-11-07T22:27:37-07:00"
+    },
+    {
+      "id": "B9",
+      "cat": "edge",
+      "check": "**Queue** not shared with VS Code",
+      "verify": "spawn while both apps open: tab opens only in the targeted app",
+      "said": null,
+      "status": "na",
+      "evidence": "VS Code was uninstalled 11-05, so no other app can share the queue",
+      "history": [],
+      "at": "2026-11-07T22:27:37-07:00"
+    },
+    {
+      "id": "B10",
+      "cat": "report",
+      "check": "**Rebuild** from repo by one command",
+      "verify": "fresh clone + build script produces identical app (hash of resources)",
+      "said": null,
+      "status": "built",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-05T01:15:50-07:00"
+    },
+    {
+      "id": "B11",
+      "cat": "intent",
+      "check": "**All current tabs** move to Agent Editor",
+      "verify": "tab list per window before (VS Code) vs after (Agent Editor) from agent-tabs state files: identical set and groups",
+      "said": "transfer all of the current tabs that I have right now",
+      "status": "pass",
+      "evidence": "VS Code window had 5 tabs (63, 13, claude-pane-29, -31, -34); after closing it, Agent Editor opened on Desktop logged 'startup: 5 agent tabs back 2698 ms (closed window taken)', tmux shows the same 5 clients, screenshot shows the columns",
+      "history": [],
+      "at": "2026-11-05T01:28:18-07:00"
+    },
+    {
+      "id": "B12",
+      "cat": "intent",
+      "check": "**Every connected file** checked, renamed, up to date",
+      "verify": "inventory table in docs/migration.md: every VS Code reference has a status (changed/kept with reason); grep finds no unhandled path",
+      "said": "every single file that is connected to this whole project ... has to be checked",
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-05T01:20:45-07:00"
+    },
+    {
+      "id": "B13",
+      "cat": "intent",
+      "check": "VS Code removed **only after verification**",
+      "verify": "gate passes and Erik confirms before uninstall; uninstall leaves Agent Editor working (relaunch + tab test)",
+      "said": "we are able to delete VS Code only after you're 100% sure",
+      "status": "pass",
+      "evidence": "VS Code uninstalled 11-05 after the transfer was verified; sweep found 0 folders, shortcuts, uninstall or PATH entries; no later code touched it",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "Erik approved deletion after verification. Before uninstalling: tabs moved, restart passed, user data backed up. VS Code's own uninstaller exited 0 and its program folder is gone, and Agent Editor still runs with 5 tabs",
+          "at": "2026-11-05T01:54:06-07:00"
+        }
+      ],
+      "at": "2026-11-07T22:27:26-07:00"
+    },
+    {
+      "id": "B14",
+      "cat": "deploy",
+      "check": "**Other PC** keeps working during the switch",
+      "verify": "mmh-012 agent confirms its VS Code tabs/spawn still work after shared files sync",
+      "said": null,
+      "status": "na",
+      "evidence": "Erik said no to the other PC and froze pc-link on 11-06",
+      "history": [],
+      "at": "2026-11-07T22:27:37-07:00"
+    },
+    {
+      "id": "B15",
+      "cat": "visual",
+      "check": "Layout **looks the same** (sidebar, panels, zoom)",
+      "verify": "side-by-side screenshots VS Code vs Agent Editor",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-05T01:20:45-07:00"
+    }
+  ],
+  "rounds": [],
+  "metrics": [
+    {
+      "id": "M1",
+      "name": "**Cold start** to window ready",
+      "unit": "s",
+      "better": "lower",
+      "target": 3.0,
+      "how": "VS Code main.log: process start to 'workbench ready' line",
+      "desc": "seconds from launch until you can type",
+      "measures": [],
+      "waived": null
+    },
+    {
+      "id": "M2",
+      "name": "**Idle memory**, one window, 4 agent tabs",
+      "unit": "MB",
+      "better": "lower",
+      "target": 800.0,
+      "how": "sum of WorkingSet of the app's processes after 2 min idle (PowerShell Get-Process)",
+      "desc": "how much memory the editor holds while you are not using it",
+      "measures": [],
+      "waived": null
+    }
+  ],
+  "skips": {},
+  "dropped": [],
+  "page": {}
+}

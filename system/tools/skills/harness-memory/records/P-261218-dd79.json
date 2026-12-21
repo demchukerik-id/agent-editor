@@ -1,0 +1,10 @@
+{
+  "id": "P-261218-dd79",
+  "name": "agent-files indexer counts a .exe passed as an argument to a python test script as a file the command wrote",
+  "opened": "2026-12-18",
+  "status": "closed",
+  "domain": "",
+  "notes": [
+    "2026-12-18 closed: attempt 1 fixed, nothing missed"
+  ]
+}

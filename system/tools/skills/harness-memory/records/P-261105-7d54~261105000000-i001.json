@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-05",
+  "by": "Doc Hudson v2.0",
+  "model": "",
+  "domain": "project process",
+  "what": "build the package first and close the app only if that passed; tell the user \"it will close and reopen by itself, leave it closed\"; never stage while another agent rebuilds the input; never `pkill -f` a pattern that your own command line contains.",
+  "why": "Agent Editor installs need the app closed. Three installs failed: the user reopened the window during the wait (his tabs vanish, so he clicks it back), and once the source tree was mid-rebuild, so the editor closed for nothing. Also `pkill -f \"<text>\"` killed the agent's own shell, whose command line held the same text.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "package.py stages fully before closing the editor; reopen runs in finally; no pkill; 11-28 install's product.json byte-matches the stage."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: build/package.py:7,252-275; cmp product.json"
+  },
+  "backfilled": true,
+  "aid": "261105000000-i001"
+}

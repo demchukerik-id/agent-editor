@@ -1,0 +1,245 @@
+{
+  "runs": [
+    {
+      "exit": 1,
+      "wall_ms": 12595.4,
+      "anchor_unchanged": true,
+      "new_page_targets_remaining": 1,
+      "runs": [
+        {
+          "host": "factory.katanamrp.com",
+          "account_title": "",
+          "status": "needs-user",
+          "reason": "cdp-timeout",
+          "site": "katana",
+          "elapsed_ms": 3048.6,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "admin.shopify.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shopify",
+          "elapsed_ms": 1979.1,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "ship14.shipstation.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shipstation",
+          "elapsed_ms": 2884.8,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "yourcompany.waspinventorycloud.com",
+          "account_title": "",
+          "status": "needs-user",
+          "reason": "cdp-timeout",
+          "site": "wasp",
+          "elapsed_ms": 4441.0,
+          "peak_rss_kib": 24704
+        },
+        {
+          "site": "fedex",
+          "host": "",
+          "status": "needs-user",
+          "reason": "previous-site-needs-user",
+          "elapsed_ms": 0,
+          "peak_rss_kib": 24704
+        }
+      ]
+    },
+    {
+      "exit": 1,
+      "attempt": "stale cache skipped; read retries during loading",
+      "runs": [
+        {
+          "host": "factory.katanamrp.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "katana",
+          "elapsed_ms": 4058.0,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "admin.shopify.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shopify",
+          "elapsed_ms": 1452.7,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "ship14.shipstation.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shipstation",
+          "elapsed_ms": 3016.9,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "yourcompany.waspinventorycloud.com",
+          "account_title": "",
+          "status": "needs-user",
+          "reason": "cdp-timeout",
+          "site": "wasp",
+          "elapsed_ms": 4295.8,
+          "peak_rss_kib": 23808
+        },
+        {
+          "site": "fedex",
+          "host": "",
+          "status": "needs-user",
+          "reason": "previous-site-needs-user",
+          "elapsed_ms": 0,
+          "peak_rss_kib": 23808
+        }
+      ]
+    },
+    {
+      "exit": 0,
+      "attempt": "final sequential scratch tabs and activation",
+      "run": 1,
+      "wall_ms": 18454.5,
+      "runs": [
+        {
+          "host": "factory.katanamrp.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "katana",
+          "elapsed_ms": 5751.0,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "admin.shopify.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shopify",
+          "elapsed_ms": 1508.8,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "ship14.shipstation.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shipstation",
+          "elapsed_ms": 2747.6,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "yourcompany.waspinventorycloud.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "wasp",
+          "elapsed_ms": 3831.8,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "www.fedex.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "fedex",
+          "elapsed_ms": 4403.7,
+          "peak_rss_kib": 23808
+        }
+      ]
+    },
+    {
+      "exit": 0,
+      "attempt": "final sequential scratch tabs and activation",
+      "run": 2,
+      "wall_ms": 12846.5,
+      "runs": [
+        {
+          "host": "factory.katanamrp.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "katana",
+          "elapsed_ms": 2783.8,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "admin.shopify.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shopify",
+          "elapsed_ms": 1075.6,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "ship14.shipstation.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shipstation",
+          "elapsed_ms": 2151.8,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "yourcompany.waspinventorycloud.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "wasp",
+          "elapsed_ms": 2723.5,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "www.fedex.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "fedex",
+          "elapsed_ms": 3848.0,
+          "peak_rss_kib": 23808
+        }
+      ]
+    },
+    {
+      "exit": 0,
+      "attempt": "final sequential scratch tabs and activation",
+      "run": 3,
+      "wall_ms": 13067.0,
+      "runs": [
+        {
+          "host": "factory.katanamrp.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "katana",
+          "elapsed_ms": 2767.3,
+          "peak_rss_kib": 23552
+        },
+        {
+          "host": "admin.shopify.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shopify",
+          "elapsed_ms": 1056.1,
+          "peak_rss_kib": 23552
+        },
+        {
+          "host": "ship14.shipstation.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shipstation",
+          "elapsed_ms": 2551.9,
+          "peak_rss_kib": 23552
+        },
+        {
+          "host": "yourcompany.waspinventorycloud.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "wasp",
+          "elapsed_ms": 2863.5,
+          "peak_rss_kib": 23552
+        },
+        {
+          "host": "www.fedex.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "fedex",
+          "elapsed_ms": 3563.9,
+          "peak_rss_kib": 23552
+        }
+      ]
+    }
+  ]
+}

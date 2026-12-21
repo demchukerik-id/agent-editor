@@ -1,0 +1,24 @@
+{
+  "aid": "261129123415-4b8d",
+  "at": "2026-11-29",
+  "by": "Lark",
+  "model": "",
+  "domain": "hooks",
+  "what": "agent-peer-intro.sh: trust $TMUX_PANE only when the hook's parent chain reaches a pane without a codex app-server; otherwise find the Codex TUI by the hook input (thread id in its args, else the only free codex TUI in the hook's cwd)",
+  "why": "the daemon's environment belongs to whichever pane started it",
+  "files": [
+    "~/.claude/hooks/agent-peer-intro.sh"
+  ],
+  "predicted": [
+    "a spawned codex hears its own pane and its brief; an ambiguous case prints no pane rather than a wrong one"
+  ],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "real codex SessionStart (Nova, %1334, daemon TMUX_PANE=%1174): its rollout says 'tmux: you are pane %1334', label codex-pane-1334"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

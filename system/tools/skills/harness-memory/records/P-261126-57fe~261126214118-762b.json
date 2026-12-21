@@ -1,0 +1,24 @@
+{
+  "aid": "261126214118-762b",
+  "at": "2026-11-26",
+  "by": "Sable v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "harness",
+  "what": "ship in Agent Editor's package: manifest items, installer links the skill for Claude and Codex and adds the PreToolUse hook to both; app installs keep records in ~/.local/share/harness-memory/records",
+  "why": "the user installs Agent Editor on other PCs instead of syncing skills; the app replaces its version folder on update, so records must live outside it",
+  "files": [
+    "~/agent-editor/tools/skills/harness-memory/scripts/sim.py"
+  ],
+  "predicted": [
+    "a clean install has the skill in both skills folders, one hook entry in each settings file after two runs, and records that survive an update"
+  ],
+  "observed": {
+    "at": "2026-11-26",
+    "fixed": [
+      "throwaway-home install run twice: all STEP ok, skill linked in .claude/skills and .agents/skills, one PreToolUse entry each in settings.json and codex hooks.json; sim open wrote to ~/.local/share/harness-memory/records; installed hook reminded"
+    ],
+    "missed": [],
+    "note": "package: 0 personal hits, tests and records excluded"
+  },
+  "backfilled": false
+}

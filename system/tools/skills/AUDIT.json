@@ -1,0 +1,187 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Rook v1.0",
+ "task": "/home/demch/agent-editor/tools/skills",
+ "audited_at": 1796536205,
+ "quick": true,
+ "full_at": 1796534718,
+ "new_asks": 0,
+ "one_time": [],
+ "bench_sig": null,
+ "checklist": "auditor",
+ "complete": null,
+ "clean": 83,
+ "counts": [
+  0,
+  0,
+  5,
+  6
+ ],
+ "last_code_write": 1796434601,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-agent-editor/29fe8217-0720-4ee2-bf71-485b4cd6c05f.jsonl"
+ ],
+ "llm_cost_usd": 0.0,
+ "asks": [
+  {
+   "ask": "Record the HTML-editing conversation, write a report from it, and save it into a skill (with a references folder/document of examples) so agents learn from past HTML work, and repeat this each time.",
+   "quote": "i want you to recod this time of ocnversion to learn for what kind of adjust",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Create an HTML treemap of the whole project",
+   "quote": "okay create an html on the treemap of the whole project",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Highlight a folder showing where agents like Claude or Codex go, with a short text label instead of the removed element",
+   "quote": "maybe up top to the right side on top of the highligh write a text",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Create a new view listing the components downloaded in order, in 3 different variations, with a Fable 5.5 subagent contributing",
+   "quote": "presetn this inforation in 3 different from each other veriations",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Make the page longer with a plain background with no elements",
+   "quote": "can you make the page longer but with the background no elemnets",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Show the Claude Code installed folder structure in the existing section, highlight the main folder with a dark gold badge and outline",
+   "quote": "make this shorter the main Claude folder · everything of yours",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Reduce the start/end sound volume by 50%",
+   "quote": "can you make the sound 50% less lower the sound",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Move the buttons to the right side and explain the Claude Code file locations",
+   "quote": "put them to the side, put them to the side, to the right side",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Switch to our own browser instead of Chromium",
+   "quote": "I want to completely switch to our own browser",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Add hover explanations with outlined screenshots for each label, with zoom via mouse wheel and click",
+   "quote": "I want to be able to zoom in and out nicely with my mouse wheel",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Fix the mis-outlined cards and verify the other cards",
+   "quote": "Then I want you to do the same for the other cards as well.",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Make the browser a single top row keeping tabs, remove text, and make the icon act like another icon",
+   "quote": "Can we just have one row instead?",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Update the status HTML with current app state",
+   "quote": "Can you now update this HTML? I took a screenshot",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Do the cleanup now instead of waiting a week",
+   "quote": "Can we do a clean up already?",
+   "on_task": false,
+   "checks": []
+  }
+ ],
+ "asks_missing": 0,
+ "checks": [
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "failed",
+   "why": "unproven: Claim 'home is now three folders' is not shown; the final listing is truncated and shows bridge http 401."
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "pass",
+   "why": "0 open checks, 0 open items"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "pass",
+   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+  },
+  {
+   "pass": 2,
+   "name": "uncommitted files",
+   "verdict": "info",
+   "why": "30 of the agent's files uncommitted or never added"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "pass",
+   "why": "README.md written after the last code change"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "pass",
+   "why": "review at 12-05 16:04, the last code write 12-04 18:36 is after it or within 30 min (its fixes)"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "pass",
+   "why": "WSL booted 12-05 21:54, after the last code write 12-04 18:36"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "unverified",
+   "why": "no memory or lessons write found"
+  }
+ ],
+ "failures": [
+  "FINAL failed: unproven: Claim 'home is now three folders' is not shown; the final listing is truncated and shows bridge http 401.",
+  "cleanup 7 memory reviewed: no memory or lessons write found"
+ ],
+ "top_failure": "Last report unproven: Claim 'home is now three folders' is not…",
+ "rounds": 0,
+ "frozen": null,
+ "path": "/home/demch/agent-editor/tools/skills/AUDIT.json",
+ "stale": 0,
+ "clean_stale": 0,
+ "complete_proven": null,
+ "complete_proven_at": null,
+ "clean_proven": 83,
+ "clean_proven_at": 1796536205,
+ "nudged_for": 1796527504
+}

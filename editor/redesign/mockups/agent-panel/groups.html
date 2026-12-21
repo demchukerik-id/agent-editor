@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Browser agent tab groups: three designs</title>
+<style>
+  :root { --mono: Consolas, "Cascadia Mono", monospace; --amber: #e2a23c; --bar: #0e121a; --ground: #12161f; --line: #2a3440; --ag: #7A7F3A; --ag2: #7E4A6E; }
+  html, body { margin: 0; height: 100%; background: #0b0d12; color: #cfc9c1; font: 13px var(--mono); overflow: hidden; }
+  .stage { display: grid; grid-template-rows: 1fr 46px; height: 100%; }
+  .win { margin: 14px 14px 0; border: 1px solid var(--line); background: var(--ground); display: grid; grid-template-rows: 36px 38px 1fr; min-height: 0; }
+  .strip { background: var(--bar); display: flex; align-items: flex-end; gap: 2px; padding: 0 8px; position: relative; }
+  .tab { height: 28px; min-width: 120px; max-width: 170px; padding: 0 10px; display: flex; align-items: center; gap: 7px; color: #8f9aa5; font-size: 12px; white-space: nowrap; overflow: hidden; position: relative; }
+  .tab.on { background: var(--ground); color: #fff; border: 1px solid #56697a; border-bottom: 0; }
+  .tab i { width: 12px; height: 12px; flex: none; background: #56697a; clip-path: polygon(36% 0, 64% 0, 64% 36%, 100% 36%, 100% 64%, 64% 64%, 64% 100%, 36% 100%, 36% 64%, 0 64%, 0 36%, 36% 36%); }
+  /* round 2: the tab bar itself changes so groups read at a glance; the badge is compact: a 9x12 mascot and the name in 10 px */
+  .lane { display: flex; align-items: flex-end; gap: 2px; position: relative; height: 100%; }
+  .row { display: flex; align-items: flex-end; gap: 2px; } .r3 .lane { align-items: flex-start; }
+  .grp { display: flex; align-items: center; gap: 4px; cursor: pointer; position: relative; font-size: 10px; line-height: 1; white-space: nowrap; }
+  .grp canvas { width: 9px; height: 12px; image-rendering: pixelated; }
+  .grp .st { font-size: 9px; }
+  /* A rail: one thin line in the agent's colour runs over all its tabs; the badge sits on the line like a label on a cable */
+  .r1 .strip { padding-top: 17px; } .r1 .lane { border-top: 2px solid var(--c); padding-top: 0; margin-right: 10px; }
+  .r1 .grp { position: absolute; z-index: 2; left: 6px; top: -16px; height: 15px; padding: 0 5px; background: var(--bar); color: color-mix(in srgb, var(--c) 45%, #fff); border: 1px solid var(--c); }
+  .r1 .lane .tab:first-of-type { margin-left: 0; } .r1 .tab { height: 26px; }
+  /* B lane (Erik's pick, round 3: tighter): each agent's tabs sit in one tinted lane with a compact badge at its start */
+  .r2 .strip { align-items: center; gap: 4px; padding: 0 6px; } .r2 .win { grid-template-rows: 32px 36px 1fr; }
+  .r2 .lane { height: 24px; align-items: center; gap: 0; padding: 0 2px 0 0; background: color-mix(in srgb, var(--c) 14%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 42%, transparent); }
+  .r2 .grp { height: 24px; padding: 0 5px 0 4px; gap: 3px; color: color-mix(in srgb, var(--c) 40%, #fff); border-right: 1px solid color-mix(in srgb, var(--c) 42%, transparent); }
+  .r2 .grp canvas { width: 8px; height: 11px; } .r2 .grp .st { font-size: 8px; margin-left: 1px; } .r2 .grp .st:empty { display: none; }
+  .r2 .row { gap: 0; align-items: center; }
+  .r2 .tab { height: 20px; min-width: 0; max-width: 128px; padding: 0 7px; gap: 5px; font-size: 11px; color: #7f8a95; }
+  .r2 .tab i { width: 10px; height: 10px; }
+  .r2 .tab + .tab { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--c) 22%, transparent); }
+  .r2 .tab:hover { color: #c9d1d9; }
+  /* round 5: tab icons (a site's own mark, the globe for a tab with no site), a close x on each tab like the editor's tabs,
+     and a bare + after the last tab like the editor's own new-tab button; mascots sit higher in their badge */
+  .tab b.ic { width: 11px; height: 11px; flex: none; display: grid; place-items: center; font: 700 8px/1 "Segoe UI", sans-serif; color: #fff; }
+  .tab b.ic.shop { background: #5e8e3e; } .tab b.ic.mail { background: #c5221f; } .tab b.ic.doc { background: #6e86a0; }
+  .tab b.ic.globe { width: 11px; height: 11px; background: none; }
+  .tab b.ic.globe svg { width: 11px; height: 11px; }
+  .tab .x { margin-left: auto; padding-left: 10px; margin-right: 7px; color: #5d6670; font-size: 10px; line-height: 1; visibility: hidden; }
+  .r2 .tab { padding-right: 9px; }
+  .tab.on .x, .tab:hover .x { visibility: visible; } .tab .x:hover { color: #fff; }
+  .plusbtn { height: 20px; width: 20px; display: grid; place-items: center; color: #8f9aa5; font: 14px/1 var(--mono); cursor: pointer; align-self: center; margin-left: 2px; padding-bottom: 1px; box-sizing: border-box; }
+  .plusbtn:hover { color: #fff; background: #ffffff12; }
+  .r2 .grp canvas { transform: translateY(-2px); }
+  /* round 6: while the agent works in a tab, the tab's icon is a tiny dot matrix that says what it does now (thinking,
+     reasoning, searching, reading, writing, done), after the clip Erik sent: a dot's brightness is its size, one colour */
+  .tab canvas.act { width: 12px; height: 12px; flex: none; display: none; }
+  .tab.busy canvas.act { display: block; } .tab.busy b.ic { display: none; }
+  .gallery { position: fixed; right: 18px; bottom: 58px; display: flex; gap: 14px; padding: 10px 12px; background: #0d1016; border: 1px solid #1c232c; }
+  .gallery figure { margin: 0; text-align: center; color: #8f9aa5; font-size: 10px; } .gallery canvas { width: 44px; height: 44px; display: block; margin-bottom: 4px; }
+  /* round 10: click a group's badge to fold its tabs into it (and click again to unfold); three ways to fold */
+  .r2 .grp { cursor: pointer; } .r2 .grp:hover { filter: brightness(1.25); }
+  /* the count grows in (its width eases from 0), so the group never jumps when it appears */
+  .grp .n { display: inline-block; max-width: 0; overflow: hidden; padding: 0; margin-left: 0; font-size: 9px; color: #0e121a; white-space: nowrap;
+    background: color-mix(in srgb, var(--c) 60%, #fff); transition: max-width .35s cubic-bezier(.45,.05,.35,1), padding .35s, margin .35s; }
+  .lane.folded .grp .n, .grp .n.show { max-width: 30px; padding: 0 3px; margin-left: 2px; }
+  .lane.folded .row { display: none; }
+  .row .tab { transform-origin: left center; min-width: 0; flex: none; overflow: hidden; box-sizing: border-box; }
+  /* round 11: right-click a group's badge for its menu: rename, colour, fold, close the group's tabs; in our look
+     (dark ground, mono text, square corners, hairline frame), only what is needed */
+  .gmenu { position: fixed; z-index: 40; min-width: 196px; background: #161519; border: 1px solid #3a3639; box-shadow: 0 10px 28px #000a;
+    font: 12px var(--mono); color: #cfc9c1; padding: 4px 0; transform-origin: top left; animation: gm .14s cubic-bezier(.2,.8,.3,1); }
+  @keyframes gm { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+  .gmenu .hd { display: flex; align-items: center; gap: 7px; padding: 6px 10px 7px; border-bottom: 1px solid #2a2629; margin-bottom: 4px; }
+  .gmenu .hd canvas { width: 9px; height: 12px; image-rendering: pixelated; }
+  .gmenu .hd input { flex: 1; min-width: 0; background: #0f0e11; border: 1px solid #3a3639; color: #fff; font: 12px var(--mono); padding: 3px 6px; outline: none; }
+  .gmenu .hd input:focus { border-color: var(--c); }
+  .gmenu .sw { display: flex; gap: 6px; padding: 4px 10px 8px; }
+  .gmenu .sw i { width: 14px; height: 14px; cursor: pointer; box-shadow: inset 0 0 0 1px #0006; }
+  .gmenu .sw i.on { outline: 1px solid #fff; outline-offset: 2px; }
+  .gmenu .it { display: flex; align-items: center; gap: 8px; padding: 5px 12px; cursor: pointer; } .gmenu .it:hover { background: #24212a; color: #fff; }
+  .gmenu .it kbd { margin-left: auto; color: #6f6a64; font: 10px var(--mono); }
+  .gmenu .it.danger:hover { color: #ff8a80; }
+  .gmenu .sep { height: 1px; background: #2a2629; margin: 4px 0; }
+  /* the tab you are in, without an underline: four ways (round 4) */
+  .r2 .tab.on { color: #fff; border: 0; box-shadow: none; }
+  .a1 .r2 .tab.on, .a1.r2 .tab.on { background: var(--ground); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, #fff3); }   /* lifted: the bar's ground cut into the lane, thin frame */
+  .a2.r2 .tab.on i { background: color-mix(in srgb, var(--c) 60%, #fff); clip-path: none; border-radius: 50%; width: 7px; height: 7px; margin: 0 1px; box-shadow: 0 0 6px color-mix(in srgb, var(--c) 80%, transparent); }   /* dot: a glowing dot in the agent's colour where the icon was */
+  .a3.r2 .tab.on { background: color-mix(in srgb, var(--c) 10%, transparent);
+    --k: color-mix(in srgb, var(--c) 45%, #fff); background-image: linear-gradient(var(--k), var(--k)), linear-gradient(var(--k), var(--k)), linear-gradient(var(--k), var(--k)), linear-gradient(var(--k), var(--k)),
+      linear-gradient(var(--k), var(--k)), linear-gradient(var(--k), var(--k)), linear-gradient(var(--k), var(--k)), linear-gradient(var(--k), var(--k));
+    background-size: 5px 1px, 1px 5px, 5px 1px, 1px 5px, 5px 1px, 1px 5px, 5px 1px, 1px 5px; background-repeat: no-repeat;
+    background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%; }   /* brackets: four small corner marks, the terminal look */
+  .a4.r2 .tab.on { background: color-mix(in srgb, var(--c) 42%, var(--ground)); }   /* filled: the tab glows in the agent's colour */
+  .r2 .strip > .tab { height: 22px; font-size: 11px; max-width: 128px; }
+  .r2 .work .st { animation: none; }
+  /* C stack: the badge sits small above the group's tabs (name over its tabs, like a folder tab), tabs below stay full */
+  .r3 .strip { height: 44px; } .r3 .lane { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 0; }
+  .r3 .lane .row { display: flex; gap: 2px; } .r3 .grp { height: 13px; padding: 0 6px 0 4px; margin-left: 4px; color: #0e121a; background: color-mix(in srgb, var(--c) 70%, #fff); clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 100%, 0 100%); }
+  .r3 .grp canvas { width: 8px; height: 10px; } .r3 .tab { height: 25px; } .r3 .tab.on { border-color: var(--c); }
+  .r3 .lane { margin-right: 8px; }
+  .work .st { color: #d98a3a !important; }
+  .tool { display: flex; align-items: center; gap: 10px; padding: 0 10px; border-bottom: 1px solid var(--line); color: #8f9aa5; }
+  .tool .addr { flex: 1; height: 26px; border: 1px solid var(--line); background: #0c1017; display: flex; align-items: center; padding: 0 9px; color: #c9d1d9; font-size: 12px; }
+  .page { margin: 10px; background: #fff; color: #333; font: 14px "Segoe UI", sans-serif; display: flex; align-items: center; justify-content: center; position: relative; }
+  #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
+  .bottom { background: #0d1016; border-top: 1px solid #1c232c; display: flex; align-items: center; gap: 10px; padding: 0 12px; white-space: nowrap; overflow: hidden; color: #8f9aa5; font-size: 12px; }
+  .bottom button { font: 12px var(--mono); background: none; border: 1px solid #56697a; color: #cfc9c1; height: 26px; padding: 0 10px; cursor: pointer; } .bottom button b { color: var(--amber); font-weight: 400; margin-right: 6px; }
+  .tag { color: var(--amber) !important; border: 1px solid var(--amber) !important; height: 22px !important; padding: 0 7px !important; font-size: 11px !important; }
+  .tag.on { background: rgba(226, 162, 60, .16) !important; } .tag.pick { border-style: dotted !important; }
+  .grpx { display: flex; align-items: center; gap: 5px; } .badge { margin-left: auto; color: #6f7a85; font-size: 11px; }
+</style></head>
+<body>
+<div class="stage r2 a1" id="app">
+  <div class="win">
+    <div class="strip" id="strip">
+      <div class="lane" style="--c: var(--ag)"><div class="grp" id="g1"><canvas width="17" height="22"></canvas><b>ap1</b><span class="st"></span><span class="n"></span></div>
+        <div class="row"><div class="tab g on" id="t1"><b class="ic shop">S</b>Orders · Shopify<span class="x">✕</span></div><div class="tab g"><b class="ic shop">S</b>Products<span class="x">✕</span></div><div class="tab g"><b class="ic shop">S</b>Customers<span class="x">✕</span></div><div class="tab g"><b class="ic doc">A</b>Analytics<span class="x">✕</span></div><div class="tab g" id="t2"><canvas class="act" width="36" height="36"></canvas><b class="ic shop">S</b>Order #10451<span class="x">✕</span></div></div></div>
+      <div class="lane" style="--c: var(--ag2)"><div class="grp" id="g2"><canvas width="17" height="22"></canvas><b>ap2</b><span class="st"></span><span class="n"></span></div>
+        <div class="row"><div class="tab g"><b class="ic mail">M</b>Inbox · Gmail<span class="x">✕</span></div></div></div>
+      <div class="tab"><b class="ic globe"><svg viewBox="0 0 12 12" fill="none" stroke="#8f9aa5" stroke-width="1"><circle cx="6" cy="6" r="5"/><path d="M1 6h10M6 1c1.8 1.6 1.8 8.4 0 10M6 1c-1.8 1.6-1.8 8.4 0 10"/></svg></b>New tab<span class="x">✕</span></div><div class="plusbtn" title="New tab">+</div>
+    </div>
+    <div class="tool"><span>←</span><span>→</span><span>↻</span><div class="addr" id="addr">admin.shopify.com/orders/10451</div><span>⋮</span></div>
+    <div class="page" id="page">(the order page, in the group's second tab)</div>
+  </div>
+  <div class="bottom">
+    <button id="d1"><b>1</b>agent works</button><button id="d2"><b>2</b>it finishes here: soul flies back to its group</button>
+    <span class="grpx">fold: <button class="tag fold pick on" data-f="paper">1 paper fold</button><button class="tag fold" data-f="slide">2 slide under</button><button class="tag fold" data-f="swallow">3 soul swallows</button></span>
+    <span class="grpx">your tab: <button class="tag act pick on" data-a="a1">lifted</button><button class="tag act" data-a="a2">dot</button><button class="tag act" data-a="a3">corner marks</button><button class="tag act" data-a="a4">filled</button></span>
+    <span class="grpx">bar: <button class="tag" data-v="r1">A rail over its tabs</button><button class="tag pick on" data-v="r2">B tinted lane (tighter)</button><button class="tag" data-v="r3">C small folder tab above</button></span>
+    <span class="badge">Drift v1.0 · tab groups round 11: right-click a badge for its menu</span>
+  </div>
+</div>
+<div class="gallery" id="gallery"></div>
+<canvas id="fx"></canvas>
+<script>
+// A group chip is the agent's mascot and its name (three designs to pick from). While the agent works, its soul is out
+// on the page (under its arrow) and the chip's mascot spot is empty with a turning ✻; when it finishes in a tab that is
+// not the group's first tab, the soul does not jump: its pixels fly up from the page into its group's chip and land.
+const $ = (id) => document.getElementById(id), app = $('app');
+const ROWS = ['.........l.......', '........bl.......', '.......bbl.......', '......bbl........', '......bbl........', '.....dbbbl.......', '.....dbbbl..b....', '...b.dbbbbl.bb...',
+  '...bbdbbbblbbb...', '..dbbbbbllbbbd...', '..dbbbblwlbbbdb..', '.dbbbblwwllbbbd..', '.dbbblwwwwllbbd..', '.dbblwwwwwwwlbbd.', '.dbblwkwwwkwlbbd.', '.ddblwkwwwkwlbbd.',
+  '..dbblwwwwwlbbd..', '..ddbblwwwlbbdd..', '...ddbblllbbdd...', '.....ddbbbdd.....', '.......ddd.......'];
+const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f)))).join(',') + ')'; };
+const palOf = (base) => ({ b: shade(base, 1.18), d: shade(base, .72), l: shade(base, 1.5), w: '#d8c7a0', k: '#1a1a1e' });
+const P1 = palOf('#7A7F3A'), P2 = palOf('#7E4A6E');
+function draw(cv, pal, show = true) { const g = cv.getContext('2d'); g.clearRect(0, 0, 17, 22); if (!show) return; ROWS.forEach((r, y) => [...r].forEach((c, x) => { if (pal[c]) { g.fillStyle = pal[c]; g.fillRect(x, y + 1, 1, 1); } })); }
+const c1 = $('g1').querySelector('canvas'), c2 = $('g2').querySelector('canvas');
+draw(c1, P1); draw(c2, P2);
+const fx = $('fx'), fctx = fx.getContext('2d');
+const size = () => { const d = devicePixelRatio || 1; fx.width = innerWidth * d; fx.height = innerHeight * d; fctx.setTransform(d, 0, 0, d, 0, 0); fctx.imageSmoothingEnabled = false; };
+size(); addEventListener('resize', size);
+const ease = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+let spinT = 0, onPage = false, rest = 0;
+const SPIN = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'];
+const where = () => { const r = $('page').getBoundingClientRect(); return { x: r.left + r.width * .55, y: r.top + r.height * .35 }; };
+function drawPage(now) {   // the soul resting under its arrow on the page while it works
+  fctx.clearRect(0, 0, innerWidth, innerHeight); const T = where(), bob = Math.sin(now / 1000 * 4.4) * 2;
+  ROWS.forEach((r, y) => [...r].forEach((c, x) => { if (P1[c]) { fctx.fillStyle = P1[c]; fctx.fillRect(Math.round(T.x - 34 + x * 2.4), Math.round(T.y + 26 + y * 2.4 + bob), 3, 3); } }));
+  fctx.save(); fctx.translate(T.x, T.y); fctx.beginPath(); fctx.moveTo(0, 0); fctx.lineTo(0, 18); fctx.lineTo(4.8, 13.6); fctx.lineTo(8.4, 21); fctx.lineTo(11.2, 19.8); fctx.lineTo(7.6, 12.6); fctx.lineTo(13.6, 12.6); fctx.closePath();
+  fctx.fillStyle = P1.b; fctx.fill(); fctx.strokeStyle = '#fff'; fctx.lineWidth = 1.5; fctx.stroke(); fctx.restore();
+  if (onPage) rest = requestAnimationFrame(drawPage);
+}
+function work() {
+  if (onPage) return;
+  $('g1').classList.add('work'); draw(c1, P1, false);
+  let i = 0; spinT = setInterval(() => { $('g1').querySelector('.st').textContent = SPIN[i++ % SPIN.length]; }, 120);
+  $('t2').classList.add('on'); $('t1').classList.remove('on');
+  onPage = true; rest = requestAnimationFrame(drawPage);
+}
+// the soul's pixels fly from the page up into the group chip, top of the flame first, and land with a ring
+function finish() {
+  if (!onPage) return; onPage = false; cancelAnimationFrame(rest);
+  const T = where(), cr = c1.getBoundingClientRect(), PW = cr.width / 17, PH = cr.height / 22, t0 = performance.now(), parts = [];
+  ROWS.forEach((r, y) => [...r].forEach((c, x) => { if (!P1[c]) return;
+    parts.push({ c: P1[c], from: [T.x - 34 + x * 2.4, T.y + 26 + y * 2.4, 2.4], to: [cr.left + x * PW, cr.top + (y + 1) * PH, PW], t: t0 + y * 26 + Math.random() * 60, dur: 820 + Math.random() * 220, arc: 30 + Math.random() * 40 }); }));
+  const step = (now) => {
+    fctx.clearRect(0, 0, innerWidth, innerHeight); let moving = 0;
+    for (const p of parts) { const u = Math.max(0, Math.min(1, (now - p.t) / p.dur)), e = ease(u); if (u < 1) moving++;
+      const x = p.from[0] + (p.to[0] - p.from[0]) * e, y = p.from[1] + (p.to[1] - p.from[1]) * e - Math.sin(e * Math.PI) * p.arc, s = p.from[2] + (p.to[2] - p.from[2]) * e;
+      fctx.fillStyle = p.c; fctx.fillRect(Math.round(x), Math.round(y), Math.ceil(s), Math.ceil(s)); }
+    if (moving) return requestAnimationFrame(step);
+    fctx.clearRect(0, 0, innerWidth, innerHeight); clearInterval(spinT); draw(c1, P1); $('g1').classList.remove('work'); $('g1').querySelector('.st').textContent = ''; ring(cr);
+  };
+  requestAnimationFrame(step);
+}
+function ring(cr) {
+  const cx = cr.left + cr.width / 2, cy = cr.bottom - 2, t0 = performance.now(), cols = [P1.b, P1.l, P1.d];
+  const step = (now) => { const u = (now - t0) / 500; fctx.clearRect(0, 0, innerWidth, innerHeight); if (u > 1) return;
+    for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; fctx.globalAlpha = 1 - u; fctx.fillStyle = cols[i % 3]; fctx.fillRect(cx + Math.cos(a) * 16 * ease(u), cy + Math.sin(a) * 6 * ease(u), 2, 2); } fctx.globalAlpha = 1; requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+$('d1').onclick = work; $('d2').onclick = finish;
+// ---- the working tab's icon: a 7x7 dot matrix, each dot's size from a brightness field that moves (one colour)
+const STATES = ['thinking', 'waiting', 'searching', 'reading', 'writing', 'done'];
+// round 7: a 9x9 matrix (finer, smoother), soft falloff instead of hard steps, and a 300 ms cross-fade between states
+const N = 9, C0 = 4;
+const near = (d, w) => Math.max(0, 1 - Math.abs(d) / w);
+const smooth = (u) => u * u * (3 - 2 * u);
+const FIELD = {
+  // like Claude's own thinking mark (· ✢ ✳ ✶ ✻ ✽): an asterisk whose arms grow from a dot, multiply from 4 to 8, and turn slowly
+  thinking: (x, y, t) => {
+    const dx = x - C0, dy = y - C0, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    const cyc = (t * .55) % 1, grow = smooth(Math.min(1, cyc * 2.2)), arms = cyc < .33 ? 4 : cyc < .66 ? 6 : 8;
+    const len = .6 + 3.6 * grow * (1 - .18 * Math.sin(t * 5)), rot = t * .9 + (arms === 6 ? Math.PI / 6 : 0);
+    const k = (2 * Math.PI) / arms, off = Math.abs(((a - rot) % k + k * 1.5) % k - k / 2) * r;   // distance from the nearest arm
+    const tip = r > len ? near(r - len, .8) : 1;
+    return Math.max(r < 1.1 ? 1 : 0, near(off, .75) * tip * (r <= len + .8 ? 1 : 0) * (.65 + .35 * (1 - r / 5)));
+  },
+  // waiting on the user's approval: an exclamation mark. A soft light runs down its bar and lands on the dot, which swells
+  // a little; a ring breathes out from it. Everything is continuous (no whole-pixel jumps), so it moves smoothly.
+  waiting: (x, y, t) => {
+    const c = (t * .7) % 1, run = c * 1.4 - .2;                       // the light's place along the bar, 0 = top, 1 = dot
+    if (x === C0 && y >= 1 && y <= 5) { const u = (y - 1) / 6; return .55 + .45 * Math.exp(-Math.pow((u - run) * 4, 2)); }
+    const land = Math.exp(-Math.pow((run - 1) * 5, 2));               // the dot swells when the light reaches it
+    if (x === C0 && y === 7) return .75 + .25 * land;
+    const d = Math.hypot(x - C0, y - 7), r = smooth(c) * 4.5;
+    const ring = Math.exp(-Math.pow((d - r) * 1.4, 2)) * (1 - smooth(c)) * .5;
+    const halo = (x === C0 && (y === 6 || y === 8)) || (y === 7 && Math.abs(x - C0) === 1) ? land * .55 : 0;
+    return Math.max(ring, halo);
+  },
+  // a dim circle, a bright hand sweeping round with a fading tail, a blip where it passes
+  searching: (x, y, t) => { const dx = x - C0, dy = y - C0, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx), h = t * 2.2;
+    const ring = near(r - 3.8, .7) * .32, diff = ((h - a) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+    const hand = r <= 3.6 && r > .4 ? Math.max(0, 1 - diff / 1.2) * (1 - r / 7) : 0; return Math.max(ring, hand, r < .6 ? .8 : 0); },
+  // four lines, a bright bead reading along them, a soft glow trailing behind it
+  reading: (x, y, t) => { const lines = [1, 3, 5, 7], line = lines.indexOf(y); if (line < 0) return 0; const w = 10, pos = (t * 5) % (4 * w), cur = Math.floor(pos / w), bx = pos % w - 1;
+    return line === cur ? Math.max(.22, near(x - bx, 1.6), x < bx ? .45 : 0) : line < cur ? .45 : .22; },
+  // lines fill in from the left one after another, the newest dot brightest, then the page clears
+  writing: (x, y, t) => { const lines = [1, 3, 5, 7], line = lines.indexOf(y); if (line < 0) return 0; const p = (t * 4.5) % 44 - line * 10, len = [8, 6, 8, 5][line];
+    if (x >= Math.min(p, len + 1)) return 0; return x > p - 1.4 && p < len + 1 ? 1 : .7; },
+  // a check mark draws itself in one stroke, holds, glows once
+  done: (x, y, t) => { const pts = [[1, 4], [2, 5], [3, 6], [4, 5], [5, 4], [6, 3], [7, 2], [8, 1]], c = t % 3.2, k = Math.min(pts.length, c * 9);
+    const glow = c > 1.4 ? .25 * Math.max(0, 1 - Math.abs(c - 2) * 2) : 0;
+    return pts.some(([px, py], i) => i < k && px === x && py === y) ? 1 : glow * near(Math.hypot(x - 4, y - 4) - 3.2, 1.2); },
+};
+let fade = { from: null, to: 'thinking', t0: 0 };
+function bright(state, x, y, t) { return Math.max(0, Math.min(1, FIELD[state](x, y, t))); }
+function dots(cv, state, t, colour, blendFrom, u) {
+  const g = cv.getContext('2d'), s = cv.width / N; g.clearRect(0, 0, cv.width, cv.height); g.fillStyle = colour;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let b = bright(state, x, y, t); if (blendFrom) b = b * u + bright(blendFrom, x, y, t) * (1 - u);
+    if (b < .04) continue; g.globalAlpha = .3 + .7 * b; g.beginPath(); g.arc((x + .5) * s, (y + .5) * s, s * .5 * (.2 + .8 * b), 0, Math.PI * 2); g.fill(); }
+  g.globalAlpha = 1;
+}
+const ONE = '#c9cf8a';   // one colour for every state (the agent's colour, lightened)
+const tabIcon = $('t2').querySelector('canvas.act'); let busyState = 'thinking';
+const gallery = $('gallery'), gal = STATES.map((st) => { const f = document.createElement('figure'); const cv = document.createElement('canvas'); cv.width = cv.height = 108; f.append(cv, st); gallery.append(f); return [st, cv]; });
+(function tick(now) { const t = now / 1000; for (const [st, cv] of gal) dots(cv, st, t, ONE);
+  if (fade.to !== busyState) fade = { from: fade.to, to: busyState, t0: now };
+  const u = Math.min(1, (now - fade.t0) / 300);
+  if ($('t2').classList.contains('busy')) dots(tabIcon, busyState, t, ONE, u < 1 ? fade.from : null, smooth(u));
+  requestAnimationFrame(tick); })(0);
+// the demo task walks through the states: thinking, searching, reading, reasoning, writing, done
+let walk = 0;
+const plan = [['thinking', 1600], ['searching', 2400], ['reading', 2600], ['waiting', 2400], ['writing', 2600], ['done', 1600]];
+const _work = work; work = function () { _work(); $('t2').classList.add('busy'); clearTimeout(walk); let i = 0; const next = () => { busyState = plan[i][0]; walk = setTimeout(() => { i = (i + 1) % plan.length; next(); }, plan[i][1]); }; next(); };
+const _finish = finish; finish = function () { clearTimeout(walk); busyState = 'done'; setTimeout(() => $('t2').classList.remove('busy'), 1400); _finish(); };
+$('d1').onclick = () => work(); $('d2').onclick = () => finish();
+// ---- fold a group into its badge and back (click the badge). Three ways, all on transforms and opacity, 60 fps.
+let foldKind = 'paper';
+document.querySelectorAll('.tag.fold').forEach((t) => t.onclick = (e) => { e.stopPropagation(); document.querySelectorAll('.tag.fold').forEach((o) => o.classList.toggle('on', o === t)); foldKind = t.dataset.f; });
+const EASE = 'cubic-bezier(.3,.7,.2,1)';
+async function fold(lane) {
+  const row = lane.querySelector('.row'), tabs = [...row.children], grp = lane.querySelector('.grp');
+  if (lane.dataset.busy) return; lane.dataset.busy = 1;
+  const w = row.getBoundingClientRect().width;
+  if (!lane.classList.contains('folded')) {
+    grp.querySelector('.n').textContent = '+' + tabs.length;
+    if (foldKind === 'paper') {
+      // a clean accordion: from the right, each tab turns away on its left hinge while its width closes at the same
+      // time, so its neighbours slide in behind it: no gaps, no jump at the end; the count in the badge counts up
+      const n = grp.querySelector('.n'), dur = 420, gap = 120;
+      await Promise.all(tabs.slice().reverse().map((t, k) => {
+        const w0 = t.getBoundingClientRect().width;
+        setTimeout(() => { n.textContent = '+' + (k + 1); if (k === 0) n.classList.add('show'); }, k * gap + dur * .4);
+        return t.animate([
+          { width: w0 + 'px', paddingLeft: '7px', paddingRight: '9px', transform: 'perspective(300px) rotateY(0deg)', opacity: 1, filter: 'brightness(1)' },
+          { width: w0 * .55 + 'px', paddingLeft: '4px', paddingRight: '5px', transform: 'perspective(300px) rotateY(-55deg)', opacity: .8, filter: 'brightness(.6)', offset: .5 },
+          { width: '0px', paddingLeft: '0px', paddingRight: '0px', transform: 'perspective(300px) rotateY(-90deg)', opacity: 0, filter: 'brightness(.3)' }],
+          { duration: dur, delay: k * gap, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' }).finished;
+      }));
+      n.classList.remove('show');
+    } else if (foldKind === 'slide') {
+      // the tabs slide left under the badge, the far ones furthest, fading as they go in
+      const gx = grp.getBoundingClientRect().right;
+      await Promise.all(tabs.map((t, i) => { const dx = gx - t.getBoundingClientRect().right; return t.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${dx * .55}px)`, opacity: 1, offset: .5 }, { transform: `translateX(${dx}px) scale(.85, .7)`, opacity: 0 }],
+        { duration: 760, delay: i * 45, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' }).finished; }));
+    } else {
+      // the soul swallows them: each tab shrinks to a point and arcs into the mascot, which gulps
+      const m = grp.querySelector('canvas').getBoundingClientRect();
+      await Promise.all(tabs.map((t, i) => { const r = t.getBoundingClientRect(), dx = m.left + m.width / 2 - (r.left + r.width / 2), dy = m.top + m.height / 2 - (r.top + r.height / 2);
+        return t.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1, offset: 0 }, { transform: `translate(0, -3px) scale(.92)`, opacity: 1, offset: .18 }, { transform: `translate(${dx * .45}px, ${dy - 26}px) scale(.22) rotate(-25deg)`, opacity: .95, offset: .6 },
+          { transform: `translate(${dx}px, ${dy}px) scale(.04) rotate(-60deg)`, opacity: 0, offset: 1 }], { duration: 900, delay: i * 120, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished; }));
+      grp.querySelector('canvas').animate([{ transform: 'translateY(-2px) scale(1)' }, { transform: 'translateY(-2px) scale(1.35,.8)' }, { transform: 'translateY(-2px) scale(.9,1.12)' }, { transform: 'translateY(-2px) scale(1)' }], { duration: 380, easing: 'ease-out' });
+    }
+    // the lane closes to just its badge (its width eases, the badge's count slides in)
+    if (foldKind !== 'paper') lane.animate([{ width: lane.getBoundingClientRect().width + 'px' }, { width: (lane.getBoundingClientRect().width - w) + 'px' }], { duration: 220, easing: EASE });
+    lane.classList.add('folded'); tabs.forEach((t) => t.getAnimations().forEach((a) => a.cancel()));
+    if (foldKind !== 'paper') grp.querySelector('.n').animate([{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+  } else {
+    const before = lane.getBoundingClientRect().width;
+    lane.classList.remove('folded');
+    const after = lane.getBoundingClientRect().width;
+    if (foldKind !== 'paper') lane.animate([{ width: before + 'px' }, { width: after + 'px' }], { duration: 300, easing: EASE });
+    if (foldKind === 'paper') await Promise.all(tabs.map((t, i) => { const w1 = t.getBoundingClientRect().width;
+      return t.animate([{ width: '0px', paddingLeft: '0px', paddingRight: '0px', transform: 'perspective(300px) rotateY(-90deg)', opacity: 0, filter: 'brightness(.3)' },
+        { width: w1 * .55 + 'px', paddingLeft: '4px', paddingRight: '5px', transform: 'perspective(300px) rotateY(-55deg)', opacity: .8, filter: 'brightness(.6)', offset: .5 },
+        { width: w1 + 'px', paddingLeft: '7px', paddingRight: '9px', transform: 'perspective(300px) rotateY(0deg)', opacity: 1, filter: 'brightness(1)' }],
+        { duration: 420, delay: i * 110, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'backwards' }).finished; }));
+    else if (foldKind === 'slide') { const gx = grp.getBoundingClientRect().right; await Promise.all(tabs.map((t, i) => { const dx = gx - t.getBoundingClientRect().right; return t.animate([{ transform: `translateX(${dx}px) scaleX(.6)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 440, delay: i * 30, easing: EASE, fill: 'backwards' }).finished; })); }
+    else { const m = grp.querySelector('canvas').getBoundingClientRect(); await Promise.all(tabs.map((t, i) => { const r = t.getBoundingClientRect(), dx = m.left + m.width / 2 - (r.left + r.width / 2), dy = m.top + m.height / 2 - (r.top + r.height / 2);
+      return t.animate([{ transform: `translate(${dx}px, ${dy}px) scale(.05)`, opacity: 0 }, { transform: `translate(${dx * .5}px, ${dy - 14}px) scale(.35)`, opacity: .9, offset: .45 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: i * 60, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }).finished; })); }
+  }
+  delete lane.dataset.busy;
+}
+document.querySelectorAll('.lane .grp').forEach((g) => g.addEventListener('click', () => fold(g.closest('.lane'))));
+// ---- the group menu (right-click a badge): the name to type over, eight colours, fold, close the group's tabs
+const SWATCH = ['#7A7F3A', '#7E4A6E', '#6E86A0', '#B04A5A', '#C98E3A', '#7FA08A', '#8E7CC3', '#5f6b74'];
+let menuEl = null;
+function closeMenu() { menuEl?.remove(); menuEl = null; }
+function groupMenu(lane, x, y) {
+  closeMenu();
+  const grp = lane.querySelector('.grp'), name = grp.querySelector('b'), cur = getComputedStyle(lane).getPropertyValue('--c').trim();
+  const m = menuEl = document.createElement('div'); m.className = 'gmenu'; m.style.setProperty('--c', cur);
+  m.innerHTML = `<div class="hd"><canvas width="17" height="22"></canvas><input value="${name.textContent}" maxlength="24" spellcheck="false"></div>
+    <div class="sw">${SWATCH.map((c) => `<i style="background:${c}" data-c="${c}"></i>`).join('')}</div>
+    <div class="sep"></div>
+    <div class="it" data-a="fold">${lane.classList.contains('folded') ? 'Unfold tabs' : 'Fold tabs'}<kbd>click</kbd></div>
+    <div class="it" data-a="new">New tab in group</div>
+    <div class="sep"></div>
+    <div class="it danger" data-a="close">Close group<kbd>${lane.querySelectorAll('.row .tab').length} tabs</kbd></div>`;
+  document.body.append(m);
+  const r = m.getBoundingClientRect(); m.style.left = Math.min(x, innerWidth - r.width - 8) + 'px'; m.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+  grp.querySelector('canvas').getContext && m.querySelector('canvas').getContext('2d').drawImage(grp.querySelector('canvas'), 0, 0);
+  const input = m.querySelector('input'); input.focus(); input.select();
+  input.oninput = () => { name.textContent = input.value || ' '; };
+  input.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') closeMenu(); };
+  m.querySelectorAll('.sw i').forEach((i) => { if (i.dataset.c.toLowerCase() === cur.toLowerCase()) i.classList.add('on');
+    i.onclick = () => { lane.style.setProperty('--c', i.dataset.c); m.style.setProperty('--c', i.dataset.c); m.querySelectorAll('.sw i').forEach((o) => o.classList.toggle('on', o === i)); }; });
+  m.querySelectorAll('.it').forEach((it) => it.onclick = () => {
+    const a = it.dataset.a; closeMenu();
+    if (a === 'fold') fold(lane);
+    if (a === 'new') { const t = document.createElement('div'); t.className = 'tab g'; t.innerHTML = '<b class="ic globe"><svg viewBox="0 0 12 12" fill="none" stroke="#8f9aa5" stroke-width="1"><circle cx="6" cy="6" r="5"/><path d="M1 6h10M6 1c1.8 1.6 1.8 8.4 0 10M6 1c-1.8 1.6-1.8 8.4 0 10"/></svg></b>New tab<span class="x">✕</span>';
+      lane.querySelector('.row').append(t); t.animate([{ width: '0px', opacity: 0 }, { width: t.getBoundingClientRect().width + 'px', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.3,.7,.2,1)' }); }
+    if (a === 'close') { lane.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.then(() => lane.remove()); }
+  });
+}
+document.querySelectorAll('.lane .grp').forEach((g) => g.addEventListener('contextmenu', (e) => { e.preventDefault(); groupMenu(g.closest('.lane'), e.clientX, e.clientY + 6); }));
+addEventListener('mousedown', (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); });
+if (location.hash === '#menu') setTimeout(() => { const g = document.querySelector('.lane .grp'), r = g.getBoundingClientRect(); groupMenu(g.closest('.lane'), r.left, r.bottom + 6); }, 300);
+
+if (['paper', 'slide', 'swallow'].includes(location.hash.slice(1))) foldKind = location.hash.slice(1);
+if (location.search.includes('fold')) setTimeout(() => fold(document.querySelector('.lane')), 300);
+if (location.hash === '#measure') { const lane = document.querySelector('.lane'); let last = null, maxJump = 0, frames = 0;
+  const watch = () => { const w = lane.getBoundingClientRect().width; if (last !== null) maxJump = Math.max(maxJump, Math.abs(w - last)); last = w; frames++; (window.__w ||= []).push(w); if (frames < 150) requestAnimationFrame(watch); else { const d = window.__w.slice(1).map((v, i) => Math.round(window.__w[i] - v)).filter(Boolean); document.title = 'MEASURE max ' + maxJump.toFixed(1) + ' steps ' + d.join(','); } };
+  setTimeout(() => { fold(lane); requestAnimationFrame(watch); }, 300); }
+
+
+document.querySelectorAll('.tag[data-v]').forEach((t) => t.onclick = () => { document.querySelectorAll('.tag[data-v]').forEach((o) => o.classList.toggle('on', o === t)); app.classList.remove('r1', 'r2', 'r3'); app.classList.add(t.dataset.v); });
+document.querySelectorAll('.tag.act').forEach((t) => t.onclick = () => { document.querySelectorAll('.tag.act').forEach((o) => o.classList.toggle('on', o === t)); app.classList.remove('a1', 'a2', 'a3', 'a4'); app.classList.add(t.dataset.a); });
+if (new URLSearchParams(location.search).get('a')) { app.classList.remove('a1'); app.classList.add(new URLSearchParams(location.search).get('a')); }
+const q = new URLSearchParams(location.search);
+if (q.get('v')) { app.classList.remove('r2'); app.classList.add(q.get('v')); }
+if (q.has('working')) setTimeout(work, 100);
+if (location.hash === '#test') (async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); work(); await w(600); const out = $('g1').classList.contains('work'); finish(); await w(2200);
+  document.title = out && !onPage && $('g1').querySelector('.st').textContent === '' ? 'PASS soul out while working, back in its group chip after' : 'FAIL'; })();
+</script>
+</body></html>

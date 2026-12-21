@@ -1,0 +1,505 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Doc Hudson v2.0",
+ "task": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor",
+ "audited_at": 1794189659,
+ "quick": false,
+ "full_at": 1794189659,
+ "new_asks": 0,
+ "one_time": [],
+ "bench_sig": "21bb9fc3e8c3f1d6",
+ "checklist": "bench",
+ "complete": 0,
+ "clean": 50,
+ "counts": [
+  0,
+  18,
+  3,
+  6
+ ],
+ "last_code_write": 1794130961,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/ac51b3cf-21c7-44f0-83a0-d50af7b8342e.jsonl"
+ ],
+ "llm_cost_usd": 0.1997,
+ "asks": [
+  {
+   "ask": "Build a separate app (copy of VS Code-like editor) on the desktop in its own folder, not VS Code itself",
+   "quote": "I want this project to be separate, I think. Create a folder, and this is where this whole project will be.",
+   "on_task": true,
+   "checks": [
+    "B1"
+   ]
+  },
+  {
+   "ask": "Track features used over the past ~10 days; keep used ones, drop unused ones",
+   "quote": "track what features I have been using for the past, let's say, 10 days in this VS Code",
+   "on_task": true,
+   "checks": [
+    "B2",
+    "B3"
+   ]
+  },
+  {
+   "ask": "Make the app openable, like VS Code, with a chosen modern language/stack",
+   "quote": "make sure I'm able to open that up. It's going to be an app, just like VS Code.",
+   "on_task": true,
+   "checks": [
+    "B1"
+   ]
+  },
+  {
+   "ask": "Transfer all current tabs and system from VS Code to the new agent editor, verifying every connected file is named correctly and up to date",
+   "quote": "transfer all of the current tabs that I have right now, all of the system that I have right now, from VS Code to our new agent editor",
+   "on_task": true,
+   "checks": [
+    "B11",
+    "B12",
+    "B4",
+    "B6"
+   ]
+  },
+  {
+   "ask": "Delete VS Code only after transfer is verified",
+   "quote": "we are able to delete VS Code only after you're 100% sure that everything is transferred",
+   "on_task": true,
+   "checks": [
+    "B13"
+   ]
+  },
+  {
+   "ask": "Delete VS Code once transfer is done and verified",
+   "quote": "Once you're fully done with the transfer and you have verified that, I want you to delete VS Code.",
+   "on_task": true,
+   "checks": [
+    "B13"
+   ]
+  },
+  {
+   "ask": "Prepare the app for other users, requiring only the app plus Ubuntu and tmux",
+   "quote": "We actually need to prepare this whole app for different users to use.",
+   "on_task": true,
+   "checks": [
+    "B8",
+    "B6"
+   ]
+  },
+  {
+   "ask": "List unused features before trimming so nothing needed is deleted",
+   "quote": "Let's trim the unused features first. I actually want you to list them",
+   "on_task": true,
+   "checks": [
+    "B3"
+   ]
+  },
+  {
+   "ask": "Settings menu: keep Theme, Keyboard Shortcuts, Extensions, Settings, Profile; remove Tasks, Snippets, Command Palette",
+   "quote": "remove Tasks\n- remove Snippets",
+   "on_task": true,
+   "checks": [
+    "B3",
+    "B2"
+   ]
+  },
+  {
+   "ask": "Remove menus Help, Terminal, Run, Go, View, Section, Edit, File",
+   "quote": "Then let's remove:\n- Help\n- Terminal\n- Run\n- Go",
+   "on_task": true,
+   "checks": [
+    "B3"
+   ]
+  },
+  {
+   "ask": "Remove items shown in screenshot from UI",
+   "quote": "you see here [Image #8] lets remove these [Image #9]",
+   "on_task": true,
+   "checks": [
+    "B3"
+   ]
+  },
+  {
+   "ask": "Reduce white space above agents but keep some",
+   "quote": "We shouldn't keep this much white space above them, but not as much",
+   "on_task": true,
+   "checks": [
+    "B15"
+   ]
+  },
+  {
+   "ask": "Make agent response labels (docs, examples, notes) bold/colored",
+   "quote": "I would like it to be kind of bold, like docs, examples, notes.",
+   "on_task": true,
+   "checks": [
+    "B5"
+   ]
+  },
+  {
+   "ask": "Make the transparent Glass extension not transparent",
+   "quote": "I want you to make it not transparent.",
+   "on_task": true,
+   "checks": [
+    "B15"
+   ]
+  },
+  {
+   "ask": "Make panel drag/resize smoother",
+   "quote": "when I drag it left and right, it feels a bit too choppy",
+   "on_task": true,
+   "checks": [
+    "B15"
+   ]
+  },
+  {
+   "ask": "Make session tabs drag smooth, without widening text",
+   "quote": "It shouldn't widen the text. It should just be smooth",
+   "on_task": true,
+   "checks": [
+    "B15"
+   ]
+  },
+  {
+   "ask": "Make agent responses always use the outlined/colored response format by default",
+   "quote": "any time an agent responds to me, he uses this system.",
+   "on_task": true,
+   "checks": [
+    "B5"
+   ]
+  },
+  {
+   "ask": "Remove certain items from the UI",
+   "quote": "Let's remove these things from the UI. We don't really need that.",
+   "on_task": true,
+   "checks": [
+    "B3"
+   ]
+  },
+  {
+   "ask": "Add a new game-like agent view tab with characters as agents and stats",
+   "quote": "Carbots, like the characters in them in the image, should be our agents",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Fix roster agent missing message outline; fix squished mockup background",
+   "quote": "The roaster agent doesn't have the proper kind of outline",
+   "on_task": true,
+   "checks": [
+    "B5"
+   ]
+  },
+  {
+   "ask": "Fix headphone/browser sound",
+   "quote": "the sound inside the browser doesn't work",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Plan and potentially build the editor from source, transferring the setup into a source profile on the desktop",
+   "quote": "we just need to transfer everything that we have currently here into that source profile",
+   "on_task": true,
+   "checks": [
+    "B10",
+    "B8"
+   ]
+  },
+  {
+   "ask": "Make the repository private and the app distributable to many users",
+   "quote": "It should be a private repository and this project",
+   "on_task": true,
+   "checks": [
+    "B8"
+   ]
+  },
+  {
+   "ask": "Clean up VS Codium-related/old path files and make the build solely our own",
+   "quote": "Yes you can completely remove the old path files.",
+   "on_task": true,
+   "checks": [
+    "B10"
+   ]
+  },
+  {
+   "ask": "Finish the last file cleanup and be fully on own build",
+   "quote": "Did we do a full cleanup after?",
+   "on_task": true,
+   "checks": [
+    "B12",
+    "B10"
+   ]
+  },
+  {
+   "ask": "Remove the screenshot items and outline the response as shown",
+   "quote": "Can you actually remove those? And still in response, I want this to be outlined",
+   "on_task": true,
+   "checks": [
+    "B5"
+   ]
+  },
+  {
+   "ask": "Install updated agent-zoom.js so zoom animation is smooth",
+   "quote": "please install an update of renderer/agent-zoom.js",
+   "on_task": true,
+   "checks": [
+    "B2",
+    "B15"
+   ]
+  },
+  {
+   "ask": "Show a speaking icon whenever an agent speaks, bigger, lower, smoother animation",
+   "quote": "Can you make it bigger? I want the animation to be smoother.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Change speaking indicator to seven lines instead of five",
+   "quote": "I want seven lines, not five.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Fix voice mode attention shifting to a different panel when an agent responds",
+   "quote": "Whenever I'm in voice mode and an agent responds, the attention shifts to a different panel.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Rename Iris v1 to Snapper v2 and close/clean up Snapper",
+   "quote": "make sure that Iris version 1 is renamed to Snapper version 2",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Open Parsec app and fix the Parsec connection error on this PC",
+   "quote": "fix this [Image #41] if this issue is related to our pc not the other one",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Create a new Claude session to lead the project and do research, plan, optimize, build",
+   "quote": "I want you, plus him, plus a subagent, to do research.",
+   "on_task": true,
+   "checks": []
+  }
+ ],
+ "asks_missing": 5,
+ "checks": [
+  {
+   "id": "B1",
+   "cat": "intent",
+   "check": "Separate app runs side by side with VS Code",
+   "verdict": "stale",
+   "why": "passed 11-07 22:39, code written after at 11-08 02:42"
+  },
+  {
+   "id": "B2",
+   "cat": "intent",
+   "check": "Keeps features Erik uses (tabs, splits, WSL, zoom, reload)",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B3",
+   "cat": "intent",
+   "check": "Unused features removed, not just hidden",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B4",
+   "cat": "intent",
+   "check": "Agent tabs, Sessions, Files work as in VS Code",
+   "verdict": "stale",
+   "why": "passed 11-05 01:54, code written after at 11-08 02:42"
+  },
+  {
+   "id": "B5",
+   "cat": "function",
+   "check": "Outlines drawn without runtime patching",
+   "verdict": "stale",
+   "why": "passed 11-05 01:54, code written after at 11-08 02:42"
+  },
+  {
+   "id": "B6",
+   "cat": "function",
+   "check": "WSL connection and Claude Code run",
+   "verdict": "stale",
+   "why": "passed 11-07 22:27, code written after at 11-08 02:42"
+  },
+  {
+   "id": "B7",
+   "cat": "persist",
+   "check": "Restart restores tabs and layout",
+   "verdict": "stale",
+   "why": "passed 11-07 22:27, code written after at 11-08 02:42"
+  },
+  {
+   "id": "B8",
+   "cat": "deploy",
+   "check": "Same result on second PC from GitHub",
+   "verdict": "na",
+   "why": "marked not applicable: Erik said no to the other PC and froze pc-link on 11-06"
+  },
+  {
+   "id": "B9",
+   "cat": "edge",
+   "check": "Queue not shared with VS Code",
+   "verdict": "na",
+   "why": "marked not applicable: VS Code was uninstalled 11-05, so no other app can share the queue"
+  },
+  {
+   "id": "B10",
+   "cat": "report",
+   "check": "Rebuild from repo by one command",
+   "verdict": "failed",
+   "why": "status built"
+  },
+  {
+   "id": "B11",
+   "cat": "intent",
+   "check": "All current tabs move to Agent Editor",
+   "verdict": "stale",
+   "why": "passed 11-05 01:28, code written after at 11-08 02:42"
+  },
+  {
+   "id": "B12",
+   "cat": "intent",
+   "check": "Every connected file checked, renamed, up to date",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B13",
+   "cat": "intent",
+   "check": "VS Code removed only after verification",
+   "verdict": "stale",
+   "why": "passed 11-07 22:27, code written after at 11-08 02:42"
+  },
+  {
+   "id": "B14",
+   "cat": "deploy",
+   "check": "Other PC keeps working during the switch",
+   "verdict": "na",
+   "why": "marked not applicable: Erik said no to the other PC and froze pc-link on 11-06"
+  },
+  {
+   "id": "B15",
+   "cat": "visual",
+   "check": "Layout looks the same (sidebar, panels, zoom)",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "failed",
+   "why": "unproven: No commands shown proving install match, window load, or tab restore claims."
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "fail",
+   "why": "judge: PROJECT.md \"Open items\" still lists the dictd build, the dictation gear-menu entry, the Wispr uninstall and the uncommitted edits. The transcript ends on an unanswered request from Keeper (pane %383) ",
+   "judged": true
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "pass",
+   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+  },
+  {
+   "pass": 2,
+   "name": "uncommitted files",
+   "verdict": "info",
+   "why": "6 of the agent's files uncommitted or never added"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "fail",
+   "why": "judge: PROJECT.md was last modified 11-07 13:48 and README.md on 11-06. The last code writes (renderer/agent-files-bold.js, build/migrate_ui.py, build/config.json) came on 11-08, so no doc was updated after ",
+   "judged": true
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "fail",
+   "why": "judge: The transcript shows 21 general-purpose and 1 Plan subagent spawns. I found no review or double-check after the last write on 11-08 (migrate_ui.py and agent-files-bold.js at 09:00Z, config.json at 07:",
+   "judged": true
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "pass",
+   "why": "no running process uses the changed code; it loads fresh on its next run"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "pass",
+   "why": "judge: The script found 3 memory or lessons files written, and the project had lessons worth keeping, such as the throwaway-instance incidents recorded in PROJECT.md.",
+   "judged": true
+  }
+ ],
+ "failures": [
+  "B1 stale: passed 11-07 22:39, code written after at 11-08 02:42",
+  "B2 failed: status open",
+  "B3 failed: status open",
+  "B4 stale: passed 11-05 01:54, code written after at 11-08 02:42",
+  "B5 stale: passed 11-05 01:54, code written after at 11-08 02:42",
+  "B6 stale: passed 11-07 22:27, code written after at 11-08 02:42",
+  "B7 stale: passed 11-07 22:27, code written after at 11-08 02:42",
+  "B10 failed: status built",
+  "B11 stale: passed 11-05 01:28, code written after at 11-08 02:42",
+  "B12 failed: status open",
+  "B13 stale: passed 11-07 22:27, code written after at 11-08 02:42",
+  "B15 failed: status open",
+  "FINAL failed: unproven: No commands shown proving install match, window load, or tab restore claims.",
+  "ask without a check: \"Carbots, like the characters in them in the image, should be our agents\"",
+  "ask without a check: \"Can you make it bigger? I want the animation to be smoother.\"",
+  "ask without a check: \"I want seven lines, not five.\"",
+  "ask without a check: \"Whenever I'm in voice mode and an agent responds, the attention shifts to a diff\"",
+  "ask without a check: \"I want you, plus him, plus a subagent, to do research.\"",
+  "cleanup 0 open items finished: judge: PROJECT.md \"Open items\" still lists the dictd build, the dictation gear-menu entry, the Wispr uninstall and the uncommitted edits. The transcript ends on an unanswered request from Keeper (pane %383) ",
+  "cleanup 4 docs current: judge: PROJECT.md was last modified 11-07 13:48 and README.md on 11-06. The last code writes (renderer/agent-files-bold.js, build/migrate_ui.py, build/config.json) came on 11-08, so no doc was updated after ",
+  "cleanup 5 code reviewed after last edit: judge: The transcript shows 21 general-purpose and 1 Plan subagent spawns. I found no review or double-check after the last write on 11-08 (migrate_ui.py and agent-files-bold.js at 09:00Z, config.json at 07:"
+ ],
+ "top_failure": "Last report unproven: No commands shown proving install match…",
+ "rounds": 1,
+ "frozen": {
+  "B1": "**Separate app** runs side by side with VS Code",
+  "B2": "Keeps **features Erik uses** (tabs, splits, WSL, zoom, reload)",
+  "B3": "**Unused features removed**, not just hidden",
+  "B4": "**Agent tabs, Sessions, Files** work as in VS Code",
+  "B5": "**Outlines** drawn without runtime patching",
+  "B6": "**WSL** connection and Claude Code run",
+  "B7": "**Restart** restores tabs and layout",
+  "B8": "Same result on **second PC** from GitHub",
+  "B9": "**Queue** not shared with VS Code",
+  "B10": "**Rebuild** from repo by one command",
+  "B11": "**All current tabs** move to Agent Editor",
+  "B12": "**Every connected file** checked, renamed, up to date",
+  "B13": "VS Code removed **only after verification**",
+  "B14": "**Other PC** keeps working during the switch",
+  "B15": "Layout **looks the same** (sidebar, panels, zoom)"
+ },
+ "path": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/AUDIT.json",
+ "stale": 7,
+ "clean_stale": 2,
+ "complete_proven": 39,
+ "complete_proven_at": null,
+ "clean_proven": 83,
+ "clean_proven_at": null,
+ "nudged_for": 1794085953,
+ "auto_cleaned": []
+}

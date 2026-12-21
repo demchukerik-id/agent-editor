@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Canvas close · variants</title>
+<style>
+  :root { --bg: #0d0c10; --text: #c9cbd1; --dim: #6c6e78; --mono: "Cascadia Mono", Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(ellipse at 50% 40%, #1a1420, var(--bg) 70%); color: var(--text); font: 13px/1.45 var(--mono); padding: 22px 18px 40px; min-height: 100vh; }
+  h1 { font-size: 15px; margin: 0 0 4px; } .hint { color: var(--dim); margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; }
+  .slot { position: relative; height: 290px; }
+  .slot h2 { font-size: 12px; margin: 0 0 6px; color: var(--text); } .slot h2 span { color: var(--dim); font-weight: 400; }
+  .stagebox { position: relative; height: 250px; border: 1px dashed #2a2830; border-radius: 4px; overflow: hidden; }
+  .card { position: absolute; left: 30px; top: 22px; width: 260px; height: 200px; background: #161312; border: 1px solid #5a4c43; padding: 10px 12px; font-size: 11px; color: #b9b3a8; overflow: hidden; }
+  .card .hd { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; color: #d8cfc4; }
+  .card .hd i { width: 20px; height: 16px; background: #9A88A8; display: inline-block; }
+  .card .x { position: absolute; right: 4px; top: 3px; width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid #5a4c43; color: #cdbcab; cursor: pointer; font-size: 11px; }
+  .card .x:hover { color: #fff; border-color: #cdbcab; }
+  .again { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: inherit; color: var(--dim); background: none; border: 1px solid #2a2830; border-radius: 4px; padding: 5px 12px; cursor: pointer; display: none; }
+  .again:hover { color: var(--text); }
+</style>
+</head>
+<body>
+<h1>Closing a canvas window · pick one</h1>
+<p class="hint">Click × on each window to watch it close, then "again" to replay. 0 is what you saw in the editor.</p>
+<div class="grid" id="grid"></div>
+<script>
+const GL = '.:-=+*#%@<>/{}()[]$&?';
+const LINES = ['● Reading 3 files', '  ⎿ src/canvas/agent-canvas.js', '● Ran 2 shell commands', '  ⎿ fast-loop ok · 0 pops', '● The close animation is wired.', '', '❯ ', '──────────────────────────────', '⏵⏵ auto mode on · 1 agent'];
+function makeCard(box) {
+  const c = document.createElement('div'); c.className = 'card';
+  c.innerHTML = `<div class="x">×</div><div class="hd"><i></i><b>Demo v1</b> <span style="color:#7b766e">closing test</span></div>` + LINES.map(l => `<div>${l || '&nbsp;'}</div>`).join('');
+  box.append(c); return c;
+}
+const done = (el, extra = []) => { el.remove(); extra.forEach(e => e.remove()); };
+function overlay(box, el, pad = 30) {   // a canvas over the card for particles
+  const cv = document.createElement('canvas'), k = Math.min(2, devicePixelRatio || 1), x = el.offsetLeft - pad, y = el.offsetTop - pad, w = el.offsetWidth + 2 * pad, h = el.offsetHeight + 2 * pad;
+  cv.width = w * k; cv.height = h * k; cv.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;pointer-events:none`;
+  box.append(cv); const g = cv.getContext('2d'); g.scale(k, k); return { cv, g, w, h, pad };
+}
+const ring = (box, x, y, size = 46, color = '#ffd2a0', dur = 260) => {
+  const r = document.createElement('div');
+  r.style.cssText = `position:absolute;left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px;border-radius:50%;border:1px solid ${color};box-shadow:0 0 12px ${color}80;pointer-events:none`;
+  box.append(r); return r.animate([{ transform: 'scale(.1)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { duration: dur, easing: 'ease-out' }).finished.then(() => r.remove());
+};
+
+const VARIANTS = [
+  { name: '0 · Current', note: 'spin and stretch into the centre, debris, ring', run(el, box) {
+      const DUR = 560, x = el.offsetLeft, y = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight;
+      el.style.transformOrigin = '50% 50%';
+      const an = el.animate([{ transform: 'none', filter: 'none', opacity: 1 }, { transform: 'scale(1.015,.985)', filter: 'brightness(1.08)', opacity: 1, offset: .14 },
+        { transform: 'rotate(70deg) scale(.42,.6)', filter: 'blur(1px) brightness(1.3)', opacity: .95, offset: .62 }, { transform: 'rotate(200deg) scale(.015,.03)', filter: 'blur(3px) brightness(2.2)', opacity: 0 }],
+        { duration: DUR, easing: 'cubic-bezier(.45,0,.9,.55)', fill: 'forwards' });
+      return an.finished.then(() => { el.remove(); return ring(box, x + w / 2, y + h / 2); });
+  } },
+  { name: 'A · Event horizon', note: 'a dark hole opens in the middle and eats the window from inside out; a hot rim rides its edge', run(el, box) {
+      const DUR = 620, w = el.offsetWidth, h = el.offsetHeight, R = Math.hypot(w, h) / 2 + 2, x = el.offsetLeft, y = el.offsetTop;
+      const clip = document.createElement('div');   // keeps the rim inside the window's outline
+      clip.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;overflow:hidden;pointer-events:none`;
+      const rim = document.createElement('div');   // the glowing edge of the hole, sized each frame
+      rim.style.cssText = `position:absolute;border-radius:50%;pointer-events:none;border:1.5px solid #ffc890;box-shadow:0 0 14px #ff9a50,inset 0 0 10px #ff9a5080`;
+      clip.append(rim); box.append(clip);
+      const t0 = performance.now();
+      return new Promise(res => {
+        const f = now => {
+          const p = Math.min(1, (now - t0) / DUR), q = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2, r = q * R;
+          el.style.clipPath = `circle(${R}px at 50% 50%)`; el.style.webkitMaskImage = `radial-gradient(circle at 50% 50%, transparent ${r}px, #000 ${r + 1}px)`;
+          el.style.maskImage = el.style.webkitMaskImage;
+          const rr = Math.min(r, R); rim.style.left = (w / 2 - rr) + 'px'; rim.style.top = (h / 2 - rr) + 'px'; rim.style.width = rim.style.height = 2 * rr + 'px';
+          rim.style.opacity = p < .9 ? 1 : (1 - p) * 10;
+          if (p < 1) requestAnimationFrame(f); else { done(el, [clip]); res(); }
+        };
+        requestAnimationFrame(f);
+      });
+  } },
+  { name: 'B · Spaghettify', note: 'pulled into a thin bright line, then the line snaps into a point', run(el, box) {
+      const x = el.offsetLeft, y = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight;
+      el.style.transformOrigin = '50% 50%';
+      const an = el.animate([
+        { transform: 'none', filter: 'none' },
+        { transform: 'scale(.06, 1.08)', filter: 'brightness(2.4) blur(.4px)', offset: .55 },
+        { transform: 'scale(.02, .02)', filter: 'brightness(3) blur(1px)', opacity: .9, offset: .85 },
+        { transform: 'scale(0, 0)', opacity: 0 },
+      ], { duration: 520, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'forwards' });
+      return an.finished.then(() => { el.remove(); return ring(box, x + w / 2, y + h / 2, 30, '#fff0dd', 220); });
+  } },
+  { name: 'C · Glyph drain', note: 'the window breaks into characters that swirl down into one point', run(el, box) {
+      const x = el.offsetLeft, y = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight, o = overlay(box, el), cx = w / 2 + o.pad, cy = h / 2 + o.pad;
+      const parts = [];
+      for (let gy = 6; gy < h; gy += 11) for (let gx = 5; gx < w; gx += 8) if (Math.random() < .55) parts.push({ x: gx + o.pad, y: gy + o.pad, ch: GL[(Math.random() * GL.length) | 0], d: Math.random() * .35 });
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' });
+      o.g.font = '600 10px Consolas, monospace'; o.g.textAlign = 'center'; o.g.textBaseline = 'middle';
+      const DUR = 720, t0 = performance.now();
+      return new Promise(res => {
+        const f = now => {
+          const t = (now - t0) / DUR; o.g.clearRect(0, 0, o.w, o.h);
+          for (const p of parts) {
+            const s = Math.min(1, Math.max(0, (t - p.d) / (1 - p.d))), q = s * s * s;
+            const dx = p.x - cx, dy = p.y - cy, a = Math.atan2(dy, dx) + q * 2.6, r = Math.hypot(dx, dy) * (1 - q);
+            o.g.fillStyle = `rgba(255,${(210 - 110 * q) | 0},${(170 - 110 * q) | 0},${((1 - q) * .9).toFixed(2)})`;
+            o.g.fillText(p.ch, cx + r * Math.cos(a), cy + r * Math.sin(a));
+          }
+          if (t < 1) requestAnimationFrame(f); else { done(el, [o.cv]); ring(box, x + w / 2, y + h / 2).then(res); }
+        };
+        requestAnimationFrame(f);
+      });
+  } },
+  { name: 'D · Fold away', note: 'calm: folds to a horizontal line, the line shrinks to a dot, the dot fades', run(el, box) {
+      el.style.transformOrigin = '50% 50%';
+      return el.animate([
+        { transform: 'none', opacity: 1, filter: 'none' },
+        { transform: 'scale(1, .012)', opacity: 1, filter: 'brightness(1.8)', offset: .45 },
+        { transform: 'scale(.012, .012)', opacity: 1, filter: 'brightness(2.2)', offset: .8 },
+        { transform: 'scale(.012, .012)', opacity: 0 },
+      ], { duration: 460, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.then(() => el.remove());
+  } },
+];
+for (const v of VARIANTS) {
+  const slot = document.createElement('div'); slot.className = 'slot';
+  slot.innerHTML = `<h2>${v.name} <span>· ${v.note}</span></h2><div class="stagebox"><button class="again">again</button></div>`;
+  document.getElementById('grid').append(slot);
+  const box = slot.querySelector('.stagebox'), again = slot.querySelector('.again');
+  const arm = () => { const c = makeCard(box); c.querySelector('.x').onclick = () => v.run(c, box).then(() => again.style.display = 'block'); };
+  again.onclick = () => { again.style.display = 'none'; arm(); };
+  arm();
+}
+</script>
+</body>
+</html>

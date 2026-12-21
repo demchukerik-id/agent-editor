@@ -1,0 +1,29 @@
+{
+  "aid": "261220184148-9ffa",
+  "at": "2026-12-20",
+  "by": "Juniper v1.0 (Sonnet helper)",
+  "model": "",
+  "domain": "agent-files",
+  "what": "text_of resolves a literal .replace(const, const); such a template fill no longer counts as a file edit; one new test case",
+  "why": "dbg2.mjs, written by such a script, was missing from the index",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/notes/fixes.md"
+  ],
+  "predicted": [
+    "Files written by scripts that fill a template with .replace are recorded, and no new false claims appear. Recorded after the change was made, not before."
+  ],
+  "observed": {
+    "at": "2026-12-20",
+    "fixed": [
+      "The new test case (literal with .replace as the new text) passes; indexer tests 241/241, run by Juniper on 2026-12-20"
+    ],
+    "missed": [
+      "not seen yet: a real file written by such a script being recorded, and no new false claims; check with agent-files check after an agent next writes a file that way. The original dbg2.mjs was still listed after the rebuild (deleted, final text came from sed)."
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "0bfc955a-fa99-4286-8c1f-4884328bf29e"
+}

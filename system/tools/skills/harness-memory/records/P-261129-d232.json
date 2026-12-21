@@ -1,0 +1,7 @@
+{
+  "id": "P-261129-d232",
+  "name": "agent voice never paused the user's video: the player waited up to 20 s for media to stop, then spoke over it",
+  "opened": "2026-11-29",
+  "status": "open",
+  "domain": "voice"
+}

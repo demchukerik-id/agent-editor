@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Numbers card</title>
+<!-- Compare page for the Sessions day numbers (Otter, the user 2026-11-29): the card as it is now and three variations,
+     each at the sidebar's real width, with who made it, why, and replay / live controls. Variations are modules
+     (numbers-n1.js, numbers-n2.js by Otter; numbers-n3.js by Wren) fed by today's real totals (data.js). -->
+<style>
+  :root { --ui: 'Segoe UI', system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #101521; color: #cdd5d9; font: 12px var(--ui); }
+  .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 22px; background: #1f2430; border-bottom: 1px solid #191e2a; }
+  .top h1 { margin: 0 6px 0 0; font-size: 13px; font-weight: 600; color: #e3e9ec; }
+  .top .by { color: #7d8a90; font-size: 11px; display: flex; gap: 6px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; height: 18px; padding: 0 7px 0 5px; border-radius: 3px; background: rgba(255,255,255,.05); color: #cdd5d9; cursor: pointer; border: 1px solid transparent; }
+  .chip.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); }
+  .chip small { font: 9.5px Consolas, monospace; color: #7d8a90; }
+  .top .when { color: #5d686e; font-size: 11px; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 12px 22px 4px; flex-wrap: wrap; }
+  .bar button { font: 11px Consolas, monospace; color: #cdd5d9; background: #262e34; border: 1px solid #3a444b; padding: 4px 10px; cursor: pointer; }
+  .bar button:hover { background: #2e373e; }
+  .bar button.on { color: #0f1418; background: #7cc8ea; border-color: #7cc8ea; }
+  .bar .note { color: #6b777e; font: 11px Consolas, monospace; margin-left: 6px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 26px; padding: 16px 22px 40px; align-items: flex-start; }
+  .v { width: 257px; transition: opacity 200ms; }
+  .grid.pick .v:not(.mine) { opacity: .25; }
+  .v .label { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .v .label b { font: 600 12px Consolas, monospace; color: #7cc8ea; }
+  .v .label span { font-size: 13px; color: #e3e9ec; font-weight: 600; }
+  .v .label button { margin-left: auto; font: 10px Consolas, monospace; color: #9aa6ac; background: none; border: 1px solid #3a444b; padding: 1px 6px; cursor: pointer; }
+  .side { background: #2c3338; outline: 1px solid rgba(0,0,0,.25); zoom: var(--z, 1); }
+  .side .band { height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: #262d32; box-shadow: 0 1px 0 rgba(0,0,0,.25);
+    font-size: 9.2px; font-weight: 600; letter-spacing: .16em; color: #9aa6ac; }
+  .side .band i { font-style: normal; font: 9px Consolas, monospace; letter-spacing: 0; color: #cdd5d9; background: #353d43; padding: 0 5px; border-radius: 7px; line-height: 13px; }
+  .side .host { padding: 8px 10px 10px; min-height: 60px; }
+  .side .ghost { height: 34px; margin: 0 10px 8px; background: repeating-linear-gradient(180deg, rgba(230,240,245,.035) 0 12px, transparent 12px 17px); }
+  .v .maker { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 11px; color: #9aa6ac; }
+  .v .maker b { color: #e3e9ec; font-weight: 600; }
+  .v .maker canvas { image-rendering: pixelated; }
+  .v .why { margin-top: 6px; color: #8c989e; line-height: 1.45; font-size: 11.5px; }
+  .v .pending { padding: 18px 4px; color: #7d8a90; font: 11px Consolas, monospace; }
+  /* N0: the card as it is now, drawn plainly for comparison */
+  .n0 { display: grid; grid-template-columns: repeat(3, 1fr); padding: 7px 2px 6px; font-family: Consolas, monospace; text-align: center;
+    background: linear-gradient(rgba(124,200,234,.45),rgba(124,200,234,.45)) 0 0 / 6px 1px no-repeat, linear-gradient(rgba(124,200,234,.45),rgba(124,200,234,.45)) 0 0 / 1px 6px no-repeat, linear-gradient(rgba(124,200,234,.45),rgba(124,200,234,.45)) 100% 0 / 6px 1px no-repeat, linear-gradient(rgba(124,200,234,.45),rgba(124,200,234,.45)) 100% 0 / 1px 6px no-repeat, linear-gradient(rgba(124,200,234,.45),rgba(124,200,234,.45)) 0 100% / 6px 1px no-repeat, linear-gradient(rgba(124,200,234,.45),rgba(124,200,234,.45)) 0 100% / 1px 6px no-repeat, linear-gradient(rgba(124,200,234,.45),rgba(124,200,234,.45)) 100% 100% / 6px 1px no-repeat, linear-gradient(rgba(124,200,234,.45),rgba(124,200,234,.45)) 100% 100% / 1px 6px no-repeat; position: relative; }
+  .n0 b { display: block; font: 600 16px Consolas, monospace; color: #7cc8ea; line-height: 20px; }
+  .n0 b em { font-style: normal; font-size: 10px; color: #6b777e; font-weight: 400; }
+  .n0 span { font: 8.5px var(--ui); letter-spacing: .14em; color: #7d8a90; }
+  .n0 .ru { height: 4px; margin: 4px 12px 0; background: repeating-linear-gradient(90deg, rgba(230,240,245,.16) 0 1px, transparent 1px 4px); position: relative; }
+  .n0 .ru i { position: absolute; left: 0; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, #7cc8ea 0 1px, transparent 1px 4px); }
+</style>
+</head>
+<body>
+<div class="top"><h1>Numbers card · three variations</h1><span class="by">made by <span id="chips"></span></span><span class="when" id="when"></span></div>
+<div class="bar" data-switch>
+  <a id="other" style="font:11px Consolas,monospace;color:#7cc8ea;margin-right:8px"></a>
+  <button id="replay">Replay all</button>
+  <button id="live" class="on">Live</button>
+  <button id="fast">Fast ×20</button>
+  <button id="zoom">Zoom 2×</button>
+  <button id="bump" title="Add 100k tokens at once (a milestone)">+100k</button>
+  <span class="note">update motion</span><span id="motions" style="display:flex;gap:4px"></span>
+  <span class="note" id="note"></span>
+</div>
+<div class="grid" id="grid"></div>
+<p data-reason style="display:none">Pick made after the user compares them.</p>
+
+<script>
+  // This PC tells browsers to reduce motion (the Windows animation setting), and the variations honor it, so they would
+  // not animate at all. The point of this page is the motion, so it is shown unless the address asks: ?reduce.
+  if (!/[?&]reduce\b/.test(location.search)) {
+    const mm = window.matchMedia.bind(window);
+    window.matchMedia = (q) => (/prefers-reduced-motion/.test(q) ? { matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : mm(q));
+  }
+</script>
+<script src="data.js"></script>
+<script src="numbers-n1.js"></script>
+<script src="numbers-n2.js"></script>
+<script src="numbers-n3.js" onerror="this.dataset.missing = 1"></script>
+<script>
+(function () {
+  const D = window.SIDEBAR_DATA, SBN = window.SBN || {};
+  const toMin = (t) => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + m; };
+  const live = D.agents.filter((a) => a.state !== 'closed');
+  const s = {
+    live: live.length, today: D.agents.length,
+    worked: D.agents.reduce((n, a) => n + a.minutes, 0), out: D.agents.reduce((n, a) => n + a.out, 0),
+    agents: D.agents.map((a) => ({ name: a.name, color: a.color, state: a.state })),
+    dayStart: 480, now: Math.max(...D.agents.map((a) => Math.max(toMin(a.last), 480 + (a.act || []).length * 5))),
+  };
+  const rate = live.filter((a) => a.state === 'work').reduce((n, a) => n + Math.max(.45, Math.min(1.6, a.out / 150000)), 0);
+
+  // maker chips with real mascots; a click dims the variations someone else made
+  function sprite(px) {
+    const ys = px.map((r, y) => (r && r.some(Boolean) ? y : -1)).filter((y) => y >= 0), xs = [...Array(px[0].length).keys()].filter((x) => px.some((r) => r && r[x]));
+    const c = document.createElement('canvas'); c.width = xs.at(-1) - xs[0] + 1; c.height = ys.at(-1) - ys[0] + 1;
+    c.style.width = c.width + 'px'; c.style.height = c.height * 2 + 'px';
+    const g = c.getContext('2d'); px.forEach((r, y) => r && r.forEach((v, x) => { if (v) { g.fillStyle = v; g.fillRect(x - xs[0], y - ys[0], 1, 1); } }));
+    return c;
+  }
+  // Two sets: ?set=first is the first round (now, tapes, blocks, dials); the default is round 2, block readouts in
+  // four layouts (the user picked block readouts and asked for layout variations).
+  const first = /[?&]set=first\b/.test(location.search);
+  document.querySelector('.top h1').textContent = first ? 'Numbers card · three variations' : 'Block readouts · layouts and update motion';
+  document.title = first ? 'Numbers card' : 'Block readouts';
+  const VARS = first ? [
+    { id: 'N0', title: 'Now', maker: { name: 'Otter', version: 'v1.0', mascot: 'chicken #7A7F3A' }, why: 'The card as it is today, for comparison: three numbers in corner brackets with tick rulers.' },
+    ...['N1', 'N2', 'N3'].map((id) => SBN[id] ? { id, ...SBN[id] } : { id, title: 'Ring dials', maker: { name: 'Wren', version: 'v1.0', mascot: 'morel #6E86A0' }, missing: true }),
+  ] : ['B1', 'B3', 'B4', 'B5', 'B6'].map((id) => ({ id, ...SBN[id] }));
+  const makers = [...new Map(VARS.map((v) => [v.maker.name, v.maker])).values()];
+  const chips = document.getElementById('chips'), grid = document.getElementById('grid');
+  let picked = null;
+  for (const m of makers) {
+    const c = document.createElement('span'); c.className = 'chip';
+    const px = (D.mascots || {})[m.mascot]; if (px) c.appendChild(sprite(px));
+    c.insertAdjacentHTML('beforeend', `<span>${m.name}</span><small>${m.version}</small>`);
+    c.style.setProperty('--c', '#7cc8ea');
+    c.title = `Show only what ${m.name} made`;
+    c.onclick = () => { picked = picked === m.name ? null : m.name; chips.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c && !!picked));
+      grid.classList.toggle('pick', !!picked); grid.querySelectorAll('.v').forEach((v) => v.classList.toggle('mine', v.dataset.maker === picked)); };
+    chips.appendChild(c);
+  }
+  const when = new Date(document.lastModified); document.getElementById('when').textContent = `updated ${when.getMonth() + 1}-${when.getDate()} ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
+
+  const other = document.getElementById('other');
+  other.textContent = first ? '→ block readout layouts' : '← first round (tapes, blocks, dials)';
+  other.href = first ? 'numbers.html' : 'numbers.html?set=first';
+  const ctl = [];
+  for (const v of VARS) {
+    const el = document.createElement('div'); el.className = 'v'; el.dataset.maker = v.maker.name;
+    el.innerHTML = `<div class="label"><b>${v.id}</b><span>${v.title}</span>${v.id === 'N0' || v.missing ? '' : '<button>replay</button>'}</div>
+      <div class="side"><div class="band">SESSIONS <i>${s.live}</i></div><div class="host"></div><div class="ghost"></div></div>
+      <div class="maker"></div><div class="why">${v.missing ? '' : v.why}</div>`;
+    const mk = el.querySelector('.maker'), px = (D.mascots || {})[v.maker.mascot];
+    if (px) mk.appendChild(sprite(px));
+    mk.insertAdjacentHTML('beforeend', `<span>made by <b>${v.maker.name}</b> ${v.maker.version}</span>`);
+    const host = el.querySelector('.host');
+    if (v.id === 'N0') {
+      const tok = (n) => (n / 1e6).toFixed(2) + 'M', dur = (m) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+      const draw = (s) => { host.innerHTML = `<div class="n0"><div><b>${s.live}<em>/${s.today}</em></b><span>LIVE</span><div class="ru"><i style="width:${s.live / s.today * 100}%"></i></div></div>
+        <div><b>${dur(Math.round(s.worked))}</b><span>WORKED</span><div class="ru"><i style="width:60%"></i></div></div><div><b>${tok(s.out)}</b><span>WRITTEN</span><div class="ru"><i style="width:${Math.min(100, s.out / 3e6 * 100)}%"></i></div></div></div>`; };
+      draw(s); ctl.push({ update: draw, replay() {} });
+    } else if (v.missing) {
+      host.innerHTML = '<div class="pending">Wren is still building this one. Reload in a few minutes.</div>';
+    } else {
+      const c = v.mount(host, { ...s, agents: s.agents.map((a) => ({ ...a })) });
+      ctl.push(c);
+      el.querySelector('.label button').onclick = () => c.replay();
+    }
+    grid.appendChild(el);
+  }
+  window.ctl = ctl;
+
+  // live: the working agents keep writing; time worked grows one minute per working agent per minute
+  let on = true, fast = 1, acc = 0;
+  setInterval(() => {
+    if (!on) return;
+    s.out += Math.round((600 * rate + Math.random() * 400 * rate) * fast);
+    acc += fast; if (acc >= 60) { s.worked += Math.floor(acc / 60) * live.filter((a) => a.state === 'work').length; acc %= 60; }
+    ctl.forEach((c) => c.update({ ...s }));
+    document.getElementById('note').textContent = `${(s.out / 1e6).toFixed(3)}M written · ${Math.floor(s.worked / 60)}h ${String(s.worked % 60).padStart(2, '0')}m worked`;
+  }, 1000);
+  const tog = (id, f) => { const b = document.getElementById(id); b.onclick = () => b.classList.toggle('on', f()); };
+  document.getElementById('replay').onclick = () => ctl.forEach((c) => c.replay());
+  document.getElementById('bump').onclick = () => { s.out += 100000; ctl.forEach((c) => c.update({ ...s })); };
+  // how a changed value animates (block readouts): roll, odometer, decode, count
+  const MOT = [['roll', 'Roll'], ['odo', 'Odometer'], ['decode', 'Decode'], ['count', 'Count']];
+  const mbox = document.getElementById('motions');
+  const setMotion = (m) => { SBN.blockMotion = m; mbox.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === m)); try { localStorage.setItem('block-motion', m); } catch {} };
+  for (const [m, label] of MOT) { const b = document.createElement('button'); b.dataset.m = m; b.textContent = label; b.onclick = () => setMotion(m); mbox.appendChild(b); }
+  let saved = 'odo'; try { saved = localStorage.getItem('block-motion') || 'odo'; } catch {}
+  setMotion(saved);
+  tog('live', () => (on = !on));
+  tog('fast', () => ((fast = fast === 1 ? 20 : 1) > 1));
+  tog('zoom', () => { const z = getComputedStyle(document.body).getPropertyValue('--z').trim() === '2'; document.body.style.setProperty('--z', z ? '1' : '2'); return !z; });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-05",
+  "by": "Forge v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "a build writes its output beside the live one and swaps it in at the end, each agent stages into its own folder, and an installer stages fully before it closes anything.",
+  "why": "Doc Hudson's install read the shared build output while Forge's rebuild had just cleaned it, so staging failed after the editor was already closed. A second agent's staging run had also overwritten Forge's test stage once.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "package.py stages fully before closing the editor; per-run stage folder; fast loop promotes only after its gates; separate stage dirs used today."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: build/package.py:19,281-293; tools/fast/fast-loop.sh:49-85"
+  },
+  "backfilled": true,
+  "aid": "261105000000-i001"
+}

@@ -1,0 +1,43 @@
+13c13,16
+< # Flags: --dir <dir> (default: cwd), --no-tab (tmux session only).
+---
+> # Flags: --dir <dir> (default: cwd), --no-tab (tmux session only), --context "<text>" /
+> #        --context-file <path> (a brief for the resumed chat, delivered and kicked off as by agent-spawn).
+> # A chat found by id or title runs through `agent-spawn --resume` (brief, kickoff, index, confirmed tab);
+> # a claude chat id is found in any project folder and resumed in the folder it ran in.
+21c24
+<   *) sed -n '2,18p' "$0"; exit 2 ;;
+---
+>   *) sed -n '2,22p' "$0"; exit 2 ;;
+27a31
+> BRIEF=()
+30a35
+>     --context|--context-file) BRIEF+=("$1" "$2"); shift 2 ;;
+92a98,110
+> # A claude chat id from another folder: resume it where it ran (its transcript's cwd).
+> if [[ "$AGENT" == claude && "$QUERY" =~ ^[0-9a-f]{8}-[0-9a-f-]{27}$ ]]; then
+>   T="$(ls ~/.claude/projects/*/"$QUERY".jsonl 2>/dev/null | head -1 || true)"
+>   if [[ -n "$T" ]]; then
+>     D="$(head -50 "$T" | python3 -c 'import json,sys
+> for l in sys.stdin:
+>     try: c = json.loads(l).get("cwd")
+>     except ValueError: continue
+>     if c: print(c); break' 2>/dev/null || true)"
+>     [[ -n "$D" && -d "$D" ]] && DIR="$D"
+>   fi
+> fi
+> 
+103a122
+>       SPAWN_ID="$SID"
+110c129
+<     *)        CMD="codex resume '$QUERY'" ;;
+---
+>     *)        CMD="codex resume '$QUERY'"; SPAWN_ID="$QUERY" ;;
+111a131,137
+> fi
+> 
+> # A chat named by id or title: the same launch path as a new agent (agent-spawn --resume).
+> if [[ -n "${SPAWN_ID:-}" && "$SPAWN_ID" =~ ^[A-Za-z0-9._:-]+$ ]]; then
+>   FLAGS=()
+>   [[ "$MODE" == detached ]] && FLAGS+=(--no-tab)
+>   exec "$(dirname "$(readlink -f "$0")")/agent-spawn" "$AGENT" "$DIR" --resume "$SPAWN_ID" "${BRIEF[@]}" "${FLAGS[@]}"

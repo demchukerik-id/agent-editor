@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Empty group start page · mockup</title>
+<style>
+  :root { --ui: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace; --bg: #171311; --side: #27313b; --act: #101824;
+    --line: #3b4651; --dim: #7d8791; --txt: #d6dde3; --cy: #7cc8ea; --tile: #2b2623; --tileline: #3d3733; --amber: #e2a23c; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0b0d10; color: var(--txt); font: 12px var(--ui); overflow: hidden; }
+  button { font: inherit; color: inherit; }
+
+  /* made-by line */
+  .mk { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #0b0d10; border-bottom: 1px solid #20262c; color: var(--dim); white-space: nowrap; }
+  .mk b { color: var(--txt); font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 5px; border: 1px solid #c98e3a; border-radius: 3px; color: #f0c98a; }
+  .chip small { color: var(--dim); }
+
+  /* editor window */
+  .win { position: absolute; top: 30px; bottom: 44px; left: 0; right: 0; display: flex; }
+  .act { width: 50px; background: var(--act); display: flex; flex-direction: column; align-items: center; gap: 22px; padding-top: 14px; }
+  .act i { width: 22px; height: 22px; border: 1.5px solid #4c5866; border-radius: 4px; opacity: .8; }
+  .act i.on { border-color: #d9dee3; box-shadow: -15px 0 0 -12px #e2a23c; }
+  .side { width: 336px; background: var(--side); padding: 10px 10px 0 8px; overflow: hidden; }
+  .side h4 { margin: 0 0 12px 10px; font-weight: 500; letter-spacing: .18em; color: #aab4bd; font-size: 11px; }
+  .sec { margin: 14px 0 6px; padding: 0 0 5px 10px; letter-spacing: .14em; font-size: 10.5px; color: #c3ccd4; border-bottom: 1px dashed #55616d; }
+  .grp { display: flex; align-items: center; gap: 9px; padding: 4px 10px; cursor: pointer; color: #dfe5ea; font-size: 13px; }
+  .grp::before { content: ""; width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid #8a96a2; }
+  .grp.on::before { background: var(--cy); border-color: var(--cy); }
+  .grp.on span { text-decoration: underline; text-underline-offset: 3px; color: #a9dcf2; }
+  .grp small { color: var(--dim); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 4px 10px; text-align: center; }
+  .stats div { padding: 6px 0; border-left: 1px solid #44505c; }
+  .stats div:first-child { border: 0; }
+  .stats b { display: block; color: var(--cy); font-size: 15px; font-weight: 500; margin-bottom: 8px; }
+  .stats span { font-size: 9.5px; letter-spacing: .14em; color: #b9c2ca; }
+  .ses { display: flex; align-items: center; gap: 14px; padding: 9px 6px 9px 22px; border-bottom: 1px solid #323d48; }
+  .ses.off { opacity: .5; }
+  .ses .nm b { font-weight: 600; } .ses .nm small { color: var(--dim); margin-left: 4px; }
+  .ses .bar { margin-top: 9px; width: 190px; height: 6px; background: repeating-linear-gradient(90deg, #45525e 0 15px, transparent 15px 19px); position: relative; }
+  .ses .bar::before { content: ""; position: absolute; inset: 0; width: var(--w, 15px); background: repeating-linear-gradient(90deg, var(--cy) 0 15px, transparent 15px 19px); }
+  .ses.new { animation: none; background: rgba(124, 200, 234, .07); }
+
+  .main { flex: 1; background: var(--bg); position: relative; min-width: 0; display: flex; flex-direction: column; }
+  .tabs { height: 30px; display: none; background: #100d0c; border-bottom: 1px solid #2a2421; }
+  .main.has .tabs { display: flex; }
+  .tab { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--bg); border-top: 1px solid var(--amber); border-right: 1px solid #2a2421; color: #f0c98a; }
+  .tab button { background: none; border: 0; color: var(--dim); cursor: pointer; padding: 0 2px; }
+  .tab button:hover { color: #fff; }
+  .pane { flex: 1; display: none; padding: 18px 26px; white-space: pre; line-height: 1.55; font-size: 13px; color: #cfd5da; overflow: hidden; }
+  .main.has .pane { display: block; }
+  .pane .wb { display: inline-block; border: 1px solid #6b635d; border-radius: 6px; padding: 8px 60px 8px 14px; margin: 14px 0 18px; color: #b9b1ab; }
+  .pane .wb b { color: #ece6e1; font-weight: 500; }
+  .pane .cur { display: inline-block; width: 8px; height: 15px; background: #cfd5da; vertical-align: -2px; animation: bl 1s steps(1) infinite; }
+  @keyframes bl { 50% { opacity: 0; } }
+
+  /* empty state */
+  .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 46px; }
+  .main.has .empty { display: none; }
+  .mark { display: none; grid-template: 66px 66px / 82px 82px; gap: 16px; }
+  .mark i { background: #45403d; border-radius: 12px; } .mark i:first-child { grid-row: span 2; }
+  .lay3 .mark { display: grid; }
+  .pickwrap { position: relative; }
+  .lead { text-align: center; color: #8d8580; margin-bottom: 16px; letter-spacing: .04em; }
+  .lead b { color: #c9c1bb; font-weight: 500; }
+  .cards { display: flex; gap: 16px; }
+  .card { width: 168px; height: 150px; padding: 18px 16px 14px; background: var(--tile); border: 1px solid var(--tileline); border-radius: 12px; cursor: pointer; text-align: left;
+    display: flex; flex-direction: column; gap: 8px; position: relative; transition: border-color 120ms, background 120ms; }
+  .card:hover, .card.hot { border-color: var(--cy); background: #322c29; }
+  .card:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+  .card svg { width: 34px; height: 34px; margin-bottom: 6px; }
+  .card b { font-size: 14px; font-weight: 600; color: #ece6e1; }
+  .card span { color: #958d87; font-size: 11px; line-height: 1.45; }
+  .card kbd { position: absolute; right: 12px; top: 12px; }
+  kbd { font: 10.5px var(--ui); color: #b9b1ab; background: #26211f; border: 1px solid #453e3a; border-radius: 3px; padding: 1px 6px; }
+  .det2 .card { height: 112px; } .det2 .card span, .det2 .card kbd { display: none; }
+  .lay2 .cards { flex-direction: column; gap: 8px; }
+  .lay2 .card { width: 380px; height: 58px; flex-direction: row; align-items: center; gap: 14px; padding: 0 16px; border-radius: 10px; }
+  .lay2 .card svg { width: 26px; height: 26px; margin: 0; } .lay2 .card b { width: 78px; } .lay2 .card kbd { top: 19px; }
+  .lay3 .card { width: 132px; height: 46px; flex-direction: row; align-items: center; gap: 10px; padding: 0 12px; border-radius: 10px; }
+  .lay3 .card svg { width: 20px; height: 20px; margin: 0; } .lay3 .card span, .lay3 .card kbd { display: none; } .lay3 .lead { display: none; }
+  .hints { position: relative; display: grid; grid-template-columns: auto auto; gap: 9px 34px; color: #77706b; font-size: 12px; }
+  .hints div:nth-child(even) { text-align: right; }
+  .hin2 .hints > div { visibility: hidden; }
+
+  /* option tags */
+  .opt { position: absolute; display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 10.5px; z-index: 5; }
+  .opt em { font-style: normal; color: var(--amber); margin-right: 2px; }
+  .opt button { background: rgba(226, 162, 60, .1); border: 1px solid rgba(226, 162, 60, .55); color: #f0c98a; border-radius: 3px; padding: 1px 7px; cursor: pointer; }
+  .opt button.on { background: var(--amber); color: #1a1408; font-weight: 600; }
+  .opt button.pick::after { content: " •"; }
+  .notags .opt { display: none; }
+  .optA { left: 0; top: -62px; } .lay3 .optA { top: -31px; }
+  .optD { right: 0; bottom: -29px; }
+  .optC { left: calc(100% + 22px); top: 2px; }
+
+  /* demo bar */
+  .demo { position: absolute; bottom: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #0b0d10; border-top: 1px solid #20262c; }
+  .demo button { background: #1a2027; border: 1px solid #36404a; border-radius: 4px; padding: 5px 11px; cursor: pointer; }
+  .demo button:hover { border-color: var(--cy); }
+  .demo label { margin-left: auto; color: var(--dim); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="mk"><b>Empty group start page</b><span>mockup · made by</span>
+  <span class="chip" title="Nimbus v1.0 built this whole page on 2026-12-09"><svg width="14" height="12" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M1 0h5v1h1v1H0V1h1z" fill="#c98e3a"/><path d="M2 2h3v3H2z" fill="#cbbba6"/><path d="M2 3h1v1H2zM4 3h1v1H4z" fill="#15110f"/></svg>Nimbus <small>v1.0 · whole page</small></span>
+  <span id="upd"></span></div>
+
+<div class="win" id="win">
+  <div class="act"><i></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
+  <div class="side">
+    <h4>AGENT SESSIONS</h4>
+    <div class="sec">GROUPS</div>
+    <div class="grp" data-g="1"><span>group-01</span><small>1</small></div>
+    <div class="grp on" data-g="2"><span>group-02</span><small id="g2n">0</small></div>
+    <div class="sec" style="margin-top:96px">SESSIONS</div>
+    <div class="stats"><div><b id="scount">2</b><span>SESSIONS</span></div><div><b>22m</b><span>WORKED</span></div><div><b>86k</b><span>TOKENS</span></div></div>
+    <div id="rows">
+      <div class="ses"><svg width="42" height="36" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M1 0h5v1h1v1H0V1h1z" fill="#c98e3a"/><path d="M2 2h3v3H2z" fill="#cbbba6"/><path d="M2 3h1v1H2zM4 3h1v1H4z" fill="#15110f"/></svg><div class="nm"><b>Nimbus</b><small>v1.0</small><div class="bar"></div></div></div>
+      <div class="ses off"><svg width="42" height="36" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M2 0h3v1h1v1H1V1h1z" fill="#b6a35c"/><path d="M2 2h3v3H2z" fill="#cbbba6"/><path d="M2 3h1v1H2zM4 3h1v1H4z" fill="#15110f"/></svg><div class="nm"><b>Scout</b><small>v3.0</small><div class="bar" style="--w:34px"></div></div></div>
+    </div>
+  </div>
+
+  <div class="main" id="main">
+    <div class="tabs"><div class="tab"><span id="tabname"></span><button id="tabx" title="Close">✕</button></div></div>
+    <div class="pane" id="pane"></div>
+    <div class="empty" id="empty">
+      <div class="mark"><i></i><i></i><i></i></div>
+      <div class="pickwrap">
+        <div class="opt optA" data-o="lay"><em>layout</em></div>
+        <div class="lead">Start in <b id="gname">group-02</b></div>
+        <div class="cards" id="cards">
+          <button class="card" data-k="terminal"><kbd>1</kbd>
+            <svg viewBox="0 0 34 34" fill="none" stroke="#b9c2ca" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="28" height="22" rx="4"/><path d="M10 13l5 4-5 4M18 21h6"/></svg>
+            <b>Terminal</b><span>A plain shell in this folder</span></button>
+          <button class="card" data-k="claude"><kbd>2</kbd>
+            <svg viewBox="0 0 34 34" stroke="#d97757" stroke-width="3" stroke-linecap="round"><path d="M17 4v26M4 17h26M7.8 7.8l18.4 18.4M26.2 7.8L7.8 26.2"/></svg>
+            <b>Claude</b><span>A new Claude Code agent</span></button>
+          <button class="card" data-k="codex"><kbd>3</kbd>
+            <svg viewBox="0 0 34 34" fill="none" stroke="#8fd3b4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5l11.7 6.75v13.5L17 30.5 5.3 23.75v-13.5z"/><path d="M12 13.5l4 3.5-4 3.5M18.5 20.5H23"/></svg>
+            <b>Codex</b><span>A new Codex agent</span></button>
+        </div>
+        <div class="opt optD" data-o="det"><em>box text</em></div>
+      </div>
+      <div class="hints">
+        <div>Show All Commands</div><div><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd></div>
+        <div>Toggle Terminal</div><div><kbd>Ctrl</kbd> + <kbd>`</kbd></div>
+        <div>Go to File</div><div><kbd>Ctrl</kbd> + <kbd>P</kbd></div>
+        <span class="opt optC" data-o="hin"><em>shortcut list</em></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="demo">
+  <button data-d="reset">1 Empty group</button><button data-d="hover">2 Point at Claude</button><button data-d="claude">3 Pick Claude</button>
+  <button data-d="codex">4 Pick Codex</button><button data-d="terminal">5 Pick Terminal</button><button data-d="close">6 Close the tab</button><button data-d="g1">7 Go to group-01</button><button data-d="reset">Reset</button>
+  <label><input type="checkbox" id="tags" checked> option tags</label>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const OPTS = { lay: ['big boxes in a row', 'list', 'small, under the logo'], det: ['name, line and key', 'name only'], hin: ['keep', 'hide'] };   // first entry = Nimbus's pick
+const KIND = {
+  terminal: { tab: 'bash', name: null, text: 'demch@desktop:/mnt/c/Users/demch/OneDrive/Desktop$ ' },
+  claude: { tab: 'claude-pane-174', name: 'Juniper', cap: '#b65a5a', text: 'Juniper v1.0\n<div class="wb"><b>✻ Welcome to Claude Code</b>\n  cwd: /mnt/c/Users/demch/OneDrive/Desktop</div>\n&gt; ' },
+  codex: { tab: 'codex-pane-176', name: 'Pike', cap: '#5f9a84', text: 'Pike v1.0\n<div class="wb"><b>&gt;_ OpenAI Codex</b>\n  directory: /mnt/c/Users/demch/OneDrive/Desktop</div>\n› ' },
+};
+const st = Object.assign({ lay: 0, det: 0, hin: 0, tags: true }, JSON.parse(sessionStorage.getItem('eg') || '{}'));
+let group = 2, open2 = null;   // what is open in group-02
+
+function paint() {
+  const w = $('#win');
+  w.className = `win lay${st.lay + 1} det${st.det + 1} hin${st.hin + 1}` + (st.tags ? '' : ' notags');
+  $('#tags').checked = st.tags;
+  $$('.opt').forEach((o) => { const k = o.dataset.o; o.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', st[k] === i)); });
+  sessionStorage.setItem('eg', JSON.stringify(st));
+  $$('.grp').forEach((g) => g.classList.toggle('on', +g.dataset.g === group));
+  $('#g2n').textContent = open2 ? 1 : 0;
+  const k = group === 1 ? { tab: 'claude-pane-172', text: 'Nimbus v1.0\nempty group start page · agent-editor\n\n&gt; ' } : open2 && KIND[open2];
+  $('#main').classList.toggle('has', !!k);
+  if (k) { $('#tabname').textContent = k.tab; $('#pane').innerHTML = k.text + '<i class="cur"></i>'; }
+  $('#tabx').style.visibility = group === 2 ? 'visible' : 'hidden';
+  const old = $('.ses.new'); if (old) old.remove();
+  const n = open2 && KIND[open2].name;
+  if (n) $('#rows').insertAdjacentHTML('afterbegin', `<div class="ses new"><svg width="42" height="36" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M1 0h5v1h1v1H0V1h1z" fill="${KIND[open2].cap}"/><path d="M2 2h3v3H2z" fill="#cbbba6"/><path d="M2 3h1v1H2zM4 3h1v1H4z" fill="#15110f"/></svg><div class="nm"><b>${n}</b><small>v1.0</small><div class="bar" style="--w:0px"></div></div></div>`);
+  $('#scount').textContent = n ? 3 : 2;
+}
+for (const o of $$('.opt')) OPTS[o.dataset.o].forEach((t, i) => {
+  const b = document.createElement('button'); b.textContent = `${i + 1} ${t}`; if (!i) b.className = 'pick'; b.title = i ? 'Other option' : "Nimbus's pick";
+  b.onclick = (e) => { e.stopPropagation(); st[o.dataset.o] = i; paint(); }; o.appendChild(b);
+});
+const pick = (k) => { group = 2; open2 = k; hot(null); paint(); };
+const hot = (k) => $$('.card').forEach((c) => c.classList.toggle('hot', c.dataset.k === k));
+$$('.card').forEach((c) => c.onclick = () => pick(c.dataset.k));
+$$('.grp').forEach((g) => g.onclick = () => { group = +g.dataset.g; paint(); });
+$('#tabx').onclick = () => { open2 = null; paint(); $('.card').focus(); };
+$('#tags').onchange = (e) => { st.tags = e.target.checked; paint(); };
+$$('.demo button').forEach((b) => b.onclick = () => {
+  const d = b.dataset.d; hot(null);
+  if (d === 'reset') { group = 2; open2 = null; paint(); }
+  else if (d === 'hover') { group = 2; open2 = null; paint(); hot('claude'); }
+  else if (d === 'close') { group = 2; open2 = null; paint(); }
+  else if (d === 'g1') { group = 1; paint(); }
+  else pick(d);
+});
+addEventListener('keydown', (e) => {
+  if ($('#main').classList.contains('has') || e.ctrlKey || e.altKey || e.metaKey) return;
+  const cs = $$('.card'), i = cs.indexOf(document.activeElement);
+  if ('123'.includes(e.key)) pick(cs[+e.key - 1].dataset.k);
+  else if (['ArrowRight', 'ArrowDown'].includes(e.key)) { cs[(i + 1) % 3].focus(); e.preventDefault(); }
+  else if (['ArrowLeft', 'ArrowUp'].includes(e.key)) { cs[(i + 2) % 3].focus(); e.preventDefault(); }
+});
+const m = new Date(document.lastModified), p2 = (n) => String(n).padStart(2, '0');
+$('#upd').textContent = `· updated ${m.getMonth() + 1}-${p2(m.getDate())} ${p2(m.getHours())}:${p2(m.getMinutes())}`;
+paint();
+
+// live reload: the open tab reloads itself when index.version.js changes
+let seen = null;
+setInterval(() => { const s = document.createElement('script'); s.src = 'index.version.js?' + Date.now();
+  s.onload = () => { s.remove(); if (seen === null) seen = window.PAGE_VERSION; else if (window.PAGE_VERSION !== seen) location.reload(); }; s.onerror = () => s.remove(); document.head.appendChild(s); }, 1000);
+</script>
+</body>
+</html>

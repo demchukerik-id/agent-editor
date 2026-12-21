@@ -1,0 +1,102 @@
+// Tests the project borders: the outline shape (borders.js) and the workbench patch (core.js),
+// against a fake VS Code install in a temp folder: node test-borders.js
+const Module = require('module');
+const assert = require('assert');
+const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-borders-'));
+const wb = path.join(root, 'out', 'vs', 'code', 'electron-browser', 'workbench');
+const KEY = 'vs/code/electron-browser/workbench/workbench.html';
+const HTML = '<html>\n\t<script src="./workbench.js" type="module"></script>\n</html>\n';
+const vscode = {
+  env: { appRoot: root },
+  workspace: { getConfiguration: () => ({ get: () => path.join(root, 'queue') }) },
+  window: { tabGroups: { all: [] }, showInformationMessage: () => Promise.resolve() },
+  commands: { executeCommand() {} },
+};
+const load = Module._load;
+Module._load = (req, ...rest) => (req === 'vscode' ? vscode : load(req, ...rest));
+const { patchWorkbench } = require('./core.js');
+
+const src = fs.readFileSync(path.join(__dirname, 'borders.js'), 'utf8');
+const body = src.slice(src.indexOf('  function outlines'), src.indexOf('  function draw'));
+const outlines = new Function('INSET', `${body}; return outlines;`)(2);
+
+function install(html) {
+  fs.mkdirSync(wb, { recursive: true });
+  fs.writeFileSync(path.join(wb, 'workbench.html'), html);
+  fs.writeFileSync(path.join(root, 'product.json'), `{\n\t"checksums": {\n\t\t"${KEY}": "old"\n\t}\n}\n`);
+}
+const html = () => fs.readFileSync(path.join(wb, 'workbench.html'), 'utf8');
+const tags = () => html().match(/agent-borders\.js[^"]*/g) || [];
+
+let failed = 0;
+function test(name, fn) {
+  try { fn(); console.log('PASS', name); } catch (e) { failed++; console.log('FAIL', name, '-', e.message); }
+}
+
+test('one pane: a box 2 px inside its edge', () => {
+  assert.deepEqual(outlines([{ x0: 0, y0: 0, x1: 100, y1: 100 }]), [[[2, 2], [98, 2], [98, 98], [2, 98]]]);
+});
+
+test('two touching panes: one stepped outline, corners moved inward', () => {
+  const [loop] = outlines([{ x0: 0, y0: 0, x1: 800, y1: 550 }, { x0: 530, y0: 550, x1: 860, y1: 1000 }]);
+  assert.deepEqual(loop, [[2, 2], [798, 2], [798, 552], [858, 552], [858, 998], [532, 998], [532, 548], [2, 548]]);
+});
+
+// 2026-11-01: VS Code cached agent-borders.js by URL, so every fix after the first never loaded.
+test('the script tag carries a hash of the code', () => {
+  install(HTML);
+  patchWorkbench();
+  const hash = crypto.createHash('sha256').update(src).digest('hex').slice(0, 12);
+  assert.deepEqual(tags(), [`agent-borders.js?v=${hash}`]);
+  assert.equal(fs.readFileSync(path.join(wb, 'agent-borders.js'), 'utf8'), src);
+});
+
+test('an old tag is replaced, never duplicated', () => {
+  install(HTML.replace('<script src="./workbench.js"', '<script src="./agent-borders.js"></script>\n\t<script src="./workbench.js"'));
+  patchWorkbench();
+  patchWorkbench();
+  assert.equal(tags().length, 1);
+  assert.ok(tags()[0].includes('?v='));
+});
+
+test('product.json holds the checksum of the patched workbench.html', () => {
+  install(HTML);
+  patchWorkbench();
+  const sum = crypto.createHash('sha256').update(fs.readFileSync(path.join(wb, 'workbench.html'))).digest('base64').replace(/=+$/, '');
+  assert.ok(fs.readFileSync(path.join(root, 'product.json'), 'utf8').includes(`"${KEY}": "${sum}"`));
+});
+
+// Every window patches on start; two writing workbench.html at once could leave it half-written.
+test('a window holding the lock blocks the patch', () => {
+  install(HTML);
+  fs.writeFileSync(path.join(wb, 'agent-borders.lock'), '');
+  patchWorkbench();
+  assert.equal(tags().length, 0);
+  fs.unlinkSync(path.join(wb, 'agent-borders.lock'));
+});
+
+test('a lock left by a crash is taken over', () => {
+  install(HTML);
+  const lock = path.join(wb, 'agent-borders.lock');
+  fs.writeFileSync(lock, '');
+  const old = new Date(Date.now() - 60000);
+  fs.utimesSync(lock, old, old);
+  patchWorkbench();
+  assert.equal(tags().length, 1);
+  assert.ok(!fs.existsSync(lock));
+});
+
+test('no temp files are left behind', () => {
+  install(HTML);
+  patchWorkbench();
+  assert.deepEqual(fs.readdirSync(wb).filter((f) => f.includes('.tmp-')), []);
+});
+
+fs.rmSync(root, { recursive: true, force: true });
+console.log(failed ? `${failed} failed` : 'all passed');
+process.exit(failed ? 1 : 0);

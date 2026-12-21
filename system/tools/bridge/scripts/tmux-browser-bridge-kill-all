@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# tmux-browser-bridge-kill-all — close every registered panel tab AND quit
+# the bridge Chrome browser. The bridge server, CDP daemon, and reply-relay
+# watcher all stay running so the next launch resumes cleanly.
+#
+# This is a thin convenience wrapper for: `browser-bridge kill-all`.
+set -euo pipefail
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+exec python3 "$here/browser-bridge" kill-all "$@"

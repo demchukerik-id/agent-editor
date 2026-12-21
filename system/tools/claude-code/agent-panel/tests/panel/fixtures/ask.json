@@ -1,0 +1,10 @@
+{ "about": "the agent asks before a risky step; one ask answered, one still open with its three options",
+  "agent": { "mode": "ask" },
+  "events": [
+  { "kind": "in", "from": "Erik (side panel)", "text": "send the form", "t": 1797200000 },
+  { "kind": "ask", "ask_id": "a1", "question": "Submit the contact form on example.com?" },
+  { "kind": "ask_done", "ask_id": "a1", "answer": "yes" },
+  { "kind": "ask", "ask_id": "a2", "question": "Delete the draft?" }],
+  "actions": [ { "click": ".ask[data-ask-id=a2] .opt", "index": 0 } ],
+  "checks": [ { "sel": ".ask", "count": 2 }, { "sel": ".ask.done", "count": 1 }, { "sel": ".ask[data-ask-id=a2] .opt", "count": 3 },
+              { "text": "answered: yes" }, { "sent": "answer" } ] }

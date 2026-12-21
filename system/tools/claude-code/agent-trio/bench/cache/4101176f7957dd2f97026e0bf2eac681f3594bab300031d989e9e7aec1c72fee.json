@@ -1,0 +1,36 @@
+{
+ "task": "converters",
+ "arm": "single",
+ "brief": false,
+ "quality": 1.0,
+ "passed": 27,
+ "total": 27,
+ "cost_usd": 1.0299,
+ "wall_s": 60.4,
+ "tokens": {
+  "claude-fable-5-2": {
+   "inputTokens": 8,
+   "outputTokens": 6146,
+   "cacheReadInputTokens": 127263,
+   "cacheCreationInputTokens": 47410
+  }
+ },
+ "calls": 1,
+ "steps": [
+  {
+   "id": "build",
+   "model": "claude-fable-5-2",
+   "cost_usd": 1.0299,
+   "wall_s": 60.4,
+   "turns": 5,
+   "tokens": {
+    "in": 8,
+    "out": 6146,
+    "cache_write": 47410,
+    "cache_read": 127263
+   }
+  }
+ ],
+ "error": "",
+ "key": "4101176f7957dd2f97026e0bf2eac681f3594bab300031d989e9e7aec1c72fee"
+}

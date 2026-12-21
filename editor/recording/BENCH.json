@@ -1,0 +1,385 @@
+{
+  "v": 2,
+  "id": "9896c6",
+  "host": "desktop-fpco25a",
+  "task": "Recording system for Agent Editor: record the editor with cursor and optional mic, auto-save, transcribe, summarise, self-clean",
+  "said": "I can tell an agent do the work and record to see the results, or I activate the recording myself... microphone to work whenever I want... transcribe it, and make a written note... deleted automatically if they need to be deleted to free up space",
+  "size": "1d",
+  "created": "2026-11-29T23:46:59-07:00",
+  "delivered": "2026-11-30T01:04:56-07:00",
+  "transcript": "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-agent-editor-recording/cdc9506b-f0fe-4e3f-9278-fc468e2e256b.jsonl",
+  "checks": [
+    {
+      "id": "B1",
+      "cat": "intent",
+      "check": "**User starts/stops** recording from the title-bar button",
+      "verify": "click REC in throwaway editor, screenshot shows timer+target; click again, file saved",
+      "said": "I activate the recording myself",
+      "status": "pass",
+      "evidence": "Final build (01:15): e2e.sh printed 'PASS button click 1 -> user recording' and 'PASS button click 2 -> saved 20261130-011550-unassigned'.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "Two real CDP mouse clicks on the title-bar button: the first started a user recording (state recording, by user), the second stopped and saved it. Fixed F10 first: the drag region covered the button.",
+          "at": "2026-11-30T00:32:46-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "Re-run on the installed build (test editor, 01:07): two real mouse clicks on the title button started a user recording, then stopped and saved it.",
+          "at": "2026-11-30T01:09:20-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "e2e.sh on the installed build printed 'PASS button click 1 -> user recording' and 'PASS button click 2 -> saved 20261130-010721-unassigned'.",
+          "at": "2026-11-30T01:09:29-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:42-07:00"
+    },
+    {
+      "id": "B2",
+      "cat": "intent",
+      "check": "**Agent starts/stops** a recording from WSL",
+      "verify": "rec start / rec stop from a tmux pane; state.json and the button follow; file saved",
+      "said": "tell an agent, do the work and record to see the results",
+      "status": "pass",
+      "evidence": "Final install (01:14): rec start in the main editor answered in 787 ms and saved 20261130-011424-mica-v1-0; e2e agent start/stop passed on the final build.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "rec start / rec stop from a tmux shell: test editor claimed the request, recorded 12.1 s (38 distinct frames), saved, state.json showed by=Mica v1.0; warm start answered in 4.0 s, video live 1.1 s after spawn",
+          "at": "2026-11-30T00:29:42-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "Re-run on the installed build: rec start/stop from WSL recorded and saved; in the main editor after install rec start answered in 0.8 s.",
+          "at": "2026-11-30T01:09:20-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:42-07:00"
+    },
+    {
+      "id": "B3",
+      "cat": "intent",
+      "check": "Video shows the **cursor**, halo and click ripple",
+      "verify": "frame grab at a click time shows pointer and ripple",
+      "said": "make sure the recording captures my cursor",
+      "status": "pass",
+      "evidence": "Final build: frames of 20261130-011632-mica-v1-0 show the cursor halo, then the click ripple growing and fading over 4 frames.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "Frames of a test recording show the yellow cursor halo, then the click ripple growing and fading over 4 frames; the spike showed the Windows pointer drawn in the video.",
+          "at": "2026-11-30T00:34:57-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "Frames of recording 20261130-010816-mica-v1-0 (installed build) show the halo, then the ripple growing over 4 frames (tile image re-halo-tile.png).",
+          "at": "2026-11-30T01:09:29-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:43-07:00"
+    },
+    {
+      "id": "B5",
+      "cat": "intent",
+      "check": "Every recording gets a **note**: summary, transcript, frames",
+      "verify": "5-min real recording -> note.md with timestamped transcript, summary, 6-12 frames",
+      "said": "transcribe it, and make a written note on what's in the video",
+      "status": "pass",
+      "evidence": "Final install: the note for 20261130-011424-mica-v1-0 was made by the editor's own WSL call; rec wait printed its note.md path.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "20 s capture + local test voice -> note.md in 18.7 s: whisper-1 transcript exact (4 lines), Haiku summary correct, frames at 0.5/2.9/5.6/9.5 s; Haiku cost $0.0026",
+          "at": "2026-11-30T00:29:42-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "Re-run on the installed build: the editor made the note by itself after stop (e2e); the 3-minute test gave a timed transcript and a correct summary in 26 s.",
+          "at": "2026-11-30T01:09:20-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:43-07:00"
+    },
+    {
+      "id": "B6",
+      "cat": "intent",
+      "check": "Agents **find and read** notes without the video",
+      "verify": "rec list/search/show from another pane returns the note; target pin gets Read note button",
+      "said": "instead of every agent needing to watch the video",
+      "status": "pass",
+      "evidence": "Final build: rec list printed '20261130-011646-mica-v1-0 00:04 by Mica v1.0 for Mica v1.0'; rec wait returned the note path.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "rec list, rec search and rec wait from a shell found the notes; each note reached the target agent's pin as 'Recording ready' with Read note and Open video buttons.",
+          "at": "2026-11-30T00:34:57-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "rec list printed '20261130-010828-mica-v1-0 00:04 by Mica v1.0 for Mica v1.0' with its summary; rec search e2e found the e2e note.",
+          "at": "2026-11-30T01:09:29-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:43-07:00"
+    },
+    {
+      "id": "B7",
+      "cat": "intent",
+      "check": "**Saved and organized** automatically outside OneDrive",
+      "verify": "file lands in LOCALAPPDATA\\AgentEditor\\recordings\\YYYY-MM\\<id>, index.jsonl line added",
+      "said": "choose the best place to save that footage",
+      "status": "pass",
+      "evidence": "Final install: recording saved to %LOCALAPPDATA%\\AgentEditor\\recordings\\2026-11\\20261130-011424-mica-v1-0 with note.md, frames and an index line.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "After install, a recording from rec landed in %LOCALAPPDATA%\\AgentEditor\\recordings\\2026-11\\<id> with note.md and an index line; the OneDrive check is unit-tested.",
+          "at": "2026-11-30T01:04:56-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:43-07:00"
+    },
+    {
+      "id": "B8",
+      "cat": "intent",
+      "check": "**Auto-delete** videos to free space, notes kept",
+      "verify": "fake cap/floor test: oldest unpinned video removed, note kept, pinned kept, log line",
+      "said": "deleted automatically if they need to be deleted to free up space",
+      "status": "pass",
+      "evidence": "Final code: pipeline tests Ran 18 tests in 5.791s OK; core tests 16 passed, 0 failed.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "pipeline/test_rec.py 14/14: size cap drops least-recently-used video first and keeps note.md (marked deleted), pinned never deleted, 30-day age, free-space floor, unprocessed kept, stale part removed, dry-run deletes nothing",
+          "at": "2026-11-30T00:29:43-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "Re-run after the last change: pipeline tests Ran 18 tests in 2.092s OK, including cleanup cap, age, floor shortfall, pinned and recent-video cases.",
+          "at": "2026-11-30T01:09:20-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:43-07:00"
+    },
+    {
+      "id": "B9",
+      "cat": "intent",
+      "check": "Works in the **test editor and main editor**",
+      "verify": "end-to-end in throwaway; after install, one real recording in the main editor",
+      "said": "recordings must work in the test editor and in his main editor",
+      "status": "pass",
+      "evidence": "Main editor after the 01:13 install: live window frame shows REC beside the title icons; rec start answered 787 ms; test editor from the same stage: e2e 6/6.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "Installed editor: rec start answered in 0.8 s, video live 1.1 s later, 7.0 s saved with its note; a frame shows the title-bar button with timer and the pointer with its halo. Test editor: e2e 6/6.",
+          "at": "2026-11-30T01:04:56-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:43-07:00"
+    },
+    {
+      "id": "B10",
+      "cat": "visual",
+      "check": "**Button B1 and ring V3/M2** match the approved mockup",
+      "verify": "screenshot of live title bar and ring side by side with docs/mockups/record-button-approved.html",
+      "said": null,
+      "status": "pass",
+      "evidence": "Live frame of the installed editor (live-title2.png) shows the viewfinder REC button beside the title icons; recording state was seen at 01:07 with timer and name.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "Screenshots of the test editor's title bar: idle shows the viewfinder with REC beside the title icons; recording shows the red frame, the timer counting and the target name, as in the approved mockup.",
+          "at": "2026-11-30T00:32:46-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "Re-run on the installed build: the title bar shows the viewfinder, timer 00:01 and Mica beside the title icons, with the red frame, as in the mockup.",
+          "at": "2026-11-30T01:09:20-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:43-07:00"
+    },
+    {
+      "id": "B11",
+      "cat": "edge",
+      "check": "**Crash or reload** mid-recording leaves a playable file",
+      "verify": "kill editor during recording: .part plays in ffprobe; reload reattaches the timer",
+      "said": null,
+      "status": "pass",
+      "evidence": "Final build: extension process killed 5 s in; the next start recovered 20261130-011646-mica-v1-0 as a playable 4.0 s video, state idle.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "Killed the editor's extension process 5 s into a recording: ffmpeg ended with it, the partial file played (5.0 s), and the next editor start finished it to video.mp4 (5.0 s, saved) and made its note.",
+          "at": "2026-11-30T00:34:18-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "Re-run on the installed build: killed the extension process 5 s in; the next start recovered a playable 4.0 s video and marked it saved.",
+          "at": "2026-11-30T01:09:20-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:43-07:00"
+    },
+    {
+      "id": "B12",
+      "cat": "edge",
+      "check": "**Forgotten** recording stops at its cap; disk floor holds",
+      "verify": "cap set to 20 s in test: stops itself; floor set above free space: refuses to start",
+      "said": null,
+      "status": "pass",
+      "evidence": "Final build: a 15 s cap stopped 20261130-011603-mica-v1-0 by itself, video 15.000000 s.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "A 15 s cap stopped a recording by itself (video exactly 15.0 s, saved). The free-space floor refused to start at 5 GB free (unit test).",
+          "at": "2026-11-30T00:31:01-07:00"
+        },
+        {
+          "status": "pass",
+          "evidence": "Re-run on the installed build: a 15 s cap stopped the recording by itself, video exactly 15.0 s.",
+          "at": "2026-11-30T01:09:20-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:43-07:00"
+    },
+    {
+      "id": "B13",
+      "cat": "visual",
+      "check": "**Video plays** in the editor file panel",
+      "verify": "open the mp4 via agentEditor.filePanel.open, screenshot shows playing video",
+      "said": null,
+      "status": "pass",
+      "evidence": "Final build: rec open played 20261130-011646-mica-v1-0 in a floating file-panel card (fin-open.png).",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "rec open latest: the test editor opened video.mp4 in a floating file-panel card showing the recorded frame (screenshot v4-open.png).",
+          "at": "2026-11-30T00:32:46-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:43-07:00"
+    },
+    {
+      "id": "B14",
+      "cat": "persist",
+      "check": "Cleanup registered and **no idle cost**",
+      "verify": "row in auto-cleanup-systems.md; no process besides editor while idle (ps/tasklist)",
+      "said": null,
+      "status": "pass",
+      "evidence": "Final install: no ffmpeg running while idle (count 0); cleanup row C31 in auto-cleanup-systems.md.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "Cleanup is registered as row C31 in the shared cleanup list. While idle the recorder does one 0.2 ms folder check per second, and no ffmpeg process runs.",
+          "at": "2026-11-30T00:37:57-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:43-07:00"
+    },
+    {
+      "id": "B4",
+      "cat": "intent",
+      "check": "**Mic** on demand, only the chosen device",
+      "verify": "record with RØDE: audio track present; with device missing: video only, Bose never opened",
+      "said": "I also want the microphone to work whenever I want",
+      "status": "pass",
+      "evidence": "Final code: RØDE recording had video 4.5 s and audio 4.6 s; a disconnected mic name recorded video only (micWhy set), no other device opened.",
+      "history": [
+        {
+          "status": "pass",
+          "evidence": "Button-click recording with the RØDE set in the editor settings had video 6.5 s and audio 6.55 s; with a microphone name that is not connected it recorded video only and logged why, opening no other device.",
+          "at": "2026-11-30T00:37:21-07:00"
+        }
+      ],
+      "at": "2026-11-30T01:17:43-07:00"
+    }
+  ],
+  "rounds": [],
+  "metrics": [
+    {
+      "id": "M1",
+      "name": "**Raw size** per minute",
+      "unit": "MB/min",
+      "better": "lower",
+      "target": 8.0,
+      "how": "ffprobe size/duration of a 5-min real recording",
+      "desc": "disk used per minute of recording",
+      "measures": [
+        {
+          "value": 8.2,
+          "at": "2026-11-30T00:40:27-07:00",
+          "note": "spike: 6.6 s -> 0.90 MB, main editor window at 30 fps, cq 28"
+        },
+        {
+          "value": 2.4,
+          "at": "2026-11-30T00:40:27-07:00",
+          "note": "25 s test-editor recording -> 1.0 MB with the GPU path (mostly still window); a busy 5-min real recording still to measure"
+        }
+      ],
+      "waived": null
+    },
+    {
+      "id": "M2",
+      "name": "**ffmpeg CPU** while recording",
+      "unit": "%",
+      "better": "lower",
+      "target": 5.0,
+      "how": "typeperf ffmpeg % Processor Time over 60 s / cores",
+      "desc": "load on the PC while recording",
+      "measures": [
+        {
+          "value": 15.4,
+          "at": "2026-11-30T00:40:27-07:00",
+          "note": "baseline: frames copied to memory and converted on the CPU (185% of one core, 244 MB)"
+        },
+        {
+          "value": 0.87,
+          "at": "2026-11-30T00:40:27-07:00",
+          "note": "frames go straight from the window capture to the NVIDIA encoder (147 MB), measured through the extension over 20 s"
+        }
+      ],
+      "waived": null
+    },
+    {
+      "id": "M3",
+      "name": "**Note ready** after stop, per minute of video",
+      "unit": "s/min",
+      "better": "lower",
+      "target": 30.0,
+      "how": "meta.json stop->note_ready timestamps",
+      "desc": "how fast the note is ready",
+      "measures": [
+        {
+          "value": 59.0,
+          "at": "2026-11-30T00:40:27-07:00",
+          "note": "19 s video with speech -> note in 18.7 s (fixed costs: Haiku call, upload); per-minute figure inflated for short clips"
+        },
+        {
+          "value": 8.8,
+          "at": "2026-11-30T00:55:10-07:00",
+          "note": "179 s recording with speech -> note in 26.2 s (local GPU transcript, Haiku $0.0056, 7 frames)"
+        }
+      ],
+      "waived": null
+    }
+  ],
+  "skips": {
+    "deploy": "covered by the 14 checks and 3 numbers: install (B9), tests (unit 34 + e2e 6), data paths (B7/B8), safety (mic B4, two review rounds), perf (M1-M3)",
+    "coverage": "covered by the 14 checks and 3 numbers: install (B9), tests (unit 34 + e2e 6), data paths (B7/B8), safety (mic B4, two review rounds), perf (M1-M3)",
+    "function": "covered by the 14 checks and 3 numbers: install (B9), tests (unit 34 + e2e 6), data paths (B7/B8), safety (mic B4, two review rounds), perf (M1-M3)",
+    "data": "covered by the 14 checks and 3 numbers: install (B9), tests (unit 34 + e2e 6), data paths (B7/B8), safety (mic B4, two review rounds), perf (M1-M3)",
+    "env": "covered by the 14 checks and 3 numbers: install (B9), tests (unit 34 + e2e 6), data paths (B7/B8), safety (mic B4, two review rounds), perf (M1-M3)",
+    "integration": "covered by the 14 checks and 3 numbers: install (B9), tests (unit 34 + e2e 6), data paths (B7/B8), safety (mic B4, two review rounds), perf (M1-M3)",
+    "perf": "covered by the 14 checks and 3 numbers: install (B9), tests (unit 34 + e2e 6), data paths (B7/B8), safety (mic B4, two review rounds), perf (M1-M3)",
+    "scope": "covered by the 14 checks and 3 numbers: install (B9), tests (unit 34 + e2e 6), data paths (B7/B8), safety (mic B4, two review rounds), perf (M1-M3)",
+    "cleanup": "covered by the 14 checks and 3 numbers: install (B9), tests (unit 34 + e2e 6), data paths (B7/B8), safety (mic B4, two review rounds), perf (M1-M3)",
+    "safety": "covered by the 14 checks and 3 numbers: install (B9), tests (unit 34 + e2e 6), data paths (B7/B8), safety (mic B4, two review rounds), perf (M1-M3)",
+    "report": "covered by the 14 checks and 3 numbers: install (B9), tests (unit 34 + e2e 6), data paths (B7/B8), safety (mic B4, two review rounds), perf (M1-M3)"
+  },
+  "dropped": [],
+  "page": {}
+}

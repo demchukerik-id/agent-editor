@@ -1,0 +1,1 @@
+d => { d.querySelector('#views button[data-v="space"]').click(); return new Promise(r => setTimeout(() => r(JSON.stringify({ blocks: d.querySelectorAll('#space .proj').length, boxes: d.querySelectorAll('#space .box').length, cards: d.querySelectorAll('.card').length, gridHidden: d.getElementById('cols').hidden })), 300)); }

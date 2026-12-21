@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mascot wheel · 5 designs</title>
+<style>
+  :root {
+    --bg: #17181c; --panel: #1d1e23; --line: #34353c; --text: #c9cbd1; --dim: #6c6e78;
+    --heather: #a48fc0; --heather-hi: #cdb8ec; --hot: #ffb070; --white: #f4ede4;
+    --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--mono); padding: 22px 18px 40px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; letter-spacing: .02em; }
+  .hint { color: var(--dim); margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; position: relative; height: 420px; overflow: hidden; touch-action: none; user-select: none; }
+  .card header { position: absolute; left: 12px; top: 9px; right: 12px; color: var(--dim); font-size: 12px; }
+  .card header span { display: block; }
+  .card header b { color: var(--text); font-weight: 600; }
+  .mascot { position: absolute; left: 50%; top: calc(50% + 16px); width: 64px; height: 64px; margin: -32px 0 0 -32px; cursor: grab; z-index: 3; image-rendering: pixelated; transition: transform .12s ease; }
+  .mascot:active { cursor: grabbing; }
+  .card.open .mascot { transform: scale(.82); }
+  .status { position: absolute; left: 12px; right: 12px; bottom: 10px; color: var(--dim); font-size: 12px; min-height: 18px; }
+  .status em { color: var(--heather-hi); font-style: normal; }
+  .wheel { position: absolute; inset: 0; pointer-events: none; z-index: 2; opacity: 0; transition: opacity .12s ease; }
+  .card.open .wheel { opacity: 1; }
+  svg text { font-family: var(--mono); }
+  canvas.fx { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+</style>
+</head>
+<body>
+<h1>Mascot wheel · pick a design</h1>
+<p class="hint">Press the mascot and drag toward a slice, then let go. Voice is the only live slice for now; the others are empty slots. Esc or letting go in the middle cancels.</p>
+
+<div class="grid" id="grid"></div>
+
+<script>
+// ---------- shared ----------
+const SLICES = [
+  { id: 'voice', label: 'Voice', live: true },
+  { id: 's2', label: '', live: false },
+  { id: 's3', label: '', live: false },
+  { id: 's4', label: '', live: false },
+];
+const N = SLICES.length;
+const START = -90;           // slice 0 points up
+const DEAD = 34;             // px from centre that cancels
+
+// The pinned puff, as an 8x8 sprite (1 = body, 2 = eye, 3 = shade).
+const SPRITE = [
+  '..1111..',
+  '.111111.',
+  '11111111',
+  '11211211',
+  '11211211',
+  '13111131',
+  '.133331.',
+  '..1..1..',
+];
+function mascotSVG() {
+  const col = { 1: '#a48fc0', 2: '#1b1a22', 3: '#8a76a6' };
+  let r = '';
+  SPRITE.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${col[c]}"/>`; }));
+  return `<svg class="mascot" viewBox="0 0 8 8" shape-rendering="crispEdges">${r}</svg>`;
+}
+// speaker icon, 16x16 line art
+const SPEAKER = (c, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="${c}" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 6h2.5l3.5-3v10l-3.5-3H2.5z"/><path d="M11 5.5c1 .8 1 4.2 0 5"/><path d="M12.8 3.8c2 1.7 2 6.7 0 8.4"/></svg>`;
+const speakerPath = 'M2.5 6h2.5l3.5-3v10l-3.5-3H2.5z M11 5.5c1 .8 1 4.2 0 5 M12.8 3.8c2 1.7 2 6.7 0 8.4';
+
+const polar = (cx, cy, r, deg) => [cx + r * Math.cos(deg * Math.PI / 180), cy + r * Math.sin(deg * Math.PI / 180)];
+function arc(cx, cy, r0, r1, a0, a1) {
+  const [x0, y0] = polar(cx, cy, r1, a0), [x1, y1] = polar(cx, cy, r1, a1);
+  const [x2, y2] = polar(cx, cy, r0, a1), [x3, y3] = polar(cx, cy, r0, a0);
+  const big = a1 - a0 > 180 ? 1 : 0;
+  return `M${x0} ${y0}A${r1} ${r1} 0 ${big} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${big} 0 ${x3} ${y3}Z`;
+}
+const sliceCenter = i => START + i * 360 / N;
+
+// Each design: build(svg, cx, cy) once, then paint(state) on every pointer move.
+// state = { sel: index|-1, t: seconds since open }
+const DESIGNS = [
+  {
+    name: 'Outline', note: 'like the VOICE box: one thin line in the mascot colour',
+    build(svg, cx, cy) {
+      let s = `<circle cx="${cx}" cy="${cy}" r="112" fill="none" stroke="#34353c"/>`;
+      SLICES.forEach((sl, i) => {
+        const a = sliceCenter(i), w = 360 / N;
+        s += `<path data-i="${i}" class="seg" d="${arc(cx, cy, 50, 112, a - w / 2 + 2, a + w / 2 - 2)}" fill="transparent" stroke="#a48fc0" stroke-opacity=".35"/>`;
+        const [x, y] = polar(cx, cy, 84, a);
+        s += sl.live
+          ? `<g data-l="${i}" transform="translate(${x - 8} ${y - 15})"><path d="${speakerPath}" fill="none" stroke="#c9cbd1" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/><text x="8" y="31" text-anchor="middle" font-size="11" fill="#c9cbd1">${sl.label}</text></g>`
+          : `<text data-l="${i}" x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" fill="#4a4c55">· · ·</text>`;
+      });
+      svg.innerHTML = s;
+    },
+    paint(svg, st) {
+      svg.querySelectorAll('.seg').forEach(p => {
+        const on = +p.dataset.i === st.sel;
+        p.setAttribute('stroke-opacity', on ? 1 : .35);
+        p.setAttribute('fill', on ? 'rgba(164,143,192,.10)' : 'transparent');
+      });
+    },
+  },
+  {
+    name: 'Pixel', note: 'stepped blocks, drawn on the same pixel grid as the mascot',
+    build(svg, cx, cy) {
+      const P = 6; let s = '';
+      SLICES.forEach((sl, i) => {
+        const a = sliceCenter(i);
+        for (let gy = -20; gy <= 20; gy++) for (let gx = -20; gx <= 20; gx++) {
+          const x = gx * P, y = gy * P, r = Math.hypot(x, y);
+          if (r < 54 || r > 112) continue;
+          let d = (Math.atan2(y, x) * 180 / Math.PI - a + 540) % 360 - 180;
+          if (Math.abs(d) > 180 / N - 4) continue;
+          s += `<rect data-i="${i}" class="px" x="${cx + x - P / 2}" y="${cy + y - P / 2}" width="${P - 1}" height="${P - 1}" fill="#a48fc0" data-o="${r > 104 ? .55 : .12}" fill-opacity="${r > 104 ? .55 : .12}"/>`;
+        }
+        const [x, y] = polar(cx, cy, 82, a);
+        s += sl.live
+          ? `<g transform="translate(${x - 8} ${y - 14})"><path d="${speakerPath}" fill="none" stroke="#e9e3f3" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><text x="8" y="30" text-anchor="middle" font-size="11" fill="#e9e3f3">${sl.label}</text></g>`
+          : `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" fill="#4a4c55">· ·</text>`;
+      });
+      svg.innerHTML = s;
+    },
+    paint(svg, st) {
+      svg.querySelectorAll('.px').forEach(p => {
+        const on = +p.dataset.i === st.sel;
+        p.setAttribute('fill', on ? '#e2d2fa' : '#a48fc0');
+        p.style.opacity = on ? 1 : .35;
+        if (on) p.setAttribute('fill-opacity', .42); else p.setAttribute('fill-opacity', p.dataset.o);
+      });
+    },
+  },
+  {
+    name: 'Glyph ring', note: 'the black-hole look: a ring of code characters, the chosen arc runs hot',
+    canvas: true,
+    build(svg, cx, cy) {
+      let s = '';
+      SLICES.forEach((sl, i) => {
+        const [x, y] = polar(cx, cy, 72, sliceCenter(i));
+        s += sl.live
+          ? `<g transform="translate(${x - 8} ${y - 14})"><path d="${speakerPath}" fill="none" stroke="#f4ede4" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><text x="8" y="30" text-anchor="middle" font-size="11" fill="#f4ede4">${sl.label}</text></g>`
+          : `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" fill="#4a4c55">·</text>`;
+      });
+      svg.innerHTML = s;
+    },
+    paint() {},
+    fx(ctx, cx, cy, st) {
+      const src = 'def voice(agent): return pick(VOICES, agent.voice) if agent else None  # wheel ';
+      ctx.font = '600 10px Consolas, monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const n = 132;
+      for (let k = 0; k < n; k++) {
+        const deg = k * 360 / n + st.t * 6;
+        const rr = 112 + 3 * Math.sin(k * 1.7 + st.t * 2);
+        const [x, y] = polar(cx, cy, rr, deg);
+        let d = (deg - sliceCenter(st.sel) + 540) % 360 - 180;
+        const hot = st.sel >= 0 ? Math.max(0, 1 - Math.abs(d) / (180 / N)) : 0;
+        const r = 140 + 115 * hot, g = 120 + 70 * hot, b = 170 - 60 * hot;
+        ctx.fillStyle = `rgba(${r},${g},${b},${.35 + .65 * hot})`;
+        ctx.save(); ctx.translate(x, y); ctx.rotate((deg + 90) * Math.PI / 180);
+        ctx.fillText(src[k % src.length], 0, 0); ctx.restore();
+      }
+      if (st.sel >= 0) {
+        ctx.save(); ctx.shadowColor = '#ffb070'; ctx.shadowBlur = 16; ctx.strokeStyle = 'rgba(255,176,112,.55)'; ctx.lineWidth = 1.2;
+        const a = sliceCenter(st.sel) * Math.PI / 180, w = Math.PI / N;
+        ctx.beginPath(); ctx.arc(cx, cy, 96, a - w + .06, a + w - .06); ctx.stroke(); ctx.restore();
+      }
+    },
+  },
+  {
+    name: 'Event horizon', note: 'a dark disc with a photon ring; options orbit it, the chosen one lights the ring',
+    canvas: true,
+    build(svg, cx, cy) {
+      let s = '';
+      SLICES.forEach((sl, i) => {
+        const [x, y] = polar(cx, cy, 108, sliceCenter(i));
+        s += `<circle data-i="${i}" class="dot" cx="${x}" cy="${y}" r="17" fill="#1d1e23" stroke="#3b3c44"/>`;
+        s += sl.live
+          ? `<g transform="translate(${x - 8} ${y - 8})"><path d="${speakerPath}" fill="none" stroke="#c9cbd1" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></g><text class="lbl" x="${x}" y="${y + 32}" text-anchor="middle" font-size="11" fill="#c9cbd1">${sl.label}</text>`
+          : '';
+      });
+      svg.innerHTML = s;
+    },
+    paint(svg, st) {
+      svg.querySelectorAll('.dot').forEach(c => {
+        const on = +c.dataset.i === st.sel;
+        c.setAttribute('stroke', on ? '#ffb070' : '#3b3c44');
+        c.setAttribute('r', on ? 19 : 17);
+      });
+    },
+    fx(ctx, cx, cy, st) {
+      const g = ctx.createRadialGradient(cx, cy, 40, cx, cy, 100);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.35, 'rgba(255,150,80,.22)'); g.addColorStop(1, 'rgba(164,143,192,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 100, 0, 7); ctx.fill();
+      ctx.fillStyle = '#0b0b0e'; ctx.beginPath(); ctx.arc(cx, cy, 46, 0, 7); ctx.fill();
+      ctx.save(); ctx.shadowColor = '#ffc890'; ctx.shadowBlur = 10;
+      ctx.strokeStyle = 'rgba(255,200,140,.75)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(cx, cy, 49 + Math.sin(st.t * 3) * .6, 0, 7); ctx.stroke();
+      if (st.sel >= 0) {
+        const a = sliceCenter(st.sel) * Math.PI / 180;
+        ctx.strokeStyle = 'rgba(255,176,112,.9)'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(cx, cy, 58, a - .5, a + .5); ctx.stroke();
+      }
+      ctx.restore();
+    },
+  },
+  {
+    name: 'Chat wheel', note: 'the classic game wheel: glass wedges, the chosen one fills',
+    build(svg, cx, cy) {
+      let s = `<circle cx="${cx}" cy="${cy}" r="116" fill="rgba(10,10,14,.55)" stroke="#2c2d33"/>`;
+      SLICES.forEach((sl, i) => {
+        const a = sliceCenter(i), w = 360 / N;
+        s += `<path data-i="${i}" class="seg" d="${arc(cx, cy, 44, 116, a - w / 2, a + w / 2)}" fill="transparent" stroke="#2c2d33"/>`;
+        const [x, y] = polar(cx, cy, 82, a);
+        s += sl.live
+          ? `<g transform="translate(${x - 8} ${y - 15})"><path d="${speakerPath}" fill="none" stroke="#e8e8ec" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/><text x="8" y="31" text-anchor="middle" font-size="11" fill="#e8e8ec">${sl.label}</text></g>`
+          : `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" fill="#45474f">empty</text>`;
+      });
+      svg.innerHTML = s;
+    },
+    paint(svg, st) {
+      svg.querySelectorAll('.seg').forEach(p => p.setAttribute('fill', +p.dataset.i === st.sel ? 'rgba(164,143,192,.28)' : 'transparent'));
+    },
+  },
+];
+
+// ---------- interaction, the same for every design ----------
+function mount(design, n) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `<header><b>${n}. ${design.name}</b><span>${design.note}</span></header>
+    ${design.canvas ? '<canvas class="fx"></canvas>' : ''}
+    <svg class="wheel"></svg>${mascotSVG()}<div class="status">press the mascot and drag</div>`;
+  document.getElementById('grid').appendChild(card);
+  const svg = card.querySelector('.wheel'), m = card.querySelector('.mascot'), status = card.querySelector('.status');
+  const cv = card.querySelector('canvas'), ctx = cv && cv.getContext('2d');
+  let cx, cy, st = { sel: -1, t: 0 }, open = false, t0 = 0, raf = 0;
+
+  const size = () => {
+    const r = card.getBoundingClientRect(); cx = r.width / 2; cy = r.height / 2 + 16;
+    svg.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
+    if (cv) { const k = devicePixelRatio || 1; cv.width = r.width * k; cv.height = r.height * k; ctx.setTransform(k, 0, 0, k, 0, 0); }
+    design.build(svg, cx, cy); design.paint(svg, st);
+  };
+  const frame = () => {   // animation runs only while the wheel is open
+    st.t = (performance.now() - t0) / 1000;
+    ctx.clearRect(0, 0, cv.width, cv.height); design.fx(ctx, cx, cy, st);
+    if (open) raf = requestAnimationFrame(frame);
+  };
+  const close = (pick) => {
+    open = false; card.classList.remove('open'); cancelAnimationFrame(raf);
+    if (ctx) setTimeout(() => !open && ctx.clearRect(0, 0, cv.width, cv.height), 130);
+    if (pick >= 0 && SLICES[pick].live) status.innerHTML = `picked <em>${SLICES[pick].label}</em> → voice picker opens here (next step)`;
+    else if (pick >= 0) status.textContent = 'empty slot';
+    else status.textContent = 'cancelled';
+    st.sel = -1; design.paint(svg, st);
+  };
+  let down = null;
+  m.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; m.setPointerCapture(e.pointerId); e.preventDefault(); });
+  m.addEventListener('pointermove', e => {
+    if (!down) return;
+    const r = card.getBoundingClientRect(), dx = e.clientX - r.left - cx, dy = e.clientY - r.top - cy;
+    if (!open && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) {
+      open = true; card.classList.add('open'); t0 = performance.now(); status.textContent = 'drag to a slice, let go to pick';
+      if (ctx) frame();
+    }
+    if (!open) return;
+    let sel = -1;
+    if (Math.hypot(dx, dy) > DEAD) {
+      const deg = Math.atan2(dy, dx) * 180 / Math.PI;
+      sel = Math.round(((deg - START + 360) % 360) / (360 / N)) % N;
+    }
+    if (sel !== st.sel) { st.sel = sel; design.paint(svg, st); }
+  });
+  m.addEventListener('pointerup', () => { if (open) close(st.sel); down = null; });
+  m.addEventListener('pointercancel', () => { if (open) close(-1); down = null; });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && open) { close(-1); down = null; } });
+  new ResizeObserver(size).observe(card);
+}
+DESIGNS.forEach((d, i) => mount(d, i + 1));
+</script>
+</body>
+</html>

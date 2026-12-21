@@ -1,0 +1,24 @@
+{
+  "id": "P-261031-357a",
+  "name": "PC link, a second agent on the other PC",
+  "opened": "2026-10-31",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-10-31",
+      "by": "Twin v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "when a system spans two machines, have the other machine's agent review and test it read-only before it changes anything there, and fix what it reports before it continues.",
+      "why": "The other PC's agent, guided over remote-bridge, did its own inventory, merge, join and tests, and asked the user in its own tab before every change. Its review of my repo found 4 real bugs before they hit its PC (a plain-word placeholder that broke `Path.home()`, a plugin name that differs per PC, an auth failure reported as a conflict, a cron PATH crash), and later a watcher that never re-read its settings.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

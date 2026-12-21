@@ -1,0 +1,24 @@
+# agent-reaper --dry-run --min-unattached 0, 2026-10-25 22:35:44 (grace 0 so the full close list shows; the real runs wait 10 min from first sighting)
+WOULD CLOSE  1                            unattached >= 1 min                      %1 claude pid 4165
+WOULD CLOSE  12                           unattached >= 1 min                      %12 claude pid 7246
+WOULD CLOSE  15                           unattached >= 1 min                      %3 claude pid 4737
+WOULD CLOSE  16                           unattached >= 1 min                      %4 claude pid 4752
+SKIP         20                           open in VS Code (attached)               %20 claude pid 217129
+WOULD CLOSE  28cld-the-boss               unattached >= 1 min                      %5 claude pid 4765
+WOULD CLOSE  29cld-sessions-overview      unattached >= 1 min                      %6 claude pid 4781
+WOULD CLOSE  36cld-durable-pi             unattached >= 1 min                      %15 claude pid 16300
+WOULD CLOSE  39cld-browser-bridge-fix     unattached >= 1 min                      %7 claude pid 4794
+WOULD CLOSE  44cld-last-fetch-director    unattached >= 1 min                      %8 claude pid 4816
+WOULD CLOSE  51cld-topaz-safety-watch     unattached >= 1 min                      %9 claude pid 4824
+WOULD CLOSE  63cld-work-work               unattached >= 1 min                      %10 claude pid 4850
+WOULD CLOSE  claude-pane-16               unattached >= 1 min                      %16 claude pid 22478
+WOULD CLOSE  claude-pane-19               unattached >= 1 min                      %19 claude pid 72029
+SKIP         claude-pane-21               the session agent-reaper runs in         %21 claude pid 447946
+SKIP         claude-pane-27               open in VS Code (attached)               %27 claude pid 888908
+WOULD CLOSE  claude-pane-38               unattached >= 1 min                      %14 claude pid 12925
+WOULD CLOSE  codex-pane-18                unattached >= 1 min                      %18 codex pid 25477
+SKIP         codex-pane-22                open in VS Code (attached)               %22 codex pid 448235
+SKIP         remote-bridge                service session                          -
+SKIP         sessions-overview            service session                          -
+OUTSIDE      pid 22647 codex  (report only) ~/.codex/packages/app-server-daemon/releases/0.164.0-x86_64-unknown-linux-musl/bin/codex a
+OUTSIDE      pid 22802 codex  (report only) ~/.codex/packages/app-server-daemon/releases/0.164.0-x86_64-unknown-linux-musl/bin/codex a

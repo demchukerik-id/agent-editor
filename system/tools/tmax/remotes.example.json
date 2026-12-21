@@ -1,0 +1,15 @@
+{
+  "local": {
+    "label": "this machine"
+  },
+  "laptop": {
+    "destination": "laptop",
+    "tmux": "tmux",
+    "label": "laptop"
+  },
+  "server": {
+    "destination": "server",
+    "tmux": "tmux",
+    "label": "big server"
+  }
+}

@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# bridge-watchdog — keep the bridge's background processes alive.
+#
+# Deliberately does NOT touch Chrome. A watchdog that could launch a browser
+# would pop a window on the operator's screen at arbitrary hours. Chrome stays
+# a human decision via the Bridge Profiles desktop shortcut; this repairs what
+# can be repaired invisibly, so the bridge works the moment Chrome is open:
+#
+#   server     WSL, 127.0.0.1:7777. Restarted when /health does not answer ok,
+#              inside tmux session bb-server (a tmux session keeps WSL alive).
+#   daemon     WSL, cdp_daemon.py. Started when gone, restarted on duplicates.
+#   forwarder  Windows, 0.0.0.0:9334 -> Chrome 9333. Started hidden when the
+#              port does not accept connections.
+#
+# Run every minute by the Windows task BrowserBridgeWatchdog
+# (windows/install-watchdog.ps1) and once by the Bridge Profiles shortcut.
+# Idempotent. Every restart writes one line to ~/.browser-bridge/watchdog.log.
+#
+# 2026-10-04: the cron run of the old version logged "cdp_daemon FAILED" every
+# 3 minutes for days: cron's PATH has no ~/.local/bin, so `bridge-daemon` was
+# never found. Everything here is called by absolute path.
+#
+# usage: bridge-watchdog [--quiet]
+set -u
+
+REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+SERVER="http://127.0.0.1:7777"
+WSL_PORT=9334
+LOG="$HOME/.browser-bridge/watchdog.log"
+QUIET=0; [ "${1:-}" = "--quiet" ] && QUIET=1
+
+say(){ [ "$QUIET" = 1 ] || echo "$*"; }
+log(){ mkdir -p "$(dirname "$LOG")"; echo "$(date '+%F %T') $*" >> "$LOG"; say "$*"; }
+healthy(){ curl -s -m 3 "$SERVER/health" 2>/dev/null | grep -q '"ok": true'; }
+
+GW=$(ip route show default 2>/dev/null | awk '{print $3}')
+[ -n "$GW" ] || { log "no default gateway, skipping"; exit 0; }
+fwd_up(){ timeout 2 bash -c "</dev/tcp/$GW/$WSL_PORT" 2>/dev/null; }
+
+# 1. Server -------------------------------------------------------------
+if healthy; then
+  say "server: ok"
+else
+  if ss -ltn 2>/dev/null | grep -q ':7777 '; then reason="port held, /health no answer"; else reason="not running"; fi
+  # A hung server still holds the port; clear it before starting a new one.
+  pkill -f '^python3 server/server.py' 2>/dev/null
+  tmux kill-session -t bb-server 2>/dev/null
+  sleep 0.5
+  tmux new-session -d -s bb-server "cd '$REPO' && exec python3 server/server.py >>/tmp/bridge.log 2>&1"
+  for _ in $(seq 1 12); do sleep 0.5; healthy && break; done
+  log "restart server reason=\"$reason\" result=$(healthy && echo up || echo 'FAILED, see /tmp/bridge.log')"
+fi
+
+# 2. CDP daemon ---------------------------------------------------------
+# Restart only when the process is gone or duplicated. A daemon that runs but
+# cannot reach CDP is usually Chrome's fault, and bouncing it would hide that.
+# daemon-restart finds the daemon by argv and skips its own ancestors (pkill
+# on the daemon path killed callers on 2026-09-19).
+n=$("$REPO/scripts/daemon-restart" status 2>/dev/null | grep -c '^daemon pid')
+if [ "$n" = 1 ]; then
+  say "daemon: ok"
+else
+  reason=$([ "$n" = 0 ] && echo "not running" || echo "$n duplicates")
+  out=$("$REPO/scripts/daemon-restart" restart 2>&1 | tail -1)
+  log "restart daemon reason=\"$reason\" result=\"$out\""
+fi
+
+# 3. Windows CDP forwarder ----------------------------------------------
+if fwd_up; then
+  say "forwarder: ok"
+else
+  # python.exe, not pythonw.exe: the firewall allows inbound WSL traffic for
+  # python.exe only, and a pythonw forwarder listens but WSL cannot reach it.
+  . "$REPO/scripts/_winenv.sh"
+  fwd="${WIN_LOCALAPPDATA}\\chrome-debug-forwarder.py"
+  (cd /mnt/c && powershell.exe -NoProfile -Command \
+    "Start-Process -WindowStyle Hidden -FilePath python -ArgumentList '\"$fwd\"'" >/dev/null 2>&1)
+  for _ in $(seq 1 10); do sleep 0.5; fwd_up && break; done
+  log "restart forwarder reason=\"$WSL_PORT closed\" result=$(fwd_up && echo up || echo FAILED)"
+fi
+
+# 4. Chrome: report only ------------------------------------------------
+if curl -s -m 3 "http://$GW:$WSL_PORT/json/version" 2>/dev/null | grep -q '"Browser"'; then
+  say "chrome: ok"
+else
+  say "chrome: not open, start it with the Bridge Profiles shortcut"
+fi
+exit 0

@@ -1,0 +1,56 @@
+{
+  "name": "voice-library",
+  "displayName": "Voice Library",
+  "description": "A page that shows the agents' ElevenLabs voices: hear a sample, give a voice to an agent, add or remove saved voices.",
+  "publisher": "local",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onCommand:voiceLibrary.open",
+    "onWebviewPanel:voiceLibrary",
+    "onCommand:voiceLibrary.popOut",
+    "onCommand:voiceLibrary.dock"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "voiceLibrary.open",
+        "title": "Voice Library: Open / Close",
+        "category": "Voices",
+        "icon": "$(unmute)"
+      },
+      {
+        "command": "voiceLibrary.popOut",
+        "title": "Voice Library: Move into Its Own Window",
+        "category": "Voices"
+      },
+      {
+        "command": "voiceLibrary.dock",
+        "title": "Voice Library: Back into the Main Window",
+        "category": "Voices"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "voiceLibrary.open",
+          "when": "view == agentFilesSessions.view",
+          "group": "navigation@1"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "voiceLibrary.popOut",
+        "key": "ctrl+alt+shift+f9"
+      },
+      {
+        "command": "voiceLibrary.dock",
+        "key": "ctrl+alt+shift+f10"
+      }
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+{
+    "security.allowedUNCHosts": [
+        "wsl.localhost"
+    ],
+    "workbench.iconTheme": "catppuccin-frappe",
+    "editor.minimap.enabled": false,
+    "claudeCode.preferredLocation": "panel",
+    "git.enableSmartCommit": true,
+    "terminal.integrated.mouseWheelScrollSensitivity": 3,
+    "workbench.colorTheme": "Mayukai Mono",
+    "terminal.integrated.initialHint": false,
+    "terminal.integrated.enableImages": true,
+    "terminal.integrated.windowsUseConptyDll": true,
+    "workbench.preferredHighContrastColorTheme": "fb25d871-4a7c-49f5-9426-1f7eb00c2699",
+    "terminal.integrated.tabs.title": "${sequence}",
+    "terminal.integrated.tabs.description": "${task}${separator}${local}${separator}${cwdFolder}",
+    "editor.accessibilitySupport": "off",
+    "workbench.statusBar.visible": false,
+    "window.density.layout": "compact",
+    "chat.disableAIFeatures": true,
+    "update.mode": "none",
+    "extensions.autoUpdate": "off",
+    "extensions.autoCheckUpdates": false,
+    "telemetry.telemetryLevel": "off",
+    "workbench.startupEditor": "none",
+    "window.menuBarVisibility": "hidden",
+    "window.commandCenter": false,
+    "workbench.editor.editorActionsLocation": "hidden",
+    "workbench.layoutControl.enabled": false,
+    "window.title": " ",
+    "window.controlsStyle": "custom",
+    "agentEditor.browser.humanBrowser": "chromium",
+    "agentEditor.browser.controlPort": 9412,
+    "workbench.editor.doubleClickTabToToggleEditorGroupSizes": "off",
+    "terminal.integrated.profiles.windows": {
+        "Agent picker": {
+            "path": "powershell.exe",
+            "args": [
+                "-NoLogo",
+                "-NoExit",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "C:\\Users\\demch\\OneDrive\\Desktop\\agent-editor\\shell\\new-window.ps1"
+            ],
+            "env": {
+                "POWERSHELL_UPDATECHECK": "Off"
+            }
+        }
+    },
+    "terminal.integrated.defaultProfile.windows": "Agent picker",
+    "terminal.integrated.fontFamily": "Consolas, 'Courier New', 'Agent Mascots', monospace",
+    "workbench.localHistory.exclude": {
+        "**/.config/agent-logins/**": true
+    },
+    "terminal.integrated.resizeDimensionsOverlay.enabled": false,
+    "agentRecorder.microphone": "Desktop Microphone (R\u00d8DE NT-USB Mini)",
+    "agentRecorder.microphoneOn": true,
+    "window.density.editorTabHeight": "compact",
+    "window.customTitleBarVisibility": "never"
+}

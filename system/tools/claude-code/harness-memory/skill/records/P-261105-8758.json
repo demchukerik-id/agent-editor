@@ -1,0 +1,24 @@
+{
+  "id": "P-261105-8758",
+  "name": "a script click cannot start audio in a webview",
+  "opened": "2026-11-05",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-05",
+      "by": "Cadence v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "test anything that needs a user gesture (audio, video, fullscreen, clipboard) with real CDP mouse clicks, not `element.click()`.",
+      "why": "Testing a webview's play button with `element.click()` over CDP passed once and then failed with `NotAllowedError: play() can only be initiated by a user gesture`, which looked like a bug in the page. A script click carries no user gesture. Real `Input.dispatchMouseEvent` clicks at the button's screen position played every time.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

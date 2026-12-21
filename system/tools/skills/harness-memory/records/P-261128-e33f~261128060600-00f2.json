@@ -1,0 +1,28 @@
+{
+  "aid": "261128060600-00f2",
+  "at": "2026-11-28",
+  "by": "Calla v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "tools",
+  "what": "review fixes: inbound fast path (bash check for a header icon before Python) and header counted only at prompt or line start; Enter polling; id via self_pane (Codex); fallback headers as targets; who mode parses only matching pins; installer: deterministic build, skip when installed, map.json only after install, settings with comments tolerated",
+  "why": "independent code review after done: 9 findings; a quoted header in a report also triggered the hook",
+  "files": [
+    "~/.smux/bin/tmux-bridge",
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/fonts/install-mascot-font.sh",
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/fonts/mascot_font.py"
+  ],
+  "predicted": [
+    "inbound under 10 ms on a normal prompt, send under 0.7 s, Codex id is its own pane, second installer run changes nothing"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "inbound 7 ms (was 37), send 650 ms (was 1110), quoted header gives no context, Codex Slate 'tmux-bridge id' = %1190 (own pane), second install 'already installed'"
+    ],
+    "missed": [
+      "none seen; full PC restart not run"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

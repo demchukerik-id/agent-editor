@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "See-through",
+  "version": "1.0",
+  "description": "How see-through the browser window over the agents is (Agent Editor).",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0F9sd1G9M29rFNQEfC1EODeDUW6jGADnJUIivRQsspvgS46SR3zzGpiQiDtFZq3goGL9dTkpLzvTMB6bIokS006rAzeD+uYo0BhecjfF0cgxuxeOQ1icEUhgvZi/fmvPNNFRFe5DvMfrTwOW6rQ01nDyUjKpj2AFR4OP+JPkR1BUvr9i8uS02rrRJqtlZE/QauZTbzkWSsbp3ILi3RA1+BSX41u9LHe3nrQEYMcw0gWFuAr6Zo/JMZ1WLxqteuFIe4FCJEsXpF93oF8HL+aLeeU+0DfhLJPurwavowBUoJCThIY7li1LAPBR3D12+w9Uy7Lb3Z+owdt1iRCgl6429wIDAQAB",
+  "permissions": ["nativeMessaging", "storage"],
+  "action": { "default_title": "See-through", "default_popup": "popup.html", "default_icon": { "16": "eye16.png", "32": "eye32.png", "48": "eye48.png" } },
+  "icons": { "16": "eye16.png", "32": "eye32.png", "48": "eye48.png" }
+}

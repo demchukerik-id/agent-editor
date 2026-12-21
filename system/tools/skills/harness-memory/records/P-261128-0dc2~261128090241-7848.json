@@ -1,0 +1,25 @@
+{
+  "aid": "261128090241-7848",
+  "at": "2026-11-28",
+  "by": "Lark v2.0 subagent (FIXING.md)",
+  "model": "claude-sonnet",
+  "domain": "hooks",
+  "what": "agent_files.py: fast-loop.sh added to METADATA_ONLY; mentioned_files skips leading heavy-run, time, nohup and VAR=value words; regression case in agent_files_tests.py",
+  "why": "false 'missed write' queue item for tabopen-steps.mjs",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py"
+  ],
+  "predicted": [
+    "agent-files check no longer lists files that fast-loop or prefixed read-only commands only read"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "197/197 tests; agent-files check no longer lists tabopen-steps.mjs after rebuild"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

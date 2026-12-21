@@ -1,0 +1,212 @@
+/* Bracket: the design system. Tokens, frames and every control, with their motion.
+   Rule of thumb: anything used all day moves in under 220 ms; only first open and boot go longer. */
+:root {
+  --bg0: #11171b; --bg1: #172026; --bg2: #1d272e; --bg3: #24303a;
+  --ink: #dbe3e4; --ink2: #c3cdd0; --mute: #8e9ca2; --faint: #5c6a71; --ghost: #3a474e;
+  --mint: #bfe6cf; --mint-2: rgba(191, 230, 207, .62); --mint-3: rgba(191, 230, 207, .32); --mint-f: rgba(191, 230, 207, .07);
+  --line: rgba(205, 225, 230, .085); --line-2: rgba(205, 225, 230, .16); --line-3: rgba(205, 225, 230, .26);
+  --warn: #e3d39a; --high: #e7a995; --ok: var(--mint);
+  --sans: 'IBM Plex Sans', system-ui, sans-serif; --cond: 'IBM Plex Sans Condensed', 'IBM Plex Sans', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  /* motion */
+  --t-snap: 90ms; --t-fast: 140ms; --t-med: 200ms; --t-slow: 320ms;
+  --ease: cubic-bezier(.2, .8, .2, 1); --ease-in: cubic-bezier(.5, 0, .8, .4); --ease-lock: cubic-bezier(.3, 1.5, .5, 1);
+  --cn: 8px; /* corner bracket arm */
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg0); color: var(--ink); font: 13px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input { font: inherit; color: inherit; background: none; border: 0; outline: 0; min-width: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+h1, h2, h3, p, dl, dd { margin: 0; }
+[hidden] { display: none !important; }
+::selection { background: rgba(191, 230, 207, .25); }
+:focus-visible { outline: none; }
+
+/* ---------- Type ---------- */
+.lbl { font: 500 10.5px/1 var(--cond); letter-spacing: .16em; text-transform: uppercase; color: var(--mute); }
+.lbl.mint { color: var(--mint-2); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.h1 { font: 300 30px/1 var(--sans); letter-spacing: .005em; color: var(--ink); }
+.h2 { font: 300 22px/1.1 var(--sans); }
+
+/* ---------- Corner brackets ----------
+   .bk gets four <i class="c"> corners from JS (Bracket.frame). States:
+   rest: short dim arms. hover: arms grow. on/selected: arms lock in (snap from 4px outside). */
+.bk { position: relative; }
+.bk > .c { position: absolute; width: var(--cn); height: var(--cn); border: 0 solid var(--mint-3); pointer-events: none;
+  transition: width var(--t-fast) var(--ease), height var(--t-fast) var(--ease), border-color var(--t-fast), transform var(--t-med) var(--ease-lock), opacity var(--t-fast); }
+.bk > .c.tl { left: -1px; top: -1px; border-width: 1px 0 0 1px; }
+.bk > .c.tr { right: -1px; top: -1px; border-width: 1px 1px 0 0; }
+.bk > .c.bl { left: -1px; bottom: -1px; border-width: 0 0 1px 1px; }
+.bk > .c.br { right: -1px; bottom: -1px; border-width: 0 1px 1px 0; }
+.bk.dim > .c { border-color: var(--line-3); }
+.bk.hide-c > .c { opacity: 0; }
+.bk.hover-c:hover > .c, .bk.hot > .c { opacity: 1; border-color: var(--mint-2); width: 11px; height: 11px; }
+/* lock-on: corners start 4px outside and snap to the edge */
+.bk.lock > .c { opacity: 1; border-color: var(--mint); width: 10px; height: 10px; animation: lock var(--t-med) var(--ease-lock); }
+.bk.lock > .c.tl { --dx: -4px; --dy: -4px; } .bk.lock > .c.tr { --dx: 4px; --dy: -4px; }
+.bk.lock > .c.bl { --dx: -4px; --dy: 4px; } .bk.lock > .c.br { --dx: 4px; --dy: 4px; }
+@keyframes lock { 0% { transform: translate(var(--dx), var(--dy)); opacity: 0; } 45% { opacity: 1; } 65% { opacity: .4; } 100% { transform: none; opacity: 1; } }
+
+.c-ghost { animation: c-ghost 140ms steps(2) forwards; }
+@keyframes c-ghost { to { opacity: 0; } }
+
+/* ---------- Digit roll and error blink ---------- */
+.roll { display: inline-block; overflow: hidden; vertical-align: bottom; }
+.roll > span { display: inline-block; animation: roll 133ms var(--ease) backwards; }
+@keyframes roll { from { transform: translateY(-70%); opacity: 0; } }
+.blink3 { animation: blink3 480ms steps(1) 1; }
+@keyframes blink3 { 0%, 33.3%, 66.6% { opacity: 0; } 16.6%, 50%, 83.3% { opacity: 1; } }
+
+/* ---------- Tick rule (under titles) ---------- */
+.ticks { position: relative; height: 7px; }
+.ticks::before { content: ''; position: absolute; inset: auto 0 0 0; height: 1px; background: var(--line-2); transform-origin: left; }
+.ticks::after { content: ''; position: absolute; inset: auto 0 0 0; height: 4px;
+  background: repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 10px); transform-origin: left; }
+.ticks.major::after { height: 7px; background: repeating-linear-gradient(90deg, var(--mint-3) 0 1px, transparent 1px 100px), repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 10px) bottom / 100% 4px no-repeat; }
+.ticks .mark { position: absolute; bottom: 0; width: 1px; height: 9px; background: var(--mint); transition: left var(--t-slow) var(--ease); }
+.draw > .ticks::before, .draw > .ticks::after, .ticks.draw::before, .ticks.draw::after { animation: draw var(--t-slow) var(--ease) backwards; }
+@keyframes draw { from { transform: scaleX(0); } }
+
+/* ---------- Tick meter (context, levels) ---------- */
+.meter { display: flex; gap: 3px; height: 7px; align-items: stretch; flex: 1; }
+.meter i { flex: 1; width: 1px; background: rgba(205, 225, 230, .12); transition: background var(--t-fast); }
+.meter i.on { background: var(--mint); }
+.meter.warn i.on { background: var(--warn); } .meter.high i.on { background: var(--high); }
+.meter.high i.on.last { animation: tip 1.2s steps(2) infinite; }
+@keyframes tip { 50% { opacity: .35; } }
+.meter.fill i.on { animation: seg var(--t-fast) var(--ease) backwards; animation-delay: calc(var(--k) * 18ms); }
+@keyframes seg { from { background: rgba(205, 225, 230, .12); transform: scaleY(.4); } }
+
+/* ---------- Buttons ----------
+   hover: four tiny corners slide in from 3px out. press: 1px down + a mint flash. */
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 28px; padding: 0 14px;
+  font: 500 11px/1 var(--cond); letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
+  background: rgba(205, 225, 230, .035); box-shadow: inset 0 0 0 1px var(--line-2); white-space: nowrap;
+  transition: color var(--t-fast), background var(--t-fast), box-shadow var(--t-fast), transform var(--t-snap); }
+.btn::before { content: ''; position: absolute; inset: -4px; pointer-events: none; opacity: 0;
+  background:
+    linear-gradient(var(--mint), var(--mint)) 0 0 / 6px 1px, linear-gradient(var(--mint), var(--mint)) 0 0 / 1px 6px,
+    linear-gradient(var(--mint), var(--mint)) 100% 0 / 6px 1px, linear-gradient(var(--mint), var(--mint)) 100% 0 / 1px 6px,
+    linear-gradient(var(--mint), var(--mint)) 0 100% / 6px 1px, linear-gradient(var(--mint), var(--mint)) 0 100% / 1px 6px,
+    linear-gradient(var(--mint), var(--mint)) 100% 100% / 6px 1px, linear-gradient(var(--mint), var(--mint)) 100% 100% / 1px 6px;
+  background-repeat: no-repeat; transform: scale(1.06); transition: opacity var(--t-fast), transform var(--t-fast) var(--ease); }
+.btn:hover::before, .btn:focus-visible::before { opacity: .8; transform: scale(1); }
+.btn:hover { color: var(--mint); }
+.btn:active { transform: translateY(1px); }
+.btn.flash { animation: flash 220ms var(--ease); }
+@keyframes flash { 0% { background: rgba(191, 230, 207, .22); } }
+.btn.ghost { background: none; color: var(--mute); }
+.btn.ghost:hover { color: var(--mint); }
+.btn.primary { background: var(--mint); color: #102018; box-shadow: none; overflow: visible; }
+.btn.primary:hover { color: #102018; background: #d0efdc; }
+.btn.primary .sheen { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.btn.primary .sheen::after { content: ''; position: absolute; top: 0; bottom: 0; width: 30%; left: -40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); transform: skewX(-20deg); }
+.btn.primary:hover .sheen::after { animation: sheen 520ms var(--ease); }
+@keyframes sheen { to { left: 120%; } }
+.btn[disabled] { opacity: .3; pointer-events: none; }
+/* hold to confirm: a bar sweeps under the label while held */
+.btn.hold { overflow: hidden; }
+.btn.hold .holdbar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--high); transform: scaleX(0); transform-origin: left; }
+.btn.hold.holding .holdbar { transform: scaleX(1); transition: transform 700ms linear; }
+.btn.hold.done { color: var(--high); }
+
+/* ---------- Icon button ---------- */
+.ib { position: relative; width: 26px; height: 26px; display: inline-grid; place-items: center; color: var(--mute); flex: none; transition: color var(--t-fast), transform var(--t-snap); }
+.ib::after { content: ''; position: absolute; inset: 3px; box-shadow: inset 0 0 0 1px var(--mint-3); opacity: 0; transform: scale(.7); transition: opacity var(--t-fast), transform var(--t-fast) var(--ease); }
+.ib:hover { color: var(--mint); } .ib:hover::after { opacity: 1; transform: scale(1); }
+.ib:active { transform: scale(.92); }
+.ib.on { color: var(--mint); }
+.ib.on::before { content: ''; position: absolute; bottom: 1px; left: 50%; width: 3px; height: 3px; margin-left: -1.5px; background: var(--mint); }
+.ico { width: 16px; height: 16px; display: block; flex: none; }
+.ico.xs { width: 12px; height: 12px; }
+
+/* ---------- Chips, keys, live dots ---------- */
+.chip { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 9px; font: 10.5px var(--mono); color: var(--mute); box-shadow: inset 0 0 0 1px var(--line-2); white-space: nowrap; }
+.chip.warn { color: var(--high); }
+.sq { width: 5px; height: 5px; background: var(--mint); display: inline-block; flex: none; }
+.sq.live { animation: live 2.4s ease-in-out infinite; }
+@keyframes live { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.chip.warn .sq, .sq.err { background: var(--high); }
+kbd { display: inline-grid; place-items: center; min-width: 22px; height: 21px; padding: 0 7px; font: 10.5px var(--mono); color: var(--mint); box-shadow: inset 0 0 0 1px var(--mint-3); }
+kbd.pop { animation: kpop 180ms var(--ease-lock); }
+@keyframes kpop { from { transform: scale(.7); opacity: 0; } }
+
+/* ---------- Input ---------- */
+.field { position: relative; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 6px; color: var(--mute); }
+.field::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line-3); }
+.field::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--mint); transform: scaleX(0); transform-origin: left; transition: transform var(--t-med) var(--ease); z-index: 1; }
+.field:focus-within::before { transform: scaleX(1); }
+.field:focus-within { color: var(--mint); }
+.field input { flex: 1; font-size: 12px; color: var(--ink); caret-color: var(--mint); }
+.field input::placeholder { color: var(--faint); }
+.field .count { font: 10px var(--mono); color: var(--faint); }
+
+/* ---------- Switch & segments ---------- */
+.switch { position: relative; width: 34px; height: 16px; box-shadow: inset 0 0 0 1px var(--line-3); flex: none; transition: box-shadow var(--t-fast); }
+.switch i { position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; background: var(--mute); transition: transform var(--t-med) var(--ease-lock), background var(--t-fast); }
+.switch.on { box-shadow: inset 0 0 0 1px var(--mint-2); } .switch.on i { transform: translateX(18px); background: var(--mint); }
+.seg { position: relative; display: inline-flex; }
+.seg button { position: relative; z-index: 1; padding: 5px 10px; font: 500 10.5px/1 var(--cond); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); transition: color var(--t-fast); }
+.seg button.on { color: var(--mint); }
+.seg .ind { position: absolute; top: 0; bottom: 0; box-shadow: inset 0 0 0 1px var(--mint-2); transition: left var(--t-med) var(--ease), width var(--t-med) var(--ease); }
+
+/* ---------- Text decode ---------- */
+.dec { white-space: pre; }
+.dec .g { color: var(--mint-2); }
+
+/* ---------- Popover / dropdown / menu ---------- */
+.pop { position: absolute; z-index: 30; min-width: 200px; background: rgba(22, 30, 35, .97); backdrop-filter: blur(12px); box-shadow: 0 0 0 1px var(--line-2), 0 18px 50px rgba(0, 0, 0, .45); padding: 4px; }
+.pop.open-anim { animation: pop-in 150ms steps(3, jump-none) backwards; }
+@keyframes pop-in { 0% { clip-path: inset(0 0 calc(100% - 1px) 0); } 33% { clip-path: inset(0 0 calc(100% - 1px) 0); } 66% { clip-path: inset(0 0 50% 0); } 100% { clip-path: inset(0); } }
+.pop.close-anim { animation: pop-out 120ms var(--ease-in) both; }
+@keyframes pop-out { to { clip-path: inset(0 0 calc(100% - 1px) 0); opacity: 0; } }
+.mi { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; color: var(--ink2); font-size: 12.5px; text-align: left; position: relative; transition: color var(--t-snap), background var(--t-snap); }
+.mi:hover, .mi.kb { background: var(--mint-f); color: var(--mint); }
+.mi:hover::before, .mi.kb::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 2px; background: var(--mint); }
+.mi .k { margin-left: auto; font: 10.5px var(--mono); color: var(--faint); }
+.mi .tick { width: 12px; color: var(--mint); }
+.msep { height: 1px; margin: 4px 6px; background: var(--line); }
+.cascade > * { animation: cas var(--t-fast) var(--ease) backwards; animation-delay: calc(var(--i, 0) * 22ms + 60ms); }
+@keyframes cas { 0% { opacity: 0; transform: translateX(-2px); } 40% { opacity: 1; } 60% { opacity: .45; } 100% { opacity: 1; transform: none; } }
+
+/* ---------- Tooltip ---------- */
+.tip { position: fixed; z-index: 50; pointer-events: none; padding: 5px 8px; font: 11px var(--mono); color: var(--ink); background: rgba(18, 25, 29, .96); box-shadow: 0 0 0 1px var(--line-2); max-width: 260px; }
+.tip.in { animation: tip-in 120ms var(--ease) backwards; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(3px); } }
+
+/* ---------- Toast ---------- */
+.toasts { position: absolute; right: 16px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; z-index: 40; }
+.toast { position: relative; width: 300px; padding: 11px 14px 13px; background: rgba(22, 30, 35, .96); backdrop-filter: blur(10px); animation: toast-in var(--t-med) var(--ease) backwards; }
+.toast .tt { display: flex; gap: 8px; align-items: center; }
+.toast p { color: var(--mute); font-size: 12px; margin-top: 4px; }
+.toast .life { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--mint-2); transform-origin: left; animation: life linear both; }
+.toast.out { animation: toast-out 160ms var(--ease-in) both; }
+@keyframes toast-in { from { opacity: 0; transform: translateX(16px); clip-path: inset(0 0 0 100%); } }
+@keyframes toast-out { to { opacity: 0; transform: translateX(10px); } }
+@keyframes life { to { transform: scaleX(0); } }
+
+/* ---------- Dialog ----------
+   open: a mint line draws from the center, the panel unfolds from that line, rows cascade, corners lock last.
+   close: folds back to the line and fades, faster than it opened. */
+.scrim { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(8, 12, 15, .55); animation: fade var(--t-fast) backwards; }
+.scrim.closing { animation: fade 140ms reverse both; }
+@keyframes fade { from { opacity: 0; } }
+.dlg { position: relative; width: 600px; background: rgba(22, 30, 35, .95); backdrop-filter: blur(16px); box-shadow: 0 0 0 1px var(--line), 0 30px 80px rgba(0, 0, 0, .5); }
+.dlg .seam { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--mint); pointer-events: none; opacity: 0; }
+.dlg.opening { animation: unfold 260ms var(--ease) backwards; }
+.dlg.opening .seam { animation: seam 260ms var(--ease) backwards; }
+@keyframes unfold { 0% { clip-path: inset(50% 50% 50% 50%); } 35% { clip-path: inset(calc(50% - .5px) 0 calc(50% - .5px) 0); } 100% { clip-path: inset(0 0 0 0); } }
+@keyframes seam { 0% { opacity: 1; transform: scaleX(0); } 35% { opacity: 1; transform: scaleX(1); } 70% { opacity: 0; } }
+.dlg.opening .stag > * { animation: cas var(--t-med) var(--ease) backwards; animation-delay: calc(110ms + var(--i, 0) * 35ms); }
+.dlg.closing { animation: fold 150ms var(--ease-in) both; }
+@keyframes fold { 60% { clip-path: inset(calc(50% - .5px) 0 calc(50% - .5px) 0); opacity: 1; } 100% { clip-path: inset(calc(50% - .5px) 0 calc(50% - .5px) 0); opacity: 0; } }
+
+/* ---------- Scrollbar ---------- */
+.scroll { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
+.scroll::-webkit-scrollbar { width: 6px; } .scroll::-webkit-scrollbar-thumb { background: var(--line-3); }
+
+.paused .sq.live, .paused .wave i, .paused .meter.high i.on.last { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+.err { color: var(--high); font-size: 12px; }

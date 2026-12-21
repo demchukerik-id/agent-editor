@@ -1,0 +1,441 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src __CSP__;">
+<style>
+.drag-ghost{position:fixed;top:-200px;left:0;display:flex;align-items:center;gap:7px;padding:4px 10px;border-radius:6px;white-space:nowrap;font:13px var(--vscode-editor-font-family,var(--vscode-font-family));color:var(--vscode-editorHoverWidget-foreground,var(--vscode-foreground));background:var(--vscode-editorHoverWidget-background,var(--vscode-editor-background));border:1px solid var(--vscode-editorHoverWidget-border,var(--vscode-widget-border,transparent));box-shadow:0 2px 8px var(--vscode-widget-shadow,rgba(0,0,0,.25))}
+.drag-ghost .pic,.drag-ghost svg{flex:none;display:flex}.drag-ghost canvas{image-rendering:pixelated}.drag-ghost svg{width:14px;height:14px;fill:currentColor}
+:root{--card:color-mix(in srgb,var(--vscode-editor-background),#fff 38%);--line:var(--vscode-panel-border,#8884);--accent:var(--vscode-focusBorder,#888);--px:4px}
+body.vscode-dark,body.vscode-high-contrast{--card:color-mix(in srgb,var(--vscode-editor-background),#fff 6%)}
+html,body{margin:0;height:100%}
+[hidden]{display:none!important}
+body{background:var(--vscode-editor-background);color:var(--vscode-editor-foreground);font:13px var(--vscode-font-family);padding:22px 28px;box-sizing:border-box;overflow:auto}
+#views{position:fixed;top:6px;right:16px;z-index:3;display:flex}
+#views button{background:var(--card);color:var(--vscode-descriptionForeground);border:1px solid var(--line);padding:2px 10px;font:inherit;font-size:11px;cursor:pointer;margin-left:-1px}
+#views button.on{color:var(--vscode-editor-foreground);border-color:var(--accent);position:relative}
+#space{position:fixed;left:28px;right:28px;top:34px;bottom:16px;user-select:none}
+#space .proj{position:absolute;box-sizing:border-box;border:2px solid var(--vscode-editor-background);overflow:hidden}
+#space .proj h3{margin:0;height:18px;line-height:18px;padding:0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);background:var(--card);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#space .box{position:absolute;box-sizing:border-box;border:1px solid var(--vscode-editor-background);overflow:hidden;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.15}
+#space .box:hover{outline:2px solid var(--accent);outline-offset:-2px}
+#space .box .nm{margin:0;font-weight:600}
+#space .box .sz{opacity:.75}
+#space .box canvas{margin-bottom:4px}
+#cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:28px 36px;align-items:start}
+.col{min-height:140px;padding:4px 4px 10px}
+.col.over{background:var(--vscode-list-hoverBackground)}
+.col h2{font-size:12px;letter-spacing:.18em;text-transform:uppercase;margin:0 0 12px;display:flex;gap:8px;align-items:center;color:var(--accent)}
+.col h2 .name{outline:none;padding:0 2px}
+.col h2 .name:focus{background:var(--card)}
+.col h2 .n{opacity:.55;letter-spacing:0}
+.col h2 .x{margin-left:auto;opacity:0;cursor:pointer;letter-spacing:0;font-size:14px}
+.col:hover h2 .x{opacity:.6}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,100px);gap:10px}
+.card{position:relative;width:100px;box-sizing:border-box;padding:12px 4px 7px;background:var(--card);border:1px solid var(--line);text-align:center;cursor:pointer;user-select:none;transition:transform .1s}
+.card:hover{transform:translateY(-2px);border-color:var(--accent)}
+.card.closed{opacity:.45}
+.card.closed:hover{opacity:.8}
+.card.drag{opacity:.25}
+.pic{height:calc(var(--px)*12);display:flex;align-items:flex-end;justify-content:center}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges}
+.dot{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--vscode-charts-green,#388a34)}
+.nm{font-weight:600;font-size:12px;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ver{font-size:11px;color:var(--vscode-descriptionForeground);min-height:14px}
+.empty{color:var(--vscode-descriptionForeground);font-size:12px;padding:8px 2px}
+.new{display:none;border:1px dashed var(--line);color:var(--vscode-descriptionForeground);align-items:center;justify-content:center;font-size:12px}
+#msg{color:var(--vscode-descriptionForeground)}
+#msg:empty{display:none}
+body.dragging .new{display:flex}
+</style></head>
+<body>
+<div id="msg"></div>
+<div id="views"><button data-v="grid">Grid</button><button data-v="space">Space</button></div>
+<div id="cols"></div>
+<div id="space" hidden></div>
+<script>
+const vscode = acquireVsCodeApi();
+const OTHER = 'Other';
+// A chat started in one of these folders says nothing about its project.
+const GENERIC = new Set(['demch', 'Desktop', 'OneDrive', 'claude code', 'Users', '']);
+const PX = 4; // CSS pixels per sprite pixel across; a pixel is twice as tall, as in the terminal
+let agents = [], config = { columns: [], agents: {} }, dragged = null, view = '__VIEW__', loaded = false;
+// Hover sounds (Dota 2's hero-card hover, quiet): the next of the six on each card entered.
+// The editor lets a tab start a sound only inside a click, but a sound element started once
+// that way can play again later: the first click or key in the tab unlocks all six, muted
+// (a pointerdown is too early: the editor refused the plays started there).
+const SOUNDS = __SOUNDS__.map(src => new Audio(src));
+let sound = 0, unlocked = false;
+function unlock() {
+  if (unlocked) return;
+  unlocked = true;
+  for (const a of SOUNDS) {
+    a.muted = true;
+    a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }, () => { unlocked = false; a.muted = false; });
+  }
+}
+addEventListener('click', unlock, true);
+addEventListener('keydown', unlock, true);
+function hover() {
+  if (dragged || !unlocked || !SOUNDS.length) return;
+  const a = SOUNDS[sound++ % SOUNDS.length];
+  a.currentTime = 0;
+  a.play().catch(() => {});
+}
+
+function auto(a) {
+  const base = (a.cwd || '').replace(/\/+$/, '').split('/').pop();
+  return a.cwd && !GENERIC.has(base) ? base : OTHER;
+}
+const column = a => config.agents[a.name] || auto(a);
+
+// Columns ordered by their most recently active agent, newest first; empty ones last.
+const recent = name => Math.max(0, ...agents.filter(a => column(a) === name).map(a => a.last || a.at || 0));
+function columns() {
+  const out = [...config.columns];
+  const used = new Set(agents.map(column));
+  for (const c of [...used].sort()) if (!out.includes(c)) out.push(c);
+  return out.sort((a, b) => recent(b) - recent(a));
+}
+
+function save() {
+  vscode.postMessage({ type: 'save', config });
+}
+
+function sprite(a, unit = PX) {
+  const box = document.createElement('div');
+  box.className = 'pic';
+  const px = a.pixels;
+  if (!px) return box;
+  const h = px.length, w = Math.max(...px.map(r => r.length));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.style.width = w * unit + 'px'; c.style.height = h * unit * 2 + 'px';
+  const g = c.getContext('2d');
+  px.forEach((row, y) => row.forEach((p, x) => { if (p) { g.fillStyle = p; g.fillRect(x, y, 1, 1); } }));
+  box.appendChild(c);
+  return box;
+}
+
+// The drag picture: a small label (an icon and a name) in the editor's hover colors, not a
+// faded copy of what was grabbed.
+function dragLabel(e, icon, text) {
+  const g = document.createElement('div');
+  g.className = 'drag-ghost';
+  if (icon) g.appendChild(icon);
+  g.appendChild(document.createTextNode(text));
+  document.body.appendChild(g);
+  e.dataTransfer.setDragImage(g, 12, 12);
+  setTimeout(() => g.remove(), 0);
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function card(a) {
+  const c = el('div', a.open ? 'card' : 'card closed');
+  c.title = [a.name + (a.version ? ' ' + a.version : '') + (a.open ? ' (open)' : ' (closed)'), a.subline, a.cwd || '',
+    a.open ? 'Click: go to its tab' : a.kind ? 'Click: reopen it in a new tab' : 'Its chat files are gone: it cannot be reopened',
+    'Drag: to another column here, or out onto an editor group to open it there'].filter(Boolean).join('\n');
+  c.appendChild(sprite(a));
+  c.appendChild(el('div', 'nm', a.name));
+  c.appendChild(el('div', 'ver', a.version));
+  if (a.open) c.appendChild(el('span', 'dot'));
+  c.onmouseenter = hover;
+  c.draggable = true;
+  c.onclick = () => vscode.postMessage({ type: 'go', id: a.id, tab: a.tab, name: a.name, kind: a.kind });
+  // No drag data: a drop outside this tab (an agent's terminal) gets nothing to paste.
+  c.ondragstart = e => {
+    dragged = a;
+    c.classList.add('drag');
+    document.body.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    dragLabel(e, sprite(a, 1.5).querySelector('canvas'), a.name + (a.version ? ' ' + a.version : ''));
+  };
+  c.ondragend = e => { c.classList.remove('drag'); dragEnd(e); };
+  return c;
+}
+
+function dropTarget(node, onDrop) {
+  node.ondragover = e => { if (dragged) { e.preventDefault(); node.classList.add('over'); } };
+  node.ondragleave = () => node.classList.remove('over');
+  node.ondrop = e => { e.preventDefault(); node.classList.remove('over'); if (dragged) onDrop(dragged); };
+}
+
+function moveTo(a, name) {
+  if (!config.columns.includes(name)) config.columns = columns().includes(name) ? columns() : [...columns(), name];
+  config.agents[a.name] = name;
+  save();
+  draw();
+}
+
+function rename(from, to) {
+  to = to.trim();
+  if (!to || to === from || columns().includes(to)) return draw();
+  config.columns = columns().map(c => c === from ? to : c);
+  for (const a of agents) if (column(a) === from) config.agents[a.name] = to;
+  save();
+  draw();
+}
+
+function draw() {
+  const root = document.getElementById('cols');
+  root.textContent = '';
+  document.getElementById('msg').textContent = agents.length || !loaded ? '' : 'No pinned agents yet.';
+  for (const name of columns()) {
+    const mine = agents.filter(a => column(a) === name).sort((a, b) => (b.open - a.open) || (b.last || b.at) - (a.last || a.at));
+    const col = el('div', 'col');
+    const h = el('h2');
+    const label = el('span', 'name', name);
+    label.contentEditable = 'true';
+    label.title = 'Click to rename';
+    label.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); label.blur(); } };
+    label.onblur = () => rename(name, label.textContent);
+    h.appendChild(label);
+    h.appendChild(el('span', 'n', String(mine.length)));
+    if (!mine.length) {
+      const x = el('span', 'x', '×');
+      x.title = 'Remove this empty column';
+      x.onclick = () => { config.columns = columns().filter(c => c !== name); save(); draw(); };
+      h.appendChild(x);
+    }
+    col.appendChild(h);
+    const grid = el('div', 'grid');
+    mine.forEach(a => grid.appendChild(card(a)));
+    col.appendChild(grid);
+    if (!mine.length) col.appendChild(el('div', 'empty', 'Drag agents here'));
+    dropTarget(col, a => moveTo(a, name));
+    root.appendChild(col);
+  }
+  const add = el('div', 'col new', '+ New column');
+  dropTarget(add, a => {
+    let n = 1;
+    while (columns().includes('New column ' + n)) n++;
+    moveTo(a, 'New column ' + n);
+  });
+  root.appendChild(add);
+}
+
+
+// --- Space view: a treemap, one block per column (project), one box per agent sized by the
+// disk space it uses: its transcript (log) plus the files it made (the Agent Sessions numbers).
+
+const bytes = a => (a.log || 0) + (a.files || 0);
+function size(b) {
+  return b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
+}
+
+// Squarified treemap (Bruls et al.): rows of boxes kept as close to square as possible.
+function worst(row, side) {
+  const s = row.reduce((t, r) => t + r.a, 0);
+  const max = Math.max(...row.map(r => r.a)), min = Math.min(...row.map(r => r.a));
+  return Math.max(side * side * max / (s * s), s * s / (side * side * min));
+}
+
+function squarify(items, x, y, w, h) {
+  const total = items.reduce((t, i) => t + i.v, 0);
+  const out = [];
+  if (!total || w <= 0 || h <= 0) return out;
+  let rest = items.slice().sort((a, b) => b.v - a.v).map(i => ({ i, a: i.v * w * h / total }));
+  while (rest.length) {
+    const side = Math.min(w, h);
+    let row = [rest[0]], best = worst(row, side);
+    for (let k = 1; k < rest.length; k++) {
+      const next = worst(row.concat(rest[k]), side);
+      if (next > best) break;
+      row = row.concat(rest[k]);
+      best = next;
+    }
+    const thick = row.reduce((t, r) => t + r.a, 0) / side;
+    let off = 0;
+    for (const r of row) {
+      const len = r.a / thick;
+      out.push(w >= h ? { item: r.i, x, y: y + off, w: thick, h: len } : { item: r.i, x: x + off, y, w: len, h: thick });
+      off += len;
+    }
+    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
+    rest = rest.slice(row.length);
+  }
+  return out;
+}
+
+// Order-keeping layout for the project blocks: rows filled left to right, top to bottom, in the
+// given order (newest project first), each row as close to square boxes as it can get.
+function strips(items, x, y, w, h) {
+  const total = items.reduce((t, i) => t + i.v, 0);
+  const out = [];
+  if (!total) return out;
+  const scale = w * h / total;
+  let i = 0;
+  while (i < items.length) {
+    let row = [items[i]], best = Infinity;
+    for (let k = i; k < items.length; k++) {
+      const next = items.slice(i, k + 1);
+      const rh = next.reduce((t, n) => t + n.v * scale, 0) / w;
+      const ratio = Math.max(...next.map(n => Math.max(n.v * scale / rh / rh, rh * rh / (n.v * scale))));
+      if (ratio > best) break;
+      row = next;
+      best = ratio;
+    }
+    const rh = row.reduce((t, n) => t + n.v * scale, 0) / w;
+    let off = 0;
+    for (const n of row) {
+      const len = n.v * scale / rh;
+      out.push({ item: n, x: x + off, y, w: len, h: rh });
+      off += len;
+    }
+    y += rh;
+    i += row.length;
+  }
+  return out;
+}
+
+let zoomed = null; // the project a double-click expanded to the whole view
+
+function drawSpace() {
+  const root = document.getElementById('space');
+  root.textContent = '';
+  const W = root.clientWidth, H = root.clientHeight;
+  const total = agents.reduce((t, a) => t + bytes(a), 0);
+  // Every agent keeps a box big enough to see and click, even with almost nothing on disk.
+  const floor = Math.max(total * 0.004, 1);
+  const projects = columns().map(name => {
+    const items = agents.filter(a => column(a) === name).map(a => ({ a, v: Math.max(bytes(a), floor) }));
+    return { name, items, v: items.reduce((t, i) => t + i.v, 0), b: items.reduce((t, i) => t + bytes(i.a), 0) };
+  }).filter(p => p.items.length && (!zoomed || p.name === zoomed));
+  if (zoomed && !projects.length) zoomed = null;
+  for (const p of strips(projects, 0, 0, W, H)) {
+    const block = el('div', 'proj');
+    block.dataset.name = p.item.name;
+    block.ondblclick = () => zoom(p.item.name);
+    block.title = zoomed ? 'Double-click: back to all projects' : 'Double-click: expand this project';
+    Object.assign(block.style, { left: p.x + 'px', top: p.y + 'px', width: p.w + 'px', height: p.h + 'px' });
+    const head = el('h3', '', p.item.name + ' · ' + size(p.item.b));
+    head.title = head.textContent;
+    block.appendChild(head);
+    for (const r of squarify(p.item.items, 0, 18, p.w - 4, p.h - 22)) block.appendChild(box(r));
+    root.appendChild(block);
+  }
+}
+
+function box(r) {
+  const a = r.item.a;
+  const b = el('div', 'box');
+  Object.assign(b.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px',
+    background: `color-mix(in srgb, ${a.color || '#888'} ${a.open ? 55 : 25}%, var(--vscode-editor-background))` });
+  b.title = [a.name + (a.version ? ' ' + a.version : '') + (a.open ? ' (open)' : ' (closed)'),
+    'log ' + size(a.log || 0) + ' · files ' + size(a.files || 0) + ' · total ' + size(bytes(a)), a.subline].filter(Boolean).join('\n');
+  const fs = Math.max(9, Math.min(22, Math.min(r.w / 7, r.h / 4)));
+  if (r.w > 90 && r.h > 130) b.appendChild(sprite(a, Math.max(2, Math.min(6, Math.floor(r.w / 40)))));
+  if (r.w > 34 && r.h > 18) {
+    const n = el('div', 'nm', a.name);
+    n.style.fontSize = fs + 'px';
+    b.appendChild(n);
+    if (r.h > 36) {
+      const s = el('div', 'sz', size(bytes(a)));
+      s.style.fontSize = Math.max(9, fs * 0.7) + 'px';
+      b.appendChild(s);
+    }
+  }
+  // One click: the Agent Files sidebar shows this agent's files.
+  b.onclick = () => vscode.postMessage({ type: 'files', agent: a.name + (a.version ? ' ' + a.version : '') });
+  b.onmouseenter = hover;
+  b.draggable = true;
+  b.ondragstart = e => { dragged = a; document.body.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; dragLabel(e, sprite(a, 1.5).querySelector('canvas'), 'Open ' + a.name + (a.version ? ' ' + a.version : '')); };
+  b.ondragend = dragEnd;
+  return b;
+}
+
+// Expand a project to the whole view, or back, animated from one size to the other (FLIP).
+function zoom(name) {
+  const root = document.getElementById('space');
+  const rect = n => { const b = root.querySelector(`.proj[data-name="${CSS.escape(n)}"]`); return b && { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }; };
+  const out = zoomed;
+  const from = out ? { x: 0, y: 0, w: root.clientWidth, h: root.clientHeight } : rect(name);
+  zoomed = out ? null : name;
+  drawSpace();
+  const target = out || name;
+  const block = root.querySelector(`.proj[data-name="${CSS.escape(target)}"]`);
+  const to = rect(target);
+  if (!block || !from || !to) return;
+  block.style.zIndex = 2;
+  block.style.transformOrigin = '0 0';
+  block.style.transform = `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.w / to.w}, ${from.h / to.h})`;
+  block.getBoundingClientRect();
+  block.style.transition = 'transform 260ms cubic-bezier(.2, .7, .2, 1)';
+  block.style.transform = '';
+  block.addEventListener('transitionend', () => { block.style.zIndex = ''; block.style.transition = ''; }, { once: true });
+}
+
+function render() {
+  document.getElementById('cols').hidden = view !== 'grid';
+  document.getElementById('space').hidden = view !== 'space';
+  for (const b of document.querySelectorAll('#views button')) b.classList.toggle('on', b.dataset.v === view);
+  if (view === 'space') drawSpace(); else draw();
+}
+
+for (const b of document.querySelectorAll('#views button')) {
+  b.onclick = () => {
+    view = b.dataset.v;
+    vscode.setState({ agents, config, view });
+    vscode.postMessage({ type: 'view', view });
+    render();
+  };
+}
+
+// Drag a card or box out of this tab onto an editor group to open that agent there (Erik,
+// 2026-11-08). The drag cannot leave this frame, but the webview host hands a file drag to the
+// workbench: once the pointer is outside the tab, a file-only dragenter tells it one started, and
+// agent-drop.js (workbench) makes the group under the drop point active. Inside the tab the
+// columns keep their own drops.
+let handed = false;
+const inside = e => e.clientX > 0 && e.clientY > 0 && e.clientX < innerWidth - 1 && e.clientY < innerHeight - 1;
+// The pointer leaving the tab (a dragleave at its edge, or a dragover outside it) hands the drag over.
+function handOver(e) {
+  if (!dragged || handed || inside(e)) return;
+  handed = true;
+  const dt = new DataTransfer();
+  dt.items.add(new File([''], 'agent'));
+  dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt }));
+}
+addEventListener('dragover', handOver);
+document.addEventListener('dragleave', e => e.relatedTarget || handOver(e));
+function dragEnd(e) {
+  const a = dragged;
+  dragged = null;
+  handed = false;
+  document.body.classList.remove('dragging');
+  if (a && !inside(e)) vscode.postMessage({ type: 'drop', id: a.id, tab: a.tab, name: a.name, kind: a.kind });
+}
+window.addEventListener('message', e => {
+  const m = e.data;
+  if (m.type === 'error') document.getElementById('msg').textContent = 'Could not read the agents: ' + m.text;
+  else if (m.type === 'data') {
+    loaded = true;
+    agents = m.agents || [];
+    config = m.config || config;
+    vscode.setState({ agents, config, view });
+    // A column name being typed would be lost by a redraw: the rename's blur draws.
+    if (!document.activeElement || !document.activeElement.classList.contains('name')) render();
+  }
+});
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => view === 'space' && drawSpace(), 150);
+});
+// The last cards draw at once; the fresh list replaces them when it arrives.
+const saved = vscode.getState();
+if (saved) {
+  agents = saved.agents || [];
+  config = saved.config || config;
+  view = saved.view || view;
+  render();
+} else {
+  render();
+}
+vscode.postMessage({ type: 'ready' });
+</script>
+</body></html>

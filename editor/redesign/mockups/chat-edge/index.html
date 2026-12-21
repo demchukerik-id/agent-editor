@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat edge under the strip · mockup</title>
+<style>
+  :root { --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace; --bg: #1b1c24; --line: #4a4d57; --dim: #7d828c; --on: #d7d7d7; --amber: #e2a23c; --olive: #9aa24a; --agent: #9aa24a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0b0d10; color: var(--on); font: 13px var(--mono); overflow: hidden; }
+  button { font: inherit; color: inherit; }
+  .mk { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid #20262c; color: var(--dim); font-size: 12px; white-space: nowrap; }
+  .mk b { color: var(--on); font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 5px; border: 1px solid #c98e3a; border-radius: 3px; color: #f0c98a; }
+  .chip small { color: var(--dim); }
+
+  .win { position: absolute; top: 30px; bottom: 44px; left: 0; right: 0; display: flex; justify-content: center; background: #0b0d10; }
+  .pane { width: 980px; display: flex; flex-direction: column; background: var(--bg); border: 1px solid #5d5a3a; border-top: 0; position: relative; }
+  .tabs { height: 26px; background: #131210; border-bottom: 1px solid #5d5a3a; display: flex; }
+  .tab { padding: 0 12px; display: flex; align-items: center; gap: 10px; background: var(--bg); border: 1px solid #5d5a3a; border-bottom-color: var(--bg); margin-bottom: -1px; font-size: 12px; color: var(--olive); font-weight: 600; }
+  .tab small { color: var(--dim); font-weight: 400; }
+  /* the pinned strip: mascot, name, goal, note */
+  .strip { display: flex; align-items: flex-start; gap: 22px; padding: 12px 22px 14px; position: relative; z-index: 3; background: var(--bg); }
+  .strip .nm b { color: var(--olive); } .strip .nm small { color: var(--dim); margin-left: 6px; } .strip .nm div { margin-top: 5px; color: #c4c8ce; }
+  .note { margin-left: auto; width: 340px; border: 1px solid #6b6f79; padding: 8px 10px 4px; position: relative; color: #c4c8ce; line-height: 1.45; }
+  .note::before { content: '1/1'; position: absolute; top: -9px; left: 10px; padding: 0 6px; background: var(--bg); color: var(--dim); font-size: 12px; }
+  .note span { display: block; text-align: right; color: #d9903c; margin-top: 2px; }
+  /* the chat under it */
+  .chatwrap { flex: 1; min-height: 0; position: relative; }
+  #chat { position: absolute; inset: 0; overflow-y: scroll; scrollbar-width: none; padding: 0 22px 12px; line-height: 1.5; color: #c4c8ce; }
+  #chat::-webkit-scrollbar { display: none; }
+  #chat p { margin: 0 0 14px; } #chat .u { background: #2c2d36; color: #eee; padding: 1px 6px; margin: 0 -6px 14px; } #chat .u::before { content: '❯ '; color: var(--dim); }
+  #chat .d { color: var(--dim); } #chat .b::before { content: '● '; color: #cfd3d8; }
+  #chat .box { border: 1px solid #a89a6a; padding: 8px 12px; margin: 0 0 14px; color: #a89a6a; }
+
+  /* the edge: three ways to show that the chat goes on behind the strip. Hidden when the chat is at its very top. */
+  .edge { position: absolute; left: 0; right: 0; top: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 140ms ease-out; }
+  .more .edge { opacity: 1; }
+  /* black hole pull, three ideas, no line: the strip's edge is a horizon and the chat's own text is what falls in.
+     lift: single letters of the cut line rise and vanish. stretch: the cut line's letters are drawn out towards the
+     edge. words: whole words drift up, curve in and shrink. All drawn on one small canvas over a light fade. */
+  .e-lift .edge, .e-stretch .edge, .e-words .edge { height: 44px; background: linear-gradient(var(--bg) 0, rgba(27, 28, 36, .55) 34%, rgba(27, 28, 36, 0) 100%); }
+  .e-lift #glow, .e-stretch #glow, .e-words #glow { display: block; }
+  /* agent glow (the user's pick): the strip's edge lights up in the agent's colour only where chat text or a box line
+     touches it, over a light fade. Drawn on a small canvas from where the text really is. */
+  .e-glow .edge { height: 40px; background: linear-gradient(var(--bg) 0, rgba(27, 28, 36, .7) 30%, rgba(27, 28, 36, 0) 100%); }
+  #glow { position: absolute; left: 0; top: 0; display: none; } .e-glow #glow { display: block; }
+  /* pixel dissolve: the lines break up into the mascots' pixels; the pattern drifts sideways while the chat scrolls */
+  .e-pix .edge { height: 62px; background-repeat: repeat-x; image-rendering: pixelated; }
+  /* frosted glass: the chat blurs more and more as it nears the strip */
+  .e-glass .edge { height: 58px; backdrop-filter: blur(7px); -webkit-mask-image: linear-gradient(#000 0, #000 22%, transparent 100%); mask-image: linear-gradient(#000 0, #000 22%, transparent 100%);
+    background: linear-gradient(rgba(27, 28, 36, .78), rgba(27, 28, 36, 0)); }
+  /* plain fade, for comparison */
+  .e-fade .edge { height: 46px; background: linear-gradient(var(--bg) 0, rgba(27, 28, 36, .86) 30%, rgba(27, 28, 36, 0) 100%); }
+
+  .opt { position: absolute; display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 10.5px; z-index: 5; }
+  .opt em { font-style: normal; color: var(--amber); margin-right: 2px; }
+  .opt button { all: unset; cursor: pointer; background: rgba(226, 162, 60, .12); border: 1px solid rgba(226, 162, 60, .55); color: #f0c98a; border-radius: 3px; padding: 1px 7px; }
+  .opt button.on { background: var(--amber); color: #1a1408; font-weight: 600; } .opt button.pick::after { content: " •"; }
+  .notags .opt { display: none; }
+  .optE { left: calc(100% + 14px); top: 96px; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .optV { left: calc(100% + 14px); top: 366px; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .optM { left: calc(100% + 14px); top: 290px; flex-direction: column; align-items: flex-start; gap: 6px; }
+
+  .demo { position: absolute; bottom: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-top: 1px solid #20262c; font-size: 12px; }
+  .demo button { background: #1a2027; border: 1px solid #36404a; border-radius: 4px; padding: 5px 11px; cursor: pointer; } .demo button:hover { border-color: #7cc8ea; }
+  .demo label { margin-left: auto; color: var(--dim); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="mk"><b>Chat edge under the strip</b><span>mockup · made by</span>
+  <span class="chip" title="Nimbus v1.0 built this whole page on 2026-12-11"><svg width="14" height="12" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M1 0h5v1h1v1H0V1h1z" fill="#c98e3a"/><path d="M2 2h3v3H2z" fill="#cbbba6"/></svg>Nimbus <small>v1.0 · whole page</small></span>
+  <span id="upd"></span></div>
+
+<div class="win" id="win">
+  <div class="pane">
+    <div class="tabs"><div class="tab">Meadow <small>v1.0</small></div></div>
+    <div class="strip">
+      <svg width="78" height="52" viewBox="0 0 9 6" shape-rendering="crispEdges"><path d="M2 0h5v1h1v1h1v2H0V2h1V1h1z" fill="#8a9140"/><path d="M1 4h7v1H7v1H2V5H1z" fill="#6f7634"/><path d="M3 2h1v1H3zM5 2h1v1H5z" fill="#15110f"/></svg>
+      <div class="nm"><b>Meadow</b><small>v1.0</small><div>browser pages redesign · tern-browser</div></div>
+      <div class="note">Mockup of six browser pages in our style is open in your browser. Click through the tabs…<span>waiting on you</span></div>
+    </div>
+    <div class="chatwrap">
+      <div class="edge" id="edge"><canvas id="glow"></canvas></div>
+      <div id="chat"></div>
+    </div>
+    <div class="opt optE" data-o="edge"><em>edge under the strip</em></div>
+    <div class="opt optM" data-o="move"><em>it moves</em></div>
+    <div class="opt optV" data-o="vis"><em>how visible</em></div>
+  </div>
+</div>
+
+<div class="demo">
+  <button data-d="mid">1 Chat cut by the strip</button><button data-d="up">2 Scroll up</button><button data-d="down">3 Scroll down</button><button data-d="top">4 Very top (nothing above)</button><button data-d="mid">Reset</button>
+  <label><input type="checkbox" id="tags" checked> option tags</label>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const OPTS = { edge: ['letters lift', 'letters stretch', 'words drift', 'agent glow', 'pixel dissolve', 'frosted glass', 'plain fade'], move: ['only while the chat scrolls', 'always, slowly'], vis: ['a bit more', 'as before', 'strong'] };   // first entry = the pick
+const VIS = [{ a: 1.6, n: 18, ms: 42 }, { a: 1, n: 12, ms: 60 }, { a: 2.3, n: 26, ms: 30 }];   // how visible the letters are: brightness, how many, how often
+const KEY = ['lift', 'stretch', 'words', 'glow', 'pix', 'glass', 'fade'], PULL = new Set(['lift', 'stretch', 'words']), AGENT = '154, 162, 74';   // the agent's colour (Meadow: olive)
+const st = Object.assign({ edge: 0, move: 0, vis: 0, tags: true }, JSON.parse(sessionStorage.getItem('ce6') || '{}'));
+const chat = $('#chat');
+// The dissolve as one small picture: 3 px squares in the background colour, dense at the strip and thinning out below
+// (an 8 x 8 ordered pattern, so it looks drawn, not random). Made once, repeated sideways.
+const DISSOLVE = (() => {
+  const B = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
+    3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21];
+  const cell = 3, cols = 64, rows = 20, c = document.createElement('canvas'); c.width = cols * cell; c.height = rows * cell + 2;
+  const g = c.getContext('2d'); g.fillStyle = '#1b1c24'; g.fillRect(0, 0, c.width, 2);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const cover = Math.pow(1 - y / rows, 1.35);   // share of squares that hide the chat at this height
+    if ((B[(y % 8) * 8 + (x % 8)] + .5) / 64 < cover) g.fillRect(x * cell, 2 + y * cell, cell, cell);
+  }
+  return `url(${c.toDataURL()})`;
+})();
+// a stand-in chat, long enough to scroll
+const turns = [];
+for (let i = 1; i <= 9; i++) turns.push(
+  `<p class="u">request ${i}: how long to wait, and what is the status right now?</p>`,
+  `<p class="b">Nothing is running and there is nothing to wait for: step ${i} is installed and ready to look at now.</p>`,
+  `<p>Done, about ${i * 10}% of the request: every built-in page has the mono font and square corners. It is in your installed browser, with no rebuild, and I saw it on screenshots of the settings and extensions pages.</p>`,
+  `<div class="box">The page style is in place. Open the browser, look at settings and\nextensions, and say check.</div>`,
+  `<p class="d">✻ Baked for ${i + 2}m 14s · done 9:3${i} PM</p>`);
+chat.innerHTML = turns.join('');
+chat.querySelectorAll('.box').forEach((b) => b.style.whiteSpace = 'pre-line');
+
+// Where the chat touches the strip: the sideways stretches of text (and box lines) on the line that the edge cuts.
+function contacts() {
+  const wall = chat.getBoundingClientRect(), y = wall.top, out = [];
+  for (const el of chat.children) {
+    const r = el.getBoundingClientRect();
+    if (r.bottom < y || r.top > y + 6) continue;   // not at the edge
+    const range = document.createRange(); range.selectNodeContents(el);
+    for (const t of range.getClientRects()) if (t.width > 2 && t.height < 30 && t.top <= y + 3 && t.bottom >= y + 1) out.push([t.left - wall.left, t.right - wall.left]);
+    if (el.classList.contains('box')) {   // a box: its two side lines, or its whole top or bottom line when that is what touches
+      if (Math.abs(r.top - y) < 3 || Math.abs(r.bottom - y) < 3) out.push([r.left - wall.left, r.right - wall.left]);
+      else out.push([r.left - wall.left - 2, r.left - wall.left + 3], [r.right - wall.left - 3, r.right - wall.left + 2]);
+    }
+  }
+  out.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const s of out) { const last = merged[merged.length - 1]; if (last && s[0] - last[1] < 10) last[1] = Math.max(last[1], s[1]); else merged.push([...s]); }
+  return merged;
+}
+// One thin line per stretch, with a small soft halo and faded ends: less glow than a full-width horizon.
+function glow() {
+  const c = $('#glow'), w = chat.clientWidth, h = 22, k = devicePixelRatio || 1;
+  if (c.width !== w * k) { c.width = w * k; c.height = h * k; c.style.width = w + 'px'; c.style.height = h + 'px'; }
+  const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
+  const spans = contacts(); c.dataset.spans = JSON.stringify(spans.map((s) => s.map(Math.round)));
+  for (const [a, b] of spans) {
+    const f = Math.min(10, (b - a) / 2), line = g.createLinearGradient(a - f, 0, b + f, 0), n = Math.max(1, b - a + 2 * f);
+    line.addColorStop(0, `rgba(${AGENT}, 0)`); line.addColorStop(Math.min(.5, 2 * f / n), `rgba(${AGENT}, .85)`);
+    line.addColorStop(Math.max(.5, 1 - 2 * f / n), `rgba(${AGENT}, .85)`); line.addColorStop(1, `rgba(${AGENT}, 0)`);
+    g.shadowColor = `rgba(${AGENT}, .5)`; g.shadowBlur = 7; g.fillStyle = line; g.fillRect(a - f, 0, n, 1.25);
+  }
+}
+
+// ---- black hole pull: the chat's own text falls into the strip's edge ----
+const PAL = ['204, 120, 50', '106, 135, 89', '104, 151, 187', '255, 198, 109'], TEXT = '196, 200, 206';   // the black hole's code colours; the chat's own grey
+const FONT = (px) => `${px}px "Cascadia Mono", "Cascadia Code", Consolas, monospace`;
+let parts = [], running = false, lastSpawn = 0, lastScroll = 0, frames = 0, vel = 0, lastTop = -1, cache = { top: -1, chars: [] };
+// The letters next to the edge (the line it cuts, marked cut, and the line below): each with its place, read from the
+// page, and read again only after a scroll.
+function edgeChars() {
+  if (cache.top === chat.scrollTop) return cache.chars;
+  const wall = chat.getBoundingClientRect(), y = wall.top, out = [], range = document.createRange();
+  if (chat.scrollTop > 2) for (const el of chat.children) {
+    const r = el.getBoundingClientRect(); if (r.bottom < y || r.top > y + 26) continue;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let node;
+    while ((node = walk.nextNode())) for (let i = 0; i < node.data.length; i++) {
+      const ch = node.data[i]; if (ch === ' ' || ch === '\n') continue;
+      range.setStart(node, i); range.setEnd(node, i + 1); const t = range.getBoundingClientRect();
+      if (t.width && t.top <= y + 24 && t.bottom >= y + 1) out.push({ ch, x: t.left - wall.left + t.width / 2, y: (t.top + t.bottom) / 2 - y, bottom: t.bottom - y, cut: t.top <= y + 3, start: !i || node.data[i - 1] === ' ' });
+    }
+  }
+  cache = { top: chat.scrollTop, chars: out }; return out;
+}
+function edgeWords() {
+  const words = [];
+  for (const c of edgeChars()) { const w = words[words.length - 1]; if (c.start || !w) words.push({ text: c.ch, x0: c.x, x1: c.x, y: c.y }); else { w.text += c.ch; w.x1 = c.x; } }
+  return words.filter((w) => w.text.length > 1);
+}
+function spawn(mode, now) {
+  if (mode === 'lift') {
+    const all = edgeChars(); if (!all.length) return; const c = all[Math.floor(Math.random() * all.length)], y0 = Math.max(3, c.y);
+    parts.push({ text: c.ch, x: c.x, y: y0, y0, vy: -2 - Math.random() * 3, size: 13, col: Math.random() < .38 ? PAL[Math.floor(Math.random() * 4)] : TEXT, turn: Math.random() * 6.28, born: now });
+  } else {
+    const all = edgeWords(); if (!all.length) return; const w = all[Math.floor(Math.random() * all.length)], y0 = Math.max(5, w.y) + 3;
+    parts.push({ text: w.text, x: (w.x0 + w.x1) / 2, y: y0, y0, vy: -1.5 - Math.random() * 2, size: 12, col: Math.random() < .45 ? PAL[Math.floor(Math.random() * 4)] : TEXT, turn: Math.random() * 6.28, born: now, word: true });
+  }
+}
+function frame(now) {
+  frames++;
+  const mode = KEY[st.edge], c = $('#glow'), w = chat.clientWidth, h = 44, k = devicePixelRatio || 1;
+  if (c.width !== w * k || c.height !== h * k) { c.width = w * k; c.height = h * k; c.style.width = w + 'px'; c.style.height = h + 'px'; }
+  const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
+  const always = st.move === 1, moving = now - lastScroll < 260, some = edgeChars().length > 0;
+  vel *= .86; g.textAlign = 'center';
+  if (mode === 'stretch') {
+    // every letter of the cut line is drawn out upwards, more the faster the chat moves; at rest a little stays
+    const pull = .7 + Math.min(3.2, vel * .22); g.textBaseline = 'alphabetic'; g.font = FONT(13);
+    for (const ch of edgeChars()) { if (!ch.cut) continue; g.save(); g.translate(ch.x, ch.bottom - 3); g.scale(1, 1 + pull); g.fillStyle = `rgba(${TEXT}, ${.2 + Math.min(.16, vel * .01)})`; g.fillText(ch.ch, 0, 0); g.restore(); }
+  } else {
+    const v = VIS[st.vis], limit = mode === 'words' ? 5 : v.n, every = mode === 'words' ? (moving ? 130 : 900) : (moving ? v.ms : 420);
+    if (some && parts.length < limit && now - lastSpawn > every && (moving || always)) { spawn(mode, now); lastSpawn = now; }
+    g.textBaseline = 'middle';
+    parts = parts.filter((p) => {
+      p.vy -= (150 / (p.y + 5)) * (p.word ? .09 : .15);   // the pull grows near the edge
+      p.y += p.vy / 60; p.turn += .11;
+      p.x += Math.sin(p.turn) * (p.y / p.y0) * (p.word ? .25 : .5) + (w / 2 - p.x) * (p.word ? .004 : .0015);   // a small swirl, a slow drift inward
+      if (p.y <= -4) return false;
+      const near = Math.max(0, p.y / p.y0), age = (now - p.born) / 1000;
+      g.font = FONT(Math.round(p.size * (.55 + .45 * near)));
+      g.fillStyle = `rgba(${p.col}, ${Math.min(1, Math.min(1, age / .2) * (.1 + .42 * near) * (p.word ? 1 : v.a))})`;
+      g.fillText(p.text, p.x, p.y);
+      return true;
+    });
+  }
+  c.dataset.parts = parts.length; c.dataset.frames = frames; c.dataset.chars = edgeChars().length;
+  // nothing left to move: stop, so a resting chat costs nothing (the stretch keeps its last, still picture)
+  const busy = mode === 'stretch' ? vel > .05 : parts.length || moving || (always && some);
+  if (PULL.has(mode) && busy) requestAnimationFrame(frame); else running = false;
+}
+function wake() { if (!running) { running = true; requestAnimationFrame(frame); } }
+
+function paint() {
+  $('#win').className = `win e-${KEY[st.edge]}` + (st.tags ? '' : ' notags') + (chat.scrollTop > 2 ? ' more' : '');
+  $('#tags').checked = st.tags; sessionStorage.setItem('ce6', JSON.stringify(st));
+  const pix = KEY[st.edge] === 'pix';
+  $('#edge').style.backgroundImage = pix ? DISSOLVE : '';
+  $('#edge').style.backgroundPositionX = pix ? -Math.round(chat.scrollTop / 6) * 3 + 'px' : '';
+  if (KEY[st.edge] === 'glow') glow();
+  if (PULL.has(KEY[st.edge])) wake();
+  $$('.opt').forEach((o) => o.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', st[o.dataset.o] === i)));
+  $('.optV').style.visibility = KEY[st.edge] === 'lift' ? 'visible' : 'hidden';
+  $('.optM').style.visibility = KEY[st.edge] === 'lift' || KEY[st.edge] === 'words' ? 'visible' : 'hidden';
+}
+for (const o of $$('.opt')) OPTS[o.dataset.o].forEach((t, i) => {
+  const b = document.createElement('button'); b.textContent = `${i + 1} ${t}`; if (!i) b.className = 'pick'; b.title = i ? 'Other option' : "Nimbus's pick";
+  b.onclick = () => { st[o.dataset.o] = i; parts = []; paint(); }; o.appendChild(b);
+});
+chat.onscroll = () => { lastScroll = performance.now(); if (lastTop >= 0) vel = Math.max(vel, Math.abs(chat.scrollTop - lastTop)); lastTop = chat.scrollTop; paint(); };
+$('#tags').onchange = (e) => { st.tags = e.target.checked; paint(); };
+// "mid": a spot where a bordered box is cut in half by the strip, as in the screenshot
+const cut = () => { const b = chat.querySelectorAll('.box')[5]; return b.offsetTop + b.offsetHeight - 26; };
+$$('.demo button').forEach((b) => b.onclick = () => {
+  const d = b.dataset.d;
+  chat.scrollTop = d === 'mid' ? cut() : d === 'top' ? 0 : chat.scrollTop + (d === 'up' ? -120 : 120);
+  paint(); b.blur();
+});
+const m = new Date(document.lastModified), p2 = (n) => String(n).padStart(2, '0');
+$('#upd').textContent = `· updated ${m.getMonth() + 1}-${p2(m.getDate())} ${p2(m.getHours())}:${p2(m.getMinutes())}`;
+chat.scrollTop = cut(); paint();
+
+// live reload: the open tab reloads itself when index.version.js changes
+let seen = null;
+setInterval(() => { const s = document.createElement('script'); s.src = 'index.version.js?' + Date.now();
+  s.onload = () => { s.remove(); if (seen === null) seen = window.PAGE_VERSION; else if (window.PAGE_VERSION !== seen) location.reload(); }; s.onerror = () => s.remove(); document.head.appendChild(s); }, 1000);
+</script>
+</body>
+</html>

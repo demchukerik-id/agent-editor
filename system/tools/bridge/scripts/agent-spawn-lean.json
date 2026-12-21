@@ -1,0 +1,10 @@
+{
+ "skipAutoPermissionPrompt": true,
+ "autoMode": {"environment": ["Lean agent worker started by agent-spawn --lean: it works in the folder it was started in, on the files its brief or task names."]},
+ "hooks": {
+  "SessionStart": [{"hooks": [{"type": "command", "command": "bash \"$HOME/.claude/hooks/agent-peer-intro.sh\""}]}],
+  "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "[ -x \"$HOME/.claude/scripts/agent-voice\" ] || exit 0; \"$HOME/.claude/scripts/agent-voice\" hook prompt", "timeout": 5}]}],
+  "Stop": [{"hooks": [{"type": "command", "command": "[ -x \"$HOME/.claude/scripts/agent-voice\" ] || exit 0; \"$HOME/.claude/scripts/agent-voice\" hook stop", "timeout": 5}]}],
+  "Notification": [{"matcher": "permission_prompt|elicitation_dialog", "hooks": [{"type": "command", "command": "[ -x \"$HOME/.claude/scripts/agent-voice\" ] || exit 0; \"$HOME/.claude/scripts/agent-voice\" hook notify", "timeout": 5}]}]
+ }
+}

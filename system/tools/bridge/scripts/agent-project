@@ -1,0 +1,330 @@
+#!/usr/bin/env bash
+# agent-project — group agent sessions into a project. The editor draws one thin colored line
+# around the tabs of each project (agent-tabs borders.js). The user, 2026-11-01.
+#
+# A project has one main session, shown with a gold crown (♛) in its pin and in Agent
+# Sessions. Only Erik makes a session main or takes the crown away: he tells that agent "you are
+# the main session for <project>", or any agent to crown or uncrown another session
+# (--pane, end <project>). The main session adds and removes members, on its own or when Erik asks.
+#
+# Usage (run from inside an agent's tmux pane):
+#   agent-project main <project> [--pane <pane|session>] [--color red|blue|green|amber|purple|teal|pink] [--force]
+#                                  this session (or the one named) becomes the main session of <project>
+#   agent-project add <pane|session>...      main only: add sessions to its project
+#   agent-project remove <pane|session>...   main only: remove sessions from its project
+#   agent-project color <color>              main only: change its project's line color
+#   agent-project end [<project>]            delete its project, or the one named (its main loses the ♛)
+#   agent-project list                       show every project and its members
+#   agent-project lines [on|off|toggle]      show or hide every outline in the editor (any session;
+#                                  projects stay saved). /claim-group runs this.
+#
+# <pane|session> is a tmux pane id (%41) or a tmux session name (castor-claude); the session
+# name is what the editor tab shows. State: %USERPROFILE%\.claude\agent-projects.json.
+set -euo pipefail
+if [ $# -eq 0 ] || [ "$1" = -h ] || [ "$1" = --help ]; then
+  sed -n '2,/^$/{/^#/s/^# \{0,1\}//p}' "$0"; exit 0
+fi
+here="$(dirname "$(readlink -f "$0")")"
+# shellcheck source=/dev/null
+source "$here/_winenv.sh"
+export AGENT_PROJECTS_FILE="${AGENT_PROJECTS_FILE:-${WSL_USERPROFILE}/.claude/agent-projects.json}"
+
+exec python3 -I - "$@" <<'PY'
+import glob, json, os, subprocess, sys, time
+
+FILE = os.environ['AGENT_PROJECTS_FILE']
+
+# One command at a time, so two main sessions editing at once cannot drop each other's change.
+# The lock lives in WSL: flock does not work on the Windows drive that holds FILE.
+import fcntl
+os.makedirs(os.path.expanduser('~/.cache'), exist_ok=True)
+_lock = open(os.path.expanduser('~/.cache/agent-project.lock'), 'a')
+fcntl.flock(_lock, fcntl.LOCK_EX)
+COLORS = ['red', 'blue', 'green', 'amber', 'purple', 'teal', 'pink']
+DORMANT_S = 14 * 86400   # a closed member's chat may be resumed within this long and keep its project
+
+def die(msg):
+    print(f'agent-project: {msg}', file=sys.stderr)
+    sys.exit(1)
+
+def tmux(*args):
+    r = subprocess.run(['tmux', *args], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ''
+
+def resolve(ref):
+    """Pane id or session name -> {'pane': '%N', 'session': name, 'chat': id}, or None when it does
+    not exist. chat: the chat it runs (live_chats), so the membership survives a resume."""
+    out = tmux('display-message', '-p', '-t', ref, '#{pane_id} #{session_name}')
+    if not out:
+        return None
+    pane, session = out.split(' ', 1)
+    who = {'pane': pane, 'session': session}
+    chat = live_chats().get(pane)
+    if chat:
+        who['chat'] = chat
+    return who
+
+def live_panes():
+    """Every live pane id -> its session name, from one tmux call."""
+    out = tmux('list-panes', '-a', '-F', '#{pane_id} #{session_name}')
+    return dict(line.split(' ', 1) for line in out.splitlines() if ' ' in line)
+
+def live_chats():
+    """Live pane id -> the chat it runs: a Claude chat's sessionId (its registry file names the pane)
+    or a Codex thread (@chat). A chat keeps its id when resumed in a new pane; a pane id and a
+    session name do not survive that. A chat shown by two panes maps to none."""
+    out, dup = {}, set()
+    rows, panes = [], live_panes()
+    for f in glob.glob(os.path.expanduser('~/.claude/sessions/*.json')):
+        try:
+            d = json.load(open(f))
+        except (OSError, ValueError):
+            continue
+        # "session:@window.%pane", written by the chat itself; both parts must match this tmux
+        # server (pane ids repeat across servers and test servers).
+        session, _, pane = (d.get('tmux') or '').rpartition('.')
+        session = session.rpartition(':@')[0]
+        if panes.get(pane) == session and d.get('sessionId') and os.path.exists(f"/proc/{d.get('pid')}"):
+            rows.append((pane, d['sessionId']))
+    # A chat's pinned-buddy pane carries its @chat too (@pinned-buddy-for set): not the chat's pane.
+    for line in tmux('list-panes', '-a', '-F', '#{pane_id}|#{@pinned-buddy-for}|#{@chat}').splitlines():
+        pane, pin, chat = (line.split('|') + ['', ''])[:3]
+        if chat and not pin:
+            rows.append((pane, chat))
+    for pane, chat in rows:
+        out.setdefault(pane, chat)
+    seen = {}
+    for pane, chat in out.items():
+        if chat in seen:
+            dup.add(chat)
+        seen[chat] = pane
+    return {p: c for p, c in out.items() if c not in dup}
+
+def load():
+    try:
+        with open(FILE) as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        data = {}
+    data.setdefault('projects', {})
+    panes = live_panes()
+    by_session = {s: p for p, s in panes.items()}
+    chats = live_chats()
+    by_chat = {c: p for p, c in chats.items()}
+    # Pane ids start again at %0 when the tmux server restarts, so after a restart a stored id may
+    # name another session. Then members are found again by chat, else by session name.
+    server = (tmux('list-sessions', '-F', '#{pid}').splitlines() or [''])[0]
+    restarted = bool(data.get('server')) and data['server'] != server
+    changed = data.get('server') != server
+    data['server'] = server
+    now = time.time()
+    for p in data['projects'].values():
+        keep = []
+        for m in p['members']:
+            chat = m.get('chat')
+            if chat and chat in by_chat:
+                pane = by_chat[chat]          # resumed in a new pane, or never moved
+            elif restarted:
+                pane = by_session.get(m.get('session') or m.get('last_session'))
+            else:
+                # Same pane: still this member, unless the pane now runs another known chat.
+                pane = m['pane'] if m['pane'] in panes and (not chat or chats.get(m['pane'], chat) == chat) else None
+            if not pane:
+                # Closed, maybe to be resumed (2026-11-14, Erik: a reopened session comes back with
+                # its outline). A member with a chat id waits up to DORMANT_S; without one it is
+                # dropped. While gone its session is null, so no tab (not even one with an empty title) is outlined.
+                if not chat or now - m.get('gone', now) >= DORMANT_S:
+                    changed = True
+                    continue
+                if 'gone' not in m:
+                    m['gone'], m['last_session'], m['session'] = now, m['session'], None
+                    if p['main'] == m['pane']:
+                        p['main'] = ''
+                    changed = True
+                keep.append(m)
+                continue
+            if chat and chat == p.get('main_chat') and p['main'] != pane:
+                p['main'] = pane
+                changed = True
+            elif m['pane'] == p['main'] and pane != m['pane']:
+                p['main'] = pane
+            if 'gone' in m or 'last_session' in m:
+                m.pop('gone', None), m.pop('last_session', None)
+                changed = True
+            # Session names change on agent-rename; the pane id does not. The editor matches tabs
+            # by name, so a stale name lost that pane its outline.
+            if (pane, panes[pane]) != (m['pane'], m['session']):
+                m['pane'], m['session'] = pane, panes[pane]
+                changed = True
+            if not chat and chats.get(pane):
+                m['chat'] = chats[pane]        # members added before chats were recorded
+                changed = True
+            if p['main'] == pane and m.get('chat') and p.get('main_chat') != m['chat']:
+                p['main_chat'] = m['chat']
+                changed = True
+            keep.append(m)
+        p['members'] = keep
+    if changed:
+        save(data)
+    return data
+
+def save(data):
+    os.makedirs(os.path.dirname(FILE), exist_ok=True)
+    tmp = FILE + '.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(data, f, indent=2)
+        f.write('\n')
+    os.replace(tmp, FILE)
+
+def me():
+    # A Codex chat runs commands under its shared app-server, whose TMUX_PANE is the pane that
+    # started it: the chat's pane is the window pinned-buddy-pin named for the thread (@chat).
+    thread = os.environ.get('CODEX_THREAD_ID')
+    if thread:
+        rows = [l.split(' ') for l in tmux('list-panes', '-a', '-F', '#{pane_id} #{@chat} #{@pinned-buddy-for}|').splitlines()]
+        found = [r[0] for r in rows if len(r) >= 3 and r[1] == thread and r[2] == '|']
+        if len(found) != 1:
+            die('cannot tell which pane is this Codex chat: pin it first (pinned-buddy-pin), or pass --pane %N')
+        pane = found[0]
+    else:
+        pane = os.environ.get('TMUX_PANE')
+    if not pane:
+        die('run this from inside an agent tmux pane (TMUX_PANE is not set)')
+    who = resolve(pane)
+    if not who:
+        die(f'tmux pane {pane} not found')
+    return who
+
+def owned(data, who):
+    for name, p in data['projects'].items():
+        if p['main'] == who['pane']:
+            return name, p
+    die(f"{who['session']} ({who['pane']}) is not the main session of any project. "
+        'Only Erik makes a session main: agent-project main <project>')
+
+def project_of(data, pane):
+    for name, p in data['projects'].items():
+        if any(m['pane'] == pane and 'gone' not in m for m in p['members']):
+            return name
+    return None
+
+def color_arg(c):
+    if c not in COLORS:
+        die(f"unknown color {c!r}; use one of {', '.join(COLORS)}")
+    return c
+
+def show(data):
+    print(f"lines {data.get('lines', 'on')}")
+    if not data['projects']:
+        print('no projects')
+        return
+    for name, p in data['projects'].items():
+        print(f"{name} ({p['color']})")
+        for m in p['members']:
+            if 'gone' in m:
+                print(f"  {m['last_session']} (closed; comes back when its chat is resumed)")
+                continue
+            role = '  main' if m['pane'] == p['main'] else ''
+            print(f"  {m['session']} {m['pane']}{role}")
+
+cmd, rest = sys.argv[1], sys.argv[2:]
+data = load()
+
+if cmd == 'list':
+    show(data)
+elif cmd == 'lines':
+    if rest and rest[0] not in ('on', 'off', 'toggle') or len(rest) > 1:
+        die('usage: agent-project lines [on|off|toggle]')
+    if rest:
+        now = data.get('lines', 'on')
+        data['lines'] = ('off' if now == 'on' else 'on') if rest[0] == 'toggle' else rest[0]
+        save(data)
+    print(f"project lines are {data.get('lines', 'on')}")
+elif cmd == 'main':
+    force = '--force' in rest
+    rest = [a for a in rest if a != '--force']
+    color = None
+    if '--color' in rest:
+        i = rest.index('--color')
+        if i + 1 >= len(rest):
+            die('--color needs a value')
+        color = color_arg(rest[i + 1])
+        del rest[i:i + 2]
+    target = None
+    if '--pane' in rest:          # Erik makes another session main: name it
+        i = rest.index('--pane')
+        if i + 1 >= len(rest):
+            die('--pane needs a pane id or session name')
+        target = resolve(rest[i + 1]) or die(f'no tmux pane or session {rest[i + 1]!r}')
+        del rest[i:i + 2]
+    if len(rest) != 1:
+        die('usage: agent-project main <project> [--pane <pane|session>] [--color <color>] [--force]')
+    name, who = rest[0], target or me()
+    for other, p in data['projects'].items():
+        if other != name and p['main'] == who['pane']:
+            die(f"{who['session']} is already the main session of {other}")
+    p = data['projects'].get(name)
+    if p and p['main'] != who['pane'] and resolve(p['main']) and not force:
+        die(f"{name} already has a main session ({p['main']}); add --force if Erik moved it to you")
+    current = project_of(data, who['pane'])
+    if current and current != name:
+        die(f"{who['session']} is a member of {current}; its main must remove it first")
+    if not p:
+        used = {q['color'] for q in data['projects'].values()}
+        p = data['projects'][name] = {
+            'color': color or next((c for c in COLORS if c not in used), COLORS[0]),
+            'main': who['pane'], 'members': []}
+    p['main'] = who['pane']
+    if who.get('chat'):
+        p['main_chat'] = who['chat']
+    if color:
+        p['color'] = color
+    if not any(m['pane'] == who['pane'] for m in p['members']):
+        p['members'].insert(0, who)
+    save(data)
+    print(f"{who['session']} is now the main session of {name} ({p['color']})")
+elif cmd in ('add', 'remove'):
+    if not rest:
+        die(f'usage: agent-project {cmd} <pane|session>...')
+    name, p = owned(data, me())
+    for ref in rest:
+        if cmd == 'add':
+            m = resolve(ref)
+            if not m:
+                die(f'no tmux pane or session {ref!r}')
+            other = project_of(data, m['pane'])
+            if other == name:
+                print(f"{m['session']} is already in {name}")
+                continue
+            if other:
+                die(f"{m['session']} belongs to {other}; its main must remove it first")
+            p['members'].append(m)
+            print(f"added {m['session']} ({m['pane']}) to {name}")
+        else:
+            m = resolve(ref) or {'pane': ref, 'session': ref}
+            hit = [x for x in p['members'] if ('gone' not in x and x['pane'] == m['pane']) or ref in (x['session'], x.get('last_session'))]
+            if not hit:
+                die(f'{ref} is not in {name}')
+            if hit[0]['pane'] == p['main']:
+                die('the main session cannot remove itself; use agent-project end')
+            p['members'].remove(hit[0])
+            print(f"removed {hit[0]['session']} from {name}")
+    save(data)
+elif cmd == 'color':
+    if len(rest) != 1:
+        die('usage: agent-project color <color>')
+    name, p = owned(data, me())
+    p['color'] = color_arg(rest[0])
+    save(data)
+    print(f"{name} is now {p['color']}")
+elif cmd == 'end':
+    # agent-project end <project>: Erik ends any project (its main loses the ♛) from any session.
+    if len(rest) > 1 or (rest and rest[0] not in data['projects']):
+        die(f"usage: agent-project end [<project>]; projects: {', '.join(data['projects']) or 'none'}")
+    name = rest[0] if rest else owned(data, me())[0]
+    del data['projects'][name]
+    save(data)
+    print(f'ended project {name}')
+else:
+    die(f'unknown command {cmd!r}; use main, add, remove, color, end or list')
+PY

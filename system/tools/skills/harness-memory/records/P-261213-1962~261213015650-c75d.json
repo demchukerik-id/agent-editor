@@ -1,0 +1,25 @@
+{
+  "aid": "261213015650-c75d",
+  "at": "2026-12-13",
+  "by": "Vale v1.0",
+  "model": "claude-fable-5-2",
+  "domain": "hooks",
+  "what": "sim.py covered(): the guessed-folder tail is now f[len(HOME):] instead of f.split('/', 3)[-1], which assumed a home two levels deep (/home/user)",
+  "why": "test 'a record with a guessed folder still covers the real file' failed when the suite ran with HOME in a deeper folder (fresh-install check in a throwaway home); same result for /home/user",
+  "files": [
+    "~/agent-editor/tools/skills/harness-memory/scripts/sim.py"
+  ],
+  "predicted": [
+    "test_sim.py passes with HOME in a deep throwaway folder and in the normal home"
+  ],
+  "observed": {
+    "at": "2026-12-13",
+    "fixed": [
+      "test_sim.py passes with HOME at /home/user, /root and a deep throwaway folder; the shipped copy opened, recorded, reminded and closed a problem in an empty home with records under ~/.local/share/harness-memory",
+      "sim list | head no longer prints BrokenPipeError (same attempt: main() now ends quietly when the reader closes early)"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

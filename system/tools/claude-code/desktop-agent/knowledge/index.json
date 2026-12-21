@@ -1,0 +1,11 @@
+{
+ "_note": "Which knowledge file an agent gets for a window: the first entry whose title pattern (regex, case ignored) or app name matches. Files are sites/<key>.md next to this file.",
+ "photopea": { "title": "photopea" },
+ "youtube": { "title": "youtube" },
+ "google": { "title": "google search|^google -|- google search" },
+ "x": { "title": "( / x$| on x: |^x$|^home / x)" },
+ "windhawk": { "title": "^windhawk", "app": "windhawk" },
+ "agenteditor": { "app": "agenteditor" },
+ "chrome": { "app": "chrome" },
+ "tern": { "title": " - tern$" }
+}

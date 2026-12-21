@@ -1,0 +1,368 @@
+[
+ {
+  "lane": "editor",
+  "task": "react",
+  "run": 1,
+  "ok": true,
+  "right": "1/1",
+  "interrupted": false,
+  "done_s": 12.3,
+  "whole_s": 13.5,
+  "startup_s": 8.2,
+  "react_ms": 1406,
+  "calls": 2,
+  "failed": 0,
+  "tool_s": 10.2,
+  "model_s": 3.3,
+  "cost": 0.137,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: Clicked the GO button (element 1) in tab t3. The click returned \"click: in-page\". I didn't read the page afterward, so I haven't confirmed what the click did.\n\nVOICE: -",
+  "load": 3.55419921875,
+  "steps": [
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser wait t3 \\\"GO\\\" && agent-browser read t3 | grep -i -m3 \\\"GO\\\"\", \"timeout\": 45000}",
+    "start": 1.47,
+    "ms": 9835,
+    "reply": "\"[1] button \\\"GO\\\"\\nGO\""
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser click t3 1\"}",
+    "start": 12.05,
+    "ms": 363,
+    "reply": "\"click: in-page\""
+   }
+  ]
+ },
+ {
+  "lane": "editor",
+  "task": "form",
+  "run": 1,
+  "ok": true,
+  "right": "29/29",
+  "interrupted": false,
+  "done_s": 7.7,
+  "whole_s": 8.9,
+  "startup_s": 6.9,
+  "react_ms": null,
+  "calls": 2,
+  "failed": 0,
+  "tool_s": 5.3,
+  "model_s": 3.5,
+  "cost": 0.142,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: Entered all 29 order numbers in their matching fields and pressed Save. The page now shows \"Saved. Finished.\"\n\nVOICE: -",
+  "load": 3.42578125,
+  "steps": [
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser read t4\"}",
+    "start": 0.95,
+    "ms": 371,
+    "reply": "\"Title: Bench form\\nURL: http://127.0.0.1:8812/form\\n\\n[1] input text \\\"Ada\\\"\\n[2] input text \\\"Noel\\\"\\n[3] input text \\\"Iris\\\"\\n[4] input text \\\"Omar\\\"\\n[5] input text \\\"Lena\\\"\\n[6] input text \\\"Hugo\\\"\\n[7] input text \\\"Mira\\\"\\n[8] input text \\\"Theo\\\"\\n[9] input text \\\"Nina\\\"\\n[10] input text \\\"Ego"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"n=(49164 54678 87883 67394 30354 99462 10553 10513 23922 62279 78027 11714 61023 46006 91919 20282 81650 39602 97041 19560 48563 33194 40514 15771 32690 88316 93803 63066 16253)\\nfor i in \\\"${!n[@]}\\\"; do agent-browser type t4 $((i+1)) \\\"${n[$i]}\\\" >/dev/null; done\\nagent-browser click ",
+    "start": 3.01,
+    "ms": 4935,
+    "reply": "\"click: in-page\\nTitle: Bench form\\nURL: http://127.0.0.1:8812/form\\n\\n\\n\\nSaved. Finished.\""
+   }
+  ]
+ },
+ {
+  "lane": "editor",
+  "task": "shop",
+  "run": 1,
+  "ok": false,
+  "right": "0/1",
+  "interrupted": false,
+  "done_s": 6.4,
+  "whole_s": 7.8,
+  "startup_s": 6.7,
+  "react_ms": null,
+  "calls": 4,
+  "failed": 0,
+  "tool_s": 2.4,
+  "model_s": 5.5,
+  "cost": 0.15,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: Added 2 \u00d7 Blue small mug ($9, the cheapest blue mug) to the cart. The page confirmed \"In the cart. Finished.\"\n\nVOICE: -",
+  "load": 3.70751953125,
+  "steps": [
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser read t5\"}",
+    "start": 1.14,
+    "ms": 391,
+    "reply": "\"Title: Bench shop\\nURL: http://127.0.0.1:8812/shop\\n\\n[1] link \\\"Lamps\\\"\\n[2] link \\\"Mugs\\\"\\n[3] link \\\"Chairs\\\"\\n[4] link \\\"Clocks\\\"\\n\\nShop\\nLamps\\nMugs\\nChairs\\nClocks\""
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser click t5 2 && agent-browser read t5\"}",
+    "start": 2.76,
+    "ms": 721,
+    "reply": "\"click: in-page\\nTitle: Bench mugs\\nURL: http://127.0.0.1:8812/shop/Mugs\\n\\n[1] link \\\"Red mug\\\"\\n[2] link \\\"Blue tall mug\\\"\\n[3] link \\\"Blue small mug\\\"\\n[4] link \\\"Green mug\\\"\\n[5] link \\\"Blue travel mug\\\"\\n\\nMugs\\nRed mug $7\\nBlue tall mug $14\\nBlue small mug $9\\nGreen mug $6\\nBlue travel mug $19"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser click t5 3 && agent-browser read t5\"}",
+    "start": 4.46,
+    "ms": 613,
+    "reply": "\"click: in-page\\nTitle: Bench item\\nURL: http://127.0.0.1:8812/item/Blue%20small%20mug\\n\\n[1] input number \\\"Quantity\\\"\\n[2] button \\\"Add to cart\\\"\\n\\nBlue small mug\\nQuantity Add to cart\""
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser type t5 1 \\\"2\\\" && agent-browser click t5 2 && agent-browser read t5\"}",
+    "start": 6.03,
+    "ms": 656,
+    "reply": "\"type: in-page\\nclick: in-page\\nTitle: Bench item\\nURL: http://127.0.0.1:8812/item/Blue%20small%20mug\\n\\n\\n\\nIn the cart. Finished.\""
+   }
+  ]
+ },
+ {
+  "lane": "editor",
+  "task": "react",
+  "run": 2,
+  "ok": true,
+  "right": "1/1",
+  "interrupted": false,
+  "done_s": 2.4,
+  "whole_s": 3.4,
+  "startup_s": 7.0,
+  "react_ms": 4008,
+  "calls": 2,
+  "failed": 0,
+  "tool_s": 0.9,
+  "model_s": 2.6,
+  "cost": 0.137,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: Clicked GO in tab t6. The button was already on the page at my first read, so I did not have to wait for it. The click returned \"click: in-page\", and I did not read the page afterward to confirm the result.\n\nVOICE: -",
+  "load": 3.7529296875,
+  "steps": [
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser read t6 | head -50\"}",
+    "start": 1.0,
+    "ms": 480,
+    "reply": "\"Title: Bench react\\nURL: http://127.0.0.1:8812/react\\n\\n[1] button \\\"GO\\\"\\n\\nReaction test\\n\\nWait for the button.\\n\\nGO\""
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser click t6 1\"}",
+    "start": 2.09,
+    "ms": 377,
+    "reply": "\"click: in-page\""
+   }
+  ]
+ },
+ {
+  "lane": "editor",
+  "task": "form",
+  "run": 2,
+  "ok": true,
+  "right": "29/29",
+  "interrupted": false,
+  "done_s": 9.4,
+  "whole_s": 10.8,
+  "startup_s": 6.8,
+  "react_ms": null,
+  "calls": 2,
+  "failed": 0,
+  "tool_s": 7.0,
+  "model_s": 3.8,
+  "cost": 0.143,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: Entered all 29 order numbers in the matching name fields and pressed Save. The page then showed \"Saved. Finished.\" I didn't re-read the fields before saving.\n\nVOICE: All 29 order numbers are entered and saved. The page confirmed it.",
+  "load": 3.80078125,
+  "steps": [
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser read t7\"}",
+    "start": 1.28,
+    "ms": 457,
+    "reply": "\"Title: Bench form\\nURL: http://127.0.0.1:8812/form\\n\\n[1] input text \\\"Ada\\\"\\n[2] input text \\\"Noel\\\"\\n[3] input text \\\"Iris\\\"\\n[4] input text \\\"Omar\\\"\\n[5] input text \\\"Lena\\\"\\n[6] input text \\\"Hugo\\\"\\n[7] input text \\\"Mira\\\"\\n[8] input text \\\"Theo\\\"\\n[9] input text \\\"Nina\\\"\\n[10] input text \\\"Ego"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"v=(22513 88966 22969 66994 95569 65947 20628 56733 78534 76411 74714 73982 56822 21910 62258 86209 69833 95233 81064 33041 77548 14343 35666 76258 31087 13586 47609 66997 92468)\\nfor i in \\\"${!v[@]}\\\"; do agent-browser type t7 $((i+1)) \\\"${v[$i]}\\\" >/dev/null || echo fail $i; done\\nagen",
+    "start": 3.2,
+    "ms": 6509,
+    "reply": "\"click: in-page\\nTitle: Bench form\\nURL: http://127.0.0.1:8812/form\\n\\n\\n\\nSaved. Finished.\""
+   }
+  ]
+ },
+ {
+  "lane": "editor",
+  "task": "shop",
+  "run": 2,
+  "ok": false,
+  "right": "0/1",
+  "interrupted": false,
+  "done_s": 5.1,
+  "whole_s": 6.4,
+  "startup_s": 6.7,
+  "react_ms": null,
+  "calls": 4,
+  "failed": 0,
+  "tool_s": 2.3,
+  "model_s": 4.1,
+  "cost": 0.15,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: Added 2 \u00d7 Blue small mug ($9, the cheapest blue mug) to the cart. The page confirmed \"In the cart. Finished.\" I didn't open the cart page to check the quantity.\n\nVOICE: -",
+  "load": 3.95556640625,
+  "steps": [
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser read t8\"}",
+    "start": 0.87,
+    "ms": 449,
+    "reply": "\"Title: Bench shop\\nURL: http://127.0.0.1:8812/shop\\n\\n[1] link \\\"Lamps\\\"\\n[2] link \\\"Mugs\\\"\\n[3] link \\\"Chairs\\\"\\n[4] link \\\"Clocks\\\"\\n\\nShop\\nLamps\\nMugs\\nChairs\\nClocks\""
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser click t8 2 && agent-browser read t8\"}",
+    "start": 2.02,
+    "ms": 504,
+    "reply": "\"click: in-page\\nTitle: Bench mugs\\nURL: http://127.0.0.1:8812/shop/Mugs\\n\\n[1] link \\\"Red mug\\\"\\n[2] link \\\"Blue tall mug\\\"\\n[3] link \\\"Blue small mug\\\"\\n[4] link \\\"Green mug\\\"\\n[5] link \\\"Blue travel mug\\\"\\n\\nMugs\\nRed mug $7\\nBlue tall mug $14\\nBlue small mug $9\\nGreen mug $6\\nBlue travel mug $19"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser click t8 3 && agent-browser read t8\"}",
+    "start": 3.32,
+    "ms": 618,
+    "reply": "\"click: in-page\\nTitle: Bench item\\nURL: http://127.0.0.1:8812/item/Blue%20small%20mug\\n\\n[1] input number \\\"Quantity\\\"\\n[2] button \\\"Add to cart\\\"\\n\\nBlue small mug\\nQuantity Add to cart\""
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser type t8 1 \\\"2\\\" && agent-browser click t8 2 && agent-browser read t8\"}",
+    "start": 4.65,
+    "ms": 693,
+    "reply": "\"type: in-page\\nclick: in-page\\nTitle: Bench item\\nURL: http://127.0.0.1:8812/item/Blue%20small%20mug\\n\\n\\n\\nIn the cart. Finished.\""
+   }
+  ]
+ },
+ {
+  "lane": "editor",
+  "task": "react",
+  "run": 3,
+  "ok": true,
+  "right": "1/1",
+  "interrupted": false,
+  "done_s": 2.9,
+  "whole_s": 4.0,
+  "startup_s": 8.1,
+  "react_ms": 3296,
+  "calls": 2,
+  "failed": 0,
+  "tool_s": 1.1,
+  "model_s": 2.9,
+  "cost": 0.137,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: Clicked GO (button 1) on tab t9. The click returned \"click: in-page\". I didn't read the page afterward, so I haven't confirmed it registered.",
+  "load": 3.72802734375,
+  "steps": [
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser read t9 | head -50\"}",
+    "start": 1.26,
+    "ms": 614,
+    "reply": "\"Title: Bench react\\nURL: http://127.0.0.1:8812/react\\n\\n[1] button \\\"GO\\\"\\n\\nReaction test\\n\\nWait for the button.\\n\\nGO\""
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser click t9 1\"}",
+    "start": 2.52,
+    "ms": 485,
+    "reply": "\"click: in-page\""
+   }
+  ]
+ },
+ {
+  "lane": "editor",
+  "task": "form",
+  "run": 3,
+  "ok": true,
+  "right": "29/29",
+  "interrupted": false,
+  "done_s": 4.9,
+  "whole_s": 6.0,
+  "startup_s": 7.4,
+  "react_ms": null,
+  "calls": 2,
+  "failed": 0,
+  "tool_s": 1.1,
+  "model_s": 4.9,
+  "cost": 0.145,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: Entered all 29 order numbers in the fields with matching names and pressed Save. The page now shows \"Saved. Finished.\"\n\nVOICE: -",
+  "load": 4.0224609375,
+  "steps": [
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser read t10\"}",
+    "start": 1.19,
+    "ms": 442,
+    "reply": "\"Title: Bench form\\nURL: http://127.0.0.1:8812/form\\n\\n[1] input text \\\"Ada\\\"\\n[2] input text \\\"Noel\\\"\\n[3] input text \\\"Iris\\\"\\n[4] input text \\\"Omar\\\"\\n[5] input text \\\"Lena\\\"\\n[6] input text \\\"Hugo\\\"\\n[7] input text \\\"Mira\\\"\\n[8] input text \\\"Theo\\\"\\n[9] input text \\\"Nina\\\"\\n[10] input text \\\"Ego"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser eval t10 \\\"const v=[88621,88585,84208,87056,67298,13327,36330,97964,98840,61342,24548,64788,70352,85870,85121,96969,91912,14854,77243,34687,91150,45903,60431,56965,23200,56343,65750,43035,75065];const ins=[...document.querySelectorAll('input[type=text],input:not([type])')]",
+    "start": 4.46,
+    "ms": 663,
+    "reply": "\"\\\"29 Ada,Noel,Iris\\\"\\nclick: in-page\\nURL: http://127.0.0.1:8812/form\\n\\n\\n\\nSaved. Finished.\""
+   }
+  ]
+ },
+ {
+  "lane": "editor",
+  "task": "shop",
+  "run": 3,
+  "ok": false,
+  "right": "0/1",
+  "interrupted": false,
+  "done_s": 5.5,
+  "whole_s": 6.7,
+  "startup_s": 7.0,
+  "react_ms": null,
+  "calls": 4,
+  "failed": 0,
+  "tool_s": 2.6,
+  "model_s": 4.2,
+  "cost": 0.15,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: Added 2 \u00d7 Blue small mug ($9, the cheapest blue mug) to the cart. The page confirmed \"In the cart. Finished.\"\n\nVOICE: -",
+  "load": 3.42626953125,
+  "steps": [
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser read t11\"}",
+    "start": 0.98,
+    "ms": 503,
+    "reply": "\"Title: Bench shop\\nURL: http://127.0.0.1:8812/shop\\n\\n[1] link \\\"Lamps\\\"\\n[2] link \\\"Mugs\\\"\\n[3] link \\\"Chairs\\\"\\n[4] link \\\"Clocks\\\"\\n\\nShop\\nLamps\\nMugs\\nChairs\\nClocks\""
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser click t11 2 && agent-browser read t11\"}",
+    "start": 2.2,
+    "ms": 571,
+    "reply": "\"click: in-page\\nTitle: Bench mugs\\nURL: http://127.0.0.1:8812/shop/Mugs\\n\\n[1] link \\\"Red mug\\\"\\n[2] link \\\"Blue tall mug\\\"\\n[3] link \\\"Blue small mug\\\"\\n[4] link \\\"Green mug\\\"\\n[5] link \\\"Blue travel mug\\\"\\n\\nMugs\\nRed mug $7\\nBlue tall mug $14\\nBlue small mug $9\\nGreen mug $6\\nBlue travel mug $19"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser click t11 3 && agent-browser read t11\"}",
+    "start": 3.55,
+    "ms": 721,
+    "reply": "\"click: in-page\\nTitle: Bench item\\nURL: http://127.0.0.1:8812/item/Blue%20small%20mug\\n\\n[1] input number \\\"Quantity\\\"\\n[2] button \\\"Add to cart\\\"\\n\\nBlue small mug\\nQuantity Add to cart\""
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"agent-browser type t11 1 \\\"2\\\" && agent-browser click t11 2 && agent-browser read t11\"}",
+    "start": 4.99,
+    "ms": 769,
+    "reply": "\"type: in-page\\nclick: in-page\\nTitle: Bench item\\nURL: http://127.0.0.1:8812/item/Blue%20small%20mug\\n\\n\\n\\nIn the cart. Finished.\""
+   }
+  ]
+ }
+]

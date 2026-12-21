@@ -1,0 +1,30 @@
+{
+  "name": "chatgpt-image-send-wait-save",
+  "description": "The prompt is already in the composer (a restored draft): click Send, wait for the image, save it.",
+  "start_url": "https://chatgpt.com/",
+  "params": [
+    "out"
+  ],
+  "private": true,
+  "scope": "form",
+  "steps": [
+    {
+      "action": "click",
+      "target": "Send prompt",
+      "retry": 1,
+      "expect_after": "the prompt was sent: composer_text is empty, and stop_button_present is true or the assistant is generating or a new turn appeared",
+      "done_if": "!((document.querySelector('#prompt-textarea')||{}).innerText||'').trim() && (!!document.querySelector('button[aria-label*=\"Stop\"]') || /generating|hang tight|creating image/i.test(((document.querySelector('main')||document.body).innerText||'').slice(-2000)))"
+    },
+    {
+      "action": "wait_until",
+      "condition": "assistant_image",
+      "timeout": 420,
+      "expect_after": "a new generated image arrived: generated_images_now is greater than generated_images_before_this_run, and generation has finished"
+    },
+    {
+      "action": "save_image",
+      "out": "{out}",
+      "expect_after": "the new generated image is still shown on the page and no error or policy message is displayed"
+    }
+  ]
+}

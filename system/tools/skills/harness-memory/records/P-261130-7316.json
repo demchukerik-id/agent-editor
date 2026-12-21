@@ -1,0 +1,7 @@
+{
+  "id": "P-261130-7316",
+  "name": "Agents could read the plaintext agent-login accounts file or key files by accident (Read/Grep tool or cat), putting passwords into transcripts",
+  "opened": "2026-11-30",
+  "status": "open",
+  "domain": ""
+}

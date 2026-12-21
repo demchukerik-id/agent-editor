@@ -1,0 +1,6 @@
+[["down", 93, 223], ["move", 101, 223], ["move", 190, 223], ["up", 190, 223], ["wait", 900], ["shot", "1-color-fit"],
+ ["eval", "(()=>{const w=document.querySelector('.mw-wheel').getBoundingClientRect(),cx=w.left+w.width/2,cy=w.top+w.height/2,d=[];document.querySelectorAll('.mw-ai').forEach(e=>{if(+getComputedStyle(e).opacity>0){const r=e.querySelector('canvas').getBoundingClientRect();for(const x of [r.left,r.right])for(const y of [r.top,r.bottom])d.push(Math.hypot(x-cx,y-cy))}});return Math.min(...d)>=44&&Math.max(...d)<=88})()"],
+ ["key", "Escape"], ["wait", 500],
+ ["down", 93, 223], ["move", 101, 223], ["move", 93, 310], ["up", 93, 310], ["wait", 900], ["shot", "2-mascot-fit"],
+ ["eval", "(()=>{const w=document.querySelector('.mw-wheel').getBoundingClientRect(),cx=w.left+w.width/2,cy=w.top+w.height/2,d=[];document.querySelectorAll('.mw-ai').forEach(e=>{if(+getComputedStyle(e).opacity>0){const r=e.querySelector('canvas').getBoundingClientRect();for(const x of [r.left,r.right])for(const y of [r.top,r.bottom])d.push(Math.hypot(x-cx,y-cy))}});return Math.min(...d)>=44&&Math.max(...d)<=88})()"],
+ ["key", "Escape"], ["wait", 400]]

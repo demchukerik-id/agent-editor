@@ -1,0 +1,132 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Columns ⇄ Canvas · lift-off</title>
+<style>
+  html,body{margin:0;height:100%;background:#15110f;overflow:hidden;font:12px system-ui,sans-serif;color:#cfc4b8}
+  #title{position:fixed;left:0;right:0;top:0;height:32px;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 14px;
+    background:#1b1714;border-bottom:1px solid #2c2520;z-index:50}
+  #title .dots{margin-right:auto;color:#6d6158}
+  #toggle{width:26px;height:22px;display:grid;place-items:center;background:none;border:1px solid transparent;border-radius:4px;cursor:pointer;color:#cdbcab}
+  #toggle:hover{border-color:#5a4c43;background:#2a231e}
+  #toggle svg{width:15px;height:15px}
+  #state{color:#8d8076;font:11px ui-monospace,monospace}
+  /* the fake editor */
+  #editor{position:fixed;left:0;right:0;top:33px;bottom:0;display:flex}
+  #side{width:270px;flex:none;background:#181412;border-right:1px solid #2c2520;padding:12px;box-sizing:border-box;transition:opacity .28s ease,transform .32s ease}
+  #side h4{margin:0 0 10px;font:600 10px system-ui;letter-spacing:.1em;color:#8d8076}
+  #side .row{display:flex;align-items:center;gap:8px;padding:6px 4px;font:12px ui-monospace,monospace}
+  #side .row i{width:14px;height:10px;border-radius:2px}
+  #cols{flex:1;display:flex;min-width:0}
+  .col{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+  .col+.col::before{content:'';position:absolute;left:0;top:0;bottom:0;width:1px;background:#3a312b;transform-origin:50% 0;transition:transform .35s ease}
+  .tabs{height:30px;flex:none;display:flex;background:#191512;border-bottom:1px solid #2c2520;transition:opacity .25s ease}
+  .tab{padding:0 14px;display:flex;align-items:center;gap:6px;font:12px ui-monospace,monospace;color:#8d8076;border-right:1px solid #2c2520}
+  .tab.on{color:#e8dccf;background:#1d1916}
+  .term{flex:1;min-height:0}
+  pre.t{margin:0;height:100%;padding:8px 10px;box-sizing:border-box;overflow:hidden;font:12px/1.5 ui-monospace,Consolas,monospace;color:#d6cfc6;background:#1c1a1f}
+  pre.t b{color:#e0a96d;font-weight:normal}
+  /* canvas mode */
+  #canvas{position:fixed;left:0;right:0;top:33px;bottom:0;visibility:hidden;z-index:10}
+  body.canvas #canvas{visibility:visible}
+  /* during a switch the canvas is see-through (no wallpaper of its own) and a copy of the wallpaper (#wall) fades in or out
+     under the cards, so the real columns stay visible beneath and crossfade with the cards lifting out of them */
+  body.nowall #canvas{background-image:none!important;background-color:transparent!important}
+  #wall{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .45s ease;background-color:#15110f}
+  body.wallin #wall{opacity:1}
+  body.pre #canvas .ac-plane{opacity:.01}               /* painted (layers ready) but not seen */
+  body.pre #canvas .ac-card{will-change:transform;box-shadow:0 22px 50px -12px #000b,0 0 0 1px #f0c88a25}   /* lift shadow drawn before take-off */
+  body.chromeoff #side{opacity:0;transform:translateX(-14px)}
+  body.chromeoff .tabs{opacity:0}
+  body.chromeoff .col+.col::before{transform:scaleY(0)}
+  .col+.col::before{transition-delay:.12s}              /* the walls slide in last on the way back */
+  body.chromeoff .col+.col::before{transition-delay:0s}
+  .term{transition:opacity .28s ease}
+  body.hidecols .term{opacity:0}
+  #note{position:fixed;left:14px;bottom:12px;z-index:60;font:11px ui-monospace,monospace;color:#8d8076;pointer-events:none}
+</style>
+<div id="title"><span class="dots">●  ●  ●</span><span id="state">columns</span>
+  <button id="toggle" title="Columns ⇄ Canvas"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
+    <rect x="1.5" y="1.5" width="5.5" height="5.5"/><rect x="9" y="1.5" width="5.5" height="5.5"/><rect x="1.5" y="9" width="5.5" height="5.5"/><rect x="9" y="9" width="5.5" height="5.5"/></svg></button></div>
+<div id="editor">
+  <div id="side"><h4>AGENT SESSIONS</h4></div>
+  <div id="cols"></div>
+</div>
+<div id="canvas"></div>
+<div id="note">click the grid button (top right) to switch views · drag cards around in canvas, then switch back and forth</div>
+<script src="agent-canvas.js"></script>
+<script>
+  // sessions: three visible columns, each with one background tab
+  const S = [
+    { id: 'quill', name: 'Quill', color: '#e0c070', col: 0, on: true }, { id: 'ledger', name: 'Ledger', color: '#c07a9a', col: 0 },
+    { id: 'forge', name: 'Forge', color: '#b77fa8', col: 1, on: true }, { id: 'harbor', name: 'Harbor', color: '#7fa8c0', col: 1 },
+    { id: 'codex', name: 'codex', color: '#8fb3a0', col: 2, on: true },
+  ];
+  const text = n => `<b>❯</b> ${n}\n` + Array.from({ length: 34 }, (_, i) => `  line ${i + 1}  ` + '▪'.repeat(4 + ((i + n.length) * 7) % 24)).join('\n');
+  const cols = document.getElementById('cols'), side = document.getElementById('side');
+  for (let k = 0; k < 3; k++) {
+    const col = document.createElement('div'); col.className = 'col';
+    col.innerHTML = '<div class="tabs"></div><div class="term"></div>'; cols.append(col);
+  }
+  for (const s of S) {
+    const col = cols.children[s.col], tab = document.createElement('div');
+    tab.className = 'tab' + (s.on ? ' on' : ''); tab.dataset.id = s.id; tab.textContent = s.name; col.firstChild.append(tab);
+    if (s.on) col.lastChild.innerHTML = `<pre class="t">${text(s.name)}</pre>`;
+    const row = document.createElement('div'); row.className = 'row'; row.innerHTML = `<i style="background:${s.color}"></i>${s.name}`; side.append(row);
+  }
+  // the canvas, with every session as a card (fixed starting layout each load)
+  try { localStorage.removeItem('lift-demo'); } catch {}
+  const host = document.getElementById('canvas');
+  const c = AgentCanvas.mount(host, { storageKey: 'lift-demo' });
+  const wall = document.createElement('div'); wall.id = 'wall'; host.prepend(wall);   // under the plane
+  const copyWall = () => { for (const k of ['backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat']) wall.style[k] = host.style[k] || getComputedStyle(host)[k]; };
+  const B = document.body.classList, frame = () => new Promise(r => requestAnimationFrame(() => r()));
+  const spots = { quill: [0, 0, 660, 380], forge: [670, 0, 520, 300], codex: [670, 310, 520, 300], ledger: [0, 390, 325, 220], harbor: [335, 390, 325, 220] };
+  for (const s of S) { const [x, y, w, h] = spots[s.id]; const b = c.addCard({ id: s.id, title: s.name, x, y, w, h });
+    b.innerHTML = `<pre class="t">${text(s.name)}</pre>`; c.setCardInfo(s.id, { name: s.name, color: s.color }); }
+
+  // where each session sits in the column view: the visible ones fill their column; background ones are their tab header
+  // a visible terminal's card starts/lands shifted by the card's own frame (border + padding), so the card's text sits
+  // exactly on the column's text and the crossfade shows one picture, not two (Forge measures this live in the editor)
+  const FRAME = 4;
+  const rectOf = s => { const r = (s.on ? cols.children[s.col].lastChild : cols.querySelector(`.tab[data-id="${s.id}"]`)).getBoundingClientRect();
+    return s.on ? new DOMRect(r.left - FRAME, r.top - FRAME, r.width + 2 * FRAME, r.height + 2 * FRAME) : r; };
+  let mode = 'columns', busy = false;
+  const order = () => S.slice().sort((a, b) => (b.on - a.on) || (a.col - b.col));   // visible first, left to right
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function toCanvas() {
+    const rects = Object.fromEntries(S.map(s => [s.id, rectOf(s)]));
+    B.add('chromeoff');                                    // tab bars, sidebar and walls fade first
+    // all the heavy work now, while the chrome fades: show the (see-through, empty-looking) canvas and lay it out
+    B.add('nowall', 'pre', 'canvas'); c.fit(); copyWall(); c.prepareFly();
+    await wait(170); await frame();
+    // the flights start on a fresh frame: cards appear exactly over their columns, the columns fade out beneath them
+    const flights = order().map((s, i) => c.flyFrom(s.id, rects[s.id], { delay: s.on ? i * 35 : 120 + i * 35, dur: 720 }));
+    const plane = host.querySelector('.ac-plane');         // cards fade in over the columns while the columns fade out
+    plane.animate([{ opacity: 0.01 }, { opacity: 1 }], { duration: 170, easing: 'ease-out' });
+    B.remove('pre'); B.add('hidecols', 'wallin');          // crossfade columns -> cards, wallpaper fades in under them
+    await Promise.all(flights);
+    B.remove('nowall'); await frame(); B.remove('wallin'); // the canvas' own (identical) wallpaper takes over
+    c.flashSeams();
+  }
+  async function toColumns() {
+    c.prepareFly();
+    const rects = Object.fromEntries(S.map(s => [s.id, rectOf(s)]));
+    copyWall(); wall.style.transition = 'none'; B.add('wallin'); B.add('nowall'); await frame();
+    wall.style.transition = '';
+    const list = order().reverse(), total = Math.max(...list.map((s, i) => i * 35 + 600));
+    const flights = list.map((s, i) => c.flyTo(s.id, rects[s.id], { delay: i * 35, dur: 600 }));
+    B.remove('wallin');                                    // wallpaper fades away, the empty columns show beneath
+    setTimeout(() => B.remove('hidecols'), total - 300);   // the columns fade in under the landing cards
+    await Promise.all(flights);
+    // the cards fade into the (identical) columns under them (an animation: the canvas owns its inline transition)
+    const fade = host.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out', fill: 'forwards' });
+    await fade.finished;
+    B.remove('canvas', 'nowall'); c.land(); fade.cancel();
+    B.remove('chromeoff');                                 // chrome fades back, the walls slide in last
+  }
+  document.getElementById('toggle').onclick = async () => {
+    if (busy) return; busy = true;
+    if (mode === 'columns') { await toCanvas(); mode = 'canvas'; } else { await toColumns(); mode = 'columns'; }
+    document.getElementById('state').textContent = mode; busy = false;
+  };
+</script>

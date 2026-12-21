@@ -1,0 +1,354 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Gully v1.0",
+ "task": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/file-popup",
+ "audited_at": 1796265452,
+ "quick": true,
+ "full_at": 1796198937,
+ "new_asks": 0,
+ "one_time": [
+  "B16"
+ ],
+ "bench_sig": "ca3f5413a214d1da",
+ "checklist": "bench",
+ "complete": 5,
+ "clean": 50,
+ "counts": [
+  1,
+  22,
+  3,
+  6
+ ],
+ "last_code_write": 1796174608,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-file-popup/938cfd0d-8dd6-47a5-8bd1-3c86e6466d7b.jsonl"
+ ],
+ "llm_cost_usd": 0.0,
+ "asks": [
+  {
+   "ask": "Build an HTML mockup of the updated system to click through before implementing live",
+   "quote": "I first wanted you to build an HTML version of the updated system for me to test",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Open updated HTML in a single browser tab each time",
+   "quote": "whenever you update the HTML, I want it to open in just one page, one tab",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Offer alternative options to the glide animation",
+   "quote": "I'm not a fan of them. Can we make it different? Let's see other options.",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Card should follow the cursor directly but smoothly",
+   "quote": "I want it to be literally on top of my cursor, but smooth.",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Fix slow, abrupt disappearing animation when leaving an agent-written section",
+   "quote": "there's a kind of slow animation where it disappears, and it stops weirdly",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Give options for picking up an agent to open in a new panel, with a pickup animation similar to the other one and a clear selection effect",
+   "quote": "different options for how I can open this agent in a new panel",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Make hold-to-drag slower and show how long to hold",
+   "quote": "I want it to be slower, and I want to demonstrate how long I need to hold for.",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Improve pop/burst animation with a bubble-like text effect and restore the earlier agent-name text style",
+   "quote": "I also want this feeling in the text, with the kind of almost-bubble effect.",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Fix the not-fully-expanded broken display shown in screenshots",
+   "quote": "it's not fully expanded the way it should be. Can you fix that?",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Make the recording button available in any app, not just the agent editor",
+   "quote": "I want recording to be available anywhere.",
+   "on_task": false,
+   "checks": []
+  }
+ ],
+ "asks_missing": 0,
+ "checks": [
+  {
+   "id": "B1",
+   "cat": "intent",
+   "check": "Ctrl+click a file name in a chat opens a floating window",
+   "verdict": "stale",
+   "why": "passed 11-28 08:06, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B2",
+   "cat": "intent",
+   "check": "The window can be moved by its header and closed",
+   "verdict": "stale",
+   "why": "passed 11-28 08:06, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B3",
+   "cat": "intent",
+   "check": "Medium-sized, inside the app, chat behind stays usable",
+   "verdict": "stale",
+   "why": "passed 11-28 08:06, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B4",
+   "cat": "intent",
+   "check": "Images open in the floating window too",
+   "verdict": "stale",
+   "why": "passed 11-28 08:06, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B5",
+   "cat": "function",
+   "check": "Bare and relative names resolve via the agent's folder/transcript",
+   "verdict": "stale",
+   "why": "passed 11-28 08:21, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B6",
+   "cat": "function",
+   "check": "WSL paths (/mnt/c, ~/, /home) open",
+   "verdict": "stale",
+   "why": "passed 11-28 08:06, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B7",
+   "cat": "edge",
+   "check": "Windows paths (C:\\\\...) also open floating, not as a tab",
+   "verdict": "stale",
+   "why": "passed 11-28 08:06, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B8",
+   "cat": "edge",
+   "check": "A second file opens as a tab in the same window",
+   "verdict": "stale",
+   "why": "passed 11-28 08:06, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B9",
+   "cat": "edge",
+   "check": "Opening other editors does not close the floating window",
+   "verdict": "stale",
+   "why": "passed 11-28 08:06, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B10",
+   "cat": "persist",
+   "check": "Window position and size come back after close and reopen",
+   "verdict": "stale",
+   "why": "passed 11-28 08:06, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B11",
+   "cat": "deploy",
+   "check": "Running editor has patch 97 and the extension",
+   "verdict": "stale",
+   "why": "passed 11-28 08:36, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B12",
+   "cat": "integration",
+   "check": "Settings modal and patches 90-99 unchanged",
+   "verdict": "stale",
+   "why": "passed 11-28 08:21, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B13",
+   "cat": "visual",
+   "check": "Screenshot: floating window over a chat, square corners, no dim",
+   "verdict": "stale",
+   "why": "passed 11-28 08:06, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B14",
+   "cat": "safety",
+   "check": "Throwaway editor only; Erik's window and work tree untouched before Forge's OK",
+   "verdict": "stale",
+   "why": "passed 11-28 08:06, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B15",
+   "cat": "cleanup",
+   "check": "No leftovers: src-copy, draft patch, test sessions removed",
+   "verdict": "stale",
+   "why": "passed 11-28 08:22, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B16",
+   "cat": "report",
+   "check": "Report says how to use it and what is not covered",
+   "verdict": "confirmed",
+   "why": "a one-time event recorded 11-28 08:22; later code changes do not undo it"
+  },
+  {
+   "id": "B17",
+   "cat": "coverage",
+   "check": "Names in Claude and Codex output formats are all linked",
+   "verdict": "stale",
+   "why": "passed 11-28 08:21, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B18",
+   "cat": "perf",
+   "check": "No work while idle: links scanned only on hover, no I/O",
+   "verdict": "stale",
+   "why": "passed 11-28 08:06, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B19",
+   "cat": "scope",
+   "check": "Nothing added beyond the window, links and lookup",
+   "verdict": "stale",
+   "why": "passed 11-28 08:22, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B20",
+   "cat": "edge",
+   "check": "Shortcuts work with focus inside the floating window",
+   "verdict": "stale",
+   "why": "passed 11-28 08:22, code written after at 12-01 18:23"
+  },
+  {
+   "id": "B21",
+   "cat": "edge",
+   "check": "Ctrl+W in a main editor closes that editor, not the floating file",
+   "verdict": "stale",
+   "why": "passed 11-28 08:21, code written after at 12-01 18:23"
+  },
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "failed",
+   "why": "unproven: Screenshots were taken but never viewed; the Python edit was blocked, so applied changes are unverified."
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "fail",
+   "why": "0 checks open/built, 5 open items in PROJECT.md"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "fail",
+   "why": "1 leftovers (98.bak), 0 dead-pane state files"
+  },
+  {
+   "pass": 2,
+   "name": "uncommitted files",
+   "verdict": "info",
+   "why": "15 of the agent's files uncommitted or never added"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "pass",
+   "why": "file-popup-round2.html written after the last code change"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "fail",
+   "why": "no review subagent or double-check after the last code write"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "pass",
+   "why": "WSL booted 12-02 18:29, after the last code write 12-01 18:23"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "pass",
+   "why": "4 memory or lessons files written"
+  }
+ ],
+ "failures": [
+  "B1 stale: passed 11-28 08:06, code written after at 12-01 18:23",
+  "B2 stale: passed 11-28 08:06, code written after at 12-01 18:23",
+  "B3 stale: passed 11-28 08:06, code written after at 12-01 18:23",
+  "B4 stale: passed 11-28 08:06, code written after at 12-01 18:23",
+  "B5 stale: passed 11-28 08:21, code written after at 12-01 18:23",
+  "B6 stale: passed 11-28 08:06, code written after at 12-01 18:23",
+  "B7 stale: passed 11-28 08:06, code written after at 12-01 18:23",
+  "B8 stale: passed 11-28 08:06, code written after at 12-01 18:23",
+  "B9 stale: passed 11-28 08:06, code written after at 12-01 18:23",
+  "B10 stale: passed 11-28 08:06, code written after at 12-01 18:23",
+  "B11 stale: passed 11-28 08:36, code written after at 12-01 18:23",
+  "B12 stale: passed 11-28 08:21, code written after at 12-01 18:23",
+  "B13 stale: passed 11-28 08:06, code written after at 12-01 18:23",
+  "B14 stale: passed 11-28 08:06, code written after at 12-01 18:23",
+  "B15 stale: passed 11-28 08:22, code written after at 12-01 18:23",
+  "B17 stale: passed 11-28 08:21, code written after at 12-01 18:23",
+  "B18 stale: passed 11-28 08:06, code written after at 12-01 18:23",
+  "B19 stale: passed 11-28 08:22, code written after at 12-01 18:23",
+  "B20 stale: passed 11-28 08:22, code written after at 12-01 18:23",
+  "B21 stale: passed 11-28 08:21, code written after at 12-01 18:23",
+  "FINAL failed: unproven: Screenshots were taken but never viewed; the Python edit was blocked, so applied changes are unverified.",
+  "cleanup 0 open items finished: 0 checks open/built, 5 open items in PROJECT.md",
+  "cleanup 2 no leftovers: 1 leftovers (98.bak), 0 dead-pane state files",
+  "cleanup 5 code reviewed after last edit: no review subagent or double-check after the last code write"
+ ],
+ "top_failure": "Last report unproven: Screenshots were taken but never viewed; the…",
+ "rounds": 0,
+ "frozen": {
+  "B1": "Ctrl+click a **file name** in a chat opens a **floating window**",
+  "B2": "The window can be **moved** by its header and **closed**",
+  "B3": "**Medium-sized**, inside the app, chat behind **stays usable**",
+  "B4": "**Images** open in the floating window too",
+  "B5": "**Bare and relative names** resolve via the agent's folder/transcript",
+  "B6": "**WSL paths** (/mnt/c, ~/, /home) open",
+  "B7": "**Windows paths** (C:\\\\...) also open floating, not as a tab",
+  "B8": "A **second file** opens as a tab in the same window",
+  "B9": "Opening other editors **does not close** the floating window",
+  "B10": "Window **position and size** come back after close and reopen",
+  "B11": "Running editor has **patch 97** and the **extension**",
+  "B12": "**Settings modal** and **patches 90-99** unchanged",
+  "B13": "Screenshot: floating window over a chat, **square corners**, no dim",
+  "B14": "**Throwaway** editor only; Erik's window and work tree untouched before Forge's OK",
+  "B15": "No **leftovers**: src-copy, draft patch, test sessions removed",
+  "B16": "Report says how to use it and **what is not covered**",
+  "B17": "Names in **Claude and Codex** output formats are all linked",
+  "B18": "**No work while idle**: links scanned only on hover, no I/O",
+  "B19": "Nothing added beyond the window, links and lookup"
+ },
+ "path": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/file-popup/AUDIT.json",
+ "stale": 20,
+ "clean_stale": 1,
+ "complete_proven": 95,
+ "complete_proven_at": 1795878791,
+ "clean_proven": 67,
+ "clean_proven_at": 1796173072,
+ "nudged_for": 1796176913
+}

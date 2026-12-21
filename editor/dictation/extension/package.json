@@ -1,0 +1,21 @@
+{
+  "name": "dictations",
+  "displayName": "Dictations",
+  "description": "Agent Editor's own dictation: starts dictd.exe (Right Shift + / or a snap toggles it) and shows the Dictations page.",
+  "publisher": "local",
+  "version": "0.0.1",
+  "engines": { "vscode": "^1.80.0" },
+  "extensionKind": ["ui"],
+  "activationEvents": ["onStartupFinished", "onWebviewPanel:dictations"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "dictations.open", "title": "Dictations: Open / Close", "category": "Dictation", "icon": "$(mic)" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "dictations.open", "when": "view == agentFilesSessions.view", "group": "navigation@2" }
+      ]
+    }
+  }
+}

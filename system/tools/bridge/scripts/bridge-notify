@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""bridge-notify — show the user a popup on their Windows screen (agent-system PLAN A1).
+
+    bridge-notify --kind <kind> --text "<text>" [--tab <name|tab_id>] [--sticky]
+                  [--key <key>] [--seconds <n>] [--offscreen] [--stats]
+    bridge-notify --kind request --from <pane> "<question>" --button A [--button B] [--button C]
+    bridge-notify --state | --ping | --quit | --dismiss [<key>] | --hover on|off
+
+Requests (The user, 2026-10-25). A terminal agent asks the user something: the box
+shows the question and 1 to 3 buttons and stays until he clicks one. The
+click types one line into the asking pane and presses Enter:
+    [popup] user answered "Done" to: <question>
+--from is the pane to answer (default: this pane, $TMUX_PANE).
+
+Kinds. Only the event kinds listed in ~/.config/claude-web-bridge/notify.json
+("allow") reach the screen (The user, D4 2026-10-25: "pop up should only pop up
+with the message that I want or it is configured to send to me"). Any other
+kind is refused, logged to notify-refused.log, exit 4. A missing file is
+created with the six kinds the user approved.
+
+  --tab        panel name, tab id, or a raw 32-hex CDP target id (tabs the
+               bridge opened itself); adds the Open button, which brings the
+               bridge Chrome to the front on that tab. The user's rule: a popup
+               that asks him to act on a page must carry it
+  --sticky     stays until the user closes it (x)
+  --key        a popup with the same key replaces the text of the one shown
+  --seconds    time on screen, default 5; hover holds it
+  --offscreen  draw at (-6000,-6000): tests, never on the user's screen
+  --stats      print the host's second reply (frames, max frame gap, refresh,
+               whether the foreground window changed)
+  --hover      tests only: hold the timers as a mouse over the popup would
+  --mode       look: The user only needs to see the tab; after Open the popup
+               stays 3 s, then closes (default with --tab).
+               do: The user must act; the popup stays until they click Done (or
+               an answer button); default for requests
+  --done-when  a JS expression on the --tab page, checked every second;
+               when true the popup closes by itself and a request's asker
+               gets "[popup] auto-done: <question>"; the popup stays 3 s
+               more. It must detect the action itself (captcha answered,
+               login page gone), never tab focus or visibility. Read page
+               state only: only true/false leaves the page
+
+Exit: 0 shown (or queued), 1 usage, 2 host refused, 3 host unreachable,
+4 kind not allowed. The popup runs in bridge-notify-host.exe (resident, built
+by windows/notify/build.sh); this script hands it one JSON line through
+bridge-notify-send.exe and a named pipe.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+CONF = Path.home() / ".config" / "claude-web-bridge"
+ALLOW_FILE = CONF / "notify.json"
+REFUSED_LOG = CONF / "notify-refused.log"
+DIR_CACHE = CONF / "notify-dir"
+DEFAULT_KINDS = ["login-needed", "waiting-for-ok", "extension-signed-out",
+                 "stopped-irreversible", "low-memory", "cleanup-failed", "request"]
+BRIDGE_URL = os.environ.get("CLAUDE_BRIDGE_URL", "http://127.0.0.1:7777")
+TEXT_MAX = 300
+
+
+def allowed_kinds() -> list[str]:
+    if not ALLOW_FILE.exists():
+        CONF.mkdir(parents=True, exist_ok=True)
+        ALLOW_FILE.write_text(json.dumps({"allow": DEFAULT_KINDS}, indent=2) + "\n")
+    try:
+        return list(json.loads(ALLOW_FILE.read_text()).get("allow") or [])
+    except (OSError, ValueError) as e:
+        print(f"bridge-notify: cannot read {ALLOW_FILE}: {e}; nothing is allowed", file=sys.stderr)
+        return []
+
+
+def refuse(kind: str) -> int:
+    caller = os.environ.get("TMUX_PANE") or os.environ.get("BB_SENDER") or f"pid {os.getppid()}"
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} refused kind={kind!r} from {caller}\n"
+    try:
+        with REFUSED_LOG.open("a") as f:
+            f.write(line)
+    except OSError:
+        pass
+    print(f"bridge-notify: kind {kind!r} is not in {ALLOW_FILE} (allow list), not shown", file=sys.stderr)
+    return 4
+
+
+def send_exe() -> str:
+    """bridge-notify-send.exe under %LOCALAPPDATA%\\browser-bridge\\notify,
+    resolved once per PC (cmd.exe costs ~100 ms) and cached."""
+    d = os.environ.get("BRIDGE_NOTIFY_DIR")
+    if not d and DIR_CACHE.exists():
+        d = DIR_CACHE.read_text().strip()
+    if not d or not Path(d, "bridge-notify-send.exe").exists():
+        win = os.environ.get("BRIDGE_WIN_LOCALAPPDATA") or subprocess.run(
+            ["cmd.exe", "/c", "echo %LOCALAPPDATA%"], cwd="/mnt/c", capture_output=True, text=True, timeout=10
+        ).stdout.strip().splitlines()[-1].strip()
+        d = subprocess.run(["wslpath", "-u", win + "\\browser-bridge\\notify"],
+                           capture_output=True, text=True).stdout.strip()
+        if Path(d, "bridge-notify-send.exe").exists():
+            CONF.mkdir(parents=True, exist_ok=True)
+            DIR_CACHE.write_text(d + "\n")
+    exe = Path(d, "bridge-notify-send.exe")
+    if not exe.exists():
+        print(f"bridge-notify: {exe} not found; run windows/notify/build.sh", file=sys.stderr)
+        sys.exit(3)
+    return str(exe)
+
+
+def bridge_get(path: str):
+    tok = (CONF / "token").read_text().strip()
+    req = urllib.request.Request(BRIDGE_URL + path, headers={"Authorization": f"Bearer {tok}"})
+    with urllib.request.urlopen(req, timeout=2) as r:
+        return json.load(r)
+
+
+def resolve_tab(tab: str) -> tuple[int | None, str]:
+    """(tab_id, CDP target id) for a panel name or tab id. Without the bridge
+    server the popup still shows, only without the Open button."""
+    if re.fullmatch(r"[0-9A-Fa-f]{32}", tab):
+        return None, tab.upper()   # already a CDP page target id
+    try:
+        tab_id = int(tab) if tab.isdigit() else None
+        if tab_id is None:
+            for p in bridge_get("/panels/all").get("panels", []):
+                if tab in (p.get("name"), str(p.get("short"))):
+                    tab_id = p.get("tab_id")
+                    break
+        if tab_id is None:
+            print(f"bridge-notify: no panel {tab!r}; showing without Open", file=sys.stderr)
+            return None, ""
+        target = bridge_get("/panels/targets").get("targets", {}).get(str(tab_id), "")
+        if not target:
+            print(f"bridge-notify: no CDP target known for tab {tab_id}; showing without Open", file=sys.stderr)
+        return int(tab_id), target
+    except (OSError, ValueError) as e:
+        print(f"bridge-notify: bridge server not reachable ({e}); showing without Open", file=sys.stderr)
+        return None, ""
+
+
+def send(msg: dict, lines: int = 1) -> int:
+    r = subprocess.run([send_exe(), "--lines", str(lines)], input=json.dumps(msg, ensure_ascii=False),
+                       capture_output=True, text=True, encoding="utf-8", timeout=15)
+    if r.stdout:
+        sys.stdout.write(r.stdout)
+    if r.returncode != 0 and r.stderr:
+        sys.stderr.write(r.stderr)
+    return r.returncode
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--kind")
+    ap.add_argument("--text")
+    ap.add_argument("question", nargs="?", help="same as --text")
+    ap.add_argument("--from", dest="from_pane", help="request: the pane that gets the answer")
+    ap.add_argument("--button", action="append", default=[], help="request: an answer button, 1 to 3")
+    ap.add_argument("--done-when", default="", help="JS expression on the --tab page; true closes the popup")
+    ap.add_argument("--mode", choices=["look", "do"], help="look: see the tab; do: act, then Done")
+    ap.add_argument("--dry", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--tab")
+    ap.add_argument("--sticky", action="store_true")
+    ap.add_argument("--key", default="")
+    ap.add_argument("--seconds", type=float, default=5.0)
+    ap.add_argument("--offscreen", action="store_true")
+    ap.add_argument("--stats", action="store_true")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--state", action="store_true")
+    g.add_argument("--ping", action="store_true")
+    g.add_argument("--quit", action="store_true")
+    g.add_argument("--dismiss", nargs="?", const="", metavar="KEY")
+    g.add_argument("--hover", choices=["on", "off"])
+    g.add_argument("--click", nargs=2, metavar=("KEY", "BUTTON"), help="tests: press a request button")
+    g.add_argument("--locate", metavar="TARGET_ID", help="tests: which window holds this tab (activates nothing)")
+    a = ap.parse_args()
+
+    if a.locate:
+        return send({"cmd": "locate", "target_id": a.locate})
+    if a.click:
+        return send({"cmd": "click", "key": a.click[0], "button": a.click[1], "dry": a.dry})
+    a.text = a.text or a.question
+    if a.state or a.ping or a.quit:
+        return send({"cmd": "state" if a.state else "ping" if a.ping else "quit"})
+    if a.dismiss is not None:
+        return send({"cmd": "dismiss", "key": a.dismiss})
+    if a.hover:
+        return send({"cmd": "hover", "on": a.hover == "on"})
+
+    if not a.kind or not a.text:
+        ap.error("--kind and --text are required")
+    if a.kind not in allowed_kinds():
+        return refuse(a.kind)
+    text = " ".join(a.text.split())
+    if len(text) > TEXT_MAX:
+        text = text[:TEXT_MAX - 1] + "…"
+    msg = {"cmd": "show", "kind": a.kind, "text": text, "sticky": a.sticky, "key": a.key,
+           "seconds": a.seconds, "offscreen": a.offscreen}
+    if a.button or a.kind == "request":
+        if not 1 <= len(a.button) <= 3:
+            ap.error("a request needs 1 to 3 --button")
+        pane = a.from_pane or os.environ.get("TMUX_PANE")
+        if not pane:
+            ap.error("a request needs --from <pane> (no $TMUX_PANE here)")
+        try:
+            token = (CONF / "token").read_text().strip()
+        except OSError:
+            ap.error("a request needs the bridge server's token (~/.config/claude-web-bridge/token)")
+        # The host posts the user's click to the bridge server, which types the
+        # answer into the pane. Windows reaches WSL's 127.0.0.1 through WSL's
+        # localhost forwarding.
+        msg.update(buttons=a.button, sticky=True, key=a.key or f"req-{os.getpid()}-{int(time.time())}",
+                   answer={"url": BRIDGE_URL.replace("localhost", "127.0.0.1") + "/popup/answer",
+                           "token": token, "pane": pane})
+    if a.tab:
+        tab_id, target = resolve_tab(a.tab)
+        if target:
+            msg["target_id"] = target
+            if tab_id is not None:
+                msg["tab_id"] = tab_id
+    if a.done_when:
+        if "target_id" not in msg:
+            ap.error("--done-when needs a --tab the bridge can resolve to a page")
+        # The user: auto-close only when the action happened, never because the
+        # tab is in front (Open itself puts it there).
+        if re.search(r"hasFocus|visibilityState|document\.hidden|activeElement", a.done_when):
+            ap.error("--done-when must detect the action itself, not tab focus or visibility")
+        msg["done_when"] = a.done_when
+    if a.mode:
+        if a.mode == "look" and a.button:
+            ap.error("--mode look has no answer buttons; use --mode do")
+        if "target_id" not in msg:
+            ap.error("--mode needs a --tab the bridge can resolve to a page")
+        msg["mode"] = a.mode
+        if a.mode == "do":
+            msg["sticky"] = True
+    return send(msg, 2 if a.stats else 1)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

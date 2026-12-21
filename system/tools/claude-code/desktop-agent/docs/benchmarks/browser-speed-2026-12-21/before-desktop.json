@@ -1,0 +1,837 @@
+[
+ {
+  "lane": "desktop",
+  "task": "react",
+  "run": 1,
+  "ok": true,
+  "right": "1/1",
+  "interrupted": false,
+  "done_s": 87.2,
+  "whole_s": 89.3,
+  "startup_s": 7.5,
+  "react_ms": 81870,
+  "calls": 20,
+  "failed": 1,
+  "tool_s": 111.1,
+  "model_s": -21.9,
+  "cost": 0.336,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: I clicked GO and the page now reads \"Clicked. Finished.\" It took 8 calls, including two wasted waits. The page's own content isn't visible to UI Automation, and my first text-wait matched \"Google\" in the window title.\n\nVOICE: -",
+  "load": 3.95556640625,
+  "steps": [
+   {
+    "tool": "ToolSearch",
+    "input": "{\"query\": \"select:mcp__desktop__computer,mcp__desktop__get_window_state,mcp__desktop__act\"}",
+    "start": 1.9,
+    "ms": 154,
+    "reply": "[{\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__computer\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__get_window_state\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__act\"}]"
+   },
+   {
+    "tool": "get_window_state",
+    "input": "{\"window_id\": \"0xB60940\"}",
+    "start": 2.93,
+    "ms": 5755,
+    "reply": "[{\"type\": \"text\", \"text\": \"chrome \\u00b7 \\\"Bench react - Google Chrome\\\" \\u00b7 snapshot s38 \\u00b7 55 elements\\n[1] Window \\\"Bench react - Google Chrome\\\" @420,80,1350,920\\n  [2] Pane disabled @428,80,1334,912\\n  [3] Pane \\\"Bench react - Google Chrome\\\" @428,80,1335,914\\n    [4] Pane @428,80,1335,9"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_plan\", \"window_id\": \"0xB60940\", \"steps\": [{\"action\": \"wait_for\", \"wait_for\": {\"text\": \"GO\", \"timeout_ms\": 35000}}], \"timeout_s\": 40}",
+    "start": 11.87,
+    "ms": 180,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxp60x\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"steps\\\": 1,\\n \\\"waits\\\": 1,\\n \\\"timeout_s\\\": 40,\\n \\\"next\\\": \\\"poll computer {action:\\\\\\\"run_status\\\\\\\", job} every 10-30 s; on stopped: look at its reason and picture, fix it, then run_resume (start_at: a step n"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxp60x\"}",
+    "start": 13.02,
+    "ms": 185,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxp60x\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0xB60940\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for text \\\\\\\"GO\\\\\\\" (3.7 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"wait\", \"ms\": 10000}",
+    "start": 14.26,
+    "ms": 385,
+    "reply": "\"run job run-mxwxp60x is running its plan in this window: only run_status and run_stop until it ends (no other input may interleave)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxp60x\"}",
+    "start": 14.51,
+    "ms": 343,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxp60x\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0xB60940\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for text \\\\\\\"GO\\\\\\\" (5.4 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxp60x\"}",
+    "start": 15.93,
+    "ms": 231,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxp60x\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0xB60940\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for text \\\\\\\"GO\\\\\\\" (6.7 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"sleep 15\"}",
+    "start": 17.29,
+    "ms": 15477,
+    "reply": "\"(Bash completed with no output)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxp60x\"}",
+    "start": 17.53,
+    "ms": 15447,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxp60x\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"done\\\",\\n \\\"window_id\\\": \\\"0xB60940\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 1,\\n  \\\"total\\\": 1\\n },\\n \\\"elapsed_s\\\": 9,\\n \\\"waits\\\": [\\n  {\\n   \\\"step\\\": 0,\\n   \\\"what\\\": \\\"text \\\\\\\"GO\\\\\\\"\\\",\\n   \\\"s\\\": 8.53\\n  }\\n ],"
+   },
+   {
+    "tool": "get_window_state",
+    "input": "{\"window_id\": \"0xB60940\", \"max_elements\": 80}",
+    "start": 34.62,
+    "ms": 6273,
+    "reply": "[{\"type\": \"text\", \"text\": \"chrome \\u00b7 \\\"Bench react - Google Chrome\\\" \\u00b7 snapshot s60 \\u00b7 55 elements\\n[1] Window \\\"Bench react - Google Chrome\\\" @420,80,1350,920\\n  [2] Pane disabled @428,80,1334,912\\n  [3] Pane \\\"Bench react - Google Chrome\\\" @428,80,1335,914\\n    [4] Pane @428,80,1335,9"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"wait\", \"window_id\": \"0xB60940\", \"ms\": 10000}",
+    "start": 43.14,
+    "ms": 1077,
+    "reply": "[{\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text\", \"text\": \"[Image: source: /home/demch/.claude/projects/-tmp/13d29315-1fb9-4317-9c88-32a12972e8d8/tool-results/mcp-desktop-blob-1797836981132-9v4l9b.png]\"}, {\"type\": \"text\", \"text\": \"afte"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"wait\", \"window_id\": \"0xB60940\", \"ms\": 10000}",
+    "start": 46.31,
+    "ms": 1377,
+    "reply": "[{\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text\", \"text\": \"[Image: source: /home/demch/.claude/projects/-tmp/13d29315-1fb9-4317-9c88-32a12972e8d8/tool-results/mcp-desktop-blob-1797836987246-7eo4q1.png]\"}, {\"type\": \"text\", \"text\": \"afte"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_plan\", \"window_id\": \"0xB60940\", \"steps\": [{\"action\": \"wait_for\", \"wait_for\": {\"change\": true, \"timeout_ms\": 30000}}], \"timeout_s\": 35}",
+    "start": 49.21,
+    "ms": 358,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxq2z3\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"steps\\\": 1,\\n \\\"waits\\\": 1,\\n \\\"timeout_s\\\": 35,\\n \\\"next\\\": \\\"poll computer {action:\\\\\\\"run_status\\\\\\\", job} every 10-30 s; on stopped: look at its reason and picture, fix it, then run_resume (start_at: a step n"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"sleep 8\"}",
+    "start": 50.56,
+    "ms": 8445,
+    "reply": "\"(Bash completed with no output)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxq2z3\"}",
+    "start": 50.82,
+    "ms": 8390,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxq2z3\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0xB60940\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for change (9.7 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"sleep 10\"}",
+    "start": 60.09,
+    "ms": 10496,
+    "reply": "\"(Bash completed with no output)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxq2z3\"}",
+    "start": 60.36,
+    "ms": 10418,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxq2z3\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0xB60940\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for change (21.3 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"sleep 12\"}",
+    "start": 71.87,
+    "ms": 12463,
+    "reply": "\"(Bash completed with no output)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxq2z3\"}",
+    "start": 72.16,
+    "ms": 12369,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxq2z3\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"done\\\",\\n \\\"window_id\\\": \\\"0xB60940\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 1,\\n  \\\"total\\\": 1\\n },\\n \\\"elapsed_s\\\": 22,\\n \\\"waits\\\": [\\n  {\\n   \\\"step\\\": 0,\\n   \\\"what\\\": \\\"change\\\",\\n   \\\"s\\\": 22.09\\n  }\\n ],\\n \\\"su"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0xB60940\", \"steps\": [{\"action\": \"takeover_start\", \"window_id\": \"0xB60940\", \"reason\": \"Click GO\", \"screenshot\": false}, {\"action\": \"left_click\", \"coordinate\": [66, 274]}, {\"action\": \"takeover_end\"}]}",
+    "start": 86.17,
+    "ms": 1311,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"takeover_start\\\",\\\"ok\\\":true,\\\"status\\\":\\\"takeover\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"takeover_end\\\",\\\"ok\\\":true,\\\"status\\\":\\\"ended\\\"}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"da"
+   }
+  ]
+ },
+ {
+  "lane": "desktop",
+  "task": "form",
+  "run": 1,
+  "ok": true,
+  "right": "29/29",
+  "interrupted": false,
+  "done_s": 40.2,
+  "whole_s": 41.9,
+  "startup_s": 7.1,
+  "react_ms": null,
+  "calls": 4,
+  "failed": 0,
+  "tool_s": 25.9,
+  "model_s": 16.0,
+  "cost": 0.232,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: All 29 numbers were entered in the matching fields, and Save showed \"Saved. Finished.\"\n\nVOICE: -",
+  "load": 2.17626953125,
+  "steps": [
+   {
+    "tool": "ToolSearch",
+    "input": "{\"query\": \"select:mcp__desktop__get_window_state,mcp__desktop__act,mcp__desktop__computer\"}",
+    "start": 1.79,
+    "ms": 151,
+    "reply": "[{\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__get_window_state\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__act\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__computer\"}]"
+   },
+   {
+    "tool": "get_window_state",
+    "input": "{\"window_id\": \"0x970198\", \"max_elements\": 400}",
+    "start": 3.07,
+    "ms": 5868,
+    "reply": "[{\"type\": \"text\", \"text\": \"chrome \\u00b7 \\\"Bench form - Google Chrome\\\" \\u00b7 snapshot s71 \\u00b7 55 elements\\n[1] Window \\\"Bench form - Google Chrome\\\" @420,80,1350,920\\n  [2] Pane disabled @428,80,1334,912\\n  [3] Pane \\\"Bench form - Google Chrome\\\" @428,80,1335,914\\n    [4] Pane @428,80,1335,914\\"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x970198\", \"steps\": [{\"action\": \"takeover_start\", \"window_id\": \"0x970198\", \"reason\": \"Fill the form fields\", \"screenshot\": false}, {\"action\": \"left_click\", \"coordinate\": [135, 445]}, {\"action\": \"type\", \"text\": \"43175\"}, {\"action\": \"left_click\", \"coordinate\": [142, 4",
+    "start": 19.36,
+    "ms": 18907,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"takeover_start\\\",\\\"ok\\\":true,\\\"status\\\":\\\"takeover\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"type\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"type\\\",\\\"ok\\\":tr"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x970198\", \"steps\": [{\"action\": \"left_click\", \"coordinate\": [72, 686]}, {\"action\": \"wait\", \"ms\": 2000}, {\"action\": \"takeover_end\"}]}",
+    "start": 39.73,
+    "ms": 947,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"wait\\\",\\\"ok\\\":true},{\\\"action\\\":\\\"takeover_end\\\",\\\"ok\\\":true,\\\"status\\\":\\\"ended\\\"}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text"
+   }
+  ]
+ },
+ {
+  "lane": "desktop",
+  "task": "shop",
+  "run": 1,
+  "ok": true,
+  "right": "1/1",
+  "interrupted": false,
+  "done_s": 18.3,
+  "whole_s": 21.8,
+  "startup_s": 6.8,
+  "react_ms": null,
+  "calls": 5,
+  "failed": 0,
+  "tool_s": 10.9,
+  "model_s": 10.9,
+  "cost": 0.217,
+  "model": "claude-sonnet-5-5",
+  "answer": "g Add to cart, but the page doesn't show the quantity, so I couldn't confirm it.\n\nVOICE: The cheapest blue mug, the small one at nine dollars, is in the cart. I typed a quantity of two, but the page never showed it back, so that part isn't confirmed.",
+  "load": 2.71728515625,
+  "steps": [
+   {
+    "tool": "ToolSearch",
+    "input": "{\"query\": \"select:mcp__desktop__computer,mcp__desktop__get_window_state\"}",
+    "start": 1.47,
+    "ms": 206,
+    "reply": "[{\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__computer\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__get_window_state\"}]"
+   },
+   {
+    "tool": "get_window_state",
+    "input": "{\"window_id\": \"0x930FDA\"}",
+    "start": 3.55,
+    "ms": 6039,
+    "reply": "[{\"type\": \"text\", \"text\": \"chrome \\u00b7 \\\"Bench shop - Google Chrome\\\" \\u00b7 snapshot s84 \\u00b7 55 elements\\n[1] Window \\\"Bench shop - Google Chrome\\\" @420,80,1350,920\\n  [2] Pane disabled @428,80,1334,912\\n  [3] Pane \\\"Bench shop - Google Chrome\\\" @428,80,1335,914\\n    [4] Pane @428,80,1335,914\\"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x930FDA\", \"steps\": [{\"action\": \"takeover_start\", \"reason\": \"Open Mugs in the shop\"}, {\"action\": \"left_click\", \"coordinate\": [93, 202]}, {\"action\": \"wait\"}]}",
+    "start": 11.67,
+    "ms": 1176,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"takeover_start\\\",\\\"ok\\\":true,\\\"status\\\":\\\"takeover\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"wait\\\",\\\"ok\\\":true}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": "
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x930FDA\", \"steps\": [{\"action\": \"left_click\", \"coordinate\": [128, 220]}, {\"action\": \"wait\"}]}",
+    "start": 14.33,
+    "ms": 1245,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"wait\\\",\\\"ok\\\":true}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text\", \"text\": \"[Image: source: /home/demch/.claude/projects/-tmp/8"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x930FDA\", \"steps\": [{\"action\": \"double_click\", \"coordinate\": [166, 195]}, {\"action\": \"key\", \"text\": \"ctrl+a\"}, {\"action\": \"type\", \"text\": \"2\"}, {\"action\": \"left_click\", \"coordinate\": [386, 194]}, {\"action\": \"wait\"}, {\"action\": \"takeover_end\"}]}",
+    "start": 17.36,
+    "ms": 2197,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"double_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"key\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"type\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"wait\\\",\\\"ok\\\":true},{\\\"action"
+   }
+  ]
+ },
+ {
+  "lane": "desktop",
+  "task": "react",
+  "run": 2,
+  "ok": false,
+  "right": "0/1",
+  "interrupted": false,
+  "done_s": null,
+  "whole_s": 90.3,
+  "startup_s": 6.4,
+  "react_ms": null,
+  "calls": 20,
+  "failed": 1,
+  "tool_s": 102.1,
+  "model_s": -11.9,
+  "cost": 0.348,
+  "model": "claude-sonnet-5-5",
+  "answer": ".\n\nI can reload and watch again if you want.\n\nVOICE: The GO button never appeared on the page, so I didn't click it. My first check matched the word Google in the title and wrongly said it was there. Tell me if I should reload the page and try again.",
+  "load": 1.31298828125,
+  "steps": [
+   {
+    "tool": "ToolSearch",
+    "input": "{\"query\": \"select:mcp__desktop__computer,mcp__desktop__get_window_state,mcp__desktop__act\"}",
+    "start": 1.99,
+    "ms": 146,
+    "reply": "[{\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__computer\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__get_window_state\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__act\"}]"
+   },
+   {
+    "tool": "get_window_state",
+    "input": "{\"window_id\": \"0x29B05C0\"}",
+    "start": 3.75,
+    "ms": 5440,
+    "reply": "[{\"type\": \"text\", \"text\": \"chrome \\u00b7 \\\"Bench react - Google Chrome\\\" \\u00b7 snapshot s95 \\u00b7 55 elements\\n[1] Window \\\"Bench react - Google Chrome\\\" @420,80,1350,920\\n  [2] Pane disabled @428,80,1334,912\\n  [3] Pane \\\"Bench react - Google Chrome\\\" @428,80,1335,914\\n    [4] Pane @428,80,1335,9"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"wait\", \"window_id\": \"0x29B05C0\", \"ms\": 10000}",
+    "start": 11.88,
+    "ms": 345,
+    "reply": "[{\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text\", \"text\": \"[Image: source: /home/demch/.claude/projects/-tmp/12d70bff-75f3-4cc2-ac04-a9be9b4fdb87/tool-results/mcp-desktop-blob-1797837197379-tj7etx.png]\"}, {\"type\": \"text\", \"text\": \"afte"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_plan\", \"window_id\": \"0x29B05C0\", \"timeout_s\": 40, \"steps\": [{\"action\": \"wait_for\", \"wait_for\": {\"text\": \"GO\", \"timeout_ms\": 35000}}]}",
+    "start": 14.48,
+    "ms": 148,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxuljo\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"steps\\\": 1,\\n \\\"waits\\\": 1,\\n \\\"timeout_s\\\": 40,\\n \\\"next\\\": \\\"poll computer {action:\\\\\\\"run_status\\\\\\\", job} every 10-30 s; on stopped: look at its reason and picture, fix it, then run_resume (start_at: a step n"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxuljo\"}",
+    "start": 15.59,
+    "ms": 142,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxuljo\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0x29B05C0\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for text \\\\\\\"GO\\\\\\\" (1.1 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxuljo\"}",
+    "start": 16.75,
+    "ms": 151,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxuljo\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0x29B05C0\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for text \\\\\\\"GO\\\\\\\" (2.3 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"wait\", \"ms\": 10000, \"window_id\": \"0x29B05C0\"}",
+    "start": 18.17,
+    "ms": 171,
+    "reply": "\"run job run-mxwxuljo is running its plan in this window: only run_status and run_stop until it ends (no other input may interleave)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxuljo\"}",
+    "start": 19.35,
+    "ms": 181,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxuljo\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0x29B05C0\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for text \\\\\\\"GO\\\\\\\" (4.9 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"sleep 12\"}",
+    "start": 20.53,
+    "ms": 12396,
+    "reply": "\"(Bash completed with no output)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxuljo\"}",
+    "start": 20.77,
+    "ms": 12329,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxuljo\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"done\\\",\\n \\\"window_id\\\": \\\"0x29B05C0\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 1,\\n  \\\"total\\\": 1\\n },\\n \\\"elapsed_s\\\": 5,\\n \\\"waits\\\": [\\n  {\\n   \\\"step\\\": 0,\\n   \\\"what\\\": \\\"text \\\\\\\"GO\\\\\\\"\\\",\\n   \\\"s\\\": 5.46\\n  }\\n ]"
+   },
+   {
+    "tool": "get_window_state",
+    "input": "{\"window_id\": \"0x29B05C0\", \"max_elements\": 80}",
+    "start": 34.39,
+    "ms": 5307,
+    "reply": "[{\"type\": \"text\", \"text\": \"chrome \\u00b7 \\\"Bench react - Google Chrome\\\" \\u00b7 snapshot s118 \\u00b7 55 elements\\n[1] Window \\\"Bench react - Google Chrome\\\" @420,80,1350,920\\n  [2] Pane disabled @428,80,1334,912\\n  [3] Pane \\\"Bench react - Google Chrome\\\" @428,80,1335,914\\n    [4] Pane @428,80,1335,"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_plan\", \"window_id\": \"0x29B05C0\", \"timeout_s\": 40, \"steps\": [{\"action\": \"wait_for\", \"wait_for\": {\"change\": true, \"timeout_ms\": 30000}}]}",
+    "start": 42.69,
+    "ms": 193,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxv9di\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"steps\\\": 1,\\n \\\"waits\\\": 1,\\n \\\"timeout_s\\\": 40,\\n \\\"next\\\": \\\"poll computer {action:\\\\\\\"run_status\\\\\\\", job} every 10-30 s; on stopped: look at its reason and picture, fix it, then run_resume (start_at: a step n"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"sleep 8\"}",
+    "start": 44.03,
+    "ms": 8391,
+    "reply": "\"(Bash completed with no output)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxv9di\"}",
+    "start": 44.29,
+    "ms": 8278,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxv9di\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0x29B05C0\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for change (9.7 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"sleep 10\"}",
+    "start": 53.47,
+    "ms": 10352,
+    "reply": "\"(Bash completed with no output)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxv9di\"}",
+    "start": 53.71,
+    "ms": 10244,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxv9di\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0x29B05C0\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for change (21.1 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"sleep 10\"}",
+    "start": 64.86,
+    "ms": 10421,
+    "reply": "\"(Bash completed with no output)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxv9di\"}",
+    "start": 65.13,
+    "ms": 10345,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxv9di\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"stopped\\\",\\n \\\"window_id\\\": \\\"0x29B05C0\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"elapsed_s\\\": 30,\\n \\\"waits\\\": [],\\n \\\"stop\\\": {\\n  \\\"reason\\\": \\\"wait_timeout\\\",\\n  \\\"at_step\\\": 0,\\n  \\\"awai"
+   },
+   {
+    "tool": "mcp__screen__take_screenshot",
+    "input": "{}",
+    "start": 77.29,
+    "ms": 6952,
+    "reply": "[{\"type\": \"text\", \"text\": \"[Image 4]\\n{\\n \\\"path\\\": \\\"/mnt/c/Users/demch/AppData/Local/AgentEditor/captures/2026-12-21/001427-998-display.png\\\",\\n \\\"show_user\\\": \\\"[Image 4]\\\",\\n \\\"in_input_box\\\": false,\\n \\\"size\\\": [\\n  1920,\\n  1080\\n ],\\n \\\"captured\\\": \\\"display\\\",\\n \\\"active_window\\\": {\\n  \\\"app"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"screenshot\", \"window_id\": \"0x29B05C0\"}",
+    "start": 86.56,
+    "ms": 198,
+    "reply": "[{\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text\", \"text\": \"[Image: source: /home/demch/.claude/projects/-tmp/12d70bff-75f3-4cc2-ac04-a9be9b4fdb87/tool-results/mcp-desktop-blob-1797837277307-0ffir1.png]\"}, {\"type\": \"text\", \"text\": \"scre"
+   }
+  ]
+ },
+ {
+  "lane": "desktop",
+  "task": "form",
+  "run": 2,
+  "ok": true,
+  "right": "29/29",
+  "interrupted": false,
+  "done_s": 37.9,
+  "whole_s": 40.3,
+  "startup_s": 6.6,
+  "react_ms": null,
+  "calls": 4,
+  "failed": 0,
+  "tool_s": 21.2,
+  "model_s": 19.1,
+  "cost": 0.236,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: All 29 order numbers are entered and match the list. I pressed Save and the page now shows \"Saved. Finished.\"\n\nVOICE: -",
+  "load": 2.1923828125,
+  "steps": [
+   {
+    "tool": "ToolSearch",
+    "input": "{\"query\": \"select:mcp__desktop__get_window_state,mcp__desktop__act,mcp__desktop__computer\"}",
+    "start": 3.23,
+    "ms": 153,
+    "reply": "[{\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__get_window_state\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__act\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__computer\"}]"
+   },
+   {
+    "tool": "get_window_state",
+    "input": "{\"window_id\": \"0xF4D081A\", \"max_elements\": 400}",
+    "start": 4.67,
+    "ms": 5843,
+    "reply": "[{\"type\": \"text\", \"text\": \"chrome \\u00b7 \\\"Bench form - Google Chrome\\\" \\u00b7 snapshot s129 \\u00b7 55 elements\\n[1] Window \\\"Bench form - Google Chrome\\\" @420,80,1350,920\\n  [2] Pane disabled @428,80,1334,912\\n  [3] Pane \\\"Bench form - Google Chrome\\\" @428,80,1335,914\\n    [4] Pane @428,80,1335,914"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0xF4D081A\", \"steps\": [{\"action\": \"takeover_start\", \"window_id\": \"0xF4D081A\", \"reason\": \"Fill the 29 order number fields and press Save\"}, {\"action\": \"left_click\", \"coordinate\": [135, 445]}, {\"action\": \"type\", \"text\": \"69006\"}, {\"action\": \"left_click\", \"coordinate\": ",
+    "start": 22.02,
+    "ms": 13693,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"takeover_start\\\",\\\"ok\\\":true,\\\"status\\\":\\\"takeover\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"type\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"type\\\",\\\"ok\\\":tr"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0xF4D081A\", \"steps\": [{\"action\": \"left_click\", \"coordinate\": [72, 686]}, {\"action\": \"wait\", \"ms\": 2000}, {\"action\": \"takeover_end\"}]}",
+    "start": 37.36,
+    "ms": 1514,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"wait\\\",\\\"ok\\\":true},{\\\"action\\\":\\\"takeover_end\\\",\\\"ok\\\":true,\\\"status\\\":\\\"ended\\\"}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text"
+   }
+  ]
+ },
+ {
+  "lane": "desktop",
+  "task": "shop",
+  "run": 2,
+  "ok": true,
+  "right": "1/1",
+  "interrupted": false,
+  "done_s": 23.2,
+  "whole_s": 26.7,
+  "startup_s": 6.3,
+  "react_ms": null,
+  "calls": 7,
+  "failed": 0,
+  "tool_s": 11.2,
+  "model_s": 15.5,
+  "cost": 0.245,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: Added Blue small mug ($9) to the cart with quantity 2 typed in; the shop confirmed \"In the cart. Finished.\"\n\nVOICE: The blue small mug for nine dollars is in the cart. I typed quantity two, but the confirmation page doesn't show the quantity.",
+  "load": 1.81396484375,
+  "steps": [
+   {
+    "tool": "ToolSearch",
+    "input": "{\"query\": \"select:mcp__desktop__get_window_state,mcp__desktop__act,mcp__desktop__computer\"}",
+    "start": 4.59,
+    "ms": 137,
+    "reply": "[{\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__get_window_state\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__act\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__computer\"}]"
+   },
+   {
+    "tool": "get_window_state",
+    "input": "{\"window_id\": \"0x960FDA\"}",
+    "start": 5.87,
+    "ms": 5938,
+    "reply": "[{\"type\": \"text\", \"text\": \"chrome \\u00b7 \\\"Bench shop - Google Chrome\\\" \\u00b7 snapshot s140 \\u00b7 55 elements\\n[1] Window \\\"Bench shop - Google Chrome\\\" @420,80,1350,920\\n  [2] Pane disabled @428,80,1334,912\\n  [3] Pane \\\"Bench shop - Google Chrome\\\" @428,80,1335,914\\n    [4] Pane @428,80,1335,914"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x960FDA\", \"steps\": [{\"action\": \"takeover_start\", \"reason\": \"click Mugs link in shop\"}, {\"action\": \"left_click\", \"coordinate\": [93, 201]}, {\"action\": \"wait\"}]}",
+    "start": 14.09,
+    "ms": 1732,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"takeover_start\\\",\\\"ok\\\":true,\\\"status\\\":\\\"takeover\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"wait\\\",\\\"ok\\\":true}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": "
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x960FDA\", \"steps\": [{\"action\": \"left_click\", \"coordinate\": [128, 220]}, {\"action\": \"wait\"}]}",
+    "start": 17.22,
+    "ms": 900,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"wait\\\",\\\"ok\\\":true}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text\", \"text\": \"[Image: source: /home/demch/.claude/projects/-tmp/2"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x960FDA\", \"steps\": [{\"action\": \"triple_click_placeholder_skip\"}]}",
+    "start": 19.56,
+    "ms": 1169,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"triple_click_placeholder_skip\\\",\\\"step\\\":0,\\\"ok\\\":false,\\\"error\\\":\\\"coordinate [x, y] is required (from your last screenshot)\\\"}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text\", \"text\": \"[I"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x960FDA\", \"steps\": [{\"action\": \"double_click\", \"coordinate\": [166, 195]}, {\"action\": \"key\", \"text\": \"ctrl+a\"}, {\"action\": \"type\", \"text\": \"2\"}, {\"action\": \"left_click\", \"coordinate\": [386, 194]}, {\"action\": \"wait\"}]}",
+    "start": 22.33,
+    "ms": 1144,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"double_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"key\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"type\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"wait\\\",\\\"ok\\\":true}]\"}, {\"typ"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"takeover_end\"}",
+    "start": 24.37,
+    "ms": 176,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"status\\\": \\\"ended\\\",\\n \\\"ended_by\\\": \\\"agent\\\"\\n}\"}]"
+   }
+  ]
+ },
+ {
+  "lane": "desktop",
+  "task": "react",
+  "run": 3,
+  "ok": false,
+  "right": "0/1",
+  "interrupted": false,
+  "done_s": null,
+  "whole_s": 74.0,
+  "startup_s": 6.0,
+  "react_ms": null,
+  "calls": 17,
+  "failed": 1,
+  "tool_s": 85.4,
+  "model_s": -11.4,
+  "cost": 0.321,
+  "model": "claude-sonnet-5-5",
+  "answer": "ogle\"), so that wait ended early and told me nothing. A Chrome \"Restore pages?\" bubble is also open in the corner. I did not touch it.\n\nVOICE: The GO button never showed up on the page, so I clicked nothing. The page still says \"Wait for the button.\"",
+  "load": 1.43408203125,
+  "steps": [
+   {
+    "tool": "ToolSearch",
+    "input": "{\"query\": \"select:mcp__desktop__computer,mcp__desktop__get_window_state,mcp__desktop__act\"}",
+    "start": 4.53,
+    "ms": 147,
+    "reply": "[{\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__computer\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__get_window_state\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__act\"}]"
+   },
+   {
+    "tool": "get_window_state",
+    "input": "{\"window_id\": \"0x2CC0724\"}",
+    "start": 5.82,
+    "ms": 5404,
+    "reply": "[{\"type\": \"text\", \"text\": \"chrome \\u00b7 \\\"Bench react - Google Chrome\\\" \\u00b7 snapshot s151 \\u00b7 55 elements\\n[1] Window \\\"Bench react - Google Chrome\\\" @420,80,1350,920\\n  [2] Pane disabled @428,80,1334,912\\n  [3] Pane \\\"Bench react - Google Chrome\\\" @428,80,1335,914\\n    [4] Pane @428,80,1335,"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_plan\", \"window_id\": \"0x2CC0724\", \"steps\": [{\"action\": \"wait_for\", \"wait_for\": {\"text\": \"GO\", \"timeout_ms\": 30000}}], \"timeout_s\": 40}",
+    "start": 13.98,
+    "ms": 183,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxz9g7\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"steps\\\": 1,\\n \\\"waits\\\": 1,\\n \\\"timeout_s\\\": 40,\\n \\\"next\\\": \\\"poll computer {action:\\\\\\\"run_status\\\\\\\", job} every 10-30 s; on stopped: look at its reason and picture, fix it, then run_resume (start_at: a step n"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxz9g7\"}",
+    "start": 15.09,
+    "ms": 165,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxz9g7\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0x2CC0724\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for text \\\\\\\"GO\\\\\\\" (1.1 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"wait\", \"ms\": 10000, \"window_id\": \"0x2CC0724\"}",
+    "start": 16.35,
+    "ms": 329,
+    "reply": "\"run job run-mxwxz9g7 is running its plan in this window: only run_status and run_stop until it ends (no other input may interleave)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxz9g7\"}",
+    "start": 16.59,
+    "ms": 228,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxz9g7\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0x2CC0724\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for text \\\\\\\"GO\\\\\\\" (2.7 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"sleep 15\"}",
+    "start": 17.69,
+    "ms": 15434,
+    "reply": "\"(Bash completed with no output)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxz9g7\"}",
+    "start": 17.94,
+    "ms": 15375,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxz9g7\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"done\\\",\\n \\\"window_id\\\": \\\"0x2CC0724\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 1,\\n  \\\"total\\\": 1\\n },\\n \\\"elapsed_s\\\": 5,\\n \\\"waits\\\": [\\n  {\\n   \\\"step\\\": 0,\\n   \\\"what\\\": \\\"text \\\\\\\"GO\\\\\\\"\\\",\\n   \\\"s\\\": 5.02\\n  }\\n ]"
+   },
+   {
+    "tool": "get_window_state",
+    "input": "{\"window_id\": \"0x2CC0724\", \"max_elements\": 80}",
+    "start": 34.7,
+    "ms": 5208,
+    "reply": "[{\"type\": \"text\", \"text\": \"chrome \\u00b7 \\\"Bench react - Google Chrome\\\" \\u00b7 snapshot s173 \\u00b7 55 elements\\n[1] Window \\\"Bench react - Google Chrome\\\" @420,80,1350,920\\n  [2] Pane disabled @428,80,1334,912\\n  [3] Pane \\\"Bench react - Google Chrome\\\" @428,80,1335,914\\n    [4] Pane @428,80,1335,"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"wait\", \"ms\": 10000, \"window_id\": \"0x2CC0724\"}",
+    "start": 41.75,
+    "ms": 1002,
+    "reply": "[{\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text\", \"text\": \"[Image: source: /home/demch/.claude/projects/-tmp/0c1493b6-2fbc-446e-9e22-1452448eb833/tool-results/mcp-desktop-blob-1797837448721-ktwbxx.png]\"}, {\"type\": \"text\", \"text\": \"afte"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_plan\", \"window_id\": \"0x2CC0724\", \"steps\": [{\"action\": \"wait_for\", \"wait_for\": {\"change\": true, \"timeout_ms\": 25000}}], \"timeout_s\": 30}",
+    "start": 44.65,
+    "ms": 152,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxzz7m\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"steps\\\": 1,\\n \\\"waits\\\": 1,\\n \\\"timeout_s\\\": 30,\\n \\\"next\\\": \\\"poll computer {action:\\\\\\\"run_status\\\\\\\", job} every 10-30 s; on stopped: look at its reason and picture, fix it, then run_resume (start_at: a step n"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"sleep 8\"}",
+    "start": 45.68,
+    "ms": 8363,
+    "reply": "\"(Bash completed with no output)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxzz7m\"}",
+    "start": 45.92,
+    "ms": 8263,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxzz7m\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"running\\\",\\n \\\"window_id\\\": \\\"0x2CC0724\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"current\\\": \\\"wait_for change (9.4 s)\\\",\\n \\\"elapsed_s\\\": 0,\\n \\\"waits\\\": []\\n}\"}]"
+   },
+   {
+    "tool": "Bash",
+    "input": "{\"command\": \"sleep 12\"}",
+    "start": 55.3,
+    "ms": 12373,
+    "reply": "\"(Bash completed with no output)\""
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"run_status\", \"job\": \"run-mxwxzz7m\"}",
+    "start": 55.55,
+    "ms": 12295,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"job\\\": \\\"run-mxwxzz7m\\\",\\n \\\"kind\\\": \\\"run\\\",\\n \\\"state\\\": \\\"stopped\\\",\\n \\\"window_id\\\": \\\"0x2CC0724\\\",\\n \\\"steps\\\": {\\n  \\\"at\\\": 0,\\n  \\\"total\\\": 1\\n },\\n \\\"elapsed_s\\\": 25,\\n \\\"waits\\\": [],\\n \\\"stop\\\": {\\n  \\\"reason\\\": \\\"wait_timeout\\\",\\n  \\\"at_step\\\": 0,\\n  \\\"awai"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"screenshot\"}",
+    "start": 69.62,
+    "ms": 277,
+    "reply": "[{\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text\", \"text\": \"[Image: source: /home/demch/.claude/projects/-tmp/0c1493b6-2fbc-446e-9e22-1452448eb833/tool-results/mcp-desktop-blob-1797837478597-dtdebx.png]\"}, {\"type\": \"text\", \"text\": \"scre"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"screenshot\", \"window_id\": \"0x2CC0724\"}",
+    "start": 71.65,
+    "ms": 185,
+    "reply": "[{\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text\", \"text\": \"[Image: source: /home/demch/.claude/projects/-tmp/0c1493b6-2fbc-446e-9e22-1452448eb833/tool-results/mcp-desktop-blob-1797837480564-mob4xu.png]\"}, {\"type\": \"text\", \"text\": \"scre"
+   }
+  ]
+ },
+ {
+  "lane": "desktop",
+  "task": "form",
+  "run": 3,
+  "ok": true,
+  "right": "29/29",
+  "interrupted": false,
+  "done_s": 47.9,
+  "whole_s": 50.1,
+  "startup_s": 6.5,
+  "react_ms": null,
+  "calls": 7,
+  "failed": 0,
+  "tool_s": 24.3,
+  "model_s": 25.8,
+  "cost": 0.27,
+  "model": "claude-sonnet-5-5",
+  "answer": "RESULT: All 29 numbers were entered and checked against the list before saving. Save worked and the page now says \"Saved. Finished.\"\n\nVOICE: -",
+  "load": 1.28369140625,
+  "steps": [
+   {
+    "tool": "ToolSearch",
+    "input": "{\"query\": \"select:mcp__desktop__computer,mcp__desktop__get_window_state,mcp__desktop__act,mcp__desktop__list_windows\"}",
+    "start": 4.21,
+    "ms": 148,
+    "reply": "[{\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__computer\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__get_window_state\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__act\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__list_windows\"}]"
+   },
+   {
+    "tool": "get_window_state",
+    "input": "{\"window_id\": \"0xD00CEC\", \"max_elements\": 400}",
+    "start": 5.69,
+    "ms": 5285,
+    "reply": "[{\"type\": \"text\", \"text\": \"chrome \\u00b7 \\\"Bench form - Google Chrome\\\" \\u00b7 snapshot s184 \\u00b7 55 elements\\n[1] Window \\\"Bench form - Google Chrome\\\" @420,80,1350,920\\n  [2] Pane disabled @428,80,1334,912\\n  [3] Pane \\\"Bench form - Google Chrome\\\" @428,80,1335,914\\n    [4] Pane @428,80,1335,914"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0xD00CEC\", \"steps\": [{\"action\": \"type\", \"coordinate\": [135, 445], \"text\": \"60417\"}, {\"action\": \"type\", \"coordinate\": [431, 445], \"text\": \"81834\"}, {\"action\": \"type\", \"coordinate\": [711, 445], \"text\": \"81140\"}, {\"action\": \"type\", \"coordinate\": [1021, 445], \"text\": \"5",
+    "start": 20.98,
+    "ms": 1558,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"type\\\",\\\"ok\\\":false,\\\"status\\\":\\\"background_unavailable\\\",\\\"step\\\":0,\\\"reason\\\":\\\"the element under the point takes no text in the background\\\"}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"te"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"takeover_start\", \"window_id\": \"0xD00CEC\", \"reason\": \"Fill the form fields and press Save\", \"screenshot\": false}",
+    "start": 25.25,
+    "ms": 1716,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"status\\\": \\\"takeover\\\",\\n \\\"note\\\": \\\"real mouse and keyboard until the user moves or types, Esc Esc, 60 s idle, or takeover_end\\\",\\n \\\"front\\\": true\\n}\"}]"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0xD00CEC\", \"check\": false, \"steps\": [{\"action\": \"left_click\", \"coordinate\": [135, 445]}, {\"action\": \"type\", \"text\": \"60417\"}, {\"action\": \"left_click\", \"coordinate\": [431, 445]}, {\"action\": \"type\", \"text\": \"81834\"}, {\"action\": \"left_click\", \"coordinate\": [711, 445]},",
+    "start": 31.96,
+    "ms": 13426,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"type\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"type\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"sta"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0xD00CEC\", \"steps\": [{\"action\": \"left_click\", \"coordinate\": [72, 685]}, {\"action\": \"wait\"}]}",
+    "start": 47.33,
+    "ms": 1038,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"wait\\\",\\\"ok\\\":true}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text\", \"text\": \"[Image: source: /home/demch/.claude/projects/-tmp/4"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"takeover_end\"}",
+    "start": 47.46,
+    "ms": 1093,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"status\\\": \\\"ended\\\",\\n \\\"ended_by\\\": \\\"agent\\\"\\n}\"}]"
+   }
+  ]
+ },
+ {
+  "lane": "desktop",
+  "task": "shop",
+  "run": 3,
+  "ok": true,
+  "right": "1/1",
+  "interrupted": false,
+  "done_s": 20.7,
+  "whole_s": 23.2,
+  "startup_s": 6.3,
+  "react_ms": null,
+  "calls": 7,
+  "failed": 0,
+  "tool_s": 11.1,
+  "model_s": 12.1,
+  "cost": 0.244,
+  "model": "claude-sonnet-5-5",
+  "answer": "mug ($9, the cheapest blue mug) to the cart. The shop showed \"In the cart. Finished.\" I didn't see the quantity field after I corrected it to 2. The first attempt had left it at 12, and I replaced it with 2 just before clicking Add to cart.\n\nVOICE: -",
+  "load": 1.0654296875,
+  "steps": [
+   {
+    "tool": "ToolSearch",
+    "input": "{\"query\": \"select:mcp__desktop__computer,mcp__desktop__get_window_state,mcp__desktop__act\"}",
+    "start": 1.99,
+    "ms": 183,
+    "reply": "[{\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__computer\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__get_window_state\"}, {\"type\": \"tool_reference\", \"tool_name\": \"mcp__desktop__act\"}]"
+   },
+   {
+    "tool": "get_window_state",
+    "input": "{\"window_id\": \"0x8F80908\"}",
+    "start": 3.62,
+    "ms": 5597,
+    "reply": "[{\"type\": \"text\", \"text\": \"chrome \\u00b7 \\\"Bench shop - Google Chrome\\\" \\u00b7 snapshot s195 \\u00b7 55 elements\\n[1] Window \\\"Bench shop - Google Chrome\\\" @420,80,1350,920\\n  [2] Pane disabled @428,80,1334,912\\n  [3] Pane \\\"Bench shop - Google Chrome\\\" @428,80,1335,914\\n    [4] Pane @428,80,1335,914"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x8F80908\", \"steps\": [{\"action\": \"takeover_start\", \"reason\": \"Open the Mugs page in the shop\", \"window_id\": \"0x8F80908\"}, {\"action\": \"left_click\", \"coordinate\": [92, 201]}, {\"action\": \"wait\"}]}",
+    "start": 11.35,
+    "ms": 1207,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"takeover_start\\\",\\\"ok\\\":true,\\\"status\\\":\\\"takeover\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"wait\\\",\\\"ok\\\":true}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": "
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x8F80908\", \"steps\": [{\"action\": \"left_click\", \"coordinate\": [128, 220]}, {\"action\": \"wait\"}]}",
+    "start": 13.91,
+    "ms": 934,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"wait\\\",\\\"ok\\\":true}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"<picture>\"}}, {\"type\": \"text\", \"text\": \"[Image: source: /home/demch/.claude/projects/-tmp/1"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x8F80908\", \"steps\": [{\"action\": \"double_click\", \"coordinate\": [166, 195]}, {\"action\": \"type\", \"text\": \"2\"}, {\"action\": \"zoom_check_skip_placeholder_removed\", \"skip\": true}]}",
+    "start": 16.64,
+    "ms": 1654,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"double_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"type\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"zoom_check_skip_placeholder_removed\\\",\\\"step\\\":2,\\\"ok\\\":false,\\\"error\\\":\\\"coordinate [x, y] is required (from your last screenshot)\\\"}]\"}, {\"t"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"batch\", \"window_id\": \"0x8F80908\", \"steps\": [{\"action\": \"key\", \"text\": \"ctrl+a\"}, {\"action\": \"type\", \"text\": \"2\"}, {\"action\": \"left_click\", \"coordinate\": [386, 194]}, {\"action\": \"wait\"}]}",
+    "start": 19.67,
+    "ms": 1363,
+    "reply": "[{\"type\": \"text\", \"text\": \"[{\\\"action\\\":\\\"key\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"type\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"left_click\\\",\\\"ok\\\":true,\\\"status\\\":\\\"done\\\"},{\\\"action\\\":\\\"wait\\\",\\\"ok\\\":true}]\"}, {\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image"
+   },
+   {
+    "tool": "computer",
+    "input": "{\"action\": \"takeover_end\"}",
+    "start": 21.81,
+    "ms": 187,
+    "reply": "[{\"type\": \"text\", \"text\": \"{\\n \\\"status\\\": \\\"ended\\\",\\n \\\"ended_by\\\": \\\"agent\\\"\\n}\"}]"
+   }
+  ]
+ }
+]

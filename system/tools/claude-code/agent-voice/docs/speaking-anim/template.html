@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Speaking animation · 5 options</title>
+<style>
+  :root { --bg:#17181c; --panel:#1d1e23; --line:#34353c; --text:#c9cbd1; --dim:#6c6e78; --white:#f4f1ec;
+          --mono:"Cascadia Mono","Consolas",ui-monospace,monospace; --acc:#6E86A0; }
+  body.light { --bg:#f3f2ef; --panel:#ffffff; --line:#d9d7d2; --text:#2b2c30; --dim:#8a8b92; --white:#111; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.45 var(--mono); padding:22px 18px 40px; }
+  h1 { font-size:15px; font-weight:600; margin:0 0 4px; }
+  .hint { color:var(--dim); margin:0 0 14px; max-width:820px; }
+  .bar { display:flex; gap:8px; align-items:center; margin-bottom:14px; flex-wrap:wrap; }
+  button { font:inherit; color:var(--text); background:transparent; border:1px solid var(--line); border-radius:4px; padding:5px 10px; cursor:pointer; }
+  button.on, button:hover { border-color:var(--acc); color:var(--white); }
+  .bar span { color:var(--dim); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(440px,1fr)); gap:12px; max-width:1300px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:12px 14px 10px; }
+  .card.playing { border-color:var(--acc); }
+  .top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; }
+  .top b { color:var(--white); font-weight:600; } .top em { color:var(--dim); font-style:normal; font-size:12px; }
+  pre.term { margin:0; font:19px/1 var(--mono); letter-spacing:0; white-space:pre; overflow-x:auto; padding:6px 0; }
+  .note { color:var(--dim); font-size:12px; margin-top:8px; min-height:2.9em; }
+  .card button { font-size:12px; padding:3px 9px; }
+</style>
+</head>
+<body>
+<h1>Speaking animation, round 5: six kinds of ASCII spray</h1>
+<p class="hint">Each header below is drawn with the real pinned-buddy sprites, as terminal cells, on the plugin's 80 ms tick. The animation is driven by the loudness of a real agent clip and runs only while that clip plays. Press Speak on one, or Speak all. When the clip ends, the header goes back to exactly its idle look.</p>
+<div class="bar">
+  <button id="all">Speak all</button>
+  <button id="stop">Stop</button>
+  <span>·</span>
+  <button id="theme">Light editor theme</button>
+  <span id="state"></span>
+</div>
+<div class="grid" id="grid"></div>
+<audio id="clip" src="__CLIP__" preload="auto"></audio>
+<script>
+const MASCOTS = __MASCOTS__;
+const COLORS = {olive:'#7A7F3A',straw:'#C8B06A',cherry:'#B04A5A',heather:'#9A88A8',steel:'#6E86A0',rose:'#C08A8A',sage:'#7FA08A',plum:'#7E4A6E',amber:'#C98E3A'};
+const W = 22, H = 6, TICK = 80, BLACK = 'rgb(0,0,0)';
+function shade(hex, a) { const n = parseInt(hex.slice(1), 16), m = c => Math.round(a < 0 ? c * (1 + a) : c + (255 - c) * a);
+  return `rgb(${m((n >> 16) & 255)},${m((n >> 8) & 255)},${m(n & 255)})`; }
+function mix(c1, c2, t) { const p = s => s.match(/\d+/g).map(Number), a = p(c1), b = p(c2);
+  return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`; }
+// paint + toRuns, as in plugin/hooks/sprites.ts
+function paint(m, color, extra = [], eyesShift = 0) {
+  const pal = { b: shade(color, 0), d: shade(color, -.35), l: shade(color, .45), k: shade(color, -.8), w: 'rgb(203,187,166)' };
+  const g = Array.from({ length: H }, () => Array(W).fill(null));
+  const set = (x, y, c) => { if (g[y] && x >= 0 && x < W && c) g[y][x] = c; };
+  const left = Math.floor((W - m.rows[0].length) / 4) * 2;
+  m.rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') set(x + left, y, pal[ch]); }));
+  m.eyes.forEach(([x, y]) => set(x + left + eyesShift, y, BLACK));
+  for (const [x, y, c] of extra) set(x + left, y, c);
+  return g;
+}
+const QUADS = ' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█';
+function cellOf(px) {
+  const counts = new Map(); for (const p of px) if (p) counts.set(p, (counts.get(p) || 0) + 1);
+  if (!counts.size) return { glyph: ' ' };
+  const body = [...counts.entries()].filter(([c]) => c !== BLACK).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const hasEye = counts.has(BLACK), fg = hasEye ? BLACK : (body || BLACK);
+  const others = [...counts.keys()].filter(c => c !== fg), full = px.every(p => p !== null);
+  const bg = hasEye ? body : full && others.length === 1 ? others[0] : undefined;
+  const mask = px.reduce((m, p, i) => (p === fg || (p !== null && bg === undefined) ? m | (1 << i) : m), 0);
+  return { glyph: QUADS[mask], color: fg, bg };
+}
+function cells(g) { const out = [];
+  for (let y = 0; y < H; y += 2) { const row = [];
+    for (let x = 0; x < W; x += 2) row.push(cellOf([g[y][x], g[y][x + 1], g[y + 1][x], g[y + 1][x + 1]]));
+    out.push(row); }
+  return out; }
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const span = (t, fg, bg, bold) => `<span style="${fg ? 'color:' + fg + ';' : ''}${bg ? 'background:' + bg + ';' : ''}${bold ? 'font-weight:700;' : ''}">${esc(t)}</span>`;
+function textColor() { return getComputedStyle(document.body).getPropertyValue('--text').trim(); }
+function dimColor() { return getComputedStyle(document.body).getPropertyValue('--dim').trim(); }
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return `rgb(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255})`; }
+
+// One header: 11-cell mascot box + 1 gap (width W/2+1), margin 1, then name+version / subline / link.
+function header(a, s) {
+  const m = MASCOTS[a.mascot], col = COLORS[a.color];
+  const v = VARIANTS[a.v];
+  const g = paint(m, col, v.pixels ? v.pixels(a, s, m) : [], 0);
+  const mc = cells(g);
+  const over = v.overlay ? v.overlay(a, s, m) : {};          // {"row,col": [glyph, color]} on empty cells
+  const lines = [];
+  const text = [nameLine(a, s, v), span(a.subline, null), span('', null)];
+  for (let r = 0; r < 3; r++) {
+    let html = '';
+    for (let c = 0; c < BOX; c++) {
+      const cell = mc[r][c] || { glyph: ' ' }, o = over[r + ',' + c];
+      html += (o && cell.glyph === ' ') ? span(o[0], o[1]) : span(cell.glyph, cell.color, cell.bg);
+    }
+    html += text[r];
+    if (r === 0 && v.tail) html += v.tail(a, s);
+    lines.push(html);
+  }
+  return lines.join('\n');
+}
+function nameLine(a, s, v) {
+  const col = COLORS[a.color];
+  const name = (v.name && v.name(a, s)) || span(a.name, col, null, true);
+  return name + span(' ' + a.version, dimColor());
+}
+
+// The five options. s = { on, level (0-1, this tick), hist (last levels), t (ticks since start) }
+const RAMP = ' .·:-=+*#';
+const BOX = 15;                                  // mascot box + room for waves, then the text (same idle or speaking)
+const panelBg = () => hexRgb(getComputedStyle(document.body).getPropertyValue('--panel').trim());
+const lit = (a, k) => mix(panelBg(), hexRgb(COLORS[a.color]), Math.max(0, Math.min(1, k)));
+const hiOf = () => document.body.classList.contains('light') ? 'rgb(0,0,0)' : 'rgb(255,250,240)';
+// Rightmost cell the mascot uses, and its middle (cells).
+function extent(m) { const left = Math.floor((W - m.rows[0].length) / 4) * 2;
+  let r = 0, l = 99; m.rows.forEach(row => [...row].forEach((ch, x) => { if (ch !== '.') { r = Math.max(r, x + left); l = Math.min(l, x + left); } }));
+  return { right: Math.floor(r / 2), mid: (l + r) / 4 }; }
+// Braille canvas over cells c0..BOX-2, rows 0-2: 2x4 dots per cell, 12 dots tall. Each dot has a brightness.
+function braille(a, c0, dots) {
+  const B = [[0x1, 0x2, 0x4, 0x40], [0x8, 0x10, 0x20, 0x80]], cells = {};
+  for (const [x, y, k] of dots) {
+    const c = Math.floor(x / 2), r = Math.floor(y / 4);
+    if (c < c0 || c > BOX - 2 || r < 0 || r > 2 || x < 0 || y < 0) continue;
+    const key = r + ',' + c, cell = cells[key] || (cells[key] = { bits: 0, k: 0 });
+    cell.bits |= B[x % 2][y % 4]; cell.k = Math.max(cell.k, k);
+  }
+  const o = {}; for (const [key, cell] of Object.entries(cells)) o[key] = [String.fromCharCode(0x2800 + cell.bits), lit(a, cell.k)];
+  return o;
+}
+// Waves start on a syllable: loudness jumping up, or every 5 ticks while loud. Each lives 14 ticks.
+function waves(s) {
+  s.waves = (s.waves || []).map(w => ({ ...w, age: w.age + 1 })).filter(w => w.age < 14);
+  const prev = s.hist[s.hist.length - 2] || 0, last = s.waves[s.waves.length - 1];
+  if (s.level > .3 && (s.level - prev > .15 || !last || last.age >= 5)) s.waves.push({ age: 0, k: .45 + .55 * s.level, id: s.wid = (s.wid || 0) + 1 });
+}
+const VARIANTS = {
+  ripples: { title: 'A · Ripples', group: 'waves', note: 'Thin arcs of dots leave the mascot on each syllable and fade as they spread, like rings on water. Louder words make brighter rings.',
+    overlay(a, s, m) {
+      if (!s.on) return {};
+      const { right } = extent(m), x0 = (right + 1) * 2, dots = [];
+      for (const w of s.waves || []) {                  // a ")" 12 dots tall, bowing 2-3 dots, moving right
+        const d = x0 + w.age * .8, k = w.k * (1 - w.age / 14), bow = 2 + w.age / 7;
+        for (let y = 0; y < 12; y++) { const v = (y - 5.5) / 5.5; dots.push([Math.round(d + bow * (1 - v * v)), y, k]); }
+      }
+      return braille(a, right + 1, dots);
+    } },
+  arcs: { title: 'B · Tall arcs', group: 'waves', note: 'One clean bracket the full height of the mascot per syllable, drifting right and fading. Fewer, bigger strokes than the first try.',
+    overlay(a, s, m) {
+      const o = {}; if (!s.on) return o;
+      const { right } = extent(m);
+      for (const w of [...(s.waves || [])].reverse()) {
+        const c = right + 1 + Math.floor(w.age / 3); if (c > BOX - 2) continue;
+        const col = lit(a, w.k * (1 - w.age / 14));
+        o['0,' + c] = ['⎞', col]; o['1,' + c] = ['⎟', col]; o['2,' + c] = ['⎠', col];
+      }
+      return o;
+    } },
+  pulses: { title: 'C · Dot pulses', group: 'waves', note: 'Single dots fly out from the mascot\'s middle on each syllable, big near the mouth and smaller as they go.',
+    overlay(a, s, m) {
+      const o = {}; if (!s.on) return o;
+      const { right } = extent(m);
+      for (const w of s.waves || []) {
+        const c = right + 1 + Math.floor(w.age / 2); if (c > BOX - 2) continue;
+        o['1,' + c] = [w.age < 4 ? '•' : w.age < 8 ? '∙' : '·', lit(a, w.k * (1 - w.age / 14))];
+      }
+      return o;
+    } },
+  scope: { title: 'D · Waveform', group: 'waves', note: 'A small live wave between the mascot and the name, tall on loud words, flat in pauses. Drawn in fine dots.',
+    overlay(a, s, m) {
+      if (!s.on) return {};
+      const { right } = extent(m), x0 = (right + 1) * 2, x1 = (BOX - 1) * 2, dots = [];
+      let py = null;
+      for (let x = x0; x < x1; x++) {                   // a joined line: fill between neighbouring points
+        const u = (x - x0) / (x1 - x0), taper = Math.sin(Math.PI * u);
+        const y = Math.round(5.5 + Math.sin(x * .8 - s.t * .9) * s.smooth * 5.5 * taper);
+        for (let yy = Math.min(y, py ?? y); yy <= Math.max(y, py ?? y); yy++) dots.push([x, yy, .55 + .45 * s.level]);
+        py = y;
+      }
+      return braille(a, right + 1, dots);
+    } },
+  sweep: { title: 'E · Sweep', group: 'shimmer', note: 'The first one: a light runs along the name, brighter on loud words.',
+    name(a, s) { if (!s.on) return null;
+      const n = a.name.length, pos = (s.t * .5) % (n + 4) - 2, col = hexRgb(COLORS[a.color]);
+      return [...a.name].map((ch, i) => span(ch, mix(col, hiOf(), Math.max(0, 1 - Math.abs(i - pos) / 1.6) * (.35 + .65 * s.level)), null, true)).join(''); } },
+  karaoke: { title: 'F · Letter steps', group: 'shimmer', note: 'Each syllable lights the next letter of the name, and the lit ones fade behind it, so the name keeps time with the voice.',
+    name(a, s) { if (!s.on) return null;
+      const n = a.name.length, col = hexRgb(COLORS[a.color]), cur = (s.syl || 0) % (n + 2);
+      return [...a.name].map((ch, i) => { const d = cur - i; const k = d < 0 || d > 3 ? 0 : (1 - d / 4) * (.4 + .6 * s.level);
+        return span(ch, mix(col, hiOf(), k), null, true); }).join(''); } },
+  glow: { title: 'G · Breathing', group: 'shimmer', note: 'The whole name gets brighter and dimmer with the voice, nothing moves sideways. The quietest option.',
+    name(a, s) { if (!s.on) return null; return span(a.name, mix(hexRgb(COLORS[a.color]), hiOf(), s.smooth * .75), null, true); } },
+  underline: { title: 'H · Level line', group: 'shimmer', note: 'A line under the name fills from the left with the loudness and falls back in pauses.',
+    name(a, s) { if (!s.on) return null;
+      const n = a.name.length, k = Math.round(s.smooth * n), col = hexRgb(COLORS[a.color]);
+      return [...a.name].map((ch, i) => `<span style="color:${col};font-weight:700;${i < k ? 'text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:' + mix(col, hiOf(), .5) : ''}">${esc(ch)}</span>`).join(''); } },
+  both: { title: 'I · Ripples + sweep', group: 'shimmer', note: 'A and E together: rings leave the mascot and the light runs along the name.',
+    overlay(a, s, m) { return VARIANTS.ripples.overlay(a, s, m); },
+    name(a, s) { return VARIANTS.sweep.name(a, s); } },
+};
+
+// Fixed noise: the same inputs give the same value, so drifting dots move smoothly instead of flickering.
+const hash = (a, b = 0, c = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };
+const rnd = s => (s.seed = (Math.imul(s.seed || 7, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff;
+const RAMP2 = ' .·:-=+*#';
+function sweepName(a, s, glitch) {
+  const n = a.name.length, pos = (s.t * .5) % (n + 4) - 2, col = hexRgb(COLORS[a.color]);
+  return [...a.name].map((ch, i) => {
+    if (glitch && glitch.i === i && s.t < glitch.until) return span(glitch.ch, hiOf(), null, true);
+    return span(ch, mix(col, hiOf(), Math.max(0, 1 - Math.abs(i - pos) / 1.6) * (.35 + .65 * s.level)), null, true); }).join('');
+}
+function ringDots(a, s, m, drift) {
+  const { right } = extent(m), x0 = (right + 1) * 2, dots = [];
+  for (const w of s.waves || []) {
+    const d = x0 + w.age * .8, k = w.k * (1 - w.age / 14), bow = 2 + w.age / 7, late = Math.max(0, w.age - 3);
+    for (let y = 0; y < 12; y++) {
+      const v = (y - 5.5) / 5.5, h1 = hash(w.id, y), h2 = hash(w.id, y + 50);
+      let dx = 0, dy = 0;
+      if (drift) { if (h1 < late / 9) continue; dx = (h2 - .5) * late * 1.1; dy = (h1 - .5) * late * .7 + late * late * .02; }
+      dots.push([Math.round(d + bow * (1 - v * v) + dx), Math.round(y + dy), k]);
+    }
+  }
+  return braille(a, right + 1, dots);
+}
+const ROUND3 = {
+  dissolve: { title: 'J · Dissolve', note: 'Each ring leaves clean, then comes apart: its dots drift loose and drop out one by one, like ash. The name light sweeps.',
+    overlay: (a, s, m) => s.on ? ringDots(a, s, m, true) : {}, name: (a, s) => s.on && sweepName(a, s) },
+  glitch: { title: 'K · Glitch', note: 'Clean rings and the sweep, but on the loudest syllables one letter of the name flips to a stray glyph for a blink.',
+    update(s) { if (s.onset && s.level > .55 && rnd(s) < .6) s.glitch = { i: Math.floor(rnd(s) * s.n), ch: '#%*+=/\\<>'[Math.floor(rnd(s) * 9)], until: s.t + 2 }; },
+    overlay: (a, s, m) => s.on ? ringDots(a, s, m, false) : {}, name: (a, s) => s.on && sweepName(a, s, s.glitch) },
+  static: { title: 'L · Static', note: 'No rings: loose dots crackle in the gap, thicker near the mascot and on loud words, each living a moment. The name light sweeps.',
+    update(s) { s.sparks = (s.sparks || []).map(p => ({ ...p, age: p.age + 1 })).filter(p => p.age < 5);
+      const n = Math.floor(s.level * 6 + rnd(s)); for (let i = 0; i < n; i++) s.sparks.push({ u: Math.pow(rnd(s), 1.8), y: Math.floor(rnd(s) * 12), age: 0 }); },
+    overlay(a, s, m) { if (!s.on) return {}; const { right } = extent(m), x0 = (right + 1) * 2, x1 = (BOX - 1) * 2;
+      return braille(a, right + 1, (s.sparks || []).map(p => [Math.round(x0 + p.u * (x1 - x0 - 1)), p.y, .9 * (1 - p.age / 5)])); },
+    name: (a, s) => s.on && sweepName(a, s) },
+  feed: { title: 'M · Feed the name', note: 'Each syllable throws a spark from the mascot up into its name; where it lands, that letter flares and fades. Mascot and name talk to each other.',
+    update(s) { s.sparks = (s.sparks || []).map(p => ({ ...p, age: p.age + 1 }));
+      for (const p of s.sparks.filter(p => p.age >= 7)) (s.flare = s.flare || {})[(s.hits = (s.hits || 0) + 1) % s.n] = s.t;
+      s.sparks = s.sparks.filter(p => p.age < 7);
+      if (s.onset) s.sparks.push({ age: 0, k: .5 + .5 * s.level, bend: rnd(s) }); },
+    overlay(a, s, m) { if (!s.on) return {}; const { right } = extent(m), x0 = (right + 1) * 2, x1 = (BOX - 1) * 2 - 1, dots = [];
+      for (const p of s.sparks || []) for (let tr = 0; tr < 3; tr++) {
+        const u = Math.max(0, (p.age - tr * .6) / 7), cy = 9 + p.bend * 3;        // a curve from the mouth up to the name row
+        const x = (1 - u) ** 2 * x0 + 2 * (1 - u) * u * ((x0 + x1) / 2) + u * u * x1, y = (1 - u) ** 2 * 6 + 2 * (1 - u) * u * cy + u * u * 1;
+        dots.push([Math.round(x), Math.round(y), p.k * (1 - tr * .35)]); }
+      return braille(a, right + 1, dots); },
+    name(a, s) { if (!s.on) return null; const col = hexRgb(COLORS[a.color]);
+      return [...a.name].map((ch, i) => { const at = (s.flare || {})[i]; const k = at === undefined ? 0 : Math.max(0, 1 - (s.t - at) / 7);
+        return span(ch, mix(col, hiOf(), k), null, true); }).join(''); } },
+  ascii: { title: 'N · ASCII rings', note: 'The rings are drawn in the black-hole background\'s own characters (. : - = + * #), dense where the ring is, with a little grain. The name light sweeps.',
+    overlay(a, s, m) { const o = {}; if (!s.on) return o; const { right, mid } = extent(m);
+      for (let c = right + 1; c <= BOX - 2; c++) for (let r = 0; r < 3; r++) {
+        const dist = Math.hypot(c - mid, (r - 1) * 1.6); let k = 0;
+        for (const w of s.waves || []) { const rr = (right - mid) + 1 + w.age * .45; k = Math.max(k, (1 - Math.abs(dist - rr) / 1.1) * w.k * (1 - w.age / 14)); }
+        k += (hash(c, r, s.t) - .5) * .3 * s.level; if (k < .12) continue;
+        o[r + ',' + c] = [RAMP2[Math.min(8, Math.max(1, Math.round(k * 8)))], lit(a, .35 + .65 * k)]; }
+      return o; },
+    name: (a, s) => s.on && sweepName(a, s) },
+};
+Object.assign(VARIANTS, ROUND3);
+
+// Round 4: particles leave from any point on the mascot's edge, each in its own random direction.
+// Coordinates are braille dots over the whole box (2 per cell across, 4 down); dots behind the mascot don't show.
+function edges(m) {
+  if (m._edges) return m._edges;
+  const g = paint(m, '#808080'), e = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+    if (g[y][x] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !(g[y + dy] || [])[x + dx])) e.push([x, y * 2 + 1]);
+  const cx = e.reduce((s, p) => s + p[0], 0) / e.length, cy = e.reduce((s, p) => s + p[1], 0) / e.length;
+  return (m._edges = { pts: e, cx, cy, grid: g });
+}
+function emit(s, n, speed, life, spread = .7) {
+  const { pts, cx, cy } = edges(s.m);
+  for (let i = 0; i < n; i++) {
+    const [x, y] = pts[Math.floor(rnd(s) * pts.length)];
+    const ang = Math.atan2(y - cy, (x - cx) * 1.4) + (rnd(s) - .5) * 2 * spread, v = speed * (.6 + .8 * rnd(s));
+    const ux = Math.cos(ang), uy = Math.sin(ang) * 1.3;           // start just outside the mascot, not behind it
+    s.parts.push({ x: x + ux * 2, y: y + uy * 2, vx: ux * v, vy: uy * v, age: 0, life, k: .65 + .35 * s.level });
+  }
+}
+function move(s) {
+  s.parts = (s.parts || []).map(p => ({ ...p, x: p.x + p.vx, y: p.y + p.vy, age: p.age + 1 }))
+    .filter(p => p.age < p.life && p.x >= 0 && p.x < (BOX - 1) * 2 && p.y >= 0 && p.y < 12);
+}
+const dotsOf = s => (s.parts || []).map(p => [Math.round(p.x), Math.round(p.y), p.k * (1 - .7 * p.age / p.life)]);
+const ROUND4 = {
+  sparks: { title: 'P · Sparks', note: 'One or two dots per syllable jump off the mascot from a random spot, each its own way, and fade. Very sparse.',
+    update(s) { move(s); if (s.onset) emit(s, 1 + (s.level > .6), .9, 9); },
+    overlay: (a, s) => s.on ? braille(a, 0, dotsOf(s)) : {}, name: (a, s) => s.on && sweepName(a, s) },
+  spray: { title: 'Q · ASCII spray', note: 'Two characters per syllable fly off in random directions and wear down as they go: * then + then : then a dot.',
+    update(s) { move(s); if (s.onset) emit(s, 2, .7, 8, 1); },
+    overlay(a, s) { const o = {}; if (!s.on) return o;
+      for (const p of s.parts) { const c = Math.floor(p.x / 2), r = Math.floor(p.y / 4), u = p.age / p.life;
+        o[r + ',' + c] = ['*+:·.'[Math.min(4, Math.floor(u * 5))], lit(a, p.k * (1 - u * .7))]; }
+      return o; },
+    name: (a, s) => s.on && sweepName(a, s) },
+  dust: { title: 'R · Dust', note: 'Slow dust drifts off the mascot while it talks, a little more on loud words, wandering every way. Calm, never stops moving.',
+    update(s) { move(s); s.parts.forEach(p => { p.vx += (rnd(s) - .5) * .2; p.vy += (rnd(s) - .5) * .2; });
+      if (rnd(s) < s.level * .45) emit(s, 1, .35, 16, 1.4); },
+    overlay: (a, s) => s.on ? braille(a, 0, dotsOf(s)) : {}, name: (a, s) => s.on && sweepName(a, s) },
+  burst: { title: 'S · Pop', note: 'Silent between words; on a loud syllable a tiny pop of dots goes off from one point of the mascot, scattering, gone in a third of a second.',
+    update(s) { move(s); if (s.onset && s.level > .5) { const before = s.parts.length; emit(s, 1, 0, 1); const o = s.parts.pop();
+      for (let i = 0; i < 5; i++) { const ang = rnd(s) * 6.283, v = .8 + rnd(s) * .9;
+        s.parts.push({ x: o.x, y: o.y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v * 1.3, age: 0, life: 5, k: .95 }); } } },
+    overlay: (a, s) => s.on ? braille(a, 0, dotsOf(s)) : {}, name: (a, s) => s.on && sweepName(a, s) },
+  wander: { title: 'T · Two specks', note: 'Two specks roam around the mascot on their own, turning on each syllable, faster when louder, with a short tail. They vanish when the voice stops.',
+    update(s) { const { cx, cy } = edges(s.m);
+      if (!s.wand) s.wand = [0, 1].map(i => ({ x: cx + (i ? 9 : -9), y: i ? 2 : 9, ang: rnd(s) * 6.283, tail: [] }));
+      for (const w of s.wand) { if (s.onset || rnd(s) < .08) w.ang += (rnd(s) - .5) * 3;
+        const v = .25 + s.level * 1.1; w.tail = [[w.x, w.y], ...w.tail].slice(0, 3);
+        w.x += Math.cos(w.ang) * v; w.y += Math.sin(w.ang) * v * 1.3;
+        if (w.x < 0 || w.x > (BOX - 1) * 2 - 1) { w.ang = Math.PI - w.ang; w.x = Math.max(0, Math.min((BOX - 1) * 2 - 1, w.x)); }
+        if (w.y < 0 || w.y > 11) { w.ang = -w.ang; w.y = Math.max(0, Math.min(11, w.y)); }
+        const g = edges(s.m).grid;                                       // bounce off the mascot's body
+        if ((g[Math.floor(w.y / 2)] || [])[Math.round(w.x)]) { [w.x, w.y] = w.tail[0]; w.ang += Math.PI * (.6 + .8 * rnd(s)); } } },
+    overlay(a, s) { if (!s.on || !s.wand) return {}; const d = [];
+      for (const w of s.wand) { d.push([Math.round(w.x), Math.round(w.y), .95]); w.tail.forEach(([x, y], i) => d.push([Math.round(x), Math.round(y), .6 - i * .18])); }
+      return braille(a, 0, d); },
+    name: (a, s) => s.on && sweepName(a, s) },
+};
+Object.assign(VARIANTS, ROUND4);
+
+// Round 5: the ASCII spray with different motion. P: chars (worn down left to right), n per syllable, speed, life (ticks),
+// spread (radians around "away from the mascot"), up (bias toward up), gravity, drag, spin (turn per tick), wobble,
+// tail (dimmer copies behind), hop (moves a whole cell every 2 ticks, turning at random), fan (all from one point).
+function spray(title, note, P) {
+  return { title, note,
+    update(s) {
+      s.parts = (s.parts || []).map(p => {
+        const q = { ...p, age: p.age + 1, trail: [[p.x, p.y], ...(p.trail || [])].slice(0, P.tail || 0) };
+        if (P.hop) { if (q.age % 2 === 0) { if (rnd(s) < .45) q.ang = (q.ang ?? Math.atan2(q.vy, q.vx)) + (rnd(s) < .5 ? 1.57 : -1.57);
+            const a = q.ang ?? Math.atan2(q.vy, q.vx); q.x += Math.sign(Math.round(Math.cos(a))) * 2; q.y += Math.sign(Math.round(Math.sin(a))) * 4; } return q; }
+        if (P.spin) { const c = Math.cos(P.spin * p.dir), sn = Math.sin(P.spin * p.dir); [q.vx, q.vy] = [q.vx * c - q.vy * sn, q.vx * sn + q.vy * c]; }
+        q.vx *= P.drag || 1; q.vy = q.vy * (P.drag || 1) + (P.gravity || 0);
+        if (P.wobble) q.vx += Math.sin(q.age * .9 + p.ph) * P.wobble;
+        q.x += q.vx; q.y += q.vy; return q;
+      }).filter(p => p.age < p.life && p.x >= 0 && p.x < (BOX - 1) * 2 && p.y >= -1 && p.y < 12.5);
+      if (!s.onset) return;
+      const { pts, cx, cy } = edges(s.m), n = P.n + (s.level > .7 && P.loudExtra ? P.loudExtra : 0);
+      const [fx, fy] = pts[Math.floor(rnd(s) * pts.length)], fanAng = Math.atan2(fy - cy, (fx - cx) * 1.4);
+      for (let i = 0; i < n; i++) {
+        const [x, y] = P.fan ? [fx, fy] : pts[Math.floor(rnd(s) * pts.length)];
+        let ang = P.fan ? fanAng + (i - (n - 1) / 2) * P.fan : Math.atan2(y - cy, (x - cx) * 1.4) + (rnd(s) - .5) * 2 * (P.spread ?? .9);
+        if (P.up) ang = ang * (1 - P.up) + (-Math.PI / 2) * P.up;
+        const v = P.speed * (.6 + .8 * rnd(s)), ux = Math.cos(ang), uy = Math.sin(ang) * 1.3;
+        s.parts.push({ x: x + ux * 2, y: y + uy * 2, vx: ux * v, vy: uy * v, age: 0, life: P.life + Math.floor(rnd(s) * 3),
+                       k: .7 + .3 * s.level, dir: rnd(s) < .5 ? 1 : -1, ph: rnd(s) * 6.28 });
+      }
+    },
+    overlay(a, s) { const o = {}; if (!s.on) return o;
+      for (const p of s.parts || []) {
+        const u = p.age / p.life, ch = P.chars[Math.min(P.chars.length - 1, Math.floor(u * P.chars.length))];
+        (p.trail || []).slice().reverse().forEach(([x, y], i, arr) => { const key = Math.floor(y / 4) + ',' + Math.floor(x / 2);
+          o[key] = [P.tailChar || '·', lit(a, p.k * (1 - u) * (.25 + .35 * (i + 1) / arr.length))]; });
+        o[Math.floor(p.y / 4) + ',' + Math.floor(p.x / 2)] = [ch, lit(a, p.k * (1 - u * (P.fade ?? .7)))];
+      }
+      return o; },
+    name: (a, s) => s.on && sweepName(a, s) };
+}
+const ROUND5 = {
+  q0: spray('Q · ASCII spray (yours)', 'Round 4\'s pick: two characters per syllable, random directions, * + : then a dot.',
+    { chars: '*+:·.', n: 2, speed: .7, life: 8, spread: 1 }),
+  fizz: spray('1 · Fizz', 'Bubbles: small o\'s float up off the mascot, wobbling side to side, and pop into dots near the top.',
+    { chars: 'o°·.', n: 1, loudExtra: 1, speed: .35, life: 12, spread: 1.2, up: .75, wobble: .12, gravity: -.03 }),
+  embers: spray('2 · Embers', 'Sparks flick out fast, slow down, then fall like embers from a fire, cooling as they drop.',
+    { chars: '*+·.', n: 2, speed: 1.4, life: 12, spread: 1, drag: .8, gravity: .14, fade: .85 }),
+  comet: spray('3 · Comet', 'One character per syllable shoots far in a straight line with a short faint tail. Few, fast, clean.',
+    { chars: '**+', n: 1, speed: 1.7, life: 9, spread: 1.4, tail: 2, tailChar: '·', fade: .5 }),
+  swirl: spray('4 · Swirl', 'Characters curl as they fly, half turning left, half right, like smoke rings coming apart.',
+    { chars: '~-·.', n: 2, speed: .8, life: 11, spread: 1, spin: .28, drag: .97 }),
+  hop: spray('5 · Hop', 'Characters jump a whole cell at a time and turn at random, a little digital and jittery, then wear down.',
+    { chars: '#=-:.', n: 1, loudExtra: 1, speed: 1, life: 9, spread: 1, hop: true, fade: .6 }),
+  fan: spray('6 · Fan', 'On each syllable three characters burst from the same point in a tight fan, like a tiny firework.',
+    { chars: '×+·.', n: 3, speed: 1.1, life: 7, fan: .55, drag: .9 }),
+};
+Object.assign(VARIANTS, ROUND5);
+const AGENTS = [
+  { v: 'q0', name: 'Tallis', version: 'v1.2', mascot: 'puff', color: 'amber', subline: 'night planner' },
+  { v: 'fizz', name: 'Lark', version: 'v1.0', mascot: 'inkcap', color: 'steel', subline: 'agent voice' },
+  { v: 'embers', name: 'Forge', version: 'v2.0', mascot: 'sakura', color: 'cherry', subline: 'Agent Editor build' },
+  { v: 'comet', name: 'Vane', version: 'v1.0', mascot: 'chanty', color: 'straw', subline: 'mascot wheel goes live' },
+  { v: 'swirl', name: 'Kerr', version: 'v2.1', mascot: 'puff', color: 'heather', subline: 'mascot wheel design rounds' },
+  { v: 'hop', name: 'Milo', version: 'v1.3', mascot: 'morel', color: 'olive', subline: 'black-hole background' },
+  { v: 'fan', name: 'Quill', version: 'v1.0', mascot: 'deathcap', color: 'sage', subline: 'docs pass' },
+];
+
+// The clip's loudness, one value per 40 ms, as agent-voice's worker measures it for every clip (the same list the
+// real header would read once when the clip starts). Sampled at the sound's position on each 80 ms tick.
+const ENV = __ENV__, STEP = 0.04;
+const audio = document.getElementById('clip');
+let timer = null;
+const st = AGENTS.map(a => ({ on: false, level: 0, hist: [], t: 0, v: a.v, n: a.name.length, m: MASCOTS[a.mascot], parts: [], seed: 7 }));
+function level() { return ENV[Math.floor(audio.currentTime / STEP)] || 0; }
+// One 80 ms tick of a speaking header: this tick's loudness, the last 12, and the orbit's angle.
+function step(s, lv) {
+  const prev = s.level || 0;
+  s.level = lv; s.hist.push(lv); s.hist = s.hist.slice(-12); s.t++;
+  s.smooth = (s.smooth || 0) * .5 + lv * .5;                       // eased loudness for the calm options
+  s.onset = lv > .35 && lv - prev > .15;                             // a syllable starts: loudness jumps up
+  if (s.onset) s.syl = (s.syl || 0) + 1;
+  waves(s);
+  VARIANTS[s.v].update?.(s);
+}
+const grid = document.getElementById('grid');
+AGENTS.forEach((a, i) => {
+  const v = VARIANTS[a.v], el = document.createElement('div');
+  el.className = 'card'; el.id = 'c' + i;
+  el.innerHTML = `<div class="top"><b>${v.title}</b><button data-i="${i}">Speak</button></div><pre class="term" id="t${i}"></pre><div class="note">${v.note}</div>`;
+  grid.appendChild(el);
+});
+function draw() { AGENTS.forEach((a, i) => { document.getElementById('t' + i).innerHTML = header(a, st[i]); document.getElementById('c' + i).classList.toggle('playing', st[i].on); }); }
+function tick() {
+  const lv = level();
+  st.forEach(s => s.on && step(s, lv));
+  draw();
+}
+function speak(which) {
+  end();
+  which.forEach(i => { st[i].on = true; st[i].hist = []; st[i].t = 0; });
+  audio.currentTime = 0; audio.play();
+  timer = setInterval(tick, TICK);                 // runs only while a clip plays
+  document.getElementById('state').textContent = 'speaking…';
+}
+function end() {
+  clearInterval(timer); timer = null;
+  st.forEach(s => { s.on = false; s.level = 0; s.hist = []; s.waves = []; s.syl = 0; s.smooth = 0; s.seed = 7; s.sparks = []; s.flare = {}; s.hits = 0; s.glitch = null; s.wid = 0; s.parts = []; s.wand = null; });
+  draw(); document.getElementById('state').textContent = '';
+}
+audio.addEventListener('ended', end);
+document.getElementById('all').onclick = () => speak(AGENTS.map((_, i) => i));
+document.getElementById('stop').onclick = () => { audio.pause(); end(); };
+grid.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) speak([+b.dataset.i]); });
+document.getElementById('theme').onclick = e => { document.body.classList.toggle('light'); e.target.classList.toggle('on'); draw(); };
+// test hook: a fake level, no audio
+window.fakeTick = (lv, n = 1) => { st.forEach(s => s.on = true); for (let k = 0; k < n; k++) st.forEach(s => step(s, lv)); draw(); };
+window.endSpeak = end;
+draw();
+// screenshot states for tests: #light, #lv=0.8&n=3, #end (speak then stop: must equal idle)
+{ const h = new URLSearchParams(location.hash.slice(1));
+  if (h.has('light')) document.getElementById('theme').click();
+  if (h.has('lv')) fakeTick(+h.get('lv'), +(h.get('n') || 1));
+  if (h.has('at')) { const k = +h.get('at'); st.forEach(s => s.on = true);         // replay the clip's first k ticks
+    for (let i = 0; i < k; i++) { const lv = ENV[i * 2] || 0; st.forEach(s => step(s, lv)); }
+    draw(); }
+  if (h.has('end')) { const idle = [...document.querySelectorAll('pre')].map(e => e.innerHTML).join('|'); fakeTick(.8, 5); end();
+    document.title = 'idle-restored:' + (idle === [...document.querySelectorAll('pre')].map(e => e.innerHTML).join('|')); } }
+</script>
+</body>
+</html>

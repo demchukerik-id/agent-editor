@@ -1,0 +1,24 @@
+{
+  "id": "P-261029-29d0",
+  "name": "one chat, five projects",
+  "opened": "2026-10-29",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-10-29",
+      "by": "Oliver v4.1",
+      "model": "",
+      "domain": "project process",
+      "what": "one project per agent, with PROJECT.md as the record. Start a new agent for a new project.",
+      "why": "pinned-buddy, Agent Files, notes, setup-restore and cld-commands ran in one chat over two days. It was compacted 4 times, and each summary lost detail.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

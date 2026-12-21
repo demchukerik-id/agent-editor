@@ -1,0 +1,70 @@
+{
+  "purpose": "P0 ambient baseline while lead ran P1, not a controlled idle baseline or concurrency certification",
+  "start_utc": "2026-10-26T03:20:12.1365875Z",
+  "end_utc": "2026-10-26T03:25:13.6386784Z",
+  "samples": 151,
+  "sampler_pid": 15232,
+  "browser": "Chrome/155.0.8059.86",
+  "cfc_runtime_versions": [
+    "1.0.102",
+    "1.0.102"
+  ],
+  "ui": {
+    "observed_route": "/cic/task/cse_*",
+    "observed_labels": [
+      "Recent tasks",
+      "New task",
+      "Skip all approvals"
+    ],
+    "classification": "Cowork-style task surface; explicit classic/Cowork switch not inspected"
+  },
+  "root_pid": 8472,
+  "root_flags": {
+    "CalculateNativeWinOcclusion_disabled": true,
+    "disable_backgrounding_occluded_windows": true,
+    "remote_debugging_port": 9333,
+    "disable_renderer_backgrounding": false,
+    "disable_background_timer_throttling": false
+  },
+  "physical_gib": 15.794300079345703,
+  "available_gib": {
+    "min": 0.38,
+    "median": 0.749,
+    "p95": 1.341,
+    "max": 1.4
+  },
+  "bridge_private_resident_gib": {
+    "min": 0.761,
+    "median": 1.37,
+    "p95": 1.571,
+    "max": 1.759
+  },
+  "bridge_private_commit_gib": {
+    "min": 1.797,
+    "median": 2.274,
+    "p95": 2.571,
+    "max": 2.642
+  },
+  "complete_memory_samples": 149,
+  "bridge_process_count": {
+    "min": 21,
+    "median": 24,
+    "p95": 26,
+    "max": 26
+  },
+  "whole_pc_cpu_percent": {
+    "min": 7,
+    "median": 20,
+    "p95": 47,
+    "max": 77
+  },
+  "bridge_cpu_percent_recomputed": {
+    "min": 0.129,
+    "median": 0.987,
+    "p95": 15.507,
+    "max": 34.182
+  },
+  "stable_process_intervals_for_cpu": 126,
+  "cpu_note": "Collector fractional CPU bug was fixed during this run. Summary recomputes CPU from the unaffected cumulative cpu_seconds fields only for intervals with identical PID+creation-time sets. Raw per-process cpu_percent values from this baseline must not be used. Separate corrected live sample check matched 9 positive fractional deltas.",
+  "ram_gate": "All 151 samples below approved 3 GiB admission floor. No RQ7 task started."
+}

@@ -1,0 +1,284 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Meadow v1.0",
+ "task": "/home/demch/agent-editor/tools/claude-code/agent-browser-chromium/repo",
+ "audited_at": 1797713109,
+ "quick": true,
+ "full_at": 1797162654,
+ "new_asks": 0,
+ "one_time": [],
+ "bench_sig": null,
+ "checklist": "auditor",
+ "complete": null,
+ "clean": 50,
+ "counts": [
+  0,
+  0,
+  3,
+  6
+ ],
+ "last_code_write": 1797206496,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/a3b888c6-9540-499b-8021-50c29bd43a6d.jsonl"
+ ],
+ "llm_cost_usd": 0.0,
+ "asks": [
+  {
+   "ask": "Make the shown screen dark",
+   "quote": "can we make it dark here",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Disable the shown notifications",
+   "quote": "and disable these notifications",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Mock up all browser pages still in Google Chrome style in the custom style",
+   "quote": "i want you to mock up all pages which are no in our style",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the passwords page, since passwords are not allowed in the browser",
+   "quote": "passwords page will not be allowed in our browser",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the dashed lines",
+   "quote": "let's remove dashlines",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Build the new design for all of these pages",
+   "quote": "can we build the design for all of these pages?",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Keep every feature on the redesigned pages fully working, to Chrome standards",
+   "quote": "making sure that all feature will work to it's 100%",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the built pages match the mockup",
+   "quote": "it still not quite as what we mocked up",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Fix text positioning issues",
+   "quote": "there is some text positioning is not ideal. fix those types of things",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Finish the incomplete page shown",
+   "quote": "also this doesnt seem to be complete too",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Polish the design taste of all pages",
+   "quote": "make all pages ideal in terms of it's desing taste",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Redesign the element shown in the screenshot",
+   "quote": "this has to be redesined",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Use a single background",
+   "quote": "then the background should be just one",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the light blue triangle elements",
+   "quote": "remove this ellements these light blue triangles",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the oversized icon smaller",
+   "quote": "this icon is to big",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the light blue corner elements across the whole browser",
+   "quote": "let's remove them too across whole browser",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Clicking the browser icon opens a windows (canvas) view showing only browser pages, not agents",
+   "quote": "when i click browser icon which is this one",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Clicking the other icon again returns to the agents page",
+   "quote": "it will go back to the agents page",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Center all icons, checkmarks and their text vertically and horizontally across the browser",
+   "quote": "they are alighed vetically and horizontaly in the center",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the black hole animation",
+   "quote": "you can remove blackhole animation",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Give browser-view tabs the same outline and move/close behaviour as in the agents view",
+   "quote": "the outline and the fuction of me being able to move or close",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the unnecessary element on the right side",
+   "quote": "it's kind of unessesary element that we should get rid of",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Allow Alt-drag on the browser canvas to create new windows, as in the agent canvas",
+   "quote": "when i hold Alt and drag across the canvas it doesnt create",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Unify the three different design styles present in the browser",
+   "quote": "there are 3 different type of design styles that are present",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Put the design into an HTML mockup",
+   "quote": "can you put this into and html",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove the buttons shown in the screenshot",
+   "quote": "i want you to remove these buttons",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Move the indicated element inside the window, as in the agent canvas view",
+   "quote": "move this inside the wondow, just like we have in agent canvas view",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the browser view work like the agent canvas, with browser windows instead of agent terminals",
+   "quote": "i want the browser view to fuction same way as the Agent canvas",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Have a new Claude session, opened beside this one, build the browser view inside the agents editor and gradually take over",
+   "quote": "open up a new claude session and guide him into building this",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Build a browser-agent extension with all the capabilities of the current Claude extension",
+   "quote": "i want the extension to have all of the capabilities",
+   "on_task": true,
+   "checks": []
+  }
+ ],
+ "asks_missing": 0,
+ "checks": [
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "confirmed",
+   "why": "proof after the last code write covers the report"
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "pass",
+   "why": "0 open checks, 0 open items"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "fail",
+   "why": "1 leftovers (locales.orig), 0 dead-pane state files"
+  },
+  {
+   "pass": 2,
+   "name": "uncommitted files",
+   "verdict": "info",
+   "why": "all of the agent's files committed (1 repos)"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "fail",
+   "why": "docs older than the last code change"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "pass",
+   "why": "review at 12-14 21:50, the last code write 12-13 17:01 is after it or within 30 min (its fixes)"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "pass",
+   "why": "no running process uses the changed code; it loads fresh on its next run"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "unverified",
+   "why": "no memory or lessons write found"
+  }
+ ],
+ "failures": [
+  "cleanup 2 no leftovers: 1 leftovers (locales.orig), 0 dead-pane state files",
+  "cleanup 4 docs current: docs older than the last code change",
+  "cleanup 7 memory reviewed: no memory or lessons write found"
+ ],
+ "top_failure": "Leftover files or uncommitted changes",
+ "rounds": 0,
+ "frozen": null,
+ "path": "/home/demch/agent-editor/tools/claude-code/agent-browser-chromium/repo/AUDIT.json",
+ "stale": 0,
+ "clean_stale": 1,
+ "complete_proven": null,
+ "complete_proven_at": null,
+ "clean_proven": 67,
+ "clean_proven_at": null,
+ "nudged_for": 1797206496
+}

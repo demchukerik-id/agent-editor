@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "agent-panel",
+  "version": "0.2.0",
+  "description": "Browser agent side panel for Erik's terminal agents. Talks only to the local agent-panel hub at 127.0.0.1:7778.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy550nqpakQwSYeTEjzzEVBztxJrrXYb3g/eOkDIg4WyJKTXeHfm5wEXDzMT+VzltBi2+pVJRiBIeu+Lmj/13zoFaHb7zktS8j4rJwxbht21XwSXuXKV7z/EeGx8pit7WodL2AsyN/hrK1Wxa30XxDFhy1+a4aHqsdKkbsx+5+R/fDofte66USu6AllkQNYnPJNuPs+MaY8yW/AI0oR0eWCpO5kwhWSBFwePp9V226QYi5XMRjCWn6T6WzcUxg2Lz3yEmVftJUx0XmZFWJxACHbRpLx6Btw94+YKUmgjcjl70nlrr9z0dr9h6UbG/lRGorcDAUcYLkg9Cgd7Cjy1mPQIDAQAB",
+  "minimum_chrome_version": "142",
+  "permissions": ["debugger", "tabs", "tabGroups", "scripting", "sidePanel", "storage", "downloads", "alarms"],
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["zoomkeys.js"], "run_at": "document_start", "all_frames": true, "match_about_blank": true }],
+  "background": { "service_worker": "worker-2.js", "type": "module" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "action": { "default_title": "agent-panel" },
+  "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" }
+}

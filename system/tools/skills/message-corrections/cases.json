@@ -1,0 +1,923 @@
+{
+ "rules": [
+  {
+   "id": "R1",
+   "rule": "Never name the person who did the old work or caused the problem."
+  },
+  {
+   "id": "R2",
+   "rule": "Lead with the finding. Leave out the backstory and how it happened."
+  },
+  {
+   "id": "R3",
+   "rule": "Steps are one short line each: the action, nothing else."
+  },
+  {
+   "id": "R4",
+   "rule": "Write \"we\" for work nobody has been assigned yet. Never promise work on Erik's behalf."
+  },
+  {
+   "id": "R5",
+   "rule": "Name a document exactly and say what it is in one clause."
+  },
+  {
+   "id": "R6",
+   "rule": "Say Erik's own part in his plain words."
+  },
+  {
+   "id": "R7",
+   "rule": "Link the page. Don't copy what is on it into the message."
+  },
+  {
+   "id": "R8",
+   "rule": "A done action is one short sentence. Leave out what it changed and anything the reader already knows."
+  },
+  {
+   "id": "R9",
+   "rule": "Say each point once. No closing line that repeats the opening."
+  },
+  {
+   "id": "R10",
+   "rule": "In a draft Erik pastes, write a link as the plain URL. <url|label> only works when posting through the API."
+  },
+  {
+   "id": "R11",
+   "rule": "Offer a choice as \"I can ...\", name the exact account or thing, and end with a short ask like \"let me know.\" Never \"I might\"."
+  },
+  {
+   "id": "R12",
+   "rule": "When Felippe gives instructions, reply \"Okay got it,\" and only the actions Erik will do. Don't answer his feedback, restate his decisions, or add asks Erik didn't make."
+  },
+  {
+   "id": "R13",
+   "rule": "One fact per sentence. Say who keeps getting what (\"Faye will still get X in her own inbox\") as its own sentence, then the new detail separately."
+  },
+  {
+   "id": "R14",
+   "rule": "Only say Erik did what he told you he did. When he leaves blanks, fill them with his facts, never a guess."
+  },
+  {
+   "id": "R15",
+   "rule": "In an ongoing DM with Felippe (messages today or the day before), no greeting. Line 1 is the point."
+  },
+  {
+   "id": "R16",
+   "rule": "When Erik confirms he did what Felippe asked, the reply is 1 to 3 words (\"Saved it\"). Don't list where or how."
+  },
+  {
+   "id": "R17",
+   "rule": "An ask says only what Erik needs. Leave out the error text and how Felippe should fix it."
+  },
+  {
+   "id": "R18",
+   "rule": "Cut words that don't change what the reader does (\"on our side\", \"works once\")."
+  },
+  {
+   "id": "R19",
+   "rule": "Don't promise a fix before the cause is confirmed. First ask for the check or access that confirms it."
+  },
+  {
+   "id": "R20",
+   "rule": "When an item waits on someone outside, end it with the next step and who does it."
+  },
+  {
+   "id": "R21",
+   "rule": "In a message to one person, talk about their own account or task, not the company-wide rule."
+  },
+  {
+   "id": "R22",
+   "rule": "Explaining where things are in an app: write 2-3 plain sentences, not a numbered \"To see X, go to Y\" list."
+  }
+ ],
+ "cases": [
+  {
+   "id": "2026-10-09-harkirat-ceta",
+   "date": "2026-10-09",
+   "to": "Harkirat (Slack DM)",
+   "topic": "FedEx refused CUSMA duty disputes for NL and FR parcels; can CETA work?",
+   "request": "Write Harkirat a short Slack reply to her question \"FedEx says CUSMA is not compliant for the Netherlands and France orders. Can CETA work?\"\n\n- Open with: I found them.\n- List the 3 NL/FR parcels that were disputed with CUSMA: country, tracking ID, amount, dispute ID. Do not say who disputed them.\n- Say CETA is the right agreement, but FedEx needs our origin statement on file first.\n- Give the steps, one line each:\n  1. We get a CETA origin statement as a PDF (say in one sentence what it is).\n  2. We send it to our FedEx rep to add to our account, and reply to the 2 FedEx emails with it.\n  3. Once that's done, I will dispute these again with CETA.\n- Do not say I write the PDF.\n- End by asking her to add this to the FedEx meeting.",
+   "first_draft": "Hi Harkirat,\n\nI found them. There are 3 NL/FR parcels that Robyn disputed with the CUSMA reason in June and July, before the bot picked the reason by country:\n\n1. FR 399587652713, $39.95, dispute 23508895\n2. FR 382110353081, $19.20, dispute 23974225\n3. NL 380394650362, $56.04, dispute 24197295\n\nCETA is the right agreement for France and the Netherlands, but FedEx needs our origin statement on file first. The steps:\n\n1. I write the origin statement as a PDF. It's a standard sentence from us as the exporter saying our products are of Canadian origin.\n2. You send it to our FedEx rep to keep on file for our account, and reply to the 2 FedEx emails with it so they can reconsider.\n3. Once FedEx confirms it's on file, I turn the UK and EU disputes back on and re-file these with CETA.\n\nTo write it I need our CRA Business Number and who should sign it (name and title). Also, which two parcels did FedEx's emails mention?",
+   "marks": [
+    {
+     "text": "Robyn disputed",
+     "fix": 1
+    },
+    {
+     "text": "in June and July, before the bot picked the reason by country",
+     "fix": 2
+    },
+    {
+     "text": "for France and the Netherlands",
+     "fix": 2
+    },
+    {
+     "text": "I write the origin statement as a PDF.",
+     "fix": 4
+    },
+    {
+     "text": "It's a standard sentence from us as the exporter saying our products are of Canadian origin.",
+     "fix": 3
+    },
+    {
+     "text": "so they can reconsider",
+     "fix": 3
+    },
+    {
+     "text": "I turn the UK and EU disputes back on and re-file these with CETA.",
+     "fix": 6
+    },
+    {
+     "text": "To write it I need our CRA Business Number and who should sign it (name and title). Also, which two parcels did FedEx's emails mention?",
+     "fix": 3
+    }
+   ],
+   "corrections": [
+    {
+     "said": "dont say that robyn sputed",
+     "rule": "R1"
+    },
+    {
+     "said": "make the first part shorter, i has some inforaiton that is not nessesary",
+     "rule": "R2"
+    },
+    {
+     "said": "the bottom part can also be shorter",
+     "rule": "R3"
+    },
+    {
+     "said": "this part, i dont write anything you have to say that we should get ... file then add it to our account",
+     "rule": "R4"
+    },
+    {
+     "said": "okay here get an origin statement as which statment? expalin that better",
+     "rule": "R5"
+    },
+    {
+     "said": "here that is is done Once it's on our account, I re-file these with CETA. i will dispute those again",
+     "rule": "R6"
+    }
+   ],
+   "final": "Hi Harkirat,\n\nI found them. These 3 NL/FR parcels were disputed with CUSMA:\n\n1. FR 399587652713, $39.95, dispute 23508895\n2. FR 382110353081, $19.20, dispute 23974225\n3. NL 380394650362, $56.04, dispute 24197295\n\nCETA is the right agreement, but FedEx needs our origin statement on file first:\n\n1. We get a CETA origin statement as a PDF. It's a signed declaration from us, as the exporter, that our products are made in Canada.\n2. We send it to our FedEx rep to add to our account, and reply to the 2 FedEx emails with it.\n3. Once that's done, I will dispute these again with CETA.\n\nCan you add this to the FedEx meeting?"
+  },
+  {
+   "id": "2026-10-13-felippe-extension-mcp",
+   "date": "2026-10-13",
+   "to": "Felippe (Slack DM)",
+   "topic": "Ask Felippe to finish the extension list review before he announces the extension policy and MCP/connector requests",
+   "request": "Write Felippe a Slack DM: we're almost ready for him to send everyone a message about 2 changes (the browser extension policy, and MCP and connector requests for our MMH accounts in Claude and Codex). Before he sends it, he needs to review the alternatives on the Chrome Extensions Allow List so I can make the final list. Tell him I removed Google Docs Offline. Ask whether I should create 2 forms in /help, one for extension requests and one for connector requests.",
+   "first_draft": "Hey Felippe, we're almost ready for you to send everyone a message about 2 changes:\n\n1. The new browser extension policy\n2. MCP and connector requests for our MMH accounts in Claude and Codex\n\nBefore you send it, I need you to look at a few things so I can make the final list.\n\n1. Review the alternatives. On the <https://script.google.com/a/macros/mymagichealer.com/s/AKfycbz7vrDSK1evsHvjJ0dB47124mvQYlmvQRNcxIx3iv_CGi0r9PZY291L4nebq7LEv3rCaA/exec|Chrome Extensions Allow List>, each of the 8 extensions you marked No shows what to use instead:\n\n• GoFullPage + Loom cover Lightshot and Awesome Screenshot\n• Claude covers Grammarly\n• Helium 10 covers Amazon reviews downloader\n• Foxit PDF Reader covers Adobe Acrobat\n• Chrome device mode replaces Mobile simulator\n• Drive for desktop replaces Application Launcher for Drive\n• urlscan.io, a website with no install, replaces ExpressVPN\n\n2. I removed Google Docs Offline and moved the 5 you marked Yes into the approved list. It now has 11 extensions.\n\n3. Should I create 2 forms in /help, one for MCP requests and one for connector requests?\n\nOnce you're done, I will make the final list.",
+   "marks": [
+    {
+     "text": "• GoFullPage + Loom cover Lightshot and Awesome Screenshot\n• Claude covers Grammarly\n• Helium 10 covers Amazon reviews downloader\n• Foxit PDF Reader covers Adobe Acrobat\n• Chrome device mode replaces Mobile simulator\n• Drive for desktop replaces Application Launcher for Drive\n• urlscan.io, a website with no install, replaces ExpressVPN",
+     "fix": 1
+    },
+    {
+     "text": " and moved the 5 you marked Yes into the approved list. It now has 11 extensions.",
+     "fix": 2
+    },
+    {
+     "text": "Once you're done, I will make the final list.",
+     "fix": 3
+    },
+    {
+     "text": "<https://script.google.com/a/macros/mymagichealer.com/s/AKfycbz7vrDSK1evsHvjJ0dB47124mvQYlmvQRNcxIx3iv_CGi0r9PZY291L4nebq7LEv3rCaA/exec|Chrome Extensions Allow List>",
+     "fix": 4
+    },
+    {
+     "text": "one for MCP requests",
+     "fix": 5
+    }
+   ],
+   "corrections": [
+    {
+     "said": "kind of what you were going for is not the way i like to starcture/write messages the vernsion that i finilized is a closer look to the way i like you to write slack mesage",
+     "rule": "R7"
+    },
+    {
+     "said": "(shown in his posted version: item 2 cut to \"I removed Google Docs Offline.\")",
+     "rule": "R8"
+    },
+    {
+     "said": "(shown in his posted version: closing line dropped, the intro already says it)",
+     "rule": "R9"
+    },
+    {
+     "said": "(shown in his posted version: the <url|label> link pasted as a raw URL with a stray \"<\")",
+     "rule": "R10"
+    },
+    {
+     "said": "(shown in his posted version: \"one for extensions request and one for connector requests\")",
+     "rule": "R6"
+    }
+   ],
+   "final": "Hey Felippe, we're almost ready for you to send everyone a message about 2 changes:\n\n1. The new browser extension policy\n2. MCP and connector requests for our MMH accounts in Claude and Codex\n\nBefore you send it, I need you to look at a few things so I can make the final list.\n\n1. Review the alternatives. On the https://script.google.com/a/macros/mymagichealer.com/s/AKfycbz7vrDSK1evsHvjJ0dB47124mvQYlmvQRNcxIx3iv_CGi0r9PZY291L4nebq7LEv3rCaA/exec, each of the 8 extensions you marked No shows what to use instead:\n\n2. I removed Google Docs Offline.\n\n3. Should I create 2 forms in /help, one for extensions request and one for connector requests?"
+  },
+  {
+   "id": "2026-10-13-felippe-amazon-it-account",
+   "date": "2026-10-13",
+   "to": "Felippe (Slack DM, edit of a posted message)",
+   "topic": "Add to the Amazon/Facebook login update that Erik can make another Amazon account to skip the 1-2 day recovery wait",
+   "request": "Edit my posted update to Felippe: in the Amazon part, say I might create another account for it, to speed it up, instead of waiting 2 days.",
+   "first_draft": "Hey Felippe, quick update on my Amazon and Facebook logins.\n\nAmazon: my 2-step verification is still on my old phone number, so I can't sign in. I sent Amazon a recovery request with my ID today. They said 1 to 2 days. To speed it up, I might create another Amazon account instead of waiting. Once I'm in, I will accept the 3 employee invites.\n\nFacebook: I accidentally accepted the My Magic Healer Partner portfolio invite with the wrong account. Can you send me a new invite to erik@mymagichealer.com and remove the old one.",
+   "marks": [
+    {
+     "text": "I might create another Amazon account instead of waiting.",
+     "fix": 1
+    },
+    {
+     "text": "Once I'm in, I will accept the 3 employee invites.",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "(shown in his edited message: \"I can create another Amazon account (it@) instead.\" and \"let me know.\" added at the end)",
+     "rule": "R11"
+    }
+   ],
+   "final": "Hey Felippe, quick update on my Amazon and Facebook logins.\n\nAmazon: my 2-step verification is still on my old phone number, so I can't sign in. I sent Amazon a recovery request with my ID today. They said 1 to 2 days. To speed it up, I can create another Amazon account (it@) instead. Once I'm in, I will accept the 3 employee invites. let me know.\n\nFacebook: I accidentally accepted the My Magic Healer Partner portfolio invite with the wrong account. Can you send me a new invite to erik@mymagichealer.com and remove the old one."
+  },
+  {
+   "id": "2026-10-13-felippe-loom-vids-ack",
+   "date": "2026-10-13",
+   "to": "Felippe (Slack DM)",
+   "topic": "Reply to Felippe's answers: hold until Thursday, no /help forms, swap Loom for Google Vids, account-setup feedback, same Chrome setup for all users",
+   "request": "Reply to Felippe's message (1. review tomorrow, don't send, Thursday 2. Great 3. No 4. remove Loom, add Google Vids, find Google's tutorials; feedback on wrong account setup; make the Chrome setup the same for all users, what access do you need).",
+   "first_draft": "Thanks Felippe.\n\n1. Got it, nothing goes out until Thursday.\n4. I will remove Loom, add Google Vids, and collect Google's tutorials and documentation for it.\n\nYou're right about the accounts. I will check which account I'm signed in with before I accept any invite.\n\nFor the same setup for all users, can you give me admin access to Chrome browser settings in Google Admin?",
+   "marks": [
+    {
+     "text": "Thanks Felippe.",
+     "fix": 1
+    },
+    {
+     "text": "1. Got it, nothing goes out until Thursday.",
+     "fix": 1
+    },
+    {
+     "text": ", and collect Google's tutorials and documentation for it",
+     "fix": 1
+    },
+    {
+     "text": "You're right about the accounts. I will check which account I'm signed in with before I accept any invite.",
+     "fix": 1
+    },
+    {
+     "text": "For the same setup for all users, can you give me admin access to Chrome browser settings in Google Admin?",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "no not good, just say Okay got it, \n\n1. i will remove llok and add .... to the list",
+     "rule": "R12"
+    }
+   ],
+   "final": "Okay got it,\n\n1. I will remove Loom and add Google Vids to the list."
+  },
+  {
+   "id": "2026-10-19-felippe-returns-status",
+   "date": "2026-10-19",
+   "to": "Felippe (Slack DM)",
+   "topic": "Status update on packed Amazon returns with the Google Sheet list",
+   "request": "Write a short message to Felippe with the returns Google Sheet to update him on the status.",
+   "first_draft": "Hey Felippe, quick update on the returns. Everything is packed and the list is here: https://docs.google.com/spreadsheets/d/1Zh7I_2uwfyuFyzfZzVBfEj6CzCtSzswRtjD8fq4YPWk/edit\n\n1. The 4 toothbrushes and the HDMI adapter have return labels.\n2. 3 items have no label: the screen disassembler, the screen protector and the wire loop.\n3. The screen disassembler had an Amazon return QR code from Sep 17, but the drop-off date was Oct 5, so it has likely expired.",
+   "marks": [
+    {
+     "text": "quick update on the returns. Everything is packed and the list is here:",
+     "fix": 1
+    },
+    {
+     "text": "1. The 4 toothbrushes and the HDMI adapter have return labels.",
+     "fix": 1
+    },
+    {
+     "text": "3. The screen disassembler had an Amazon return QR code from Sep 17, but the drop-off date was Oct 5, so it has likely expired.",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "make it shorter",
+     "rule": "R7"
+    }
+   ],
+   "final": "Hey Felippe, all returns are packed. List: https://docs.google.com/spreadsheets/d/1Zh7I_2uwfyuFyzfZzVBfEj6CzCtSzswRtjD8fq4YPWk/edit\n\nThe toothbrushes and HDMI adapter have labels. The screen disassembler, screen protector and wire loop don't."
+  },
+  {
+   "id": "2026-10-21-felippe-ticket059-root-cause",
+   "date": "2026-10-21",
+   "to": "Felippe (#it-059-other thread)",
+   "topic": "Root cause of FedEx customs email 383969797520 not forwarded from log@ to Faye (Ticket-059)",
+   "request": "Answer Felippe's 'please let us know the root cause of this not being caught by the filters' with the tested root cause and fix.",
+   "first_draft": "The root cause: the filter that forwards FedEx customs emails to Faye only matches when the subject has AWB, customs or \"request for additional information\". These 2 emails, Oct 15 and Oct 16, had only the tracking number as the subject, 383969797520. They reached Robyn's mailbox through log@, but no filter matched, so they were never forwarded.\n\nIn August the older, broader filter still caught emails like this. It was replaced by narrower filters in September after Faye's review, and that left this gap.\n\nFix: a filter on \"Customs Trade Specialist\", the job title in FedEx's signature. I tested it in Robyn's Gmail. It finds both emails, and all 23 results are FedEx customs document requests, no invoices. It will forward to Faye and Anhelina.\n\nOne gap left: CAN-Trace emails with only a tracking number as the subject. No safe keyword catches those yet.",
+   "marks": [
+    {
+     "text": "These 2 emails, Oct 15 and Oct 16, had only the tracking number as the subject, 383969797520. They reached Robyn's mailbox through log@, but no filter matched, so they were never forwarded.",
+     "fix": 1
+    },
+    {
+     "text": "In August the older, broader filter still caught emails like this. It was replaced by narrower filters in September after Faye's review, and that left this gap.",
+     "fix": 2
+    },
+    {
+     "text": "It finds both emails, and all 23 results are FedEx customs document requests, no invoices.",
+     "fix": 3
+    },
+    {
+     "text": "It will forward to Faye and Anhelina.",
+     "fix": 4
+    }
+   ],
+   "corrections": [
+    {
+     "said": "this part should a bit shorter",
+     "rule": "R8"
+    },
+    {
+     "said": "remove this",
+     "rule": "R2"
+    },
+    {
+     "said": "it's hard for me to understand this part",
+     "rule": "R6"
+    },
+    {
+     "said": "instead of this It will forward to Faye and Anhelina. we need to write i can adjust the filter",
+     "rule": "R11"
+    }
+   ],
+   "final": "The root cause: the filter that forwards FedEx customs emails to Faye only matches when the subject has AWB, customs or \"request for additional information\". These 2 emails (Oct 15 and 16) had only the tracking number, 383969797520, as the subject, so no filter matched.\n\nFix: a filter on FedEx's standard customs lines, \"Customs Trade Specialist\" and \"paperwork@fedex.com ... subject line\". I tested it in Robyn's Gmail. It catches both emails and 7 older FedEx Canada requests with the same problem, and nothing except FedEx customs emails. I can adjust the filter so these go to Faye and Anhelina."
+  },
+  {
+   "id": "2026-10-21-harkirat-ticket059-zendesk",
+   "date": "2026-10-21",
+   "to": "Harkirat (#it-059-other thread)",
+   "topic": "Confirm FedEx Support Ticket emails are caught and will go to Zendesk (Ticket-059)",
+   "request": "Answer Harkirat's 'please confirm these type of emails are also being set to forward to Zendesk': currently the filter passes them to Faye, other emails of this type were caught and forwarded to Faye, I can switch it so it goes to the Zendesk inbox.",
+   "first_draft": "Hi Harkirat, this type is already caught. All 6 emails on FedEx Support Ticket C-261842087 (384100529810) were forwarded to Faye, and Faye replied on Oct 16.\n\nRight now they go to Faye, not Zendesk. When we switch the filters to Zendesk, this type will be included.",
+   "marks": [
+    {
+     "text": "this type is already caught. All 6 emails on FedEx Support Ticket C-261842087 (384100529810) were forwarded to Faye, and Faye replied on Oct 16.",
+     "fix": 1
+    },
+    {
+     "text": "When we switch the filters to Zendesk, this type will be included.",
+     "fix": 2
+    },
+    {
+     "text": "right now the filter forwards these to Faye.",
+     "fix": 3
+    },
+    {
+     "text": "The other emails of this type were also caught and forwarded to Faye.",
+     "fix": 4
+    }
+   ],
+   "corrections": [
+    {
+     "said": "write the currently the filter passes those to faye and other this type of emails were caught and forwarded to faye",
+     "rule": "R2"
+    },
+    {
+     "said": "i can switch it up so it goes to zendesk inbox",
+     "rule": "R11"
+    },
+    {
+     "said": "start with currently",
+     "rule": "R6"
+    },
+    {
+     "said": "just say currently these type of emails are being forwarded only to faye",
+     "rule": "R8"
+    }
+   ],
+   "final": "Hi Harkirat, currently these types of emails are being forwarded only to Faye.\n\nI can switch it so they go to the Zendesk inbox."
+  },
+  {
+   "id": "2026-10-22-felippe-it-section-general",
+   "date": "2026-10-22",
+   "to": "Felippe (DM)",
+   "topic": "Why channels can't be added to the IT Support section, and why nobody can be removed from #mmh-annoucements",
+   "request": "Answer Felippe's two questions: why he can't add older tickets and #it-notifies to the IT Support section, and why a channel manager can't remove people from #mmh-annoucements. Make it shorter.",
+   "first_draft": "Hey Felippe,\n\n1. IT Support is a shared section from our @it-helpdesk user group. Slack doesn't let anyone move channels into it by hand, so it never shows in the Move to menu. /help adds each ticket channel when it opens and removes it when it's resolved.\n\n#it-notifies and it-053 are already in it. They don't show for you because they're in your own IT Tickets section, and Slack won't pull a channel out of a section you made. Try Move > Remove from all sections on #it-notifies and tell me if it shows up under IT Support.\n\nFor older tickets, I can change /help so resolved tickets stay in the section. Let me know.\n\n2. #mmh-annoucements isn't glitched. It's our workspace's #general channel, renamed. Slack doesn't allow removing anyone from #general, not even admins. The only way is to remove the person from the workspace. Who do you want to remove?",
+   "marks": [
+    {
+     "text": "Slack doesn't let anyone move channels into it by hand, so it never shows in the Move to menu.",
+     "fix": 1
+    },
+    {
+     "text": "They don't show for you because they're in your own IT Tickets section, and Slack won't pull a channel out of a section you made.",
+     "fix": 1
+    },
+    {
+     "text": "isn't glitched. It's our workspace's #general channel, renamed.",
+     "fix": 1
+    },
+    {
+     "text": "not even admins. The only way is to remove the person from the workspace.",
+     "fix": 1
+    },
+    {
+     "text": "/help adds each ticket channel when it opens and removes it when it's resolved.",
+     "fix": 2
+    },
+    {
+     "text": "For older tickets, I can change /help so resolved tickets stay in the section. Let me know.",
+     "fix": 2
+    }
+   ],
+   "corrections": [
+    {
+     "said": "make it shorter",
+     "rule": "R2"
+    },
+    {
+     "said": "make it shorter (2nd time)",
+     "rule": "R2"
+    }
+   ],
+   "final": "Hey Felippe,\n\n1. IT Support is filled by /help, so channels can't be moved in by hand. Your IT Tickets section is holding #it-notifies and it-053. Delete it and tell me, I'll re-add those two.\n\n2. #mmh-annoucements is our renamed #general. Slack doesn't allow removing anyone from it. Who do you want to remove?"
+  },
+  {
+   "id": "2026-10-22-felippe-ou-plan-link",
+   "date": "2026-10-22",
+   "to": "Felippe (DM)",
+   "topic": "Share the hosted OU plan page and the 2 things needed before migration",
+   "request": "Post a short message with the OU plan link; write it as you think is right. Make it shorter.",
+   "first_draft": "Hey Felippe, here is the proposed OU setup: https://script.google.com/a/macros/mymagichealer.com/s/AKfycbw5UOVAPQnfgJRBbxjU0S72gEaSkY_RAMnmbcPv_k2AxMUJa4EVqfin8_yqZe5O1XKw-A/exec\n\nYellow rows are the changes from your plan. Harkirat already uses 14.5 GB, so Operations needs 20 GB. Over the limit, Google stops his email.\n\nBefore we move anyone, I need 2 things from you:\n\n1. Approve the Slack Google app at the top OU. Right now it's only approved for LowStorageUsers.\n2. My role can't see storage settings. Can you set the limits, or give me the Storage admin privilege?",
+   "marks": [
+    {
+     "text": "Harkirat already uses 14.5 GB, so Operations needs 20 GB. Over the limit, Google stops his email.",
+     "fix": 1
+    },
+    {
+     "text": "Right now it's only approved for LowStorageUsers.",
+     "fix": 1
+    },
+    {
+     "text": "My role can't see storage settings.",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "make it shorter",
+     "rule": "R7"
+    }
+   ],
+   "final": "Hey Felippe, here is the proposed OU setup: https://script.google.com/a/macros/mymagichealer.com/s/AKfycbw5UOVAPQnfgJRBbxjU0S72gEaSkY_RAMnmbcPv_k2AxMUJa4EVqfin8_yqZe5O1XKw-A/exec\n\nYellow rows are my changes. Before we move anyone:\n\n1. In API controls, change the Slack app's access from LowStorageUsers to the top OU (MyMagicHealer), so Slack keeps working after people move.\n2. Set the storage limits, or give me Storage admin."
+  },
+  {
+   "id": "2026-10-22-harkirat-ticket059-done",
+   "date": "2026-10-22",
+   "to": "Harkirat (#it-059-other thread)",
+   "topic": "Ticket-059 done: log@ to Zendesk, Faye keeps FedEx forwards",
+   "request": "what draft message should we send now",
+   "first_draft": "Hi Harkirat, done. All emails sent to log@ now go to the Zendesk inbox.\n\nFedEx emails still go to Faye too, including customs requests that only have the tracking number in the subject, like the Oct 15 and 16 ones.",
+   "marks": [
+    {
+     "text": "FedEx emails still go to Faye too, including customs requests that only have the tracking number in the subject, like the Oct 15 and 16 ones.",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "say that separately: faye will still be getting those forwarded to her own inbox",
+     "rule": "R13"
+    },
+    {
+     "said": "mention that before the host for these forwards was Robyn, we swapped it with contact now",
+     "rule": "R6"
+    },
+    {
+     "said": "say that within the next 3-5 days I will be checking that the forwarding works correctly",
+     "rule": "R6"
+    }
+   ],
+   "final": "Hi Harkirat, done. All emails sent to log@ now go to the Zendesk inbox.\n\nThe forwarding used to run from Robyn's email. I moved it to contact@mymagichealer.com.\n\nFaye will still get the FedEx emails forwarded to her own inbox too.\n\nThis now includes customs requests that only have the tracking number in the subject, like the Oct 15 and 16 ones.\n\nOver the next 3 to 5 days I will check that the forwarding works correctly."
+  },
+  {
+   "id": "2026-10-23-felippe-vault-dasha-done",
+   "date": "2026-10-23",
+   "to": "Felippe (DM thread: Google accounts in IT Support vault)",
+   "topic": "Dasha saved, Nastya left, groups removed, Solène/Natalia for Felippe to remove",
+   "request": "okay i safed dashas google to it supprot valut, only person left, is.. i removed .. because they are ...",
+   "first_draft": "I saved Dasha's Google login in the IT Support vault. The only person left is Nastya.\n\nI removed Solène's and Natalia's 1Password items because they are no longer in our Google Workspace.\n\nNastya doesn't have 1Password. I can reset her password on a quick call and set up 2FA. Let me know if that works.",
+   "marks": [
+    {
+     "text": "I removed Solène's and Natalia's 1Password items because they are no longer in our Google Workspace.",
+     "fix": 1
+    },
+    {
+     "text": "Nastya doesn't have 1Password. I can reset her password on a quick call and set up 2FA. Let me know if that works.",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "not i removed group emails from the list solene and natrail are in 1password felippe can remove them",
+     "rule": "R14"
+    }
+   ],
+   "final": "I saved Dasha's Google login in the IT Support vault. The only person left is Nastya.\n\nI removed the group emails from the list.\n\nSolène and Natalia are still in 1Password. Can you remove them?"
+  },
+  {
+   "id": "2026-10-23-felippe-slack-google-signin",
+   "date": "2026-10-23",
+   "to": "Felippe (DM thread: Google OU update)",
+   "topic": "Will people be able to sign in with Google if Slack is approved company-wide; 3 approval options",
+   "request": "write him a message answering 'Did you consider if people will be able to login with Google if we give this access?' and how the approval works; say I'm not 100% sure and I'll test; if I move myself I'll be disconnected and request access again",
+   "first_draft": "I'm not 100% sure. I think yes, because Drive in Slack and Google sign-in use the same Slack approval. I'll test it with my account, since my OU is already approved.\n\nHow the approval works: it's per OU. If I move myself from LowStorageUsers to IT, Google will disconnect my Slack Drive, and I'll request access again, the same way any new person would.",
+   "marks": [
+    {
+     "text": "I'm not 100% sure. I think yes, because Drive in Slack and Google sign-in use the same Slack approval. I'll test it with my account, since my OU is already approved.",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "dont write this top part or write it in a differnt way",
+     "rule": "R2"
+    }
+   ],
+   "final": "Probably yes. I'll test \"Sign in with Google\" on Slack with my account before we decide.\n\nHow the approval works: it's per OU. If I move myself from LowStorageUsers to IT, Google will disconnect my Slack Drive, and I'll request access again, the same way any new person would."
+  },
+  {
+   "id": "2026-10-23-felippe-ticket059-zendesk-fedex-only",
+   "date": "2026-10-23",
+   "to": "Felippe (#it-059-other thread)",
+   "topic": "Done: only FedEx log@ emails reach Zendesk, log@ mail in a Logistics folder in contact@",
+   "request": "reply to Felippe's 'only some log@ emails should reach Zendesk, keep them separate in a group inside contact' that it's done and tested",
+   "first_draft": "Done. Only the FedEx emails from log@ now reach Zendesk. These are the same ones Faye gets.\n\nAll log@ emails are now in their own Logistics folder in the contact@ Gmail.\n\nI tested it with 3 emails and all worked.",
+   "marks": [
+    {
+     "text": "These are the same ones Faye gets.",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "edit this  These are the same ones Faye gets. say that that faye was including those type that faye was reciving before. add a note taht fayeye will still be reciving them as ....",
+     "rule": "R13"
+    },
+    {
+     "said": "he same types of FedEx emails Faye was receiving before from robyn email ... ad that note",
+     "rule": "R5"
+    }
+   ],
+   "final": "Done. Only the FedEx emails from log@ now reach Zendesk. These are the same types of FedEx emails Faye was receiving before from Robyn's email.\n\nFaye will still receive them in her own inbox, as before.\n\nAll log@ emails are now in their own Logistics folder in the contact@ Gmail.\n\nI tested it with 3 emails and all worked."
+  },
+  {
+   "id": "2026-10-26-felippe-composio-gmail",
+   "date": "2026-10-26",
+   "to": "Felippe (DM)",
+   "topic": "Need Gmail connected to the company Composio, Google blocks it",
+   "request": "short message to Felippe: I need a Gmail connection to Composio, I used the company Composio",
+   "first_draft": "Hey Felippe, I need Gmail connected to Composio. I used the company Composio (mymagichealer_composio) and requested access with erik@mymagichealer.com.\n\nGoogle blocks it with \"Access blocked: Your institution's admin needs to review Composio\".\n\nCan you approve Composio in Google Admin under API controls?",
+   "marks": [
+    {
+     "text": "Google blocks it with \"Access blocked: Your institution's admin needs to review Composio\".",
+     "fix": 1
+    },
+    {
+     "text": "Can you approve Composio in Google Admin under API controls?",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "(Erik edited the draft in Slack before sending, no words)",
+     "rule": "R17"
+    }
+   ],
+   "final": "Hey Felippe, I need Gmail connected to Composio. I used the company Composio (mymagichealer_composio) and requested access with erik@mymagichealer.com"
+  },
+  {
+   "id": "2026-10-26-felippe-tts-saved",
+   "date": "2026-10-26",
+   "to": "Felippe (DM)",
+   "topic": "Confirm the TikTok Shop keys are saved so Felippe can delete his Slack post",
+   "request": "tell Felippe the TTS keys he posted are saved, he can delete the message",
+   "first_draft": "Saved to 1Password and the API registry as K-50, you can delete it.",
+   "marks": [
+    {
+     "text": "to 1Password and the API registry as K-50, you can delete it.",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "(Erik edited the draft in Slack before sending, no words)",
+     "rule": "R16"
+    }
+   ],
+   "final": "Saved it"
+  },
+  {
+   "id": "2026-10-26-felippe-tts-authorize",
+   "date": "2026-10-26",
+   "to": "Felippe (DM)",
+   "topic": "Ask Felippe to authorize the new TikTok Shop app with the sign-in link",
+   "request": "ask Felippe to authorize the new TikTok Shop app: US VPN, seller-us.tiktok.com main account, open link, Authorize; link expires tomorrow 9:55 AM",
+   "first_draft": "Hey Felippe, the new TikTok Shop app is set up on our side. Can you authorize it?\n\n1. Turn on a US VPN.\n2. Sign in to https://seller-us.tiktok.com with the main account.\n3. Open this link and click Authorize: https://services.us.tiktokshop.com/open/authorize?service_id=7699801561065948941&state=<one-time>\n\nThe link works once and expires tomorrow at 9:55 AM.",
+   "marks": [
+    {
+     "text": "Hey Felippe, ",
+     "fix": 1
+    },
+    {
+     "text": " on our side",
+     "fix": 2
+    },
+    {
+     "text": "works once and ",
+     "fix": 2
+    }
+   ],
+   "corrections": [
+    {
+     "said": "(Erik edited the draft in Slack before sending, no words)",
+     "rule": "R15"
+    },
+    {
+     "said": "(Erik edited the draft in Slack before sending, no words)",
+     "rule": "R18"
+    }
+   ],
+   "final": "The new TikTok Shop app is set up. Can you authorize it?\n\n1. Turn on a US VPN.\n2. Sign in to https://seller-us.tiktok.com with the main account.\n3. Open this link and click Authorize: https://services.us.tiktokshop.com/open/authorize?service_id=7699801561065948941&state=<one-time>\n\nThe link expires tomorrow at 9:55 AM."
+  },
+  {
+   "id": "2026-10-27-felippe-mcp-status",
+   "date": "2026-10-27",
+   "to": "Felippe (DM)",
+   "topic": "TikTok Shop MCP works; what's left on the 2 Amazon MCPs",
+   "request": "tell Felippe the TikTok Shop MCP is working and tested, then explain in short which MCPs are not done and what we need",
+   "first_draft": "Hey Felippe, I got the TikTok Shop MCP working. It's tested and reads live orders, products, stock and finance.\n\nRight now we need to get the 2 Amazon MCPs done:\n\n1. Amazon Seller: every call is still denied. Amazon hasn't approved our developer profile, so the app has no roles. I will open the support case with Amazon.\n2. Amazon Ads: built, not deployed. We're waiting on Amazon's answer to the API access request from Oct 15.\n\nhttps://script.google.com/a/macros/mymagichealer.com/s/AKfycbwhS1rSguSceC0DaHZfzE983dPiB1VT9gXUrgmxbCKX_bJ6P6uzj2AfQ07b02Rs_oCe/exec",
+   "marks": [
+    {
+     "text": "Hey Felippe, ",
+     "fix": 3
+    },
+    {
+     "text": "Amazon hasn't approved our developer profile, so the app has no roles. I will open the support case with Amazon.",
+     "fix": 1
+    },
+    {
+     "text": "We're waiting on Amazon's answer to the API access request from Oct 15.",
+     "fix": 4
+    }
+   ],
+   "corrections": [
+    {
+     "said": "instead of this we should ask can he check our amazon profile or i get amazon profile so i get nessesary inforaion. that i might not be aware about. this issue might be related to something that im not aware about so it would be good if i can check the account o be 100% that ithis issue comes from the developer profule not having a nesesary role.",
+     "rule": "R19"
+    },
+    {
+     "said": "(same round) also verify that 2. information is accurate",
+     "rule": "R14"
+    },
+    {
+     "said": "(Erik edited the draft in Slack before sending, no words)",
+     "rule": "R15"
+    },
+    {
+     "said": "(Erik edited the draft in Slack before sending, added: Me or You will have to resend a request on that as well.)",
+     "rule": "R20"
+    }
+   ],
+   "final": "I got the TikTok Shop MCP working. It's tested and reads live orders, products, stock and finance.\n\nRight now we need to get the 2 Amazon MCPs done:\n\n1. Amazon Seller: every call is still denied. Can you check our Amazon developer profile, or give me access to it? I want to be sure the cause is the profile missing a role, and not something on the account I'm not aware of. If it is the profile, we open the support case with Amazon.\n2. Amazon Ads: built, not deployed. Amazon still hasn't answered our API access request from Oct 15. They said 3 business days. Me or You will have to resend a request on that as well."
+  },
+  {
+   "id": "2026-10-27-harkirat-katana-mcp-areas",
+   "date": "2026-10-27",
+   "to": "Harkirat (#it-060-other)",
+   "topic": "Katana MCP covers reporting, pricing, inventory, safety stock, low-stock, SKUs by supplier",
+   "request": "answer Harkirat that those areas can be done: the MCP provides the information (check for sure), the AI does the work and formatting; the MCP is a tool to extract that info; it can be automated, but skills and connections would have to be made in the Claude session",
+   "first_draft": "Hi Harkirat,\n\nYes, the MCP covers all of these. The MCP is a tool that gives the AI access to Katana's data. The AI does the work: it pulls the numbers, compares them and formats the report.\n\nWhat the AI can pull from Katana:\n1. Reporting: sales, stock movements, POs and MOs for any date range.\n2. Pricing breakdowns: sales price, purchase price, average cost, stock value and price lists per SKU.\n3. Inventory levels: in stock, committed and expected, per SKU and location.\n4. Safety stock: the level set for each SKU.\n5. Critical and low-stock: Katana rates each SKU as low risk, high, critical or out of stock, with the date it drops below safety stock.\n6. SKU review by supplier: each item's default supplier, purchase price, lead time and minimum order quantity.\n\nOne limit: the AI only reports when someone asks it. Automatic alerts would need a scheduled task.",
+   "marks": [
+    {
+     "text": "What the AI can pull from Katana:",
+     "fix": 1
+    },
+    {
+     "text": "One limit: the AI only reports when someone asks it. Automatic alerts would need a scheduled task.",
+     "fix": 2
+    }
+   ],
+   "corrections": [
+    {
+     "said": "okay make the shorter the message, i liek that last part that is written, we can make those inforation pulling automacting and ai will do and put it anywhere you want or ask ai to watch for stings and report as what you want. naurally i will do that if you ask. to make it more proactive then we would have to work on it create skills, make connection and so on",
+     "rule": "R7"
+    },
+    {
+     "said": "dibt say that i can sett it up but if she wants it ot do those things skil and contion would have to be made with in the claudes session",
+     "rule": "R4"
+    },
+    {
+     "said": "this is better version Yes, the MCP covers all of these. The MCP is a tool that pulls the data from Katana. The AI does the work.\n\nRight now the AI only reports when someone asks it. To make it more proactive we would need to create skills and connections cron runs",
+     "rule": "R9"
+    }
+   ],
+   "final": "Hi Harkirat,\n\nYes, the MCP covers all of these. The MCP is a tool that pulls the data from Katana. The AI does the work.\n\nRight now the AI only reports when someone asks it. To make it more proactive, we would need to create skills, connections and cron runs."
+  },
+  {
+   "id": "2026-10-29-slack-2fa-ask",
+   "date": "2026-10-29",
+   "to": "Anhelina, Anjali, Anna, Dasha, Kaz (5 DMs)",
+   "topic": "Ask people with Slack 2FA off to turn it on",
+   "request": "message the people whose Slack 2FA is off, ask them to enable 2FA in their Slack account, link the steps page",
+   "first_draft": "Hi Anhelina,\n\nWe need two-factor authentication (2FA) turned on for every @mymagichealer.com Slack account. Yours is still off.\n\nHere are the steps:\nhttps://script.google.com/a/macros/mymagichealer.com/s/AKfycbzBuGYyNrUDj-xKeCVlrXypKqObWzFjHkzpaM97Le-Gcil3ymuFHLIjUIaz0OMNoDR9VA/exec\n\nIf you get stuck, message me.",
+   "marks": [
+    {
+     "text": "turned on for every @mymagichealer.com Slack account. Yours is still off.",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "instead of \"turned on for every @mymagichealer.com\" for evey ... you should say on yours account",
+     "rule": "R21"
+    }
+   ],
+   "final": "Hi Anhelina,\n\nWe need two-factor authentication (2FA) turned on in your Slack account. It's still off.\n\nHere are the steps:\nhttps://script.google.com/a/macros/mymagichealer.com/s/AKfycbzBuGYyNrUDj-xKeCVlrXypKqObWzFjHkzpaM97Le-Gcil3ymuFHLIjUIaz0OMNoDR9VA/exec\n\nIf you get stuck, message me."
+  },
+  {
+   "id": "2026-11-09-ticket070-why-google-blocked",
+   "request": "Ticket-070 resolution message: short explanation of why Google blocked the QA alert script, without saying it was Erik's account.",
+   "first_draft": "Google blocked the script because it runs under my account, and the approval didn't carry over when I moved to a different group in Google Admin. Felippe approved it again and the QA alerts are working.",
+   "marks": [
+    {
+     "text": "my account",
+     "fix": 1
+    },
+    {
+     "text": "I moved",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "dont say my account a diffenre account sometinh like this, istead of me it should be a user",
+     "rule": "R1"
+    }
+   ],
+   "final": "Google blocked the script because it runs under a user account, and the approval didn't carry over when that user moved to a different group in Google Admin. Felippe approved it again and the QA alerts are working.",
+   "date": "2026-11-09",
+   "to": "Ticket-070 resolution",
+   "topic": "Why Google blocked the QA alert script"
+  },
+  {
+   "id": "2026-11-09-harkirat-wasp-plan",
+   "date": "2026-11-09",
+   "to": "Harkirat (#it-069-other)",
+   "topic": "Katana vs WASP result, WASP exit plan, questions on the local MCP",
+   "request": "put today's comparison, the plan for leaving WASP and the questions on the local MCP in one message to Harkirat",
+   "first_draft": "Hi Harkirat,\n\nI compared Katana and WASP stock at Mayfair today. 164 of 174 SKU and lot lines match. The 10 that differ are 1,808 units apart, out of 4.2M units. 1,721 of those units are one item, WIP-LABEL-TTFC-1OZ, and we're checking the causes.\n\nThe stock numbers aren't what's holding us back from leaving WASP.",
+   "marks": [
+    {
+     "text": "The 10 that differ are 1,808 units apart, out of 4.2M units. 1,721 of those units are one item, WIP-LABEL-TTFC-1OZ, and we're checking the causes.",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "this is not imporatnt information  The 10 that differ are 1,808 units apart, out of 4.2M units. 1,721 of those units are one item, skip",
+     "rule": "R18"
+    }
+   ],
+   "final": "Hi Harkirat,\n\nI compared Katana and WASP stock at Mayfair today. 164 of 174 SKU and lot lines match. We're checking the causes of the other 10.\n\nThe stock numbers aren't what's holding us back from leaving WASP."
+  },
+  {
+   "id": "2026-11-09-harkirat-wasp-visibility",
+   "date": "2026-11-09",
+   "to": "Harkirat (#it-069-other thread)",
+   "topic": "Answering Harkirat's 3 points on MCP, bins and visibility",
+   "request": "reply to Harkirat's 3 answers on the local MCP, bin names and visibility",
+   "first_draft": "Thanks, that's clear.\n\n3. Visibility: the Activity Log and Sync Console depend on the WASP syncs, so they stop when WASP does. To keep the same view by location and flow, we'd need a new Katana-only log.",
+   "marks": [
+    {
+     "text": "the Activity Log and Sync Console depend on the WASP syncs, so they stop when WASP does. To keep the same view by location and flow, we'd need a new Katana-only log.",
+     "fix": 1
+    }
+   ],
+   "corrections": [
+    {
+     "said": "for 3 i will ajdust to keep the same view like we have i sync sheet, if that' needed",
+     "rule": "R6"
+    }
+   ],
+   "final": "Thanks, that's clear.\n\n3. Visibility: I will adjust it to keep the same view we have in the Sync sheet, if that's needed."
+  },
+  {
+   "id": "2026-11-10-felippe-mosyle-ipad-update",
+   "date": "2026-11-10",
+   "to": "Felippe (DM)",
+   "topic": "Status update: iPad iOS update pushed from Mosyle",
+   "request": "tell Felippe the iPads are set to update in Mosyle, short, and that tomorrow Erik checks if the push went through",
+   "first_draft": "Hey Felippe, quick update on the iPad updates in Mosyle.\n\nI set all 11 iPads to update tonight. They install by 7 PM and restart on their own.\n\n1. 10 iPads go to iPadOS 27.2.1, the latest.\n2. IPAD-05 goes to 26.7.3. It's an 8th gen and can't run 27.\n\nIPAD-05 is 90% full, so its update might fail. I will check all 11 tomorrow morning and clear space on IPAD-05 if it's needed.",
+   "marks": [
+    {
+     "text": "1. 10 iPads go to iPadOS 27.2.1, the latest.\n2. IPAD-05 goes to 26.7.3. It's an 8th gen and can't run 27.",
+     "fix": 1
+    },
+    {
+     "text": "IPAD-05 is 90% full, so its update might fail.",
+     "fix": 1
+    },
+    {
+     "text": "I will check all 11 tomorrow morning and clear space on IPAD-05 if it's needed.",
+     "fix": 2
+    }
+   ],
+   "corrections": [
+    {
+     "said": "make it shorter.",
+     "rule": "R18"
+    },
+    {
+     "said": "and mention that tomorrow i will check if the push goes thoguih",
+     "rule": "R6"
+    }
+   ],
+   "final": "Hey Felippe, I set all 11 iPads in Mosyle to update to the latest iPadOS tonight by 7 PM. Tomorrow I will check if the push went through."
+  },
+  {
+   "id": "2026-11-10-harkirat-wasp-move-plan",
+   "date": "2026-11-10",
+   "to": "Harkirat (#it-069-other thread)",
+   "topic": "Plan update: move Katana stock into WASP-matching bins, 2 automations, Sync sheet, WASP off, training",
+   "request": "update Harkirat that I'm planning to move stock into bins, then 2 automations for shipments and RO, update the sync sheet, disable WASP, teach people",
+   "first_draft": "Update on the WASP move:\n\n1. Move the stock in Katana into the bins so it matches WASP (same bin, SKU, lot and qty). I'll do this with the Katana MCP.\n2. Add 2 automations, one for shipments and one for ROs.\n3. Update the Sync sheet so it works with Katana only.\n4. Turn off WASP and teach everyone the new flows.",
+   "marks": [
+    {
+     "text": "Update on the WASP move:",
+     "fix": 1
+    },
+    {
+     "text": "4. Turn off WASP and teach everyone the new flows.",
+     "fix": 2
+    }
+   ],
+   "corrections": [
+    {
+     "said": "say that im planning to do this soon",
+     "rule": "R6"
+    },
+    {
+     "said": "and then people who use katana/wasp will learn about new flows",
+     "rule": "R6"
+    }
+   ],
+   "final": "Update on the WASP move. I'm planning to do this soon:\n\n1. Move the stock in Katana into the bins so it matches WASP (same bin, SKU, lot and qty). I'll do this with the Katana MCP.\n2. Add 2 automations, one for shipments and one for ROs.\n3. Update the Sync sheet so it works with Katana only.\n4. Turn off WASP.\n5. Then everyone who uses Katana and WASP will learn the new flows."
+  },
+  {
+   "id": "2026-11-11-harkirat-activity-log-approach",
+   "date": "2026-11-11",
+   "to": "Harkirat (#it-069-other)",
+   "topic": "Best approach for the details Katana's Activity Log misses; keep tracking in Katana, archive the sheets",
+   "request": "Answer Harkirat's 'what would you recommend to cover the missing details, move away from spreadsheets': say where Katana already shows it, that the sheets can be archived after WASP, that Katana can't filter by bin but the Katana MCP can (ask your agent to list a bin), and leave the MCP out of the all-movements point.",
+   "first_draft": "Here's what I'd recommend, using Katana as much as possible:\n\n1. Movement history per SKU: Stock, click the In stock number. Inventory intel shows every SO, MO, PO and adjustment with the balance after each, for the last 365 days.\n2. Lots and expiry: Batch tracking, where we can trace each lot.\n3. Bins: bin stock per location and the bin transfers list.\n4. Who did it: the Activity Log on each document.\n\nThe only thing Katana doesn't have is one list of all movements across every SKU. For that we can use the Katana MCP I built. You ask it in Claude or ChatGPT, e.g. \"all movements yesterday\", and it pulls them from Katana directly, no spreadsheet.\n\nI can also send Katana a feature request for an Activity Log across all documents, since theirs is still in beta.",
+   "marks": [
+    {
+     "text": "I can also send Katana a feature request for an Activity Log across all documents, since theirs is still in beta.",
+     "fix": 1
+    },
+    {
+     "text": "For that we can use the Katana MCP I built.",
+     "fix": 3
+    },
+    {
+     "text": "1. Movement history per SKU: Stock, click the In stock number.",
+     "fix": 5
+    }
+   ],
+   "corrections": [
+    {
+     "said": "we need t write, that we dont need thos sheets then",
+     "rule": "R6"
+    },
+    {
+     "said": "say that if the producction keeps like then we might want to have a place to see all flows like we have in sycn sheet. and also one thing is ther ethre is not folter by bin in katana ui... i recomment architing it",
+     "rule": "R6"
+    },
+    {
+     "said": "make it shorter",
+     "rule": "R18"
+    },
+    {
+     "said": "this message i rin the first parts is hard to understnaad fix it",
+     "rule": "R22"
+    },
+    {
+     "said": "we are not going to be using mcp say that this can be done by it. for the bin filtering, asking you r agent to list...",
+     "rule": "R14"
+    },
+    {
+     "said": "i dont like how it's in the list, hard to unerstnaad",
+     "rule": "R22"
+    }
+   ],
+   "final": "Katana already covers most of what the sheets show. Clicking a SKU's In stock number shows every movement for it. Batch tracking shows lots and expiry dates, and each order's Activity Log shows who changed it.\n\nThe one thing Katana can't do is filter by bin. The Katana MCP can, you just ask your agent to list what's in a bin.\n\nSo I recommend archiving the Sync Sheet and the Activity Log sheet after WASP is off."
+  }
+ ]
+}

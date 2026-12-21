@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""jarvis-open <agent> [<target agent> <left|right|top|bottom>]: show an agent's chat in the editor's group that is on screen.
+Uses the editor's own way (what dropping his card from the Sessions list does): no clicks. An agent put away in a hidden group is
+paused; he is woken first and belongs to the shown group from then on. A chat that ended is opened again."""
+import glob, importlib.machinery, importlib.util, json, os, re, subprocess, sys, time
+
+here = os.path.dirname(os.path.realpath(__file__))
+src = open(os.path.join(here, 'jarvis-chat')).read().rsplit('\nmain()', 1)[0]      # its name matching
+chat = {'__name__': 'chat'}
+exec(compile(src, 'jarvis-chat', 'exec'), chat)
+tmux = chat['tmux']
+
+
+def attached(session):
+    return tmux('display-message', '-p', '-t', '=' + session + ':', '#{session_attached}').strip() not in ('', '0')
+
+
+def past(name):
+    """The newest ended chat of an agent with this name: (kind, chat id)."""
+    best = None
+    for f in glob.glob(os.path.expanduser('~/.local/state/pinned-buddy/*.json')):
+        try:
+            d = json.load(open(f))
+        except (ValueError, OSError):
+            continue
+        sid = str(d.get('session') or os.path.basename(f)[:-5])
+        if str(d.get('name', '')).lower().split(' ')[0] == name.lower().split(' ')[0] and re.fullmatch(r'[0-9a-f-]{36}', sid):
+            t = os.path.getmtime(f)
+            if not best or t > best[0]:
+                best = (t, 'codex' if 'codex' in json.dumps({k: v for k, v in d.items() if k != 'frames'}).lower() else 'claude', sid)
+    return best and best[1:]
+
+
+def main():
+    who, target, side = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else '', sys.argv[3] if len(sys.argv) > 3 else 'right'
+    env = {k: v for k, v in os.environ.items() if k not in ('TMUX', 'TMUX_PANE')}
+    env['AGENT_TAB_DROP'] = '1'
+    if target:
+        p, _ = chat['find'](target)
+        s = p and tmux('display-message', '-p', '-t', p, '#{session_name}').strip()
+        if s:
+            env['AGENT_TAB_TARGET'], env['AGENT_TAB_SIDE'] = s, side
+    pane, name = chat['find'](who)
+    if pane:
+        session = tmux('display-message', '-p', '-t', pane, '#{session_name}').strip()
+        if attached(session):
+            state = json.load(open(os.path.join(here, 'where.json')))['state']
+            q = os.path.join(state, 'agent-tabs/focus-%d.json' % time.time_ns())
+            open(q, 'w').write(json.dumps({'action': 'focus', 'name': session}))
+            return print(f'{name} is already open; his tab is in front now')
+        subprocess.run(['agent-freeze', 'thaw', session], capture_output=True)
+        r = subprocess.run(['agent-spawn', 'retab', session], capture_output=True, text=True, env=env)
+        for _ in range(30):
+            if attached(session):
+                return print(f'{name} is open' + (f', {side} of {target}' if target else ''))
+            time.sleep(0.2)
+        sys.exit(f'{name} did not open: ' + (r.stderr or r.stdout).strip()[-250:])
+    old = past(who)
+    if not old:
+        sys.exit(f"no agent called {who}, open or past. Open or put away: {', '.join(sorted(chat['draft'].agents().values()))}")
+    r = subprocess.run(['agent-resume', *old], capture_output=True, text=True, env=env)
+    if r.returncode:
+        sys.exit(f'his old chat did not open: ' + (r.stderr or r.stdout).strip()[-250:])
+    print(f'{who} was closed; his last chat is open again')
+
+
+main()

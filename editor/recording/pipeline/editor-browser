@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""editor-browser [--maximize | --restore | --left | --right]: open the browser window over the agents in Agent Editor
+(its "Open Browser Window Over the Agents" button) in the editor window that shows your terminal, or place it:
+fill the editor, back to its size, or the left / right half (a reference opened with `editor-open --left` beside it).
+It never opens a second browser window. Use it when the user asks to open a browser."""
+import os, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
+import rec  # noqa: E402
+
+PLACES = {'--maximize': 'maximize', '--restore': 'restore', '--left': 'left-half', '--right': 'right-half'}
+args = sys.argv[1:]
+if args and args[0] in ('-h', '--help'):
+    print(__doc__.strip()); sys.exit(0)
+place = next((PLACES[a] for a in args if a in PLACES), None)
+who = rec.me()
+res = rec.request('browser', place=place, session=who['tmux'], label=who['label'])
+if res.get('ok'):
+    print(f'browser window: {place}' if place else ('the browser window is already open' if res.get('already') else 'opened the browser window in the editor'))
+else:
+    print(f"editor-browser: {res.get('error', 'the editor could not do it')}", file=sys.stderr)
+sys.exit(0 if res.get('ok') else 1)

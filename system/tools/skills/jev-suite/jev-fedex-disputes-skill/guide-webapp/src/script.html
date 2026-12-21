@@ -1,0 +1,27 @@
+<script>
+  // Theme toggle, light by default (same as the Composio guide).
+  const root = document.documentElement, btn = document.getElementById("theme");
+  const apply = (t) => { if (t === "light") root.setAttribute("data-theme", "light"); else root.removeAttribute("data-theme");
+                         btn.textContent = t === "light" ? "dark" : "light"; };
+  let theme = "light"; apply(theme);
+  btn.onclick = () => { theme = theme === "light" ? "dark" : "light"; apply(theme); };
+  // In an Apps Script frame #anchor links may not jump; scroll in page instead.
+  document.querySelectorAll('.toc a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => {
+    const t = document.querySelector(a.getAttribute("href")); if (!t) return;
+    e.preventDefault(); t.scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+  // Copy buttons.
+  document.querySelectorAll(".copy .cp").forEach((b) => b.addEventListener("click", () => {
+    navigator.clipboard.writeText(b.parentElement.querySelector("pre").innerText).then(() => { b.textContent = "copied"; setTimeout(() => b.textContent = "copy", 1200); });
+  }));
+  // Hover anything with data-tip for a plain-English explanation.
+  const tip = document.getElementById("tip");
+  const place = (e) => { const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + pad, y = e.clientY + pad;
+    if (x + w > innerWidth - 8) x = e.clientX - w - pad; if (y + h > innerHeight - 8) y = e.clientY - h - pad;
+    tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px"; };
+  document.addEventListener("pointerover", (e) => { const el = e.target.closest("[data-tip]"); if (!el) return;
+    tip.replaceChildren(); const tt = document.createElement("span"); tt.className = "tt"; tt.textContent = "what is this";
+    tip.append(tt, document.createTextNode(el.dataset.tip)); tip.classList.add("on"); place(e); });
+  document.addEventListener("pointermove", (e) => { if (tip.classList.contains("on")) place(e); });
+  document.addEventListener("pointerout", (e) => { const el = e.target.closest("[data-tip]"); if (el && !el.contains(e.relatedTarget)) tip.classList.remove("on"); });
+</script>

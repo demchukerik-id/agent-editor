@@ -1,0 +1,11 @@
+{
+  "katana": {"login_url": "https://factory.katanamrp.com/login", "session_url": "^https://factory\\.katanamrp\\.com/(sales|stock|items|dashboard)(/|$)"},
+  "shopify": {"login_url": "https://admin.shopify.com", "session_url": "^https://admin\\.shopify\\.com/store/"},
+  "shipstation": {"login_url": "https://ship.shipstation.com", "session_url": "^https://ship[0-9]+\\.shipstation\\.com/home"},
+  "wasp": {"login_url": "https://yourcompany.waspinventorycloud.com", "session_url": "^https://yourcompany\\.waspinventorycloud\\.com/Items/ViewItems"},
+  "fedex": {"login_url": "https://www.fedex.com/secure-login/", "session_url": "^https://www\\.fedex\\.com/", "session_selector": "a[href*=logout],a[href*=logOut],a[href*=signout],button[aria-label='Sign out']"},
+  "slack": {"login_url": "https://slack.com/signin", "session_url": "^https://(app\\.slack\\.com/client/|slack\\.com/signin.*#/workspaces)"},
+  "gmail": {"login_url": "https://mail.google.com/mail/u/0/", "session_url": "^https://mail\\.google\\.com/mail/", "session_selector": "div[role=navigation] a[href*='#inbox']"},
+  "ebay": {"login_url": "https://signin.ebay.com/", "session_url": "^https://www\\.ebay\\.com/", "session_text": "Hi "},
+  "elevenlabs": {"login_url": "https://elevenlabs.io/app/sign-in", "session_url": "^https://elevenlabs\\.io/app/(?!sign-in|sign-up)"}
+}

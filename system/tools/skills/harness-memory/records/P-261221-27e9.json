@@ -1,0 +1,7 @@
+{
+  "id": "P-261221-27e9",
+  "name": "Agent Files indexer: shell_targets did not skip a 'timeout DURATION' wrapper or python flags such as -u, so a file written with python3 script.py --out FILE behind them was not credited",
+  "opened": "2026-12-21",
+  "status": "open",
+  "domain": ""
+}

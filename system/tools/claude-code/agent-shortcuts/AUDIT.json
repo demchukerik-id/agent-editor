@@ -1,0 +1,121 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Juniper v1.0",
+ "task": "/home/demch/agent-editor/tools/claude-code/agent-shortcuts",
+ "audited_at": 1797841217,
+ "quick": true,
+ "full_at": 1797818123,
+ "new_asks": 0,
+ "one_time": [],
+ "bench_sig": null,
+ "checklist": "auditor",
+ "complete": null,
+ "clean": 83,
+ "counts": [
+  0,
+  0,
+  5,
+  6
+ ],
+ "last_code_write": 1797817077,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/d934c6c1-70e4-49e9-a7ac-51b4ec89be60.jsonl",
+  "/home/demch/.claude/projects/-home-demch-agent-editor-tools-claude-code-agent-shortcuts/0bfc955a-fa99-4286-8c1f-4884328bf29e.jsonl"
+ ],
+ "llm_cost_usd": 0.0,
+ "asks": [
+  {
+   "ask": "Open Codex sessions so the user can test there, in an already existing session",
+   "quote": "can you open codex s i can also test it there a session that already exist",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Fix pasted image in Codex so clicking it opens the image window like in Claude",
+   "quote": "when i click it it desnt open the images window like in claude",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the pasted image text color in Codex white like in Claude instead of blue",
+   "quote": "the iamge text is blue but in claude it's white",
+   "on_task": true,
+   "checks": []
+  }
+ ],
+ "asks_missing": 0,
+ "checks": [
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "confirmed",
+   "why": "proof after the last code write covers the report"
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "fail",
+   "why": "0 checks open/built, 3 open items in PROJECT.md"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "pass",
+   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+  },
+  {
+   "pass": 2,
+   "name": "uncommitted files",
+   "verdict": "info",
+   "why": "14 of the agent's files uncommitted or never added"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "pass",
+   "why": "PROJECT.md written after the last code change"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "pass",
+   "why": "review at 12-20 18:38, the last code write 12-20 18:37 is after it or within 30 min (its fixes)"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "pass",
+   "why": "WSL booted 12-21 01:05, after the last code write 12-20 18:37"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "pass",
+   "why": "1 memory or lessons files written"
+  }
+ ],
+ "failures": [
+  "cleanup 0 open items finished: 0 checks open/built, 3 open items in PROJECT.md"
+ ],
+ "top_failure": "Open items not finished",
+ "rounds": 0,
+ "frozen": null,
+ "path": "/home/demch/agent-editor/tools/claude-code/agent-shortcuts/AUDIT.json",
+ "stale": 0,
+ "clean_stale": 0,
+ "complete_proven": null,
+ "complete_proven_at": null,
+ "clean_proven": 83,
+ "clean_proven_at": 1797841217,
+ "nudged_for": null
+}

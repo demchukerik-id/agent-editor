@@ -1,0 +1,26 @@
+{
+  "aid": "261205214431-2e9a",
+  "at": "2026-12-05",
+  "by": "Cairn v1.0 (sonnet helper)",
+  "model": "claude-sonnet-5-5",
+  "domain": "",
+  "what": "shell_targets: tar branch (create + f bundle claims the archive word; -t/-x claim nothing); test added, 219/219 pass; resolved",
+  "why": "agent-files check flagged restore-kit/archive/blackhole-test-src.tgz written by tar -czf, which had no rule",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/notes/fixes.md"
+  ],
+  "predicted": [
+    "tar -czf archives are credited to the writing chat after the next index run; agent-files who lists the .tgz"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "tar branch at agent_files.py:350; agent-files who restore-kit/archive/blackhole-test-src.tgz credits Cairn v1.0 (2026-12-05 21:16); tests 236/236"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

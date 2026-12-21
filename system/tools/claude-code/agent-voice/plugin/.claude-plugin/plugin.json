@@ -1,0 +1,1 @@
+{ "name": "voice-box", "version": "0.3.4", "description": "Draws each agent's spoken VOICE: line as a box in its pinned-buddy mascot color", "author": { "name": "Erik" }, "license": "UNLICENSED" }

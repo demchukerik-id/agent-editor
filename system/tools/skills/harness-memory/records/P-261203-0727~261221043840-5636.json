@@ -1,0 +1,29 @@
+{
+  "aid": "261221043840-5636",
+  "at": "2026-12-21",
+  "by": "Fig",
+  "model": "gpt-6.3-astra",
+  "domain": "",
+  "what": "Record the reduction of the Jarvis preview wheel to the three icons in Erik’s crop.",
+  "why": "Keep this design feedback and its source in the existing page history.",
+  "files": [
+    "~/.agents/skills/html-file",
+    "~/.agents/skills/html-file/references/feedback-log.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/log.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/report.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/shots/erik-wheel-v6.png"
+  ],
+  "predicted": [
+    "The Jarvis record identifies the three retained controls and where they belong."
+  ],
+  "observed": {
+    "at": "2026-12-21",
+    "fixed": [
+      "Recorded the Jarvis crop, three inline controls and the scope of local tests in the HTML page history."
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "01a2982d-3d7a-7390-9684-3695216a5c4e"
+}

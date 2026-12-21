@@ -1,0 +1,82 @@
+{
+  "initial": [
+    {
+      "exit": 0,
+      "rows": [
+        {
+          "host": "factory.katanamrp.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "katana",
+          "elapsed_ms": 3549.0,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "admin.shopify.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shopify",
+          "elapsed_ms": 1178.7,
+          "peak_rss_kib": 23808
+        }
+      ]
+    },
+    {
+      "exit": 2,
+      "rows": [
+        {
+          "host": "",
+          "account_title": "",
+          "status": "needs-login",
+          "reason": "connection-or-setup-failed",
+          "elapsed_ms": 5116.1,
+          "peak_rss_kib": 23680
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "exit": 0,
+      "rows": [
+        {
+          "host": "factory.katanamrp.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "katana",
+          "elapsed_ms": 91.9,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "admin.shopify.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shopify",
+          "elapsed_ms": 1783.8,
+          "peak_rss_kib": 23808
+        }
+      ]
+    },
+    {
+      "exit": 0,
+      "rows": [
+        {
+          "host": "factory.katanamrp.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "katana",
+          "elapsed_ms": 91.8,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "admin.shopify.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shopify",
+          "elapsed_ms": 1063.8,
+          "peak_rss_kib": 23808
+        }
+      ]
+    }
+  ]
+}

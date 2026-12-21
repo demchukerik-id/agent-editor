@@ -1,0 +1,14 @@
+#!/bin/sh
+# pinned-buddy-prune [days]: deletes the pins of chats that never said what they build (empty subline; every
+# chat now starts with a random name, 2026-11-27), once untouched for `days` (default 7) and no tmux window shows
+# their chat (@chat). Pins with a subline stay: Agent Files and Agent Sessions list their work. A Claude chat's
+# start runs it. names-used keeps the names given out, so a pruned pin's name is never given again.
+dir="$HOME/.local/state/pinned-buddy"
+live=$(tmux list-panes -a -F '#{@chat}' 2>/dev/null)
+find "$dir" -maxdepth 1 -name '*.json' -mtime +"${1:-7}" 2>/dev/null | while read -r f; do
+  id=$(basename "$f" .json)
+  # Checked again just before: a chat resumed meanwhile has rewritten its pin.
+  grep -Eq '"subline": ?""' "$f" && ! printf '%s\n' "$live" | grep -qxF "$id" \
+    && [ -n "$(find "$f" -mtime +"${1:-7}")" ] && rm -f "$f"
+done
+exit 0

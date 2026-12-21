@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-05",
+  "by": "Snapper v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "keep a single-instance lock in a static field (or `GC.KeepAlive` at the end of the main loop), and test it after the process has run a while, not just at start.",
+  "why": "snapd took its named mutex in a local variable that nothing used afterwards. In an optimized .NET build the collector freed it, the lock dropped, and an editor reload started a second listener next to the first. Starting two copies by hand right away did not show it; it showed only minutes later in the log.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "dictd.cs keeps the lock in a static field; log shows 'already running, exit' 11 min after start, so the lock held."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: dictation/extension/dictd.cs:41,76-77; agent-dictation/dictd.log:177,185"
+  },
+  "backfilled": true,
+  "aid": "261105000000-i001"
+}

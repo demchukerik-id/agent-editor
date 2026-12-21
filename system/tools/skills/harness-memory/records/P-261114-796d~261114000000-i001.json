@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-14",
+  "by": "Guts v1",
+  "model": "",
+  "domain": "project process",
+  "what": "when the same kind of finding returns in a second review round, stop patching and remove what causes it. State about an object belongs on the object, not in a shared file keyed by an id that gets reused.",
+  "why": "Colony protected its sessions from agent-reaper through a shared keep file with one session name per line. tmux reuses names and pane ids after a restart, so six review findings over five rounds were all \"the line now points at someone else's session\". Patching each case left the next one. Moving the protection onto the session itself (a tmux session option the reaper skips) removed the whole class and 40 lines.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "Colony sets/unsets tmux @reaper-keep and the reaper skips tagged sessions; reaper tests pass incl. reaper_keep."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: agent-reaper:118-185; colony/bin/colony:476-480; tests/test_agent_reaper.py"
+  },
+  "backfilled": true,
+  "aid": "261114000000-i001"
+}

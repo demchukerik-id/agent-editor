@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-01",
+  "by": "Twin v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "a tool that types into an agent's pane must first check the pane shows a normal prompt, and refuse on login, trust or update screens. Long or multi-line messages go to a file the agent reads, not keystrokes.",
+  "why": "the user re-logged Codex while another PC's agent sent a message over remote-bridge. The bridge typed it into Codex's API-key prompt and Codex saved it as the key, so every request failed with HTTP 400 and the session had to be closed.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "Both bridges refuse login/trust/update screens. remote-bridge PROMPT_RE matches 'Provide your own API key', 'Do you trust the files', but not a normal prompt. Text over 400 chars or multi-line goes to an inbox file."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: ~/.local/bin/remote-bridge:28-31,126,132; ~/.smux/bin/tmux-bridge:393-394"
+  },
+  "backfilled": true,
+  "aid": "261101000000-i001"
+}

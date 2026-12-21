@@ -1,0 +1,7 @@
+{
+  "name": "com.agenteditor.link",
+  "description": "Agent Editor Link",
+  "path": "__HOST_EXE__",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://llijiabnchegehpjnccbmchookehjdfk/"]
+}

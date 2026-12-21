@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# heavy-run <command...>: run a heavy build (compile, bundle, typecheck) one at a time on this PC,
+# at the lowest CPU and disk priority and on at most 4 cores. A second heavy-run waits until the first one ends.
+# Two builds at once ran WSL out of memory on 2026-11-14 (see mem-guard).
+[ $# -gt 0 ] || { echo 'usage: heavy-run <command...>' >&2; exit 2; }
+state=${MEM_GUARD_STATE:-$HOME/.local/state/mem-guard}
+mkdir -p "$state"
+exec 9>"$state/heavy.lock"
+if ! flock -n 9; then
+  echo "heavy-run: another heavy build is running, waiting for it" >&2
+  flock 9
+fi
+command -v mem-guard >/dev/null && mem-guard ensure
+# Use at most HEAVY_CORES cores (default 4 of the 8 WSL has), so a build cannot take the whole PC while the
+# user works, plays or watches something. The build takes longer; the PC stays usable.
+cores=${HEAVY_CORES:-4}; all=$(nproc)
+if [ "$cores" -lt "$all" ] && command -v taskset >/dev/null; then
+  exec taskset -c "0-$((cores-1))" nice -n19 ionice -c3 "$@"
+fi
+exec nice -n19 ionice -c3 "$@"

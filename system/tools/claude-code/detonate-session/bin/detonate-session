@@ -1,0 +1,565 @@
+#!/usr/bin/env python3
+"""detonate-session: remove one Claude Code session and everything it created.
+
+  detonate-session plan [SESSION]   list what would be removed (default: this session)
+  detonate-session go [SESSION] [--all]  close the session and remove its session files;
+                                    --all also deletes what it created and reverts its edits
+  detonate-session sweep SESSION    remove what is left of a session already detonated (its
+                                    files, logs, pane maps, index entries)
+
+Always removed: its transcript and its subagents' transcripts, every copy of them, its data
+under ~/.claude, its pin and index entries, its prompt-history lines, its tmux session and
+VS Code tab. With --all also: files and folders it created, its shared-memory notes and their
+MEMORY.md lines, and files it edited go back to how they were before its first edit (from
+Claude Code's file-history backups). Everything is deleted for good: there is no undo.
+"""
+import calendar, fnmatch, glob, importlib.util, json, os, shutil, signal, subprocess, sys, time
+
+HOME = os.path.expanduser('~')
+CLAUDE = os.path.join(HOME, '.claude')
+PROJECTS = os.path.join(CLAUDE, 'projects')
+STATE = os.path.join(HOME, '.local', 'state', 'detonate')
+LOG = os.path.join(STATE, 'log')
+PINS = os.path.join(HOME, '.local', 'state', 'pinned-buddy')
+SLACK = 5   # seconds: a file born this long before the first message still counts
+LATE = 120  # seconds: a file born this long after the session's last write to it was made by something else
+# Tool results of calls that never ran: the user rejected them or auto mode blocked them.
+NOT_RUN = ("The user doesn't want to proceed", 'Permission for this action was denied')
+# Claude Code's memory folders (~/.claude/projects/*/memory), each counted once when they link
+# to one shared folder.
+MEMORIES = sorted({os.path.realpath(d) for d in glob.glob(os.path.join(PROJECTS, '*', 'memory')) if os.path.isdir(d)})
+# pinned-buddy's agent-files indexer, when installed: it finds the files shell commands wrote.
+INDEXER = os.path.realpath(shutil.which('agent-files') or '/nonexistent')
+INDEXER = INDEXER if INDEXER.endswith('.py') and os.path.isfile(INDEXER) else None
+
+
+def win_home():
+    # The Windows profile folder as a WSL path, or None outside WSL.
+    try:
+        w = subprocess.run(['cmd.exe', '/c', 'echo %USERPROFILE%'], capture_output=True, text=True, cwd='/mnt/c',
+                           timeout=10).stdout.strip()
+        return subprocess.run(['wslpath', w], capture_output=True, text=True).stdout.strip() or None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+WIN = win_home()
+# agent-files writes its day files where ~/.config/agent-files/out points.
+AF_OUT = (open(os.path.join(HOME, '.config', 'agent-files', 'out')).read().strip()
+          if os.path.isfile(os.path.join(HOME, '.config', 'agent-files', 'out'))
+          else os.path.join(WIN or HOME, '.claude', 'agent-files'))
+# Folders never removed as a whole, even when the session made them.
+PROTECTED = {'/', HOME, '/mnt', '/mnt/c', '/mnt/c/Users', CLAUDE, PROJECTS, '/tmp', *MEMORIES}
+PROTECTED |= {os.path.join(WIN, d) for d in ('', 'Desktop', 'Documents', 'Downloads', 'OneDrive',
+                                            'OneDrive/Desktop', 'OneDrive/Documents')} if WIN else set()
+PROTECTED = {os.path.normpath(p) for p in PROTECTED}
+# Shared JSON files that hold one entry per session: (file pattern, how the entry is found).
+INDEX_FILES = [(os.path.join(HOME, '.cache', 'agent-files', 'stats', 'index.json'), 'key'),
+               (os.path.join(CLAUDE, 'chats-by-name', '.cache.json'), 'key'),
+               (os.path.join(HOME, '.config', 'setup-restore', '*.json'), 'sessions'),
+               (os.path.join(AF_OUT, 'sessions', '*.json'), 'sessions'),
+               (os.path.join(HOME, '.cache', 'agent-files', 'stats', 'files.json'), 'agents')]
+NO_TMUX = {k: v for k, v in os.environ.items() if k not in ('TMUX_PANE', 'TMUX')}
+
+
+def log(msg):
+    os.makedirs(STATE, exist_ok=True)
+    with open(LOG, 'a') as f:
+        f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + msg + '\n')
+
+
+def out(*cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, **kw).stdout
+
+
+def read(path, size=-1):
+    try:
+        with open(path, errors='ignore') as f:
+            return f.read(size)
+    except OSError:
+        return ''
+
+
+def replace(path, text):
+    tmp = path + '.detonate-tmp'
+    with open(tmp, 'w') as f:
+        f.write(text)
+    os.replace(tmp, path)
+    return 1
+
+
+def stamp(text):
+    try:
+        return calendar.timegm(time.strptime((text or '')[:19], '%Y-%m-%dT%H:%M:%S'))
+    except ValueError:
+        return None
+
+
+def session_times(path):
+    times = []
+    with open(path, errors='ignore') as f:
+        for line in f:
+            t = stamp(line[line.find('"timestamp":"') + 13:])
+            if t:
+                times.append(t)
+    return (times[0], times[-1]) if times else (None, None)
+
+
+def birth_times(paths):
+    """Creation time per path. ext4 gives it through statx, /mnt/c through Windows."""
+    born = {}
+    lin = [p for p in paths if not p.startswith('/mnt/')]
+    for i in range(0, len(lin), 200):
+        for row in out('stat', '-c', '%W\t%n', '--', *lin[i:i + 200]).splitlines():
+            t, _, p = row.partition('\t')
+            if t.isdigit() and int(t) > 0:
+                born[p] = int(t)
+    win = {out('wslpath', '-w', p).strip(): p for p in paths if p.startswith('/mnt/')}
+    if win:
+        listing = os.path.join(STATE, 'birth-in.txt')
+        os.makedirs(STATE, exist_ok=True)
+        with open(listing, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(win))
+        ps = ("$OutputEncoding=[Text.Encoding]::UTF8; [Console]::OutputEncoding=[Text.Encoding]::UTF8; "
+              "Get-Content -Encoding UTF8 '%s' | ForEach-Object { $i = Get-Item -LiteralPath $_ -Force -EA SilentlyContinue; "
+              "if ($i) { '{0}|{1}' -f [int64](($i.CreationTimeUtc - [datetime]'1970-01-01').TotalSeconds), $_ } }"
+              % out('wslpath', '-w', listing).strip())
+        try:
+            rows = out('powershell.exe', '-NoProfile', '-Command', ps, cwd='/mnt/c')
+        finally:
+            os.remove(listing)
+        for row in rows.splitlines():
+            t, _, w = row.strip().partition('|')
+            if w in win and t.lstrip('-').isdigit():
+                born[win[w]] = int(t)
+    return born
+
+
+def file_tool_writes(text):
+    # Without the indexer: only the paths Claude's file tools wrote, as (path, time, None).
+    found = []
+    for l in text.splitlines():
+        if '"tool_use"' not in l or '"assistant"' not in l:
+            continue
+        o = json.loads(l)
+        for b in (o.get('message') or {}).get('content') or []:
+            if isinstance(b, dict) and b.get('name') in ('Write', 'Edit', 'MultiEdit', 'NotebookEdit'):
+                p = (b.get('input') or {}).get('file_path') or (b.get('input') or {}).get('notebook_path')
+                if p:
+                    found.append((p, stamp(o.get('timestamp')) or 0, None))
+    return found
+
+
+def candidate_paths(files):
+    """Paths the session's tools wrote to, the ones Write reported as new, the ones that existed
+    before it wrote them (it read or edited them, or file-history backed them up), and backups."""
+    af = None
+    if INDEXER:
+        sys.path.insert(0, os.path.dirname(INDEXER))   # it imports modules from its own folder
+        spec = importlib.util.spec_from_file_location('agent_files', INDEXER)
+        af = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(af)
+    paths, new, existed, backups, claims, first, said = set(), set(), set(), {}, {}, {}, []
+    for t in files:
+        lines = read(t).splitlines(True)
+        skipped = {b.get('tool_use_id') for l in lines if '"is_error":true' in l and any(n in l for n in NOT_RUN)
+                   for b in (json.loads(l).get('message') or {}).get('content') or []
+                   if isinstance(b, dict) and b.get('is_error') and any(n in str(b.get('content')) for n in NOT_RUN)}
+        if skipped:   # the indexer reads the transcript itself: hand it a copy without those calls
+            for i, l in enumerate(lines):
+                if '"tool_use"' in l and any(x in l for x in skipped):
+                    o = json.loads(l)
+                    o['message']['content'] = [b for b in o['message']['content']
+                                               if not (isinstance(b, dict) and b.get('id') in skipped)]
+                    lines[i] = json.dumps(o) + '\n'
+            os.makedirs(STATE, exist_ok=True)
+            t = os.path.join(STATE, 'transcript.tmp')
+            with open(t, 'w') as f:
+                f.writelines(lines)
+        try:
+            found, _, copies = af.touched(t, 0)[:3] if af else (file_tool_writes(read(t)), None, [])
+            for p, when, _ in found:
+                paths.add(p)
+                n = os.path.normpath(p)
+                claims[n], first[n] = max(when, claims.get(n, 0)), min(when, first.get(n, when))
+            # What it wrote in a folder it then copied or moved is its own in the new place too.
+            for src, dst in copies:
+                for n in [n for n in list(claims) if n == src or n.startswith(src + '/')]:
+                    d = dst + n[len(src):]
+                    paths.add(d)
+                    claims[d], first[d] = max(claims[n], claims.get(d, 0)), min(first[n], first.get(d, first[n]))
+        finally:
+            if skipped:
+                os.remove(t)
+        written = set()
+        for line in lines:
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            r = o.get('toolUseResult')
+            if isinstance(r, dict) and r.get('filePath'):
+                if r.get('type') == 'create':
+                    new.add(r['filePath'])
+                elif r.get('type') == 'update' and r['filePath'] not in new:
+                    existed.add(r['filePath'])
+            # Older versions list backups in snapshots, newer ones one per delta line.
+            entries = []
+            if o.get('type') == 'file-history-snapshot':
+                entries = list((o.get('snapshot') or {}).get('trackedFileBackups', {}).items())
+            elif o.get('type') == 'file-history-delta':
+                entries = [(o.get('trackingPath') or '', o.get('backup') or {})]
+            for p, v in entries:
+                if not os.path.isabs(p) and v.get('realParentDir'):
+                    p = os.path.join(v['realParentDir'], os.path.basename(p))
+                if v.get('backupFileName') and p not in new:
+                    existed.add(p)
+                    backups.setdefault(os.path.normpath(p), v['backupFileName'])
+            for b in (o.get('message') or {}).get('content') or [] if o.get('type') == 'assistant' else []:
+                if isinstance(b, dict) and b.get('type') == 'tool_use':
+                    if b.get('name') == 'Bash':
+                        said.append((stamp(o.get('timestamp')), (b.get('input') or {}).get('command', ''),
+                                     o.get('cwd') or ''))
+                    p = (b.get('input') or {}).get('file_path') or (b.get('input') or {}).get('notebook_path')
+                    if b.get('name') in ('Read', 'Edit', 'MultiEdit', 'NotebookEdit') and p and p not in written:
+                        existed.add(p)
+                    if b.get('name') == 'Write' and p:
+                        written.add(p)
+    norm = lambda s: {os.path.normpath(p) for p in s if os.path.isabs(p)}
+    # A file an earlier command already named (cat, sed -n, ls) was there before the session
+    # wrote it: `sed -i` and editors rewrite a file and give it a new creation time.
+    for p in norm(paths) - norm(new):
+        name, folder = os.path.basename(p), os.path.dirname(p)
+        if any(when is not None and when < first.get(p, 0) and name in cmd
+               and (os.path.basename(folder) in cmd or cwd == folder) for when, cmd, cwd in said):
+            existed.add(p)
+    return norm(paths | new), norm(new), norm(existed), backups, claims
+
+
+def created_files(paths, new, existed, claims, start):
+    """(sure, check): what the session created. `check` is new by creation time only, in a
+    dot folder, and is never removed by this script: tools rewrite config files whole
+    (~/.claude, ~/.config, ~/.local), which resets their creation time too."""
+    skip = (PROJECTS + '/', '/tmp/', '/dev/', '/proc/', STATE + '/')
+    paths = {p for p in paths if os.path.lexists(p) and not p.startswith(skip)
+             and p not in PROTECTED and os.path.basename(p) != 'MEMORY.md' and (p in new or p not in existed)}
+    # Parents too: Write makes missing folders without a logged mkdir.
+    parents = set()
+    for p in paths:
+        d = os.path.dirname(p)
+        while d not in PROTECTED and d != '/' and d not in parents:
+            parents.add(d)
+            d = os.path.dirname(d)
+    born = birth_times(sorted(paths | parents))
+    # Born after the session started, and not long after its last write to the path: `sed -i`
+    # or a save by another agent later gives a file a new creation time too.
+    fresh = lambda p: start - SLACK <= born.get(p, 0) <= claims.get(p, float('inf')) + LATE
+    made = {p for p in paths if p in new or fresh(p)}
+    sure, check = set(), set()
+    # The highest folder the session made, taken whole only when every file in it is one
+    # the session created: a new folder can also hold other sessions' files.
+    for p in sorted(made | {d for d in parents if fresh(d)}, key=len):
+        if any(p.startswith(r + '/') for r in sure | check):
+            continue
+        if os.path.isdir(p) and not os.path.islink(p):
+            inside = [os.path.join(r, n) for r, ds, fs in os.walk(p) for n in fs]
+            inside += [os.path.join(r, n) for r, ds, fs in os.walk(p) for n in ds
+                       if os.path.islink(os.path.join(r, n))]
+            if len(inside) > 5000 or not all(q in made or '/__pycache__' in q for q in inside):
+                continue
+        elif p not in made:
+            continue
+        dotted = any(part.startswith('.') for part in p.split('/'))
+        (check if p not in new and dotted else sure).add(p)
+    return sorted(sure), sorted(check)
+
+
+def memory_notes(sid, created):
+    """Memory notes the session made: created by it, or stamped with its id."""
+    notes = set()
+    for real in MEMORIES:
+        notes |= {os.path.realpath(p) for p in created if os.path.realpath(p).startswith(real + '/') and p.endswith('.md')}
+        notes |= {p for p in glob.glob(os.path.join(real, '*.md')) if 'originSessionId: ' + sid in read(p, 2000)}
+    return sorted(n for n in notes if os.path.basename(n) != 'MEMORY.md')
+
+
+def memory_index_lines(notes):
+    # {MEMORY.md path: [its lines that point to one of the notes]}
+    found = {}
+    for n in notes:
+        index = os.path.join(os.path.dirname(n), 'MEMORY.md')
+        found.setdefault(index, [])
+        for l in read(index).splitlines():
+            if '(%s)' % os.path.basename(n) in l and l not in found[index]:
+                found[index].append(l)
+    return {k: v for k, v in found.items() if v}
+
+
+def session_pid(sid):
+    for p in glob.glob(os.path.join(CLAUDE, 'sessions', '*.json')):
+        try:
+            if json.loads(read(p)).get('sessionId') == sid:
+                return int(os.path.basename(p)[:-5])
+        except ValueError:
+            pass
+    if os.environ.get('CLAUDE_CODE_SESSION_ID') == sid and os.environ.get('CLAUDE_PID'):
+        return int(os.environ['CLAUDE_PID'])
+    return None
+
+
+def find_pane(pid):
+    for row in out('tmux', 'list-panes', '-a', '-F', '#{pane_id} #{pane_pid}').splitlines() if pid else []:
+        pane, ppid = row.split()
+        p = str(pid)
+        while p and p not in ('0', '1'):
+            if p == ppid:
+                return pane
+            stat = read('/proc/%s/stat' % p)
+            p = stat.rsplit(')', 1)[1].split()[1] if stat else None
+    return None
+
+
+def leftovers(sid, start):
+    """Files other tools keep per session: MCP server logs for each start of the session (every
+    line carries its id), the agent-files stats, and pinned-buddy pane maps, which hooks also
+    write while the session exits."""
+    logs = [f for f in glob.glob(os.path.join(HOME, '.cache', 'claude-cli-nodejs', '*', 'mcp-logs-*', '*.jsonl'))
+            if os.path.getmtime(f) >= (start or 0) - 60 and '"sessionId":"%s"' % sid in read(f, 4096).split('\n')[0]]
+    panes = [f for f in glob.glob(os.path.join(PINS, 'panes', '*')) if read(f).strip() == sid]
+    return [f for f in logs + panes + [os.path.join(HOME, '.cache', 'agent-files', 'stats', sid + '.json')]
+            if os.path.lexists(f)]
+
+
+def without(data, kind, sid):
+    if kind == 'key' and isinstance(data, dict):
+        return {k: v for k, v in data.items() if sid not in k}
+    if kind == 'sessions' and isinstance(data, dict) and isinstance(data.get('sessions'), list):
+        return dict(data, sessions=[x for x in data['sessions'] if not (isinstance(x, dict) and x.get('id') == sid)])
+    if kind == 'agents' and isinstance(data, dict) and isinstance(data.get('agents'), dict):
+        agents = {k: dict(v, sessions=[x for x in v.get('sessions', []) if x != sid]) if isinstance(v, dict) else v
+                  for k, v in data['agents'].items()}
+        return dict(data, agents={k: v for k, v in agents.items()
+                                  if not (isinstance(v, dict) and 'sessions' in v and not v['sessions'])})
+    return data
+
+
+def index_entries(sid):
+    found = []
+    for pattern, kind in INDEX_FILES:
+        for f in sorted(glob.glob(pattern)):
+            try:
+                text = read(f)
+                data = json.loads(text)
+            except ValueError:
+                continue
+            if without(data, kind, sid) != data:
+                found.append((f, kind, text, data))
+    return found
+
+
+def drop_entries(sid):
+    return sum(replace(f, json.dumps(without(data, kind, sid), indent=1 if '\n ' in text[:200] else None))
+               for f, kind, text, data in index_entries(sid))
+
+
+def remove(path):
+    try:
+        shutil.rmtree(path) if os.path.isdir(path) and not os.path.islink(path) else os.remove(path)
+        return 1
+    except OSError as e:
+        log('could not delete %s: %s' % (path, e))
+        return 0
+
+
+def strip_lines(path, test):
+    lines = read(path).splitlines(True)
+    keep = [l for l in lines if not test(l)]
+    return replace(path, ''.join(keep)) if len(keep) < len(lines) else 0
+
+
+def session_files(sid, start, pane):
+    """The session's own files. Run again once it has exited: Claude Code writes some on /exit."""
+    short = sid[:8]
+    data = [x for t in glob.glob(os.path.join(PROJECTS, '*', sid + '.jsonl')) for x in (t, t[:-6])]
+    data += glob.glob(os.path.join(CLAUDE, 'chats-by-name', '*', '*' + short + '.jsonl'))
+    data += [os.path.join(CLAUDE, d, sid) for d in ('file-history', 'session-env', 'dev-mods')]
+    data += [os.path.join(CLAUDE, 'tasks', 'session-' + short), os.path.join(CLAUDE, 'teams', 'session-' + short),
+             os.path.join(CLAUDE, 'debug', sid + '.txt'), os.path.join(PINS, sid + '.json'),
+             os.path.join(HOME, '.cache', 'agent-files', sid + '.json')]
+    data += glob.glob('/tmp/claude-%d/*/%s' % (os.getuid(), sid)) + leftovers(sid, start)
+    data += [os.path.join(CLAUDE, 'agent-peers', pane + '.json')] if pane else []
+    return sorted({x for x in data if os.path.lexists(x)})
+
+
+def plan(sid):
+    main = glob.glob(os.path.join(PROJECTS, '*', sid + '.jsonl'))
+    if not main:
+        sys.exit('detonate-session: no transcript for session %s' % sid)
+    subs = glob.glob(os.path.join(PROJECTS, '*', sid, '**', '*.jsonl'), recursive=True)
+    start, last = session_times(main[0])
+    paths, new, existed, backups, claims = candidate_paths(main + subs)
+    created, check = created_files(paths, new, existed, claims, start or 0)
+    notes = memory_notes(sid, created + check)
+    created = [p for p in created if os.path.realpath(p) not in notes]
+    check = [p for p in check if os.path.realpath(p) not in notes]
+    # Edits: files that existed before, back to their content before the session's first edit.
+    # A file something else changed after the session's last message is left alone.
+    hist = os.path.join(CLAUDE, 'file-history', sid)
+    edited, later, unbacked = [], [], []
+    for path in sorted(existed & paths):
+        if not os.path.isfile(path) or path in created or os.path.basename(path) == 'MEMORY.md' \
+                or path.startswith((PROJECTS + '/', '/tmp/')):
+            continue
+        b = backups.get(path)
+        if not b or not os.path.isfile(os.path.join(hist, b)):
+            unbacked.append(path)
+        elif last and os.path.getmtime(path) > last + 60:
+            later.append(path)
+        else:
+            edited.append({'path': path, 'backup': os.path.join(hist, b)})
+    pid = session_pid(sid)
+    pane = find_pane(pid)
+    p = {'session': sid, 'made': time.time(), 'entries': [e[0] for e in index_entries(sid)], 'start': start,
+         'pid': pid, 'pane': pane, 'tmux': out('tmux', 'display', '-p', '-t', pane, '#{session_name}').strip()
+         if pane else None, 'created': created, 'check': check, 'edited': edited, 'edited_later': later,
+         'unbacked': unbacked, 'memory': notes, 'data': session_files(sid, start, pane),
+         'memory_lines': [l for ls in memory_index_lines(notes).values() for l in ls],
+         'prompts': sum('"sessionId":"%s"' % sid in l for l in read(os.path.join(CLAUDE, 'history.jsonl')).splitlines())}
+    os.makedirs(STATE, exist_ok=True)
+    with open(os.path.join(STATE, sid + '.plan.json'), 'w') as f:
+        json.dump(p, f, indent=1)
+    return p
+
+
+def show(p):
+    t = ('tmux session %s, pane %s, and its VS Code tab' % (p['tmux'], p['pane']) if p['pane']
+         else 'process %s (not in tmux)' % p['pid'] if p['pid'] else 'nothing running')
+    parts = ['Session %s' % p['session'], '\n== Removed with "yes" and "yes all" ==',
+             ('S  Session files (transcripts, subagents, copies, session data)', p['data']),
+             ('J  Its entries removed from shared index files', p['entries']),
+             '\nH  Prompt-history lines removed: %d' % p['prompts'], 'T  Closed: ' + t,
+             '\n== Also removed with "yes all" ==',
+             ('F  Files and folders it created (deleted)', p['created']),
+             ('E  Files it edited (put back to before its first edit)', [e['path'] for e in p['edited']]),
+             ('M  Shared-memory notes (deleted)', p['memory']),
+             ('L  MEMORY.md lines (removed)', p['memory_lines']),
+             '\n== Never touched, check these yourself ==',
+             ('C  Look new, but are in config folders where a rewrite also looks new', p['check']),
+             ('X  Edited by its shell commands, no backup to revert from', p['unbacked']),
+             ('Z  Changed again after this session ended, revert would lose that', p['edited_later']),
+             '\nEverything listed is deleted for good. There is no undo.']
+    if not INDEXER:
+        parts.insert(-1, '\nagent-files is not installed: F and X miss files that shell commands wrote '
+                         '(only the Write and Edit tools are seen). Install pinned-buddy to find them.')
+    for part in parts:
+        print(part if isinstance(part, str) else '\n%s (%d)' % (part[0], len(part[1])) +
+              ''.join('\n  ' + i for i in part[1]))
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except (OSError, TypeError):
+        return False
+
+
+def worker(sid, everything):
+    with open(os.path.join(STATE, sid + '.plan.json')) as f:
+        p = json.load(f)
+    log('go %s pane=%s pid=%s all=%s' % (sid, p['pane'], p['pid'], everything))
+    if p['pane'] and shutil.which('agent-close'):   # closes the VS Code tab too
+        r = subprocess.run(['agent-close', p['pane']], capture_output=True, text=True, env=NO_TMUX)
+        log('agent-close: ' + (r.stdout + r.stderr).strip().replace('\n', ' | ')[-600:])
+    elif p['pane']:
+        for keys in (['Escape'], ['-l', '/exit'], ['Enter']):
+            out('tmux', 'send-keys', '-t', p['pane'], *keys)
+            time.sleep(0.5)
+    for i in range(120):
+        if not alive(p['pid']):
+            break
+        if i == (30 if p['pane'] else 0):   # outside tmux there is no /exit to wait for
+            os.kill(p['pid'], signal.SIGTERM)
+        time.sleep(1)
+    else:
+        log('session process %s still running after 120 s: stopped, nothing removed' % p['pid'])
+        return
+    if p['pane'] and not shutil.which('agent-close'):
+        out('tmux', 'kill-window', '-t', p['pane'])   # the chat's window, with its pin strip
+    time.sleep(2)   # last transcript flush
+    done = 0
+    # Reverts first: the backups live in the session's file-history folder, deleted below.
+    for e in p['edited'] if everything else []:
+        try:
+            shutil.copyfile(e['backup'], e['path'])
+            done += 1
+        except OSError as err:
+            log('could not revert %s: %s' % (e['path'], err))
+    # Hooks write pane maps and index entries while the session exits: look again now.
+    for src in (p['created'] + p['memory'] if everything else []) + p['data'] + session_files(sid, p['start'], p['pane']):
+        done += remove(src) if os.path.lexists(src) else 0
+    if everything:
+        for index, lines in memory_index_lines(p['memory']).items():
+            done += strip_lines(index, lambda l: l.rstrip('\n') in lines)
+    done += drop_entries(sid)
+    done += strip_lines(os.path.join(CLAUDE, 'history.jsonl'), lambda l: '"sessionId":"%s"' % sid in l)
+    done += strip_lines(os.path.join(CLAUDE, 'chats-by-name', 'INDEX.md'), lambda l: sid in l)
+    os.remove(os.path.join(STATE, sid + '.plan.json'))
+    if shutil.which('agent-files'):
+        out('agent-files', 'index')
+        done += drop_entries(sid)   # the refresh can write the day's entry again
+        done += sum(remove(f) for f in session_files(sid, p['start'], p['pane']))
+    log('done %s: %d items deleted' % (sid, done))
+
+
+def sweep(sid):
+    if alive(session_pid(sid)):
+        sys.exit('detonate-session: %s is still running, use plan and go' % sid)
+    items, entries = session_files(sid, 0, None), [e[0] for e in index_entries(sid)]
+    if not items and not entries:
+        return print('nothing left of %s' % sid)
+    for f in items:
+        remove(f)
+        print('deleted ' + f)
+    drop_entries(sid)
+    for f in entries:
+        print('removed its entry from ' + f)
+    log('swept %s: %d items' % (sid, len(items) + len(entries)))
+
+
+def go(sid, everything):
+    planf = os.path.join(STATE, sid + '.plan.json')
+    if not os.path.isfile(planf):
+        sys.exit('detonate-session: run `detonate-session plan %s` first' % sid)
+    if time.time() - json.loads(read(planf))['made'] > 3600:
+        sys.exit('detonate-session: the plan is over an hour old, run plan again')
+    subprocess.Popen([sys.executable, os.path.realpath(__file__), '_worker', sid] + ['--all'] * everything,
+                     start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, env=NO_TMUX, cwd=HOME)
+    print('detonating %s in the background. This session closes in a few seconds. Log: %s' % (sid, LOG))
+
+
+def main():
+    args = sys.argv[1:]
+    cmd = args[0] if args else 'plan'
+    rest = [a for a in args[1:] if not a.startswith('--')]
+    sid = rest[0] if rest else os.environ.get('CLAUDE_CODE_SESSION_ID')
+    if cmd == 'plan' and sid:
+        show(plan(sid))
+    elif cmd == 'plan':
+        sys.exit('detonate-session: no session id given and CLAUDE_CODE_SESSION_ID is unset')
+    elif cmd == 'go' and sid:
+        go(sid, '--all' in args)
+    elif cmd == '_worker':
+        try:
+            worker(sid, '--all' in args)
+        except Exception as e:
+            log('worker failed: %r' % e)
+    elif cmd == 'sweep' and rest:
+        sweep(rest[0])
+    else:
+        print(__doc__)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# bridge-send — one-command optimized browser-agent round-trip + self-verifying metrics.
+#
+# Usage:   bridge-send "<panel-label>" "<natural message>"
+#          bridge-send --status                 # show rolling-5 connection-quality
+#
+# What it does, in order (the optimized SOP — see tmux/connection-quality.md):
+#   1. PREFLIGHT  : bridge-doctor; auto --fix only if a check FAILs (cheap when healthy).
+#   2. DISPATCH   : `tmux-browser-bridge message` run FROM your pane => relay-target
+#                   auto-binds to you, so the reply routes home. No token, no curl.
+#                   On 'forbidden' (panel owned by another pane) it reclaims relay-target
+#                   to your pane via the documented endpoint, then retries with --force.
+#   3. RECEIVE    : capture the inline reply; on an empty/404 window, recover with `read`.
+#   4. SCORE+LOG  : compute the 0-100 run score, append one row to the shared ledger.
+#   5. ALERT      : if the last 5 human-initiated runs are below standard, print
+#                   the  🐭 MOUSE 🐭  degradation alert for the user.
+set -uo pipefail
+
+BRIDGE="tmux-browser-bridge"
+DOCTOR="bridge-doctor"
+SRV="http://127.0.0.1:7777"
+TOKEN_FILE="$HOME/.config/claude-web-bridge/token"
+if [ -z "${BRIDGE_DOCS_DIR:-}" ]; then
+  . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/_winenv.sh"
+fi
+DOCS_DIR="${BRIDGE_DOCS_DIR:-${WSL_USERPROFILE}/OneDrive/Desktop/tmux}"
+LEDGER="${BRIDGE_LEDGER:-$DOCS_DIR/connection-quality-ledger.md}"
+# How long to keep polling for a FRESH relayed reply after the dispatch lands,
+# before we call the reply "pending (async)". Research runs take 5-15 min, so a
+# 60s window was falsely scoring long-but-successful dispatches as failures.
+# Override per-call, e.g. BRIDGE_SEND_WAIT_S=5 for a fast smoke test.
+WAIT_S="${BRIDGE_SEND_WAIT_S:-300}"
+MOUSE=$'\xf0\x9f\x90\xad'   # 🐭
+
+now_epoch() { date +%s; }
+now_iso()   { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# ---- ledger helpers ---------------------------------------------------------
+ensure_ledger() {
+  [ -f "$LEDGER" ] && return
+  {
+    echo "# Connection-Quality Ledger (browser-agent messaging)"
+    echo "# One row per human-initiated run. Append only. Rolling check = last 5 DATA rows."
+    echo "# Columns: run_id,ts_iso,agent,requester_pane,dispatch_clean,reply_routed_correct,round_trip_latency_s,retry_count,preflight_clean,run_score,meets_standard,hard_fail,note"
+    echo "#--DATA--"
+  } > "$LEDGER"
+}
+data_rows()  { ensure_ledger; awk 'f{print} /^#--DATA--/{f=1}' "$LEDGER" | grep -v '^[[:space:]]*$'; }
+next_run_id() {
+  local last; last=$(data_rows | tail -1 | cut -d, -f1)
+  if [[ "$last" =~ ^R([0-9]+)$ ]]; then printf "R%04d" $(( 10#${BASH_REMATCH[1]} + 1 )); else echo "R0001"; fi
+}
+
+# ---- score (mirrors connection-quality.md formula) --------------------------
+run_score() { # args: dispatch reply preflight latency retries
+  local d=$1 r=$2 p=$3 lat=$4 rt=$5 s=0
+  [ "$d" = 1 ] && s=$((s+30))
+  [ "$r" = 1 ] && s=$((s+30))
+  [ "$p" = 1 ] && s=$((s+15))
+  if   [ "$lat" -le 20 ]; then s=$((s+15))
+  elif [ "$lat" -le 45 ]; then s=$((s + 15*(45-lat)/25 ))
+  fi
+  if   [ "$rt" -eq 0 ]; then s=$((s+10))
+  elif [ "$rt" -eq 1 ]; then s=$((s+5)); fi
+  echo "$s"
+}
+
+rolling_check() { # prints alert to stdout if last-5 below standard
+  local rows; rows=$(data_rows | tail -5)
+  local n; n=$(printf '%s\n' "$rows" | grep -c ,)
+  [ "$n" -lt 5 ] && { echo "[rolling] window not full ($n/5) — no alert yet."; return; }
+  local sum=0 pass=0 hard=0 weak="latency" line
+  local r1="" r2="" r3="" r4="" r5="" i=0
+  while IFS= read -r line; do
+    [ -z "$line" ] && continue
+    i=$((i+1))
+    local sc ms hf id; id=$(echo "$line"|cut -d, -f1); sc=$(echo "$line"|cut -d, -f10)
+    ms=$(echo "$line"|cut -d, -f11); hf=$(echo "$line"|cut -d, -f12)
+    sum=$((sum+sc)); [ "$ms" = 1 ] && pass=$((pass+1)); [ "$hf" = 1 ] && hard=1
+    eval "r$i=\"$id:$sc\""
+  done <<< "$rows"
+  local avg=$((sum/5))
+  if [ "$pass" -lt 4 ] || [ "$avg" -lt 90 ] || [ "$hard" = 1 ]; then
+    local cond=""
+    [ "$pass" -lt 4 ] && cond="pass_count<4"
+    [ "$avg" -lt 90 ] && cond="${cond:+$cond,}rolling_avg<90"
+    [ "$hard" = 1 ]   && cond="${cond:+$cond,}hard-fail-in-window"
+    echo ""
+    echo "${MOUSE} MOUSE ${MOUSE}"
+    echo "Rolling-5 below standard: ${cond}. avg=${avg}/100, pass=${pass}/5."
+    echo "Runs: ${r1} | ${r2} | ${r3} | ${r4} | ${r5}"
+    echo "Action: bridge-doctor --fix, confirm relay-target = your pane, then redispatch."
+  else
+    echo "[rolling] OK — avg=${avg}/100, pass=${pass}/5 over last 5 runs."
+  fi
+}
+
+# ---- --status mode ----------------------------------------------------------
+if [ "${1:-}" = "--status" ]; then
+  echo "== Connection-quality (last 5 runs) =="; data_rows | tail -5; echo "--"; rolling_check; exit 0
+fi
+
+[ $# -lt 2 ] && { echo "usage: bridge-send \"<label>\" \"<message>\"   |   bridge-send --status" >&2; exit 2; }
+LABEL="$1"; MSG="$2"
+CALLER="${TMUX_PANE:-unknown}"
+AGENT="${BRIDGE_AGENT:-agent}"
+AGENT="${AGENT//,/}"   # never a comma — it is a CSV field
+
+# 1. PREFLIGHT ---------------------------------------------------------------
+PRE=$($DOCTOR 2>&1)
+if echo "$PRE" | grep -qiE '\[FAIL'; then
+  PRE=$($DOCTOR --fix 2>&1)
+fi
+preflight_clean=0
+echo "$PRE" | grep -qiE 'all clear|bridge is healthy' && ! echo "$PRE" | grep -qiE '\[FAIL' && preflight_clean=1
+
+# 2+3. DISPATCH + RECEIVE -----------------------------------------------------
+retries=0
+t0=$(now_epoch)
+OUT=$($BRIDGE message "$LABEL" "$MSG" 2>&1); rc=$?
+if echo "$OUT" | grep -qi 'forbidden'; then
+  # reclaim relay-target to our pane, then force once
+  if [ -f "$TOKEN_FILE" ] && [ "$CALLER" != unknown ]; then
+    TAB=$($BRIDGE resolve "$LABEL" 2>/dev/null | grep -oE '[0-9]{6,}' | head -1)
+    if [ -n "$TAB" ]; then
+      curl -s -X POST -H "Authorization: Bearer $(cat "$TOKEN_FILE")" \
+        -H "Content-Type: application/json" \
+        -d "{\"tab_id\":$TAB,\"target\":\"$CALLER\"}" "$SRV/relay-target" >/dev/null 2>&1
+    fi
+  fi
+  retries=$((retries+1))
+  OUT=$($BRIDGE message "$LABEL" "$MSG" --force 2>&1); rc=$?
+fi
+t1=$(now_epoch)
+latency=$(( t1 - t0 ))
+
+# classify SEND outcome (did the dispatch land?) vs REPLY outcome (did we capture it?)
+send_failed=0
+echo "$OUT" | grep -qiE 'forbidden|unknown panel|queued|stalled|no relay-target|HTTP [45][0-9][0-9] from POST /send' && send_failed=1
+
+LASTF="$HOME/.cache/bridge-send/last-$(echo "$LABEL" | tr -c 'A-Za-z0-9' _).txt"
+mkdir -p "$(dirname "$LASTF")" 2>/dev/null
+PREV=""; [ -f "$LASTF" ] && PREV=$(cat "$LASTF")
+
+REPLY="$OUT"; reply_state="fresh"
+# Only wait for a reply if the DISPATCH itself landed. A failed send (bogus/unknown
+# panel, forbidden, queue) also prints "404 from POST /send" — we must NOT sit in the
+# reply-wait loop for those; they hard-fail fast below.
+if [ "$send_failed" = 0 ] && echo "$OUT" | grep -qiE '404|not found|no captured reply'; then
+  # Dispatch landed but the inline reply window closed before a reply relayed.
+  # Poll `read` up to BRIDGE_SEND_WAIT_S for a FRESH reply (research runs can take
+  # many minutes). Guard against the stale buffer on every poll. If the window
+  # expires with nothing fresh, this is "pending (async)", NOT a failure.
+  reply_state="pending"; RR=""
+  wait_deadline=$(( $(now_epoch) + WAIT_S ))
+  while :; do
+    RR=$($BRIDGE read "$LABEL" 400 2>&1)
+    if [ -n "$RR" ] && ! echo "$RR" | grep -qiE '404|no captured reply' && [ "$RR" != "$PREV" ]; then
+      REPLY="$RR"; reply_state="recovered"; break
+    fi
+    [ "$(now_epoch)" -ge "$wait_deadline" ] && break
+    sleep 5
+  done
+  [ "$reply_state" = pending ] && REPLY="$RR"
+  # latency should reflect the real time we waited for the reply
+  latency=$(( $(now_epoch) - t0 ))
+fi
+# remember a genuinely-fresh reply for next run's stale comparison (fresh/recovered
+# only — a stale or still-pending buffer is not a new capture)
+{ [ "$reply_state" = fresh ] || [ "$reply_state" = recovered ]; } && [ -n "$REPLY" ] && printf '%s' "$REPLY" > "$LASTF"
+
+# 4. SCORE -------------------------------------------------------------------
+# dispatch is clean if the SEND landed — a slow reply window is NOT a dispatch failure
+dispatch_clean=0; [ "$send_failed" = 0 ] && dispatch_clean=1
+# reply counts only if we captured a FRESH, non-error reply (stale/pending never counts)
+reply_routed_correct=0
+{ { [ "$reply_state" = fresh ] || [ "$reply_state" = recovered ]; } && [ -n "$REPLY" ] && ! echo "$REPLY" | grep -qiE '^forbidden|^HTTP [45]|unauthorized'; } && reply_routed_correct=1
+
+score=$(run_score "$dispatch_clean" "$reply_routed_correct" "$preflight_clean" "$latency" "$retries")
+# hard-fail = the SEND genuinely failed (forbidden/unknown/queue). A slow or
+# not-yet-relayed reply is "pending", not a hard fail — it must not trip the alert.
+hard_fail=0; [ "$send_failed" = 1 ] && hard_fail=1
+meets=0; { [ "$score" -ge 90 ] && [ "$hard_fail" = 0 ]; } && meets=1
+
+ensure_ledger
+RID=$(next_run_id)
+# NOTE is the free-text CSV tail (col 13) — keep it comma-free. A pending reply is
+# an accepted-but-async dispatch, NOT a failure, so say so explicitly.
+if [ "$hard_fail" = 1 ]; then
+  NOTE="hardfail-send;reply=${reply_state:-fresh}"
+elif [ "${reply_state:-fresh}" = pending ]; then
+  NOTE="ok;reply pending (async)"
+else
+  NOTE="ok;reply=${reply_state:-fresh}"
+fi
+echo "$RID,$(now_iso),$AGENT,$CALLER,$dispatch_clean,$reply_routed_correct,$latency,$retries,$preflight_clean,$score,$meets,$hard_fail,$NOTE" >> "$LEDGER"
+
+# 5. REPORT + ALERT ----------------------------------------------------------
+echo "── bridge-send ─────────────────────────────────────────────"
+if [ "${reply_state:-fresh}" = "pending" ]; then
+  echo "reply: [PENDING (async) — dispatch landed; no fresh reply within the ${WAIT_S}s"
+  echo "        wait window. Research runs take minutes; the agent may still deliver."
+  echo "        Re-check later with:  $BRIDGE read \"$LABEL\"   (last-known buffer, may be old:)"
+  echo "$REPLY" | sed 's/^/        /'
+elif [ "${reply_state:-fresh}" = "stale" ]; then
+  echo "reply: [NO FRESH REPLY CAPTURED in ${latency}s — dispatch landed, agent still"
+  echo "        working OR reply didn't relay. Do NOT trust the buffer below; check the"
+  echo "        panel directly. (last-known buffer, may be old:)"
+  echo "$REPLY" | sed 's/^/        /'
+else
+  echo "reply (${reply_state:-fresh}):"; echo "$REPLY" | sed 's/^/  /'
+fi
+echo "────────────────────────────────────────────────────────────"
+echo "run $RID  score=$score/100  dispatch=$dispatch_clean routed=$reply_routed_correct preflight=$preflight_clean lat=${latency}s retries=$retries  meets_standard=$meets"
+rolling_check

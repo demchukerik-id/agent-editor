@@ -1,0 +1,36 @@
+{
+ "task": "logparse",
+ "arm": "solo-opus",
+ "brief": false,
+ "quality": 1.0,
+ "passed": 22,
+ "total": 22,
+ "cost_usd": 0.1645,
+ "wall_s": 37.2,
+ "tokens": {
+  "claude-opus-5-5": {
+   "inputTokens": 10,
+   "outputTokens": 4327,
+   "cacheReadInputTokens": 47391,
+   "cacheCreationInputTokens": 8561
+  }
+ },
+ "calls": 1,
+ "steps": [
+  {
+   "id": "build",
+   "model": "claude-opus-5-5",
+   "cost_usd": 0.1645,
+   "wall_s": 37.2,
+   "turns": 5,
+   "tokens": {
+    "in": 10,
+    "out": 4327,
+    "cache_write": 8561,
+    "cache_read": 47391
+   }
+  }
+ ],
+ "error": "",
+ "key": "6b800f0ff390df1584df5bde820ba715197df05eba88eab34279a6ee1644d774"
+}

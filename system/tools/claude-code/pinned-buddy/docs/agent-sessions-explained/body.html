@@ -1,0 +1,202 @@
+<div class="wrap">
+  <div class="hdr">
+    <span class="hdr-title">MMH · Agent Sessions</span>
+    <span class="rule"></span>
+    <span class="pill ok">verified 2026-10-31</span>
+    <span class="pill">system guide</span>
+    <button class="btn" id="theme">dark</button>
+  </div>
+
+  <div class="hero hero2">
+    <h1>Each reply adds a few lines to a log. One small step reads only those lines and updates one file per day.</h1>
+    <p>The panel never reads your chats. It reads <b>one small file per day</b>, written by the index run that already happens <b>after every reply</b> (Claude Code) or <b>turn</b> (Codex). Nothing runs while you are idle.</p>
+    <div class="chips3"><span><mark class="new">~45 ms sessions step</mark></span><span>0 while idle</span><span><mark class="new">0.5–3.4 KB per day</mark></span></div>
+  </div>
+
+  <div class="newkey"><mark class="new">yellow</mark> = new on 2026-10-31: unchanged chats are skipped, long tool runs count as work, the open dot comes from Claude Code's process files and clears when a chat ends, unnamed pinned chats are listed, Codex chats are listed, the self-check reads a consistent snapshot and names agents whose files it could not check yet. Tested live. Times measured 2026-10-31 with 9 pinned chats.</div>
+
+  <nav class="toc">
+    <a href="#how"><span class="n2">1</span>how it works</a><a href="#reply"><span class="n2">2</span>one reply</a>
+    <a href="#numbers"><span class="n2">3</span>each number</a><a href="#cost"><span class="n2">4</span>cost</a>
+    <a href="#limits"><span class="n2">5</span>limits</a><a href="#tested"><span class="n2">6</span>tested</a><span class="sep"></span><a href="#files">files</a>
+  </nav>
+
+  <!-- 1 · HOW IT WORKS -->
+  <section id="how">
+    <div class="label"><span class="step">1</span>how it works</div>
+    <h2>Chat log → one read of the new lines → a day file → the panel</h2>
+    <div class="diagram">
+      <svg viewBox="0 0 980 330" xmlns="http://www.w3.org/2000/svg">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <rect class="zone" x="12" y="18" width="300" height="300"/><text class="zt" x="24" y="36">wsl · your chats</text>
+        <rect class="zone" x="330" y="18" width="330" height="300"/><text class="zt" x="342" y="36">wsl · index run</text>
+        <rect class="zone" x="676" y="18" width="292" height="300"/><text class="zt" x="688" y="36">windows · vs code</text>
+
+        <g class="node" data-tip-title="your chat" data-tip="A pinned Claude Code or Codex chat (Oliver v5.1). Every message, reply and tool call is written to its transcript as it happens."><rect class="box" x="30" y="60" width="170" height="64"/><text class="tb" x="44" y="86">Your chat</text><text class="s" x="44" y="104">Oliver v5.1</text><text class="s" x="44" y="117">+ its subagents</text></g>
+        <g class="node" data-tip-title="transcript · log file" data-tip="Claude Code: ~/.claude/projects/…/&lt;chat id&gt;.jsonl, subagents in their own files next to it. Codex: ~/.codex/sessions/YYYY/MM/DD/rollout-…-&lt;thread id&gt;.jsonl, spawned agents in their own rollouts. One line per event, each with a time, only added at the end."><rect class="box" x="30" y="160" width="170" height="64"/><text class="tb" x="44" y="186">Transcript</text><text class="s" x="44" y="204">one line per event</text><text class="s" x="44" y="217">only grows</text></g>
+        <g class="node" data-tip-title="pin file · settings" data-tip="~/.local/state/pinned-buddy/&lt;chat id&gt;.json. The name, version, mascot and color you gave the chat. Every pinned chat shows in the panel; one with no name shows none, as on its pin."><rect class="box" x="30" y="252" width="170" height="56"/><text class="tb" x="44" y="276">Pin file</text><text class="s" x="44" y="294">name · mascot · color</text></g>
+
+        <g class="node" data-tip-title="agent-files index · tool" data-tip="Runs after every Claude Code reply and Codex turn, 3 s after each message you send, when a Claude Code chat ends and after a compaction. The Agent Sessions step is sessions.py inside it: about 45 ms when no chat grew, 57 ms when one did. One run at a time; a run stops itself past 2 GB memory, 120 s CPU or 60 s wall time."><rect class="box v" x="360" y="60" width="200" height="96"/><text class="tb" x="374" y="86">agent-files index</text><text class="s" x="374" y="104">sessions.py</text><text class="s" x="374" y="118">reads new lines only</text><text class="s" x="374" y="132">adds them to the day</text></g>
+        <g class="node" data-tip-title="saved progress · code state" data-tip="~/.cache/agent-files/stats/&lt;chat id&gt;.json, 4–9 KB: where reading stopped in each file and the totals per day. index.json lists each chat's file sizes, so a chat that did not grow is not even opened."><rect class="box" x="350" y="236" width="140" height="64"/><text class="tb" x="364" y="262">Saved progress</text><text class="s" x="364" y="280">where it stopped</text><text class="s" x="364" y="293">day totals</text></g>
+        <g class="node" data-tip-title="sprites.ts · code" data-tip="The pinned-buddy plugin's pixel art. The index reads the mascot shapes from it, so the panel and the chat pin always look the same."><rect class="box" x="510" y="236" width="130" height="64"/><text class="tb" x="524" y="262">sprites.ts</text><text class="s" x="524" y="280">mascot pixels</text><text class="s" x="524" y="293">from the plugin</text></g>
+
+        <g class="node" data-tip-title="day file" data-tip="%USERPROFILE%\.claude\agent-files\sessions\2026-10-30.json, 0.5–3.4 KB. One row per pinned chat that worked that day. Rows name their mascot; the drawings are once in mascots.json next to it. Rewritten only when something in it changed."><rect class="box c" x="690" y="60" width="120" height="64"/><text class="tb" x="704" y="86">Day file</text><text class="s" x="704" y="104">one per day</text><text class="s" x="704" y="117">0.5–3.4 KB</text></g>
+        <g class="node" data-tip-title="agent-files extension · app" data-tip="The VS Code extension. It watches the folder of day files. Watching costs nothing until a file changes."><rect class="box" x="836" y="60" width="120" height="64"/><text class="tb" x="850" y="86">Extension</text><text class="s" x="850" y="104">watches the</text><text class="s" x="850" y="117">folder</text></g>
+        <g class="node" data-tip-title="the panel" data-tip="Reads only the day you picked and redraws when that file changes. At midnight on your clock it moves to the new day. One row per agent: chats pinned with the same name and version share it. A closed chat stays listed for the day it worked, greyed. A project's main session (agent-projects.json) gets the gold ♛ before its name, as its pin strip shows. The calendar button in the title bar picks a day; a past day's date shows beside the title. Hovering a row opens the agent's card: what it is doing, its project, its voice (drag the name left or right to set its loudness; ▶ plays the sample), its model, and its audit scores. Drop a voice from the Voice Library on a row to give that agent the voice."><rect class="box v" x="690" y="220" width="266" height="80"/><text class="tb" x="704" y="246">Agent Sessions panel</text><text class="s" x="704" y="264">mascot · ◷ worked · ↓ tokens</text><text class="s" x="704" y="278">context bar · compaction dots</text></g>
+
+        <g color="var(--dim)">
+          <path class="wire" d="M115,124 V160" marker-end="url(#ar)"/>
+          <path class="wire" d="M200,192 H290 V130 H360" marker-end="url(#ar)"/>
+          <path class="wire" d="M200,280 H310 V146 H360" marker-end="url(#ar)"/>
+          <path class="wire" d="M420,156 V236" marker-end="url(#ar)" marker-start="url(#ar)"/>
+          <path class="wire" d="M575,236 V196 H540 V156" marker-end="url(#ar)"/>
+          <path class="wire" d="M810,92 H836" marker-end="url(#ar)"/>
+          <path class="wire" d="M896,124 V220" marker-end="url(#ar)"/>
+        </g>
+        <g color="var(--violet)">
+          <path class="wire v" d="M200,80 H360" marker-end="url(#ar)"/>
+          <path class="wire v" d="M560,92 H690" marker-end="url(#ar)"/>
+        </g>
+        <text class="wl" x="206" y="72">each reply · chat end</text>
+        <text class="wl" x="122" y="146">writes</text>
+        <text class="wl" x="210" y="186">new lines</text>
+        <text class="wl" x="210" y="274">name</text>
+        <text class="wl" x="428" y="200">resume here</text>
+        <text class="wl" x="583" y="222">pixels</text>
+        <text class="wl" x="570" y="84">changed days</text>
+        <text class="wl" x="904" y="176">day you pick</text>
+      </svg>
+    </div>
+    <div class="legend wide">
+      <span><i class="bdg">1</i><span><b>Transcript <span class="ty conf">log</span></b>Every chat already writes this file. It only grows, so anything read once never has to be read again.</span></span>
+      <span><i class="bdg">2</i><span><b>agent-files index <span class="ty tool">tool</span></b>Already runs after every reply for the Agent Files view. The sessions step rides along. No new process, no timer.</span></span>
+      <span><i class="bdg">3</i><span><b>Saved progress <span class="ty code">code</span></b>Remembers where reading stopped in each file. The next run starts there. <mark class="new">A chat whose files did not grow is not opened at all.</mark></span></span>
+      <span><i class="bdg">4</i><span><b>Day file → panel <span class="ty app">app</span></b>The panel reads one small file for the day you pick. It never opens a transcript.</span></span>
+    </div>
+  </section>
+
+  <!-- 2 · ONE REPLY -->
+  <section id="reply">
+    <div class="label"><span class="step">2</span>one reply</div>
+    <h2>One reply: four steps, about 50 ms for the sessions step</h2>
+    <div class="ctrl">
+      <div><span class="ic"><svg class="ico"><use href="#i-bot"/></svg></span><b>1 · Reply ends</b><p>A hook starts <code>agent-files index</code> (the pinned-buddy plugin, or Codex's Stop hook).</p></div>
+      <div><span class="ic"><svg class="ico"><use href="#i-search"/></svg></span><b>2 · Read new lines</b><p><mark class="new">Only chats whose files grew.</mark> From the saved position to the end.</p></div>
+      <div><span class="ic"><svg class="ico"><use href="#i-sheet"/></svg></span><b>3 · Add to the day</b><p>Minutes, tokens, context, compactions.</p></div>
+      <div><span class="ic"><svg class="ico"><use href="#i-refresh"/></svg></span><b>4 · Write if changed</b><p>Panel sees the file change and redraws.</p></div>
+    </div>
+  </section>
+
+  <!-- 3 · EACH NUMBER -->
+  <section id="numbers">
+    <div class="label"><span class="step">3</span>each number</div>
+    <h2>Four numbers, all from the same pass over the new lines</h2>
+    <div class="how">
+      <div class="card">
+        <div class="top"><b>Worked</b><span class="eg">1h 32m</span></div>
+        <svg viewBox="0 0 400 74" class="viz">
+          <line x1="10" y1="40" x2="390" y2="40" class="axis"/>
+          <rect x="20" y="30" width="90" height="20" class="work"/>
+          <line x1="110" y1="40" x2="220" y2="40" class="idle"/>
+          <rect x="220" y="30" width="60" height="20" class="work"/>
+          <rect x="260" y="54" width="70" height="10" class="sub"/>
+          <g class="dots"><circle cx="20" cy="40" r="3"/><circle cx="45" cy="40" r="3"/><circle cx="80" cy="40" r="3"/><circle cx="110" cy="40" r="3"/><circle cx="220" cy="40" r="3"/><circle cx="250" cy="40" r="3"/><circle cx="280" cy="40" r="3"/></g>
+          <text x="20" y="20" class="t">≤ 5 min apart · counts</text><text x="128" y="62" class="t dim">16 min gap · idle</text><text x="262" y="20" class="t">counts</text><text x="336" y="63" class="t dim">subagent</text>
+        </svg>
+        <p><mark class="new">Each turn counts, from your message to the turn's end line, with the exact duration Claude Code shows. Time between turns never counts.</mark> A background subagent's lines up to 5 min apart count too, once when both work at the same time.</p>
+      </div>
+      <div class="card">
+        <div class="top"><b>Tokens</b><span class="eg">13.3k</span></div>
+        <svg viewBox="0 0 400 74" class="viz">
+          <rect x="10" y="8" width="170" height="16" class="line"/><text x="18" y="20" class="t">reply A · text</text>
+          <rect x="10" y="29" width="170" height="16" class="line"/><text x="18" y="41" class="t">reply A · tool call</text>
+          <rect x="10" y="50" width="170" height="16" class="line"/><text x="18" y="62" class="t">reply A · tool call</text>
+          <path d="M184,16 H200 V58 H184 M200,37 H236" class="brace"/>
+          <rect x="240" y="27" width="150" height="20" class="once"/><text x="250" y="41" class="t hi">counted once</text>
+        </svg>
+        <p>One reply is logged as several lines that repeat the same usage. It counts once. <mark class="new">The panel shows output tokens, the ↓ number Claude Code shows.</mark> Hover for input and cache.</p>
+      </div>
+      <div class="card">
+        <div class="top"><b>Context bar</b><span class="eg">11%</span></div>
+        <div class="bar-demo"><span class="pip"></span><span class="pip"></span><span class="bar"><i style="width:11%"></i></span></div>
+        <div class="bar-lab"><span>11%</span><span>48.7 MB</span></div>
+        <p>Size of the chat's last reply so far ÷ its window (1M for Opus here); a new day keeps it until the next reply or compaction. <mark class="new">One hollow dot per compaction since the chat started.</mark> Hover a dot for the date, time and the size it compacted from.</p>
+      </div>
+      <div class="card">
+        <div class="top"><b>Log · files</b><span class="eg">20.2 MB · 179 KB</span></div>
+        <div class="stack"><span class="m" style="flex:42">log: transcript so far</span><span class="s2" style="flex:20">files</span></div>
+        <p>Both add up over the days. <mark class="new">Shown as icons: a speech bubble for the log (the transcript's size so far; its card adds the growth that day), a page with a pencil for files</mark> (what the agent created, whole, plus its text still in files it edited). .claude never counts; a deleted file drops out. <mark class="new">Worked and tokens are icons too: a clock and an arrow down.</mark></p>
+      </div>
+      <div class="card">
+        <div class="top"><b>Agent card</b><span class="eg">hover a row</span></div>
+        <p><mark class="new">A card above the row (below it at the top of the view), in the editor's hover colors; the pointer can move onto it, clicking its play button keeps it open, and it stays open while the panel refreshes (it follows its agent's redrawn row). From the pin and the day file: Doing (the pin's subline), Project, Voice (agent-voice; hold the name and move left or right to set that agent's loudness, ▶ plays the ElevenLabs sample) and Model. From audits.json (the agent-audit checker): Completeness and Cleanliness, then one line per project when it worked on several. Rows can be dragged onto an editor group to move or open that agent's tab there. Every icon and dot has its own one-line card.</mark></p>
+      </div>
+      <div class="card">
+        <div class="top"><b>Codex threads</b><span class="eg">same row</span></div>
+        <p><mark class="new">A pinned Codex chat is read from its rollout file. Worked: each turn's own duration. Tokens: what Codex's running total grew by, so a repeated count adds nothing. Context: the last call's size out of the window Codex reports; a compaction shows when its turn ends. Agents it spawns (their rollouts name it as parent) count toward it. Resuming in the Codex window, or accepting "fork" after a re-login, continues the chat under a new thread id: that fork counts toward the pinned chat, from the total it started at, so nothing counts twice; a fork you pin on its own gets its own row. Open: while a codex process runs in the chat's pinned pane (not Codex's thread lock, which outlives the window).</mark></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · COST -->
+  <section id="cost">
+    <div class="label"><span class="step">4</span>cost</div>
+    <h2>About 50 ms per run for the sessions step, nothing while idle, 2 s to read all history once</h2>
+    <div class="nums">
+      <div class="isnew"><b>45 ms</b><span><mark class="new">sessions step when no chat grew (median of 10): no transcript opened</mark></span></div>
+      <div><b>0.2–1.3 s</b><span>whole index run, Agent Files included: 0.2 s idle, longer while chats work</span></div>
+      <div><b>0</b><span>while idle: no timer, no polling</span></div>
+      <div><b>2 s</b><span>first run, all history, 21–28 MB memory</span></div>
+    </div>
+  </section>
+
+  <!-- 5 · LIMITS -->
+  <section id="limits">
+    <div class="label"><span class="step">5</span>limits</div>
+    <h2>Three known limits left</h2>
+    <div class="limits">
+      <div><span class="ic2"><svg class="ico"><use href="#i-warn"/></svg></span><div><b><mark class="new">R5 · A file edited by a command that picks its files at run time counts whole</mark></b><p>Like sed on $(grep -rl ...): the edit's size is unknown, so the whole file counts. Moved, copied and generated files (.git, __pycache__, node_modules) do not.</p></div></div>
+      <div><span class="ic2"><svg class="ico"><use href="#i-warn"/></svg></span><div><b><mark class="new">R4 · A permission prompt you leave open counts as work</mark></b><p>The tool's call and result look the same as a long run. Questions and plan approvals are left out.</p></div></div>
+      <div><span class="ic2"><svg class="ico"><use href="#i-warn"/></svg></span><div><b><mark class="new">R6 · An agent that keeps writing has its files total checked only between writes</mark></b><p>The self-check measures files on disk now. A file changed after the index last measured it is not compared until the next measurement; <code>agent-files verify</code> names those agents ("files not checked, changed since measured").</p></div></div>
+    </div>
+  </section>
+
+  <!-- 6 · TESTED -->
+  <section id="tested">
+    <div class="label"><span class="step">6</span>tested</div>
+    <h2><mark class="new">Ten live checks on real chats, all pass</mark></h2>
+    <div class="tests">
+      <div><span class="mk ok">✓</span><b>Long tool counts</b><span>A 6 min command with no log lines in between: counted. With tool spans off it is a gap (9.1 vs 3.0 min).</span></div>
+      <div><span class="mk ok">✓</span><b>Unchanged chats skipped</b><span>Only the chat that replied had its saved progress rewritten. The other 4 were not opened.</span></div>
+      <div><span class="mk ok">✓</span><b>Matches a separate count</b><span>A second agent counted from the raw logs with its own code: 12 of 12 values match (before the waiting-time rule).</span></div>
+      <div><span class="mk ok">✓</span><b>Open dot clears on exit</b><span><mark class="new">A test chat exited: its dot went off within 8 s, with no other chat replying. The pin strip watches its chat's claude or codex process and runs the index 3 s after it exits, so the dot clears even when no hook fires.</mark></span></div>
+      <div><span class="mk ok">✓</span><b>Checks itself every hour</b><span><mark class="new">A second counter with its own code recounts every number, files included, Codex chats too, and checks no row is missing, for today and yesterday (every day after a code change), in the background. It reads the day file and where the index stopped reading together, under the index lock. Oct 28–31: checked numbers match. A changed number is healed by rewriting the day, with no agent (tested); only a real disagreement goes to a Sonnet fixer.</mark></span></div>
+      <div><span class="mk ok">✓</span><b>Matches Claude's own timer</b><span><mark class="new">Every finished turn today equals Claude Code's turn durations: Flint 10.95, Kit 2.56, Argi 1.23 min.</mark></span></div>
+      <div><span class="mk ok">✓</span><b>2-minute task measured</b><span><mark class="new">Kit ran a task of 2.25 min. Panel: its two turns, 2.46 min, nothing between them. Before the fix it counted the 2 min Kit sat waiting (5 min).</mark></span></div>
+      <div><span class="mk ok">✓</span><b>Unnamed chats listed</b><span><mark class="new">Tab 10's chat (no name) is listed with its mascot and no name, as on its pin. The open dot survives a plugin reload.</mark></span></div>
+      <div><span class="mk ok">✓</span><b>Codex matches a separate count</b><span><mark class="new">A Codex agent counted its own rollout with its own code: worked, tokens and context all match. Its spawned agent's file and time count toward it. A real resume that forked the chat (new thread id) kept one row with the right total: 116,016 output tokens, where counting the fork from zero had shown 211,367.</mark></span></div>
+      <div><span class="mk ok">✓</span><b>Bug found and fixed</b><span>Lines logged out of time order lost 4 min on Oliver v4.1 (380 → 384 min, Oct 30).</span></div>
+    </div>
+  </section>
+
+  <div class="part"><i></i>reference<i></i></div>
+
+  <section id="files">
+    <div class="label">files</div>
+    <h2>Six files make it work</h2>
+    <div class="ftree">
+      <div class="grp"><div class="gh"><b>indexer/</b><span>reads the transcripts</span><span>pinned-buddy/agent-files/indexer/</span></div><div>
+        <div class="f" data-tip-title="how to use" data-tip="agent-files sessions 2026-10-30"><span class="n">sessions.py</span><span><span class="ty code">code</span></span><span class="p">minutes, tokens, context, compactions per day</span></div>
+        <div class="f" data-tip-title="how to use" data-tip="agent-files verify 2026-10-31"><span class="n">verify.py</span><span><span class="ty code">code</span></span><span class="p"><mark class="new">the hourly self-check: recounts every number with its own code</mark></span></div>
+        <div class="f"><span class="n">agent_files.py</span><span><span class="ty tool">tool</span></span><span class="p">the index run that calls it after each reply</span></div>
+        <div class="f" data-tip-title="how to use" data-tip="python3 test_sessions.py"><span class="n">test_sessions.py</span><span><span class="ty code">code</span></span><span class="p"><mark class="new">53 tests</mark>, one per rule</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>extension/</b><span>the VS Code side</span><span>pinned-buddy/agent-files/extension/</span></div><div>
+        <div class="f"><span class="n">sessions.js</span><span><span class="ty app">app</span></span><span class="p">the panel: calendar, rows, bar, mascots</span></div>
+        <div class="f"><span class="n">package.json</span><span><span class="ty conf">settings</span></span><span class="p">adds the mushroom icon and the view</span></div>
+      </div></div>
+    </div>
+  </section>
+
+  <footer><span>pinned-buddy · agent-files · Oliver v5.1</span><span>updated 2026-10-31</span></footer>
+</div>

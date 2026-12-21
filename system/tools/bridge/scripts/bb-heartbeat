@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# bb-heartbeat — tell the bridge which tmux pane just took a user prompt.
+#
+# Called from each agent's UserPromptSubmit hook. The hook shell does NOT
+# inherit $TMUX_PANE (Claude Code spawns a fresh shell), so the pane is found
+# by walking this process's ancestry until a pid matches a tmux pane_pid.
+# Silent and non-blocking by design: a hook must never fail a user's turn.
+set -uo pipefail
+
+TOKEN_FILE="$HOME/.config/claude-web-bridge/token"
+SERVER="http://127.0.0.1:7777"
+[ -r "$TOKEN_FILE" ] || exit 0
+
+declare -A PANE_OF
+while read -r pid pane; do
+  [ -n "$pid" ] && PANE_OF["$pid"]="$pane"
+done < <(tmux list-panes -a -F '#{pane_pid} #{pane_id}' 2>/dev/null)
+[ ${#PANE_OF[@]} -gt 0 ] || exit 0
+
+pane_id=""
+pid=$$
+for _ in $(seq 1 12); do
+  [ -n "${PANE_OF[$pid]:-}" ] && { pane_id="${PANE_OF[$pid]}"; break; }
+  ppid=$(awk '{print $4}' "/proc/$pid/stat" 2>/dev/null)
+  [ -n "${ppid:-}" ] && [ "$ppid" != "0" ] && [ "$ppid" != "$pid" ] || break
+  pid=$ppid
+done
+[ -n "$pane_id" ] || exit 0
+
+curl -s -m 3 -X POST \
+  -H "Authorization: Bearer $(cat "$TOKEN_FILE")" \
+  -H "Content-Type: application/json" \
+  -d "{\"pane_id\":\"$pane_id\"}" \
+  "$SERVER/tmux-pane/heartbeat" >/dev/null 2>&1
+exit 0

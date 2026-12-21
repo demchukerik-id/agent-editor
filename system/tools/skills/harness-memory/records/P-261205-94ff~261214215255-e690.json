@@ -1,0 +1,28 @@
+{
+  "aid": "261214215255-e690",
+  "at": "2026-12-14",
+  "by": "Meadow v1.0",
+  "model": "",
+  "domain": "",
+  "what": "agent_files.py mentioned_files: read-only checks (cmp, diff, ls, stat, checksums) no longer skipped when the same command runs powershell -File, so a file a PowerShell script wrote is flagged; 2 test cases",
+  "why": "agent-files check flagged chrome.dll installed by a powershell -File script of Meadow's session (parser cannot see inside the script; the only segment naming the file was cmp)",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer"
+  ],
+  "predicted": [
+    "files written by a powershell -File script and checked with cmp in the same command are flagged (then resolved), tests 236/236"
+  ],
+  "observed": {
+    "at": "2026-12-14",
+    "fixed": [
+      "helper report: tests 236/236 pass, agent-files check shows 0 missed items after rebuild and resolved"
+    ],
+    "missed": [
+      "the rule flags the file and it is resolved by hand; it is not credited to the chat, so agent-files list does not show it"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

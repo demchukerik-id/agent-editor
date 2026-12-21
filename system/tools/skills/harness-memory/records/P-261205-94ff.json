@@ -1,0 +1,10 @@
+{
+  "id": "P-261205-94ff",
+  "name": "agent-files indexer misses files written by shell commands: a second for-loop reusing a name overwrote the first loop's words, a backslash-newline split a variable assignment from the command using it, and script-computed outputs had no recorded text",
+  "opened": "2026-12-05",
+  "status": "closed",
+  "domain": "",
+  "notes": [
+    "2026-12-18 closed: attempt 1 fixed, nothing missed"
+  ]
+}

@@ -1,0 +1,92 @@
+<div class="wrap">
+  <div class="hdr"><span class="hdr-title">Tempo · faster requests</span><span class="rule"></span><span class="pill">plan</span><span class="pill ok">from 2 measured sessions</span><span class="pill" data-tip-title="explain mode" data-tip="Hold Alt and point at any part of the page: a note says what it is. Let go of Alt to stop.">hold Alt: explain</span><button class="btn" id="theme">dark</button></div>
+  <section class="hero">
+    <h1 data-explain="The proposal in one line: every project gets one fast build-and-test command, like the one Agent Editor has now.">Every project gets a <span style="color:var(--cyan)">2-minute loop</span>, not one editor</h1>
+    <p>Six rules for every agent, from two measured sessions: Forge's hour and mine</p>
+  </section>
+  <nav class="toc"><a href="#now"><span class="n2">1</span>where the time goes</a><a href="#rules"><span class="n2">2</span>the solution</a><a href="#round"><span class="n2">3</span>one round</a><a href="#metrics"><span class="n2">4</span>benchmarks</a><a href="#plan"><span class="n2">5</span>rollout</a></nav>
+
+  <section id="now">
+    <div class="label"><span class="step">1</span>where the time goes</div>
+    <h2 class="cap">Two sessions, measured</h2>
+    <div class="bars">
+      <div class="r" data-tip="Forge, 11-22: 8 editor builds of 4–6 min each, the agent waiting on every one."><span>Waiting on builds · Forge</span><span class="t"><i style="width:100%;background:#8a8f98"></i></span><span class="v">37 min</span></div>
+      <div class="r" data-tip="Forge, 11-22: the tab-label bug showed only after an install and a restart of your editor; reinstall + fix."><span>Bug found after install · Forge</span><span class="t"><i style="width:32%;background:var(--red)"></i></span><span class="v">12 min</span></div>
+      <div class="r" data-tip="Me, 11-23: built a fix before measuring where the time went. The profile, 3 min, showed it could not work."><span>Building on a guess · me</span><span class="t"><i style="width:32%;background:var(--red)"></i></span><span class="v">12 min</span></div>
+      <div class="r" data-tip="Me, 11-23: a test that passed or failed by timing. Found and fixed, but only after several runs."><span>A flaky test · me</span><span class="t"><i style="width:24%;background:var(--red)"></i></span><span class="v">9 min</span></div>
+      <div class="r" data-tip="Both: writing and checking the actual feature."><span>The actual work · both</span><span class="t"><i style="width:65%;background:var(--violet)"></i></span><span class="v">~60 min</span></div>
+    </div>
+    <div class="ck"><span><i style="background:#8a8f98"></i>waiting</span><span><i style="background:var(--red)"></i>lost to a late or wrong turn</span><span><i style="background:var(--violet)"></i>the work</span></div>
+    <p class="est" data-explain="Waiting on builds 37 + bug after install 12 + building on a guess 12 + flaky test 9 = 70 minutes.">70 of 130 minutes went to waiting or to work that had to be redone. None of it was the feature.</p>
+  </section>
+
+  <section id="rules">
+    <div class="label"><span class="step">2</span>the solution</div>
+    <h2 class="cap">Six rules for every agent</h2>
+    <div class="rules">
+      <div data-explain="Before changing anything, the agent times each step. A 3-minute profile shows which step is slow."><b><span class="n">1</span>Measure before fixing</b>Time each step and profile the slow one before changing anything.<div class="proof">Mine: a 3-min profile beat a <em>12-min guess</em>.</div></div>
+      <div data-explain="One script per project: builds only what changed, runs every check, prints each step’s time. Agent Editor has it."><b><span class="n">2</span>One command per project</b>Build only what changed, reuse a warm test copy, time every step.<div class="proof">Agent Editor: a round went from <em>5–6 min to 2 min</em>.</div></div>
+      <div data-explain="The checks run inside that script every round, so a broken build stops there instead of reaching your editor."><b><span class="n">3</span>Checks run every round</b>Restart, patch and recording checks run inside the loop, not after the install.<div class="proof">Would have caught Forge's <em>12-min</em> late bug in 19 s.</div></div>
+      <div data-explain="While a build runs, the agent hands an independent piece to a helper agent instead of waiting."><b><span class="n">4</span>Work while it builds</b>While a build or test runs, the agent hands out the next independent piece to a helper agent.<div class="proof">Forge's hour: <em>0 helpers</em>, 37 min waiting.</div></div>
+      <div data-explain="Your standing OK from today: a build that passed every check is installed without asking. Say “ask” to undo it."><b><span class="n">5</span>Installs need no OK</b>A build that passed every check installs without asking you. Back to asking only when you say so.<div class="proof">Your standing OK, <em>2026-11-23</em>.</div></div>
+      <div data-explain="Every round, install and request goes into one log. The speed page shows them over time."><b><span class="n">6</span>Every run is logged</b>Each loop run writes one line: date, project, step times, pass or fail. A page shows the trend.<div class="proof">Today the speed-up is <em>not tracked</em>; this makes it visible.</div></div>
+    </div>
+  </section>
+
+  <section id="round">
+    <div class="label"><span class="step">3</span>one round</div>
+    <h2 class="cap">Today vs with the rules</h2>
+    <div class="chain"><span class="k">today</span>
+      <div class="s"><b>edit</b><small>agent</small></div><div data-explain="The whole editor rebuilt every round, 4–6 min, while the agent waits." class="s late" style="border-color:var(--red) !important"><b>full build</b><small>4–6 min, agent idle</small></div><div class="s"><b>copy + start</b><small>~1 min</small></div><div class="s"><b>record + look</b><small>by hand</small></div><div class="s"><b>install</b><small>your editor restarts</small></div><div class="s late" style="border-color:var(--red) !important"><b>bug shows up</b><small>after the install</small></div></div>
+    <div class="chain"><span class="k">rules</span>
+      <div class="s"><b>edit</b><small>agent</small></div><div data-explain="Builds only what changed and runs every check in one go, about 2 min." class="s g"><b>one command</b><small>~2 min: build changed parts, all checks</small></div><div data-explain="A helper agent works on the next independent part during the build." class="s"><b>next piece</b><small>helper works meanwhile</small></div><div data-explain="Each round writes its times and result to the log, so the speed page stays current." class="s g"><b>run logged</b><small>times + result</small></div><div class="s"><b>install</b><small>only a build that passed</small></div></div>
+    <p class="est">Estimate for Forge's hour with these rules: builds 37 → ~16 min, the late bug caught in the loop: 59 → ~30 min. Not measured yet.</p>
+  </section>
+
+  <section id="metrics">
+    <div class="label"><span class="step">4</span>benchmarks</div>
+    <div class="mx">
+      <div data-explain="The two numbers that tell whether work got faster without getting worse." class="tier">watch these</div>
+      <div class="row two">
+        <div class="m big vG" data-explain="Starts at the time of your message, read from the chat log. Ends when your OK is marked. The median over finished requests."><div class="q">How long until a request is done?</div><div class="a">– <small>median · goal under 30 min</small></div>
+          <p>Counted from your message to your OK. No request finished since tracking started.</p></div>
+        <div class="m big q" data-explain="Counted when a problem shows after an install: the agent marks it, or a bug send-back comes after the work was reported done."><h3>Bugs after install <small>quality</small></h3>
+          <p>Problems found after a build was installed.</p>
+          <svg viewBox="0 0 300 40"><line x1="14" y1="16" x2="286" y2="16" stroke="var(--line-soft)" stroke-width="2"/><path d="M120 6 L128 16 L120 26 L112 16 Z" fill="var(--gold)"/><text x="100" y="36">install</text><path d="M206 10 L218 22 M218 10 L206 22" stroke="var(--red)" stroke-width="2.5"/><text x="188" y="36">bug shows up</text></svg>
+          <div class="ft"><span>target <b style="font-size:11px;color:var(--red)">0</b></span><b>0</b><span class="src mark" data-tip-title="agent marks" data-tip="The agent records it: when your request starts, your OK, and a bug after an install. Done automatically when the agent uses the benchmark tool.">agent marks</span></div></div>
+      </div>
+      <div data-explain="A faster request that breaks after install is not faster: always look at both." class="pair">read together: speed that brings bugs is not speed</div>
+      <div class="link"><span></span><span></span><span></span></div>
+      <div data-explain="Three numbers that show why the top two move." class="tier">explained by</div>
+      <div class="row three">
+        <div class="m vG" data-explain="Recorded by the fast loop on every run, passed or failed. Each step’s time is kept, so a slow step shows by name."><div class="q">How long does one test round take?</div><div class="a">35 s <small>median · goal under 2 min</small> <span class="src auto" data-tip-title="automatic" data-tip="Recorded by the fast loop and the installer on every run. Nobody has to do anything.">automatic</span></div>
+          <svg viewBox="0 0 300 34"><rect x="0" y="5" width="196" height="10" fill="#8a8f98"/><text x="202" y="13">before 5–6 min</text><rect x="0" y="20" width="19" height="10" fill="var(--cyan)"/><text x="25" y="28" style="fill:var(--cyan)">now 35 s</text></svg>
+          <p>One build and every check, from start to result.</p></div>
+        <div class="m vG" data-explain="The loop runs between your message and your OK."><div class="q">How many rounds per request?</div><div class="a">– <small>median · goal fewer</small> <span class="src auto" data-tip-title="automatic" data-tip="Recorded by the fast loop and the installer on every run. Nobody has to do anything.">automatic</span></div>
+          <p>Each round is one build and test. Fewer means it was right sooner.</p></div>
+        <div class="m vG" data-explain="Total loop time divided by the time from your message to your OK."><div class="q">How much of a request is waiting?</div><div class="a">– <small>median · goal less</small> <span class="src auto" data-tip-title="automatic" data-tip="Recorded by the fast loop and the installer on every run. Nobody has to do anything.">automatic</span></div>
+          <p>Time in build and test runs, out of the whole request.</p></div>
+      </div>
+      <div data-explain="Two numbers the existing benchmark system already measures, shown here for the full picture." class="tier" style="margin-top:14px">from the benchmark system</div>
+      <div class="row two muted">
+        <div class="m vG" data-explain="A request you accepted with no send-back. Only 1 request recorded so far, and it had a send-back."><div class="q">Did I get it right the first time?</div><div class="a">0% <small>goal 75% or more · 1 request so far</small> <span class="src bench" data-tip-title="benchmark" data-tip="Comes from the benchmark system, which scores every finished request.">benchmark</span></div></div>
+        <div class="m vG" data-explain="Your reading time (at most 10 min per reply) plus 1 min per message. Time spent waiting on the agent is not counted."><div class="q">How much of your time did a request take?</div><div class="a">135 min <small>reading + prompting · 1 request so far</small> <span class="src bench" data-tip-title="benchmark" data-tip="Comes from the benchmark system, which scores every finished request.">benchmark</span></div></div>
+      </div>
+      <div class="keyrow"><span class="src auto" data-tip-title="automatic" data-tip="Recorded by the fast loop and the installer on every run. Nobody has to do anything.">automatic</span>recorded by the loop and installs <span class="src mark" data-tip-title="agent marks" data-tip="The agent records it: when your request starts, your OK, and a bug after an install. Done automatically when the agent uses the benchmark tool.">agent marks</span>request start, your OK, a bug <span class="src bench" data-tip-title="benchmark" data-tip="Comes from the benchmark system, which scores every finished request.">benchmark</span>from finished requests</div>
+      <p class="est">Not tracked: build counts, lines of code, number of agents.</p>
+    </div>
+  </section>
+
+  <section id="plan">
+    <div class="label"><span class="step">5</span>rollout</div>
+    <h2 class="cap">5 steps · click one for details</h2>
+    <div class="steps">
+      <details><summary><span class="n">1</span><span class="tm">done</span><span>Fast loop for Agent Editor: edit → tested in ~2 min</span><span class="tag test">done</span></summary><div class="bd"><ul><li>Rules 1–3 applied and measured. Forge uses it from the next canvas change.</li></ul></div></details>
+      <details><summary><span class="n">2</span><span class="tm">done</span><span>Run log + speed page: every round, install and request recorded</span><span class="tag test">done</span></summary><div class="bd"><ul><li>Rule 6. Built and tested 2026-11-23: the loop, installs and task-benchmark record on their own.</li></ul></div></details>
+      <details><summary><span class="n">3</span><span class="tm">~30 min</span><span>A “fast loop” skill every project agent reads at its start</span><span class="tag code">next</span></summary><div class="bd"><ul><li>The six rules, a loop template, and how to write one for any project. Linked from the project-run skill, so new projects start with it.</li><li>Rule 4: while a build runs, hand the next piece to a helper.</li></ul></div></details>
+      <details><summary><span class="n">4</span><span class="tm">per project</span><span>Loops for the other projects agents change often</span><span class="tag inst">you pick</span></summary><div class="bd"><ul><li>Candidates: the agent tabs extension, Agent Files, pinned-buddy, the browser bridge. Each one measured first (rule 1), then its own one-command loop.</li></ul></div></details>
+      <details><summary><span class="n">5</span><span class="tm">weekly</span><span>Speed review from the run logs</span><span class="tag test">later</span></summary><div class="bd"><ul><li>Time per request round, per project, week over week. A slowdown shows up as a number, not a feeling.</li></ul></div></details>
+    </div>
+  </section>
+  <script>addEventListener("load", () => { if (document.documentElement.getAttribute("data-theme") === "light") document.getElementById("theme").click(); });   // dark by default</script>
+</div>

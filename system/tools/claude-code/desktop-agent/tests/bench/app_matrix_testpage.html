@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- App matrix test page. The window title always says what happened, so a test can check it from outside the browser. -->
+<html><head><meta charset="utf-8"><title>MATRIX page</title>
+<style>body{font:16px Segoe UI,sans-serif;margin:24px;background:#f4f1ea;color:#222}button{font-size:16px;padding:8px 18px;margin:6px}
+input{font-size:16px;padding:6px;width:260px}.spacer{height:2200px;border-left:3px dashed #bbb;margin:20px 0 20px 12px;padding-left:12px;color:#888}</style></head>
+<body>
+<h1>Matrix test page</h1>
+<p><button id="alpha" onclick="document.title='MATRIX alpha'">Alpha</button>
+   <button id="beta" onclick="document.title='MATRIX beta'">Beta</button></p>
+<p><label for="name">Name</label> <input id="name" aria-label="Name" placeholder="type here">
+   <button id="save" onclick="document.title='MATRIX saved:'+document.getElementById('name').value">Save</button></p>
+<p><label><input type="checkbox" id="agree" onchange="document.title='MATRIX check:'+this.checked"> Tick me</label></p>
+<div class="spacer">scroll down, the last button is at the bottom</div>
+<p><button id="omega" onclick="document.title='MATRIX omega'">Omega</button></p>
+</body></html>

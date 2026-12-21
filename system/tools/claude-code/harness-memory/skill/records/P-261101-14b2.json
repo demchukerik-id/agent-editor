@@ -1,0 +1,24 @@
+{
+  "id": "P-261101-14b2",
+  "name": "a relayed message typed into a login screen",
+  "opened": "2026-11-01",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-01",
+      "by": "Twin v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "a tool that types into an agent's pane must first check the pane shows a normal prompt, and refuse on login, trust or update screens. Long or multi-line messages go to a file the agent reads, not keystrokes.",
+      "why": "the user re-logged Codex while another PC's agent sent a message over remote-bridge. The bridge typed it into Codex's API-key prompt and Codex saved it as the key, so every request failed with HTTP 400 and the session had to be closed.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

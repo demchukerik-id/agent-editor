@@ -1,0 +1,28 @@
+{
+  "aid": "261220173207-25fb",
+  "at": "2026-12-20",
+  "by": "Wynn v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "pinned-buddy",
+  "what": "register.tsx claimPane awaits pinned-buddy-claim (session.start and /resume switch) so the frames write comes after it; strip.py rereads a pin without frames for up to 2 s and never crashes on missing cols/idle",
+  "why": "Rush 2026-12-20 for Erik: Dune's tab had no mascot after resume/retab",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/hooks/register.tsx",
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/strip/strip.py"
+  ],
+  "predicted": [
+    "a frameless pin no longer kills the strip (test: strip on a frameless file keeps running); resumed chats keep their mascot; Dune's mascot is back after one pin update"
+  ],
+  "observed": {
+    "at": "2026-12-20",
+    "fixed": [
+      "strip on a frameless pin file now keeps running and shows the name (before: KeyError 'idle', exit 1); reload with frames keeps it running; test_speaking OK; a close+resume of a test chat kept its strip and frames"
+    ],
+    "missed": [
+      "the race itself was not reproduced on demand (resume tests passed before the fix too); Dune's mascot returns only after its next pin call"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "4ce2503f-a701-454a-9aa8-fb2e4f00adc0"
+}

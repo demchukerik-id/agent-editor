@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "agents-editor-browser look",
+  "version": "1.0",
+  "description": "agents-editor-browser's colours: the Agent Editor browser page (dark ground, steel lines, cyan accent).",
+  "theme": {
+    "colors": {
+      "frame": [16, 21, 33],
+      "frame_inactive": [16, 21, 33],
+      "background_tab": [14, 18, 26],
+      "background_tab_inactive": [14, 18, 26],
+      "toolbar": [18, 22, 31],
+      "tab_text": [196, 204, 209],
+      "tab_background_text": [107, 119, 126],
+      "tab_background_text_inactive": [107, 119, 126],
+      "toolbar_text": [196, 204, 209],
+      "toolbar_button_icon": [138, 150, 158],
+      "bookmark_text": [196, 204, 209],
+      "omnibox_background": [14, 18, 26],
+      "omnibox_text": [196, 204, 209],
+      "button_background": [0, 0, 0, 0],
+      "ntp_background": [18, 22, 31],
+      "ntp_text": [196, 204, 209],
+      "ntp_link": [124, 200, 234]
+    },
+    "properties": { "ntp_background_alignment": "bottom" }
+  }
+}

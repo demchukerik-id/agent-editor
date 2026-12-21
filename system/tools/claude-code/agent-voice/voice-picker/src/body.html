@@ -1,0 +1,147 @@
+<div class="wrap">
+  <div class="hdr">
+    <span class="hdr-title">MMH · Voice picker</span>
+    <span class="rule"></span>
+    <span class="pill ok" id="fetched">ElevenLabs</span>
+    <span class="pill">tool</span>
+    <button class="btn" id="theme">dark</button>
+  </div>
+
+  <nav class="toc">
+    <a href="#pick"><span class="n2">1</span>pick a voice</a><a href="#short"><span class="n2">2</span>your shortlist</a>
+    <a href="#own"><span class="n2">3</span>make your own</a>
+  </nav>
+
+  <section id="pick">
+    <div class="label"><span class="step">1</span>pick a voice</div>
+    <h2 id="h-pick">Every ElevenLabs voice. Filter, press play, star the ones you like.</h2>
+    <div class="vf">
+      <div><label for="q">search</label><input id="q" type="search" placeholder="name or description, e.g. deep calm narrator"></div>
+      <div><label for="f-lang">language</label><select id="f-lang"></select></div>
+      <div><label for="f-g">gender</label><select id="f-g"></select></div>
+      <div><label for="f-a">age</label><select id="f-a"></select></div>
+    </div>
+    <div class="vf2">
+      <div><label for="f-acc">accent</label><select id="f-acc"></select></div>
+      <div><label for="f-use">made for</label><select id="f-use"></select></div>
+      <div><label for="f-cat">kind</label><select id="f-cat"></select></div>
+      <div><label for="f-sort">sort</label><select id="f-sort">
+        <option value="use7">most used this week</option><option value="clones">most added by others</option>
+        <option value="date">newest</option><option value="name">name a–z</option></select></div>
+    </div>
+    <div class="vcount"><span><b id="n">0</b> voices match</span><button class="btn" id="reset">reset filters</button></div>
+    <div class="vl" id="list"></div>
+    <button class="btn more" id="more">show 50 more</button>
+  </section>
+
+  <section id="short">
+    <div class="label"><span class="step">2</span>your shortlist</div>
+    <h2 id="h-short">Star voices above. They collect here and stay after you close the page.</h2>
+    <div class="vl" id="slist"></div>
+    <div class="vcount" style="margin-top:8px"><span>send me the IDs and I set the voice up</span><button class="btn" id="copyall">copy shortlist IDs</button></div>
+  </section>
+
+  <section id="own">
+    <div class="label"><span class="step">3</span>make your own</div>
+    <h2>You can also make a voice that exists nowhere else.</h2>
+    <div class="own">
+      <div><h3>Design from words</h3><p>Describe it ("calm older British man, slight rasp"). ElevenLabs makes 3 voices to choose from.</p><a href="https://elevenlabs.io/app/voice-lab" target="_blank">open voice design ↗</a></div>
+      <div><h3>Instant clone</h3><p>Upload 1–2 minutes of clean speech. Ready in seconds, close but not exact.</p><a href="https://elevenlabs.io/app/voice-lab" target="_blank">open voice cloning ↗</a></div>
+      <div><h3>Professional clone</h3><p>30+ minutes of audio. Near-identical copy, takes a few hours. Paid plans only.</p><a href="https://elevenlabs.io/app/voice-lab" target="_blank">open voice cloning ↗</a></div>
+    </div>
+    <p class="note">Library voices must be added to your account before the API can use them. Send me the ID and I add it.</p>
+  </section>
+
+  <footer><span>Gordon · voice research</span><span id="foot-date"></span></footer>
+</div>
+
+<script type="application/json" id="voices-data"><!--VOICES--></script>
+<script>
+(() => {
+  const D = JSON.parse(document.getElementById("voices-data").textContent);
+  const $ = (id) => document.getElementById(id);
+  const LANG = { en: "English", es: "Spanish", hi: "Hindi", de: "German", tr: "Turkish", pt: "Portuguese", fr: "French", ja: "Japanese", ko: "Korean", ru: "Russian", pl: "Polish", vi: "Vietnamese", ar: "Arabic", it: "Italian", nl: "Dutch", zh: "Chinese", id: "Indonesian", uk: "Ukrainian", sv: "Swedish", ro: "Romanian", cs: "Czech", el: "Greek", fil: "Filipino", ta: "Tamil", hu: "Hungarian", da: "Danish", fi: "Finnish", no: "Norwegian", bg: "Bulgarian", hr: "Croatian", sk: "Slovak", ms: "Malay" };
+  const CAT = { mine: "in your account", high_quality: "high quality", professional: "professional clone" };
+  const nice = (s) => (s || "").replace(/_/g, " ").replace(/-/g, " ");
+  const V = D.voices.map(v => ({ ...v, a: /^middle/.test(v.a) ? "middle_aged" : v.a, hay: (v.name + " " + v.desc + " " + v.acc).toLowerCase() }));
+
+  let stars = {};
+  try { stars = JSON.parse(localStorage.getItem("vp-stars") || "{}"); } catch (e) {}
+  const saveStars = () => { try { localStorage.setItem("vp-stars", JSON.stringify(stars)); } catch (e) {} };
+
+  function fill(sel, key, label, top) {
+    const c = {}; V.forEach(v => { if (v[key]) c[v[key]] = (c[v[key]] || 0) + 1; });
+    let keys = Object.keys(c).sort((a, b) => c[b] - c[a]); if (top) keys = keys.slice(0, top);
+    $(sel).innerHTML = `<option value="">any</option>` + keys.map(k => `<option value="${k}">${label(k)} (${c[k].toLocaleString()})</option>`).join("");
+  }
+  fill("f-lang", "lang", k => LANG[k] || k); fill("f-g", "g", nice); fill("f-a", "a", nice);
+  fill("f-acc", "acc", nice, 80); fill("f-use", "use", nice); fill("f-cat", "cat", k => CAT[k] || nice(k));
+  $("f-lang").value = "en";
+
+  const audio = new Audio(); let playingId = null;
+  audio.onended = () => { playingId = null; mark(); };
+  function mark() { document.querySelectorAll(".vr").forEach(r => { const on = r.dataset.id === playingId; r.classList.toggle("playing", on); r.querySelector(".play").textContent = on ? "■" : "▶"; }); }
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  function row(v) {
+    const tags = [v.g, nice(v.a), nice(v.acc), LANG[v.lang] || v.lang, nice(v.use)].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join("")
+      + (v.cat === "mine" ? `<span class="mine">in your account</span>` : v.cat === "high_quality" ? `<span class="hq">high quality</span>` : "");
+    const stat = v.cat === "mine" ? "ready to use" : `${(v.clones || 0).toLocaleString()} added · ${fmt(v.use7)} chars / wk`;
+    return `<div class="vr${v.id === playingId ? " playing" : ""}" data-id="${v.id}">
+      <button class="play" title="play sample" ${v.prev ? "" : "disabled"}>${v.id === playingId ? "■" : "▶"}</button>
+      <div><div class="vn">${esc(v.name)}</div><div class="vt">${tags}</div><div class="vd">${esc(v.desc)}</div></div>
+      <div class="va"><button class="star${stars[v.id] ? " on" : ""}" title="add to shortlist">★</button>
+        <button class="idb" title="copy voice ID">${v.id}</button><span class="n">${stat}</span></div></div>`;
+  }
+  const fmt = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n || 0);
+
+  let res = [], shown = 0;
+  function apply() {
+    const q = $("q").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const f = { lang: $("f-lang").value, g: $("f-g").value, a: $("f-a").value, acc: $("f-acc").value, use: $("f-use").value, cat: $("f-cat").value };
+    res = V.filter(v => Object.entries(f).every(([k, x]) => !x || v[k] === x) && q.every(w => v.hay.includes(w)));
+    const s = $("f-sort").value;
+    res.sort((a, b) => (b.cat === "mine") - (a.cat === "mine") || (s === "name" ? a.name.localeCompare(b.name) : (b[s] || 0) - (a[s] || 0)));
+    $("n").textContent = res.length.toLocaleString(); shown = 0; $("list").innerHTML = ""; more();
+  }
+  function more() {
+    const next = res.slice(shown, shown + 50); shown += next.length;
+    $("list").insertAdjacentHTML("beforeend", next.map(row).join("") || (shown ? "" : `<div class="empty">No voice matches. Loosen a filter.</div>`));
+    $("more").hidden = shown >= res.length;
+  }
+  function shortlist() {
+    const s = V.filter(v => stars[v.id]);
+    $("slist").innerHTML = s.map(row).join("") || `<div class="empty">Nothing starred yet.</div>`;
+    $("h-short").textContent = s.length ? `${s.length} voice${s.length > 1 ? "s" : ""} on your shortlist. Compare them here, then send me the IDs.` : "Star voices above. They collect here and stay after you close the page.";
+  }
+
+  document.addEventListener("click", (e) => {
+    const r = e.target.closest(".vr"); if (!r) return;
+    const v = V.find(x => x.id === r.dataset.id);
+    if (e.target.closest(".play")) {
+      if (playingId === v.id) { audio.pause(); playingId = null; } else { audio.src = v.prev; audio.play(); playingId = v.id; }
+      mark();
+    } else if (e.target.closest(".star")) {
+      if (stars[v.id]) delete stars[v.id]; else stars[v.id] = 1; saveStars();
+      document.querySelectorAll(`.vr[data-id="${v.id}"] .star`).forEach(b => b.classList.toggle("on", !!stars[v.id]));
+      shortlist();
+    } else if (e.target.closest(".idb")) {
+      const b = e.target.closest(".idb"); navigator.clipboard.writeText(v.cat === "mine" ? v.id : `${v.id} (${v.name})`);
+      b.classList.add("done"); b.textContent = "copied"; setTimeout(() => { b.classList.remove("done"); b.textContent = v.id; }, 1200);
+    }
+  });
+  $("copyall").onclick = () => {
+    const s = V.filter(v => stars[v.id]).map(v => `${v.id} ${v.name}`).join("\n");
+    navigator.clipboard.writeText(s || ""); $("copyall").textContent = s ? "copied" : "nothing starred"; setTimeout(() => $("copyall").textContent = "copy shortlist IDs", 1200);
+  };
+  let t; $("q").oninput = () => { clearTimeout(t); t = setTimeout(apply, 150); };
+  ["f-lang", "f-g", "f-a", "f-acc", "f-use", "f-cat", "f-sort"].forEach(id => $(id).onchange = apply);
+  $("more").onclick = more;
+  $("reset").onclick = () => { $("q").value = ""; ["f-g", "f-a", "f-acc", "f-use", "f-cat"].forEach(id => $(id).value = ""); $("f-lang").value = "en"; $("f-sort").value = "use7"; apply(); };
+
+  $("fetched").textContent = "voices " + D.fetched;
+  $("foot-date").textContent = "updated " + D.fetched.slice(0, 10);
+  $("h-pick").textContent = `${V.length.toLocaleString()} ElevenLabs voices. Filter, press play, star the ones you like.`;
+  apply(); shortlist();
+})();
+</script>

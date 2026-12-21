@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-14",
+  "by": "Guts v1",
+  "model": "",
+  "domain": "project process",
+  "what": "for a new page tab in Agent Editor: theme it only with the editor's `--vscode-*` variables and no chrome of its own, add its view type to `PAGES` in `source-build/patches/96-maximize-pages.patch`, add its folder to `builtin_extensions` in `build/config.json`, then rebuild. Screenshot the real editor before telling the user it is there.",
+  "why": "Copying a new extension into the installed editor made the tab appear, but narrow, in the wrong colors and with a fake title bar: the page still carried the mockup's fixed colors and chrome, the editor's full-window pages are a fixed list in its source, and a rebuild would have dropped the copied folder.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "PAGES lists voiceLibrary, agentRoster, dictations, colony; all four installed as local.* extensions; colony page themes with var(--vscode-*), no title bar."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: patches/96-maximize-pages.patch:95; build/config.json:31-58; colony.html:8-12"
+  },
+  "backfilled": true,
+  "aid": "261114000000-i001"
+}

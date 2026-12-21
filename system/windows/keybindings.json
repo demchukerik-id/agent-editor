@@ -1,0 +1,38 @@
+[
+    {
+        "key": "ctrl+b",
+        "command": "workbench.view.explorer",
+        "when": "!sidebarVisible"
+    },
+    {
+        "key": "alt+q",
+        "command": "workbench.action.toggleSidebarVisibility",
+        "when": "sidebarVisible"
+    },
+    {
+        "key": "ctrl+b",
+        "command": "-workbench.action.toggleSidebarVisibility"
+    },
+    {
+        "key": "alt+q",
+        "command": "workbench.view.explorer",
+        "when": "!sidebarVisible"
+    },
+    {
+        "key": "alt+q",
+        "command": "workbench.action.toggleSidebarVisibility",
+        "when": "sidebarVisible"
+    },
+    {
+        "key": "shift+enter",
+        "command": "workbench.action.terminal.sendSequence",
+        "args": {
+            "text": "\u001b\r"
+        },
+        "when": "terminalFocus"
+    },
+    {
+        "key": "ctrl+alt+r",
+        "command": "workbench.action.reloadWindow"
+    }
+]

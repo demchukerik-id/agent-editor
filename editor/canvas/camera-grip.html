@@ -1,0 +1,127 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Camera grip</title>
+<style>
+  :root{--bg:#1e1e1e;--bar:#181818;--tabs:#252526;--line:#2b2b2b;--fg:#cccccc;--dim:#8b8b8b;--acc:#e0a96d}
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;color:var(--fg);font:12px/1.4 system-ui,sans-serif}
+  body.grip,body.grip *{user-select:none!important;cursor:grabbing!important}
+  #bar{position:fixed;left:0;right:0;top:0;height:32px;display:flex;align-items:center;gap:18px;padding:0 14px;
+    background:var(--bar);border-bottom:1px solid var(--line);z-index:5;white-space:nowrap;overflow:hidden}
+  #bar b{font-weight:600;letter-spacing:.04em;color:#e6e6e6}
+  #bar label{display:flex;align-items:center;gap:6px;cursor:pointer}
+  #bar input[type=range]{width:110px;accent-color:var(--acc)}
+  #bar input[type=checkbox]{accent-color:var(--acc)}
+  #bar output{min-width:34px;color:var(--dim);font:11px ui-monospace,Consolas,monospace}
+  #view{position:fixed;left:0;right:0;top:33px;bottom:0;overflow:hidden}
+  #strip{position:absolute;top:0;bottom:0;left:0;display:flex;will-change:transform}
+  .col{flex:none;height:100%;display:flex;flex-direction:column;border-right:1px solid var(--line);box-sizing:border-box}
+  .tabs{height:35px;flex:none;background:var(--tabs);display:flex}
+  .tab{display:flex;align-items:center;gap:7px;padding:0 10px 0 12px;background:var(--bg);border-top:1px solid var(--c);color:#fff}
+  .tab i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+  .tab span{color:var(--dim);margin-left:6px}
+  .term{flex:1;margin:0;padding:6px 10px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;color:#d4d4d4}
+  .term .u{color:var(--c)} .term .t{color:#7fb3d5} .term .d{color:var(--dim)} .term .ok{color:#8fbf7f}
+  .edge{position:fixed;top:33px;bottom:0;width:26px;pointer-events:none;opacity:0;z-index:4}
+  #edgeL{left:0;background:linear-gradient(90deg,#e0a96d55,transparent)}
+  #edgeR{right:0;background:linear-gradient(270deg,#e0a96d55,transparent)}
+  #read{position:fixed;right:10px;bottom:8px;z-index:6;padding:4px 8px;border-radius:3px;background:#000a;
+    font:11px/1.4 ui-monospace,Consolas,monospace;color:#bbb;pointer-events:none;white-space:pre}
+</style>
+<div id="bar">
+  <b>Camera</b>
+  <label><input type="checkbox" id="reverse"> Reverse grip</label>
+  <label><input type="checkbox" id="edge" checked> Edge pan</label>
+  <label>Edge zone <input type="range" id="zone" min="1" max="40" step="1" value="6"><output id="zoneV"></output></label>
+  <label>Speed <input type="range" id="speed" min="1000" max="4000" step="100" value="2000"><output id="speedV"></output></label>
+  <label>Deceleration <input type="range" id="decel" min="0" max="100" step="5" value="30"><output id="decelV"></output></label>
+</div>
+<div id="view"><div id="strip"></div></div>
+<div class="edge" id="edgeL"></div><div class="edge" id="edgeR"></div>
+<div id="read"></div>
+<script>
+// ---- fake agent columns
+const NAMES = ['Kerr','Vane','Forge','Milo','Lark','Quill','Photon','Tempo','Castor','Juno'];
+const COLORS = ['#d7a95b','#7fb3d5','#b48ead','#8fbf7f','#e08a6d','#c9b26b','#6dc2c2','#d08fb0','#9aa7e0','#b8c77a'];
+const TASKS = ['wire the close animation','fix the strip over the black hole','tab labels after restart','build speed loop','camera grip prototype',
+  'canvas card layout','wallpaper fade','fast-loop gates','co-test both PCs','agent sessions panel'];
+const strip = document.getElementById('strip');
+const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
+const lines = (i) => { let h = `<span class="u">❯</span> ${TASKS[i]}\n\n`;
+  for (let k = 0; k < 40; k++) { const r = rnd();
+    h += r < .25 ? `<span class="t">● Read</span>(src/${['agentCanvas','columnsPan','core','record'][k % 4]}.ts)\n  <span class="d">⎿ Read ${Math.round(r * 400 + 40)} lines</span>\n`
+       : r < .45 ? `<span class="t">● Bash</span>(heavy-run npx tsc --noEmit)\n  <span class="d">⎿ ${r < .35 ? '<span class="ok">no errors</span>' : 'running…'}</span>\n`
+       : r < .6 ? `<span class="t">● Edit</span>(${['media/agentCanvas.css','columnsPan.ts','steps.mjs'][k % 3]})\n  <span class="d">⎿ Updated with ${Math.round(r * 20)} additions</span>\n`
+       : `● ${['Checking the frames from the recording.','The column folds to a line, then a dot.','Restart gate passed, tabs came back.','Waiting for the throwaway to be ready.'][k % 4]}\n`; }
+  return h; };
+NAMES.forEach((n, i) => { const c = document.createElement('div'); c.className = 'col'; c.style.setProperty('--c', COLORS[i]);
+  c.innerHTML = `<div class="tabs"><div class="tab"><i></i>${n}<span>×</span></div></div><pre class="term">${lines(i)}</pre>`; strip.append(c); });
+const cols = [...strip.children];
+
+// ---- settings (remembered in this browser only)
+const $ = id => document.getElementById(id), S = {};
+const KEYS = ['reverse','edge','zone','speed','decel'];
+try { Object.assign(S, JSON.parse(localStorage.getItem('camera-grip') || '{}')); } catch {}
+for (const k of KEYS) { const el = $(k); if (k in S) el[el.type === 'checkbox' ? 'checked' : 'value'] = S[k];
+  const sync = () => { S[k] = el.type === 'checkbox' ? el.checked : +el.value; const o = $(k + 'V'); if (o) o.value = k === 'zone' ? S[k] + 'px' : k === 'decel' ? S[k] + '%' : S[k];
+    try { localStorage.setItem('camera-grip', JSON.stringify(S)); } catch {} };
+  el.addEventListener('input', sync); sync(); }
+
+// ---- camera state
+let colW = 0, maxX = 0, x = 0, v = 0;           // x: camera offset px, v: px/s
+let grip = null, pend = 0, samples = [];        // grip: active middle-button hold
+let cursorX = -1;                               // last cursor x in the window, -1 = outside
+let raf = 0, last = 0, fpsAvg = 60, mode = 'idle';
+const layout = () => { colW = Math.max(360, Math.round(innerWidth / 4)); cols.forEach(c => c.style.width = colW + 'px');
+  maxX = Math.max(0, colW * cols.length - innerWidth); x = Math.min(x, maxX); draw(); };
+const dpr = () => devicePixelRatio || 1;
+const draw = () => { strip.style.transform = `translate3d(${-Math.round(x * dpr()) / dpr()}px,0,0)`; readout(); };
+const readout = () => { const a = Math.floor(x / colW) + 1, b = Math.min(cols.length, Math.ceil((x + innerWidth) / colW));
+  $('read').textContent = `offset ${Math.round(x).toString().padStart(4)} / ${maxX} px   columns ${a}–${b} of ${cols.length}   ${mode.padEnd(10)} ${raf ? Math.round(fpsAvg) + ' fps' : ''}`; };
+const edgeDir = () => !S.edge || grip || cursorX < 0 ? 0 : cursorX <= S.zone ? -1 : cursorX >= innerWidth - 1 - S.zone ? 1 : 0;
+const vmax = () => S.speed * 0.75;              // edge pan top speed, px/s (2000 -> 1500 px/s, about 3 columns a second)
+const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt > 0) fpsAvg += (1 / dt - fpsAvg) * 0.1;
+  const dir = edgeDir();
+  if (grip) {                                   // grip: camera follows the hand 1:1 at speed 2000
+    x += pend; pend = 0; v = 0; mode = 'grip';
+    samples.push([now, x]); while (samples.length > 2 && now - samples[0][0] > 90) samples.shift();
+  } else if (dir) {                             // edge pan: ramp up to top speed in ~0.18 s
+    const acc = vmax() / 0.18, tgt = dir * vmax(); v += Math.max(-acc * dt, Math.min(acc * dt, tgt - v)); x += v * dt; mode = dir < 0 ? '◀ edge' : 'edge ▶';
+  } else if (v) {                               // coasting to a stop: deceleration 0% = stop at once, 100% = 0.6 s
+    const stop = S.decel / 100 * 0.6, dec = stop ? Math.abs(v) / stop : Infinity;
+    if (!stop) v = 0; else { const nv = v - Math.sign(v) * Math.min(Math.abs(v), dec * dt); x += (v + nv) / 2 * dt; v = Math.abs(nv) < 5 ? 0 : nv; }
+    mode = v ? 'glide' : 'idle';
+  } else mode = 'idle';
+  if (x < 0 || x > maxX) { x = Math.max(0, Math.min(maxX, x)); v = 0; }
+  const show = Math.min(1, Math.abs(v) / vmax()) * (dir ? 1 : .6);
+  $('edgeL').style.opacity = !grip && v < 0 ? show : 0; $('edgeR').style.opacity = !grip && v > 0 ? show : 0;
+  draw();
+  if (grip || dir || v) raf = requestAnimationFrame(tick); else { raf = 0; mode = 'idle'; readout(); }
+}
+
+// ---- middle-button hold: grab the columns and pan left/right
+addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); }, true);   // no autoscroll icon
+addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); }, true);    // no middle-click paste/open
+addEventListener('pointerdown', e => { if (e.button !== 1) return; e.preventDefault();
+  grip = { id: e.pointerId, lastX: e.clientX }; pend = 0; samples = []; v = 0;
+  try { document.documentElement.setPointerCapture(e.pointerId); } catch {}
+  document.body.classList.add('grip'); kick(); }, true);
+addEventListener('pointermove', e => { cursorX = e.clientX;
+  if (grip && e.pointerId === grip.id) { const dx = e.clientX - grip.lastX; grip.lastX = e.clientX;
+    pend += dx * (S.speed / 2000) * (S.reverse ? 1 : -1); }   // default grab-the-world: drag right, columns follow right
+  if (grip || edgeDir()) kick(); }, true);
+const release = e => { if (!grip || (e && e.pointerId !== grip.id)) return;
+  if (e && e.button !== undefined && e.type === 'pointerup' && e.button !== 1) return;
+  grip = null; document.body.classList.remove('grip');
+  const [a, b] = [samples[0], samples[samples.length - 1]];  // hand the throw to the deceleration glide
+  v = a && b && b[0] - a[0] > 10 && performance.now() - b[0] < 60 ? (b[1] - a[1]) / ((b[0] - a[0]) / 1000) : 0;
+  if (Math.abs(v) < 60) v = 0; kick(); };
+addEventListener('pointerup', release, true);
+addEventListener('lostpointercapture', release, true);
+addEventListener('blur', () => { release(); cursorX = -1; });
+document.documentElement.addEventListener('pointerleave', () => { if (!grip) cursorX = -1; });
+addEventListener('resize', layout);
+layout();
+</script>

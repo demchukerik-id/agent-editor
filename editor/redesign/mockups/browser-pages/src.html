@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Browser pages · mockup</title>
+<style>
+  :root { --ui: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace; --bg: #171311; --panel: #12161f; --bar: #0e121a; --card: #151a24;
+    --line: #2a3440; --steel: #56697a; --dim: #7d8791; --mute: #5d6772; --txt: #d6dde3; --cy: #7cc8ea; --amber: #e2a23c; --red: #d9756a; --pad: 7px; }
+  body.den1 { --pad: 11px; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0b0d10; color: var(--txt); font: 12px var(--ui); overflow: hidden; }
+  button, input { font: inherit; color: inherit; }
+  button { all: unset; cursor: pointer; box-sizing: border-box; }
+  .mk { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid #20262c; color: var(--dim); white-space: nowrap; }
+  .mk b { color: var(--txt); font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; padding: 2px 8px 2px 6px; border: 1px solid #7a7f3a; border-radius: 3px; color: #c9cd8a; }
+  .chip small { color: var(--dim); } .chip svg, .badge svg { width: 30px; height: 16px; }
+  .stage { position: absolute; top: 30px; bottom: 44px; left: 0; right: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; }
+  .bw { width: min(1180px, 96vw); height: min(700px, 90vh); background: var(--panel); border: 1px solid var(--steel); box-shadow: 0 14px 36px rgba(0, 0, 0, .5); display: flex; flex-direction: column; position: relative; }
+
+  /* the browser's own rows (already in our style today) */
+  .trow { height: 32px; background: var(--bar); display: flex; align-items: flex-end; padding-left: 30px; border-bottom: 1px solid var(--line); }
+  .tb { height: 26px; min-width: 128px; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--dim); border: 1px solid transparent; border-bottom: 0; }
+  .tb.on { background: var(--panel); border-color: var(--steel); color: #eef2f5; margin-bottom: -1px; }
+  .tb i { width: 9px; height: 9px; background: var(--cy); } .tb:not(.on) i { background: #44505c; }
+  .tb:hover { color: #fff; }
+  .wc { margin-left: auto; align-self: center; display: flex; gap: 24px; padding-right: 16px; color: #aab4bd; }
+  .tool { height: 36px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border-bottom: 1px solid var(--line); color: #8f9aa5; font-size: 14px; }
+  .addr { flex: 1; height: 24px; border: 1px solid #2f3a46; background: #0c1017; display: flex; align-items: center; gap: 8px; padding: 0 9px; color: #9aa5b0; font-size: 12px; }
+  .addr b { color: var(--mute); font-weight: 400; }
+
+  /* one page frame for every built-in page: head, side list, content */
+  .pg { flex: 1; min-height: 0; display: none; flex-direction: column; } .pg.on { display: flex; }
+  .head { height: 54px; display: flex; align-items: center; gap: 18px; padding: 0 22px; border-bottom: 1px solid var(--line); }
+  .head h1 { margin: 0; width: 196px; font: 500 12px var(--ui); letter-spacing: .2em; text-transform: uppercase; color: #c3ccd4; }
+  .find { position: relative; flex: 1; max-width: 560px; height: 28px; border: 1px solid var(--line); display: flex; align-items: center; padding: 0 10px; background: #0c1017; }
+  .find input { all: unset; flex: 1; color: var(--txt); } .find input::placeholder { color: var(--mute); }
+  .find:focus-within { border-color: transparent; }
+  .find:focus-within::before, .find:focus-within::after { content: ''; position: absolute; width: 7px; height: 7px; border: 1px solid var(--cy); }
+  .find:focus-within::before { left: -1px; top: -1px; border-right: 0; border-bottom: 0; } .find:focus-within::after { right: -1px; bottom: -1px; border-left: 0; border-top: 0; }
+  .head .sp { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--dim); }
+  .body { flex: 1; min-height: 0; display: flex; }
+  .nav { width: 218px; padding: 12px 0; border-right: 1px solid var(--line); overflow: auto; }
+  .nav button { display: flex; width: 100%; padding: var(--pad) 12px var(--pad) 0; color: #9aa5b0; white-space: nowrap; }
+  .nav button::before { content: '  '; white-space: pre; width: 26px; text-align: right; color: var(--amber); }
+  .nav button:hover { color: #fff; }
+  .nav button.on { color: #fff; background: rgba(124, 200, 234, .07); } .nav button.on::before { content: '❯ '; }
+  body.mar1 .nav button.on::before { content: '  '; } body.mar1 .nav button.on { box-shadow: inset 2px 0 0 var(--cy); }
+  .nav hr { border: 0; margin: 0; height: 16px; }
+  .nav small { display: block; padding: 4px 12px 4px 26px; color: var(--mute); font-size: 10.5px; letter-spacing: .14em; }
+  .main { flex: 1; min-width: 0; overflow: auto; padding: 26px 26px 26px; }
+  .main h2 { margin: 0 0 8px; padding-bottom: 6px; font: 500 10.5px var(--ui); letter-spacing: .16em; text-transform: uppercase; color: #aab4bd; max-width: 760px; }
+  .main h2:not(:first-child) { margin-top: 22px; }
+  .rows { max-width: 760px; border: 1px solid var(--line); background: var(--card); }
+  .r { display: flex; align-items: center; gap: 14px; padding: calc(var(--pad) + 3px) 14px; border-bottom: 1px solid #222b36; min-height: 20px; }
+  .r:last-child { border-bottom: 0; } .r:hover { background: rgba(124, 200, 234, .04); }
+  .r .t { flex: 1; min-width: 0; } .r .t small { display: block; margin-top: 3px; color: var(--dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r .go { color: var(--mute); } .r:hover .go { color: var(--amber); }
+  .r .v { color: var(--dim); } .none { padding: 26px 0; color: var(--mute); max-width: 760px; }
+  .ic { width: 26px; height: 26px; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--cy); font-size: 11px; flex: none; }
+  .btn { padding: 3px 10px; border: 1px solid #3d4954; color: #c3ccd4; white-space: nowrap; } .btn:hover { border-color: var(--cy); color: #fff; }
+  .btn.warn:hover { border-color: var(--red); color: var(--red); }
+  /* switch: square, no pill */
+  .sw { position: relative; width: 30px; height: 14px; border: 1px solid #55616d; flex: none; }
+  .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; background: #6b7783; }
+  .sw.on { border-color: var(--cy); } .sw.on::after { left: 18px; background: var(--cy); }
+  body.sw1 .sw { width: auto; height: auto; border: 0; color: var(--mute); } body.sw1 .sw::after { all: unset; content: '[off]'; }
+  body.sw1 .sw.on { color: var(--cy); } body.sw1 .sw.on::after { content: '[on] '; white-space: pre; }
+  .cb { width: 12px; height: 12px; border: 1px solid #55616d; flex: none; } .cb.on { background: var(--cy); border-color: var(--cy); box-shadow: inset 0 0 0 2px var(--card); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; max-width: 1000px; }
+  .card { border: 1px solid var(--line); background: var(--card); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; } .card.off { opacity: .55; }
+  .card .top { display: flex; gap: 12px; } .card p { margin: 4px 0 0; color: var(--dim); line-height: 1.5; } .card .id { color: var(--mute); font-size: 11px; }
+  .card .ft { display: flex; align-items: center; gap: 8px; } .card .ft .sw { margin-left: auto; }
+  .bar { height: 3px; background: #26303b; margin-top: 6px; } .bar i { display: block; height: 100%; background: var(--cy); }
+
+  .opt { position: absolute; display: flex; align-items: center; gap: 5px; padding: 2px 4px; background: rgba(11, 13, 16, .85); white-space: nowrap; font: 11px var(--ui); color: var(--amber); z-index: 5; }
+  .opt button { padding: 1px 6px; border: 1px solid #a8782c; border-radius: 3px; color: #f0c98a; } .opt button.on { background: var(--amber); color: #1a1408; font-weight: 600; }
+  .opt button.pick::after { content: ' •'; } body.notags .opt { display: none; }
+  .demo { position: absolute; bottom: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-top: 1px solid #20262c; }
+  .demo button { padding: 4px 10px; border: 1px solid #323d48; border-radius: 3px; color: #c3ccd4; } .demo button:hover { border-color: var(--cy); color: #fff; }
+  .demo label { margin-left: auto; color: var(--dim); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .badge { position: absolute; right: 10px; bottom: 52px; display: flex; align-items: center; gap: 7px; color: #6f7a85; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="mk"><b>Browser pages</b><span>mockup · made by</span>
+  <span class="chip" title="Meadow v1.0 built this whole page on 2026-12-11">@@MASCOT@@Meadow <small>v1.0 · whole page</small></span><span id="upd"></span></div>
+<div class="stage"><div class="bw" id="bw">
+  <div class="trow" id="tabs"></div>
+  <div class="tool"><span>←</span><span>→</span><span>⟳</span><div class="addr"><b>chrome://</b><span id="url"></span></div><span>⋮</span></div>
+  <div id="pages" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>
+</div></div>
+<div class="badge" title="Made by Meadow v1.0">@@MASCOT@@Meadow v1.0 · browser pages</div>
+<div class="demo" id="demo"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const PAGES = [['settings', 'Settings'], ['extensions', 'Extensions'], ['bookmarks', 'Bookmarks'], ['downloads', 'Downloads'], ['history', 'History']];
+// content: what the real pages hold (names from the browser), not a design of new features
+const SET = [
+  ['You and your account', [['you@example.com', 'signed in', '›'], ['Sync and services', '', '›'], ['Import bookmarks and settings', '', '›']]],
+  ['Autofill', [['Payment methods', '', '›'], ['Addresses and more', '', '›']]],
+  ['Privacy and security', [['Delete browsing data', 'history, cookies, cache', '›'], ['Third-party cookies', 'blocked in private windows', '›'], ['Security', 'standard protection', '›'], ['Site settings', 'what sites can use and show', '›']]],
+  ['Performance', [['Memory saver', 'frees memory from inactive tabs', 1], ['Energy saver', 'on battery only', 0], ['Preload pages', '', 1]]],
+  ['Appearance', [['Mode', '', 'dark'], ['Show home button', '', 0], ['Show bookmarks bar', '', 0], ['Page zoom', '', '100%'], ['Font size', '', 'medium']]],
+  ['Search engine', [['Search engine used in the address bar', '', 'Google'], ['Manage search engines and site search', '', '›']]],
+  ['Default browser', [['Make this the default browser', '', 'btn:Make default']]],
+  ['On startup', [['Open the New Tab page', '', 'cb0'], ['Continue where you left off', '', 'cb1'], ['Open a specific set of pages', '', 'cb0']]],
+  null,
+  ['Languages', [['Preferred languages', 'English', '›'], ['Spell check', '', 1], ['Offer to translate pages', '', 0]]],
+  ['Downloads', [['Location', 'C:\\Users\\you\\Downloads', 'btn:Change'], ['Ask where to save each file', '', 0], ['Show downloads when they are done', '', 1]]],
+  ['Accessibility', [['Live caption', '', 0], ['Show a quick highlight on the focused object', '', 0], ['Navigate pages with a text cursor', '', 0]]],
+  ['System', [['Continue running background apps when closed', '', 0], ['Use graphics acceleration when available', '', 1], ['Open your computer\'s proxy settings', '', '›']]],
+  ['Reset settings', [['Restore settings to their original defaults', '', '›']]],
+];
+const EXT = [['A', 'Agent Editor Link', '0.1.0', 'Lists open tabs and sends the active page\'s address and title to Agent Editor.', 'llijiabnchegehpjnccbmchookehjdfk', 1],
+  ['a', 'agents-editor-browser new tab', '1.4', 'The new-tab page and its short menu: search, your top sites, open tabs and windows.', 'bgpfnhpbcnakgoalhfmoednogmmnjodg', 1],
+  ['a', 'agents-editor-browser look', '1.0', 'The colours: dark ground, steel lines, cyan accent.', 'aeblfdkhhhdcdjpifhhbdiojplfjncoa', 1]];
+const BM = { 'Bookmarks bar': [['GitHub', 'github.com'], ['Shopify admin', 'admin.shopify.com'], ['ShipStation', 'ship.shipstation.com'], ['Katana', 'factory.katanamrp.com']], 'Work': [['Google Sheets', 'docs.google.com/spreadsheets'], ['Slack', 'app.slack.com'], ['FedEx Billing', 'fedex.com/billing']], 'Reading': [['Chromium source', 'source.chromium.org'], ['MDN', 'developer.mozilla.org']], 'Other bookmarks': [] };
+const DL = [['tern-159.0.8154.59-win-x64.zip', 'github.com', '203 MB', 100], ['invoice-2026-12.pdf', 'fedex.com', '184 KB', 100], ['katana-export.csv', 'factory.katanamrp.com', '2.1 MB', 100], ['screen-recording.mp4', 'drive.google.com', '48 of 96 MB', 50]];
+const HI = [['Today', [['20:54', 'Settings', 'chrome://settings'], ['20:53', 'Extensions', 'chrome://extensions'], ['20:41', 'Two Minute Papers', 'youtube.com'], ['20:12', 'tern-browser · Actions', 'github.com']]], ['Yesterday', [['21:51', 'Google', 'google.com'], ['21:44', 'New tab', 'chrome://newtab'], ['19:02', 'Orders', 'admin.shopify.com']]]];
+const OPTS = [['sw', 'switches', ['1 square', '2 text'], 0], ['den', 'rows', ['1 compact', '2 roomy'], 0], ['mar', 'active entry', ['1 amber ❯', '2 cyan bar'], 0]];
+const st = Object.assign({ page: 0, sec: 0, sw: 0, den: 0, mar: 0, tags: true, q: '', folder: 'Bookmarks bar', dev: true }, JSON.parse(sessionStorage.getItem('bp1') || '{}'));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sw = (on, k) => `<button class="sw${on ? ' on' : ''}" data-sw="${k}" aria-label="switch"></button>`;
+const flags = JSON.parse(sessionStorage.getItem('bp1f') || '{}');   // switches the user flipped
+const gone = new Set(JSON.parse(sessionStorage.getItem('bp1g') || '[]'));   // rows the user removed
+const val = (k, d) => (k in flags ? flags[k] : d);
+const hit = (...t) => !st.q || t.join(' ').toLowerCase().includes(st.q.toLowerCase());
+const row = (k, name, sub, v) => {
+  let end = '';
+  if (v === 0 || v === 1) end = sw(val(k, !!v), k);
+  else if (v === '›') end = '<span class="go">›</span>';
+  else if (/^cb/.test(v)) end = `<button class="cb${val('start', 1) === k ? ' on' : (!('start' in flags) && v === 'cb1' ? ' on' : '')}" data-radio="${k}"></button>`;
+  else if (/^btn:/.test(v)) end = `<button class="btn" data-say="${esc(v.slice(4))}">${esc(v.slice(4))}</button>`;
+  else end = `<span class="v">${esc(v)}</span>`;
+  return `<div class="r"><div class="t">${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ''}</div>${end}</div>`;
+};
+const frame = (id, title, ph, side, main, extra = '') => `<div class="pg${PAGES[st.page][0] === id ? ' on' : ''}" data-pg="${id}"><div class="head"><h1>${title}</h1>` +
+  `<div class="find"><input placeholder="${ph}" value="${esc(st.q)}" data-find></div><div class="sp">${extra}</div></div><div class="body">${side ? `<div class="nav">${side}</div>` : ''}<div class="main">${main}</div></div></div>`;
+const none = (what) => `<div class="none">no ${what} match "${esc(st.q)}"</div>`;
+
+function settings() {
+  const side = SET.map((s, i) => s ? `<button class="${i === st.sec && !st.q ? 'on' : ''}" data-sec="${i}">${s[0]}</button>` : '<hr>').join('');
+  const secs = SET.map((s, i) => [s, i]).filter(([s, i]) => s && (st.q ? s[1].some((r) => hit(s[0], r[0], r[1])) : i === st.sec));
+  const main = secs.map(([s, i]) => `<h2>${s[0]}</h2><div class="rows">${s[1].filter((r) => !st.q || hit(s[0], r[0], r[1])).map((r, j) => row(`s${i}.${j}`, r[0], r[1], r[2])).join('')}</div>`).join('') || none('settings');
+  return frame('settings', 'Settings', 'search settings', side, main);
+}
+function extensions() {
+  const list = EXT.filter((e) => !gone.has(e[4]) && hit(e[1], e[3]));
+  const main = (st.dev ? '<div style="display:flex;gap:8px;margin-bottom:16px"><button class="btn" data-say="Load unpacked">Load unpacked</button><button class="btn" data-say="Pack extension">Pack extension</button><button class="btn" data-say="Update">Update</button></div>' : '') +
+    '<h2>All extensions</h2>' + (list.length ? `<div class="cards">${list.map((e) => `<div class="card${val(e[4], 1) ? '' : ' off'}"><div class="top"><div class="ic">${e[0]}</div><div><b>${e[1]}</b> <span class="v" style="color:var(--dim)">${e[2]}</span><p>${e[3]}</p></div></div>` +
+    (st.dev ? `<div class="id">ID ${e[4]}</div>` : '') + `<div class="ft"><button class="btn" data-say="Details: ${e[1]}">Details</button><button class="btn warn" data-gone="${e[4]}">Remove</button>${sw(val(e[4], 1), e[4])}</div></div>`).join('')}</div>` : none('extensions'));
+  const side = '<button class="on">My extensions</button><button data-say="Site permissions">Site permissions</button><button data-say="Keyboard shortcuts">Keyboard shortcuts</button><hr><small>WEB STORE ›</small>';
+  return frame('extensions', 'Extensions', 'search extensions', side, main, `developer mode ${sw(st.dev, 'dev')}`);
+}
+function bookmarks() {
+  const side = Object.keys(BM).map((f) => `<button class="${f === st.folder && !st.q ? 'on' : ''}" data-folder="${f}">${f}</button>`).join('');
+  const list = (st.q ? Object.values(BM).flat() : BM[st.folder]).filter((b) => !gone.has(b[1]) && hit(b[0], b[1]));
+  const main = `<h2>${st.q ? 'Search results' : st.folder}</h2>` + (list.length ? `<div class="rows">${list.map((b) => `<div class="r"><div class="ic">${b[0][0]}</div><div class="t">${b[0]}<small>${b[1]}</small></div><button class="btn warn" data-gone="${b[1]}">Delete</button></div>`).join('')}</div>` : st.q ? none('bookmarks') : '<div class="none">this folder is empty</div>');
+  return frame('bookmarks', 'Bookmarks', 'search bookmarks', side, main, '<button class="btn" data-say="Add new bookmark">+ bookmark</button><button class="btn" data-say="Add new folder">+ folder</button>');
+}
+function downloads() {
+  const list = DL.filter((d) => !gone.has(d[0]) && hit(d[0], d[1]));
+  const main = '<h2>Today</h2>' + (list.length ? `<div class="rows">${list.map((d) => `<div class="r"><div class="ic">↓</div><div class="t">${d[0]}<small>${d[1]} · ${d[2]}</small>${d[3] < 100 ? `<div class="bar"><i style="width:${d[3]}%"></i></div>` : ''}</div>` +
+    (d[3] < 100 ? `<button class="btn" data-say="Paused">Pause</button>` : `<button class="btn" data-say="Shown in folder">Show in folder</button>`) + `<button class="btn warn" data-gone="${d[0]}">Remove</button></div>`).join('')}</div>` : none('downloads'));
+  return frame('downloads', 'Downloads', 'search downloads', '', main, '<button class="btn" data-say="Opened the downloads folder">Open folder</button>');
+}
+function history() {
+  const side = '<button class="on">History</button><button data-say="Tabs from other devices">Other devices</button><hr><button data-say="Delete browsing data">Delete browsing data</button>';
+  const main = HI.map(([day, items]) => { const l = items.filter((h) => !gone.has(day + h[0]) && hit(h[1], h[2]));
+    return l.length ? `<h2>${day}</h2><div class="rows">${l.map((h) => `<div class="r"><span class="v">${h[0]}</span><div class="t">${h[1]}<small>${h[2]}</small></div><button class="btn warn" data-gone="${day + h[0]}">Remove</button></div>`).join('')}</div>` : ''; }).join('') || none('history entries');
+  return frame('history', 'History', 'search history', side, main);
+}
+let said = '';
+function paint(keep) {
+  document.body.className = `sw${st.sw} den${st.den} mar${st.mar}` + (st.tags ? '' : ' notags');
+  $('#tabs').innerHTML = PAGES.map((p, i) => `<button class="tb${i === st.page ? ' on' : ''}" data-page="${i}"><i></i>${p[1]}</button>`).join('') + '<div class="wc"><span>—</span><span>☐</span><span>✕</span></div>';
+  $('#url').textContent = PAGES[st.page][0] + (said ? '   → ' + said : '');
+  const at = keep && document.activeElement?.matches?.('[data-find]') ? document.activeElement.selectionStart : null;
+  $('#pages').innerHTML = settings() + extensions() + bookmarks() + downloads() + history();
+  if (at !== null) { const f = $('.pg.on [data-find]'); f.focus(); f.setSelectionRange(at, at); }
+  $$('.opt').forEach((o) => o.remove());
+  const pg = $('.pg.on'), anchors = { sw: $('.head .sw', pg) || $('.main .sw', pg), den: $('.main h2', pg), mar: $('.nav button.on', pg) };
+  OPTS.forEach(([k, label, names, pick]) => { const a = anchors[k]; if (!a) return;
+    const o = document.createElement('div'); o.className = 'opt';
+    o.innerHTML = `<span>${label}</span>` + names.map((n, i) => `<button data-k="${k}" data-v="${i}" class="${st[k] === i ? 'on' : ''}${pick === i ? ' pick' : ''}">${n}</button>`).join('');
+    $('#bw').appendChild(o); const b = $('#bw').getBoundingClientRect(), r = a.getBoundingClientRect();
+    if (k === 'mar') { const last = $$('.nav button', pg).pop().getBoundingClientRect(); o.style.left = last.left - b.left + 26 + 'px'; o.style.top = last.bottom - b.top + 16 + 'px'; o.style.flexWrap = 'wrap'; o.style.width = '180px'; }
+    else if (k === 'sw') { const fits = r.right - b.left + 12 + o.offsetWidth <= b.width - 6;   // beside the first switch, or under it at the window's edge
+      o.style.left = (fits ? r.right - b.left + 12 : b.width - o.offsetWidth - 8) + 'px'; o.style.top = r.top - b.top + (fits ? -2 : 20) + 'px'; }
+    else { const h = $('.main h2', pg).getBoundingClientRect(); const beside = h.right - b.left + 14 + o.offsetWidth <= b.width - 6;   // right of the section line, or above its right end
+      o.style.left = (beside ? h.right - b.left + 14 : h.right - b.left - o.offsetWidth) + 'px'; o.style.top = h.top - b.top - (beside ? 3 : 22) + 'px'; } });
+  sessionStorage.setItem('bp1', JSON.stringify(st)); sessionStorage.setItem('bp1f', JSON.stringify(flags)); sessionStorage.setItem('bp1g', JSON.stringify([...gone]));
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-page],[data-sec],[data-sw],[data-radio],[data-say],[data-gone],[data-folder],[data-k],[data-d]'); if (!t) return;
+  const d = t.dataset; said = '';
+  if (d.page !== undefined) { st.page = +d.page; st.q = ''; }
+  else if (d.sec !== undefined) { st.sec = +d.sec; st.q = ''; }
+  else if (d.sw !== undefined) { if (d.sw === 'dev') st.dev = !st.dev; else flags[d.sw] = !val(d.sw, t.classList.contains('on')); }
+  else if (d.radio !== undefined) flags.start = d.radio;
+  else if (d.say !== undefined) said = d.say;
+  else if (d.gone !== undefined) gone.add(d.gone);
+  else if (d.folder !== undefined) { st.folder = d.folder; st.q = ''; }
+  else if (d.k !== undefined) st[d.k] = +d.v;
+  else if (d.d !== undefined) return demo(+d.d);
+  paint();
+});
+document.addEventListener('input', (e) => { if (e.target.matches('[data-find]')) { st.q = e.target.value; paint(true); } });
+function demo(n) {
+  if (n === 0) { Object.assign(st, { page: 0, sec: 0, sw: 0, den: 0, mar: 0, tags: true, q: '', folder: 'Bookmarks bar', dev: true }); for (const k in flags) delete flags[k]; gone.clear(); said = ''; }
+  else if (n <= PAGES.length) { st.page = n - 1; st.q = ''; }
+  else { st.page = 0; st.q = 'page'; }
+  paint();
+}
+$('#demo').innerHTML = PAGES.map((p, i) => `<button data-d="${i + 1}">${i + 1} ${p[1]}</button>`).join('') + `<button data-d="${PAGES.length + 1}">${PAGES.length + 1} Search "page"</button>` + '<button data-d="0">Reset</button><label><input type="checkbox" id="tg" checked> option tags</label>';
+$('#tg').onchange = (e) => { st.tags = e.target.checked; paint(); };
+$('#upd').textContent = '· updated ' + new Date(document.lastModified).toLocaleString('en-US', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace('/', '-').replace(',', '');
+const m = location.hash.match(/^#p(\d)$/); if (m) st.page = +m[1];
+paint(); $('#tg').checked = st.tags;
+
+if (location.hash === '#test') (async () => {
+  const errs = []; window.onerror = (x) => errs.push(String(x)); const ok = (n, v) => { if (!v) errs.push('FAIL ' + n); };
+  try {
+    demo(0); const on = () => $('.pg.on');
+    ok('five tabs, no passwords', $$('#tabs .tb').length === 5 && !/assword/.test($('#bw').textContent));
+    for (let i = 0; i < PAGES.length; i++) { $(`#tabs [data-page="${i}"]`).click(); ok('page ' + PAGES[i][1], on().dataset.pg === PAGES[i][0] && $('#url').textContent === PAGES[i][0]);
+      const b = $('#bw').getBoundingClientRect(); ok('fits ' + i, $$('.head, .nav, .main', on()).every((x) => x.getBoundingClientRect().right <= b.right + 1));
+      const hits = (x, y) => !(x.right <= y.left || x.left >= y.right || x.bottom <= y.top || x.top >= y.bottom);
+      const tags = $$('.opt').map((o) => o.getBoundingClientRect()), parts = $$('.rows, .card, .nav button, .find, .main h2, .main .btn, .head h1', on()).map((x) => x.getBoundingClientRect());
+      const want = 1 + ($('.nav', on()) ? 1 : 0) + ($('.sw', on()) ? 1 : 0);
+      ok('tag count ' + i + ' ' + tags.length + '/' + want, tags.length === want);
+      ok('tags inside ' + i + ' ' + tags.map((r) => [r.left, r.top, r.right, r.bottom].map(Math.round).join(',')).join(' ; ') + ' in ' + [b.left, b.top, b.right, b.bottom].map(Math.round).join(','), tags.every((r) => r.right <= b.right && r.left >= b.left && r.top >= b.top && r.bottom <= b.bottom));
+      ok('tags cover nothing ' + i, tags.every((t, n) => parts.every((p) => !hits(t, p)) && tags.every((u, m) => m === n || !hits(t, u)))); }
+    $('#tabs [data-page="0"]').click(); ok('13 settings sections', $$('.nav [data-sec]', on()).length === 13);
+    $('.nav [data-sec="4"]', on()).click(); ok('appearance shown', $('.main h2', on()).textContent === 'Appearance' && $$('.main .r', on()).length === 5);
+    const s = $('.main .sw', on()), was = s.classList.contains('on'); s.click(); ok('switch flips', $('.main .sw', on()).classList.contains('on') !== was);
+    $('.nav [data-sec="7"]', on()).click(); $$('.cb', on())[0].click(); ok('startup choice moves', $$('.cb', on())[0].classList.contains('on') && !$$('.cb', on())[1].classList.contains('on'));
+    const f = $('[data-find]', on()); f.value = 'page'; f.dispatchEvent(new Event('input', { bubbles: true })); ok('search finds across sections', $$('.main h2', on()).length >= 2 && $$('.main .r', on()).length >= 4);
+    const f2 = $('[data-find]', on()); f2.value = 'zzzz'; f2.dispatchEvent(new Event('input', { bubbles: true })); ok('search empty state', !!$('.none', on()));
+    $('#tabs [data-page="1"]').click(); ok('3 extensions', $$('.card', on()).length === 3);
+    $('.card .sw', on()).click(); ok('extension off', $('.card', on()).classList.contains('off'));
+    $('.head .sw', on()).click(); ok('developer mode hides ids', !$('.card .id', on()) && !$('[data-say="Load unpacked"]', on()));
+    $('.card [data-gone]', on()).click(); ok('remove extension', $$('.card', on()).length === 2);
+    $('#tabs [data-page="2"]').click(); $('[data-folder="Work"]', on()).click(); ok('folder opens', $$('.main .r', on()).length === 3);
+    $('[data-folder="Other bookmarks"]', on()).click(); ok('empty folder', !!$('.none', on()));
+    $('#tabs [data-page="3"]').click(); ok('downloads + progress', $$('.main .r', on()).length === 4 && !!$('.bar', on()));
+    $('#tabs [data-page="4"]').click(); $('.main [data-gone]', on()).click(); ok('history remove', $$('.main .r', on()).length === 6);
+    ok('no dashed lines', $$('#bw *').every((x) => { const c = getComputedStyle(x); return !/dashed/.test(c.borderTopStyle + c.borderBottomStyle + c.borderLeftStyle + c.borderRightStyle); }));
+    $('#tabs [data-page="1"]').click(); $('.opt [data-k="sw"][data-v="1"]').click(); ok('text switches', document.body.classList.contains('sw1'));
+    $('.opt [data-k="den"][data-v="1"]').click(); ok('roomy', document.body.classList.contains('den1'));
+    $('.opt [data-k="mar"][data-v="1"]').click(); ok('cyan bar', document.body.classList.contains('mar1'));
+    $('#tg').click(); ok('tags off', getComputedStyle($('.opt')).display === 'none'); $('#tg').click();
+    for (const n of [1, 2, 3, 4, 5, 6, 0]) demo(n);
+    ok('reset', st.page === 0 && st.sw === 0 && !gone.size && $$('.card').length === 3);
+  } catch (x) { errs.push('THROW ' + x.message); }
+  document.title = errs.length ? 'TEST ' + errs.join(' | ') : 'TEST OK';
+})();
+let seen = null;
+setInterval(() => { const s = document.createElement('script'); s.src = 'index.version.js?' + Date.now();
+  s.onload = () => { s.remove(); if (seen === null) seen = window.PAGE_VERSION; else if (window.PAGE_VERSION !== seen) location.reload(); }; s.onerror = () => s.remove(); document.head.appendChild(s); }, 1000);
+</script>
+</body>
+</html>

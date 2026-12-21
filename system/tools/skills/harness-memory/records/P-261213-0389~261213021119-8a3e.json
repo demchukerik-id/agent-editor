@@ -1,0 +1,28 @@
+{
+  "aid": "261213021119-8a3e",
+  "at": "2026-12-13",
+  "by": "Vale v1.0",
+  "model": "claude-fable-5-2",
+  "domain": "hooks",
+  "what": "agent-board --changes: first line now starts 'agent-board: other agents, changed ...' instead of '[agent-board] ...'; agent-orient's rebuild-error line switched the same way",
+  "why": "reproduced in a headless Codex run with a forced board change: 'UserPromptSubmit Failed' and BOARD=no. The same cause as the start digest fixed under P-261213-1962 attempt 5",
+  "files": [
+    "~/agent-editor/claude/scripts/agent-board",
+    "~/agent-editor/claude/scripts/agent-orient"
+  ],
+  "predicted": [
+    "the same Codex run shows no UserPromptSubmit Failed and BOARD=yes with the first line quoted",
+    "Claude sessions still get the board update on each prompt"
+  ],
+  "observed": {
+    "at": "2026-12-13",
+    "fixed": [
+      "same headless Codex run after the change: no UserPromptSubmit Failed (7 Completed, 6 + 1 Failed before), BOARD=yes with the new first line quoted"
+    ],
+    "missed": [
+      "Claude side checked only by running the board by hand from a Claude pane (prints the new line, exit 0); not yet seen arriving in a live Claude prompt"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

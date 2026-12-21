@@ -1,0 +1,26 @@
+{
+  "aid": "261129125230-b5d1",
+  "at": "2026-11-29",
+  "by": "Lark",
+  "model": "",
+  "domain": "hooks",
+  "what": "strip.py keep_height: when the window width changed since the last settled resize, refresh every client on the window and mark the picture for redraw even if the height was held",
+  "why": "a width change makes the editor terminal reflow its rows; only a full repaint by tmux plus a picture redraw restores them",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/strip/strip.py"
+  ],
+  "predicted": [
+    "after a neighbour tab opens beside a strip, the strip repaints within ~0.3 s: mascot back, box border on one row"
+  ],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "compiles; a test strip on the fix runs keep_height after each width change (trace) and repaints clean in the editor (window captures)"
+    ],
+    "missed": [
+      "the original glitch was not reproduced: the editor now lays tabs out as canvas cards, so opening a tab beside no longer narrows a strip; confirm on the next real width change"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

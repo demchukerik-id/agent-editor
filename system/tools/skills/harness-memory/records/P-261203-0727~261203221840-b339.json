@@ -1,0 +1,29 @@
+{
+  "aid": "261203221840-b339",
+  "at": "2026-12-03",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "html-file: new references/sessions/ folder (README with format), per-session log.md + shots/ + report.md; SKILL.md Read-first item 5 and workflow step 7 make recording every page session a standing rule",
+  "why": "Erik 2026-12-03: record each html editing session, report into the skill, so agents learn his adjustments over time and have examples",
+  "files": [
+    "~/agent-editor/tools/skills/html-file/SKILL.md",
+    "~/agent-editor/tools/skills/html-file/references/sessions",
+    "~/agent-editor/tools/skills/html-file",
+    "~/agent-editor/tools/skills/html-file/references/sessions/2026-12-05-disk-map/log.md"
+  ],
+  "predicted": [
+    "the next agent building a page reads the last session reports, starts simpler and records its own session folder with log, shots and report without being asked"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "rule still in html-file SKILL.md (Read-first item 5, step 7 lines 62-64); 8 session folders recorded Dec 3-8 (repo-tree, motion-study, disk-map, kurzgesagt, one-app, lowpoly, mascot-worlds, hand-lessons), each with log.md, 7 with shots/"
+    ],
+    "missed": [
+      "only 2 of 8 folders have report.md (repo-tree, one-app), so the newest-3-reports read step mostly finds none; no session folder after 2026-12-08; 'starts simpler' not measurable from files"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

@@ -1,0 +1,24 @@
+{
+  "aid": "261205151131-f25d",
+  "at": "2026-12-05",
+  "by": "Cairn v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "",
+  "what": "moved gstack and its 37 generated skills from C:\\Users\\demch\\.claude\\skills to the Recycle Bin; kept memory-used, overstory-guide, sandbox-manager, wasp-gas-deploy, zamena; also recycled ~/.gstack and C:\\tmp\\.gstack",
+  "why": "Erik 2026-12-05: 'GStack has to be deleted'",
+  "files": [
+    "/mnt/c/Users/demch/.claude/skills"
+  ],
+  "predicted": [
+    "new sessions under /mnt/c/Users/demch no longer list autoplan, browse, qa, ship and the other gstack skills; the 5 kept skills still list"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "C:\\Users\\demch\\.claude\\skills holds only memory-used, overstory-guide, sandbox-manager, wasp-gas-deploy, zamena; ~/.gstack and C:\\tmp\\.gstack gone; this session (cwd under /mnt/c/Users/demch) lists the 5 kept skills and no autoplan/browse/qa/ship"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Browser agent pointer: cursor with its flame soul</title>
+<style>
+  :root { --mono: Consolas, "Cascadia Mono", monospace; --amber: #e2a23c; }
+  html, body { margin: 0; height: 100%; background: #0b0d12; color: #cfc9c1; font: 13px var(--mono); overflow: hidden; }
+  .stage { display: grid; grid-template-rows: 1fr 46px; height: 100%; }
+  .page { position: relative; margin: 16px 16px 0; background: #f6f4ef; color: #2b2622; overflow: hidden; border: 1px solid #2a3440; }
+  .doc { max-width: 640px; margin: 36px auto; font: 15px/1.75 Georgia, serif; }
+  .doc h1 { font: 600 22px/1.3 "Segoe UI", sans-serif; margin: 0 0 14px; }
+  .doc p { margin: 0 0 16px; }
+  .doc .btn { display: inline-block; font: 600 13px "Segoe UI", sans-serif; background: #1d6fd8; color: #fff; padding: 8px 14px; border-radius: 6px; }
+  mark { background: transparent; color: inherit; }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+  .bottom { background: #0d1016; border-top: 1px solid #1c232c; display: flex; align-items: center; gap: 10px; padding: 0 12px; white-space: nowrap; overflow: hidden; color: #8f9aa5; font-size: 12px; }
+  .bottom button { font: 12px var(--mono); background: none; border: 1px solid #56697a; color: #cfc9c1; height: 26px; padding: 0 10px; cursor: pointer; } .bottom button b { color: var(--amber); font-weight: 400; margin-right: 6px; }
+  .tag { color: var(--amber) !important; border: 1px solid var(--amber) !important; height: 22px !important; padding: 0 7px !important; font-size: 11px !important; }
+  .tag.pick { border-style: dotted !important; } .tag.on { background: rgba(226, 162, 60, .16) !important; }
+  .grp { display: flex; align-items: center; gap: 5px; }
+  .badge { margin-left: auto; color: #6f7a85; font-size: 11px; }
+</style></head>
+<body>
+<div class="stage" id="app">
+  <div class="page" id="page">
+    <div class="doc" id="doc">
+      <h1>Order #10451 · gift, ships to Kelowna</h1>
+      <p>The customer paid on <mark>December 11 at 2:26 PM</mark> and asked for gift wrapping. The order holds two items: the Rose Quartz Roller and the <mark>Amethyst Bracelet, size M</mark>. Both are in stock in the Kelowna bin.</p>
+      <p>The shipping label has not been bought yet. FedEx Ground is the chosen service, at <mark>CA$11.50</mark>. The note on the order reads: please do not include the price in the package.</p>
+      <p>Tracking will be sent to the customer once the label is created. The order is tagged <mark>late</mark> because it is older than five days.</p>
+      <p class="act"><input id="note" placeholder="Note to the packer" style="font:14px Georgia,serif;padding:7px 9px;width:260px;border:1px solid #c8c0b4;border-radius:5px;background:#fff"> <span class="btn" id="buy">Buy label</span></p>
+    </div>
+    <canvas id="fx"></canvas>
+  </div>
+  <div class="bottom">
+    <button id="d1"><b>1</b>read</button><button id="d5"><b>2</b>type a note</button><button id="d2"><b>3</b>click Buy label</button><button id="d4"><b>4</b>two agents</button><button id="d3"><b>5</b>idle</button>
+    <span class="grp">agent colour: <button class="tag pick on" data-o="col" data-v="olive">olive</button><button class="tag" data-o="col" data-v="amber">amber</button><button class="tag" data-o="col" data-v="steel">steel</button></span>
+    <span class="grp">speed: <button class="tag" data-o="speed" data-v="1">normal</button><button class="tag pick on" data-o="speed" data-v="0.6">slower</button><button class="tag" data-o="speed" data-v="0.4">slowest</button></span>
+    <span class="grp">code disk: <button class="tag pick on" data-o="disk" data-v="on">on while moving</button><button class="tag" data-o="disk" data-v="off">off</button></span>
+    <span class="grp">noted text: <button class="tag pick on" data-o="marks" data-v="on">marked</button><button class="tag" data-o="marks" data-v="off">off</button></span>
+    <span class="badge">Drift v1.1 · browser agent pointer mockup 4 (eased paths, soul beside the label)</span>
+  </div>
+</div>
+<script>
+// The agent's pointer (mockup 4): an arrow in the agent's own colour whose tip is the exact point it acts on, a label
+// beside it saying who it is and what it does now (reading, click, type), and its flame soul hanging below-left of the
+// arrow the way the Defense soul moves when you hold it on the upgrade wheel (Starling): rows on springs that trail and
+// wobble, breathing, blinking, eyes that look where it goes, a quiet disk of code characters while it travels.
+// The arrow moves on eased paths: every move has a soft start and a soft stop on a slightly curved line, and moves that
+// follow each other overlap for a moment, so a line end is one rounded turn instead of a stop and a corner. The tip
+// ends exactly on the point it was sent to. The label sits right of the arrow and the soul left of it, and the soul can
+// only swing a few pixels towards the label, so the two never cover each other. The text it reads is marked in its
+// colour exactly where the tip passes; a click leaves a dot and a ring on the very pixel. Several agents can work on one
+// page at once, each with its own pointer and colour.
+const $ = (id) => document.getElementById(id), app = $('app'), page = $('page'), cv = $('fx');
+let ctx, W = 0, H = 0;
+const size = () => { const d = devicePixelRatio || 1, r = page.getBoundingClientRect(); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx = cv.getContext('2d'); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.imageSmoothingEnabled = false; };
+size(); addEventListener('resize', size);
+const ROWS = ['.........l.......', '........bl.......', '.......bbl.......', '......bbl........', '......bbl........', '.....dbbbl.......', '.....dbbbl..b....', '...b.dbbbbl.bb...',
+  '...bbdbbbblbbb...', '..dbbbbbllbbbd...', '..dbbbblwlbbbdb..', '.dbbbblwwllbbbd..', '.dbbblwwwwllbbd..', '.dbblwwwwwwwlbbd.', '.dbblwkwwwkwlbbd.', '.ddblwkwwwkwlbbd.',
+  '..dbblwwwwwlbbd..', '..ddbblwwwlbbdd..', '...ddbblllbbdd...', '.....ddbbbdd.....', '.......ddd.......'];
+const SPAN = ROWS.map((r) => [r.search(/[^.]/), r.length - r.split('').reverse().join('').search(/[^.]/)]);   // first filled column, and one past the last
+const COLORS = { olive: '#7A7F3A', amber: '#C98E3A', plum: '#7E4A6E', steel: '#6E86A0', cherry: '#B04A5A' };
+const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const shade = (hex, f) => 'rgb(' + rgb(hex).map((v) => Math.max(0, Math.min(255, Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f)))).join(',') + ')';
+const SUB = 1 / 240, PW = 2.4, NR = ROWS.length, LH = 16, LFONT = '11px Consolas, "Cascadia Mono", monospace';
+const AX = -23, AY = 72;   // where the soul's foot hangs, measured from the arrow's tip: below and to the left
+const spring = (s, t, r, z, dt, tv = 0) => { const k = (2 * Math.PI / r) ** 2, c = 4 * Math.PI * z / r; s.v += (-k * (s.x - t) - c * (s.v - tv)) * dt; s.x += s.v * dt; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// a limit without a wall: x passes through near 0 and flattens out at -n and +p
+const soft = (x, n, p) => x >= 0 ? p * Math.tanh(x / p) : -n * Math.tanh(-x / n);
+// keep v between lo and hi, easing into either limit over the last 14 px instead of stopping dead
+const within = (v, lo, hi) => { const k = 14, low = (x, l) => x > l + k ? x : x < l - k ? l : l + (x - l + k) ** 2 / (4 * k); return hi < lo ? (lo + hi) / 2 : -low(-low(v, lo), -hi); };
+// progress 0..1 of a move: the speed rises on a half cosine over the first `a` of the time, holds, and falls the same way (no jolt at either end)
+const ease = (u, a) => { const vm = 1 / (1 - a), up = (x) => vm * (x / 2 - a / (2 * Math.PI) * Math.sin(Math.PI * x / a)); return u <= 0 ? 0 : u >= 1 ? 1 : u < a ? up(u) : u > 1 - a ? 1 - up(1 - u) : vm * (u - a / 2); };
+const GL = '{}()[];=+*<>/.:01#~';
+let diskOn = true, marksOn = true, SPEED = .6;   // SPEED < 1 = slower
+const agents = [], MARKS = [...document.querySelectorAll('mark')];
+const TEST = location.hash.startsWith('#test'), probe = { frames: 0, over: 0, out: 0, gap: 1e9, raw: 1e9, acc: 0, click: 0 };
+
+class Agent {
+  constructor(name, colour, x, y) {
+    this.name = name; this.P = { x, y }; this.V = { x: 0, y: 0 }; this.base = { x, y }; this.goal = { x, y }; this.moves = []; this.pen = null;
+    this.S = { bx: { x: x + AX, v: 0 }, by: { x: y + AY, v: 0 }, X: x + AX, Y: y + AY, ax: x + AX, ay: y + AY, rows: ROWS.map(() => ({ x: { x: 0, v: 0 }, y: { x: 0, v: 0 } })), look: { x: 0, v: 0 }, t: Math.random() * 5, blinkAt: 1.5, spin: 0, squash: { x: 0, v: 0 }, moving: 0 };
+    this.orb = Array.from({ length: 16 }, () => { const rr = 10 + Math.pow(Math.random(), .8) * 12; return { a: Math.random() * 6.283, r: rr, dir: Math.random() < .72 ? 1 : -1, sp: .55 + 14 / rr, ph: Math.random() * 6.283, ch: GL[Math.floor(Math.random() * GL.length)], al: .35 + Math.random() * .35, swap: 1 + Math.random() * 4 }; });
+    this.parts = []; this.dots = []; this.label = ''; this.run = 0; this.tap = 9;
+    this.lw = 0; this.nw = 0; this.spot = 'A'; this.lal = 1; this.old = null; this.lb = { x, y, w: 0, h: LH }; this.setColour(colour);
+  }
+  setColour(name) {
+    const base = COLORS[name]; this.base0 = base;
+    this.pal = { b: shade(base, 1.18), d: shade(base, .72), l: shade(base, 1.5), w: '#d8c7a0', k: '#1a1a1e' };
+    this.mark = `rgba(${rgb(base).join(',')},.28)`;
+    this.body = document.createElement('canvas'); this.body.width = 17; this.body.height = NR;
+    const g = this.body.getContext('2d'); this.eyes = [];
+    ROWS.forEach((row, y) => [...row].forEach((c, x) => { if (c === 'k') { this.eyes.push({ x, y }); c = 'w'; } if (this.pal[c]) { g.fillStyle = this.pal[c]; g.fillRect(x, y, 1, 1); } }));
+  }
+  // ---- the arrow's path
+  // One move: from where the arrow will come to rest to p, in ms (at speed 1), on a slightly bowed line (or the curve
+  // given by c1, c2). The promise is kept `blend` ms before the end, so the next move can start inside this one's stop.
+  moveTo(p, ms, o = {}) {
+    const g = this.goal, d = [p[0] - g.x, p[1] - g.y], L = Math.hypot(d[0], d[1]) || 1, h = (o.bow ?? 1) * Math.min(20, L * .07) * 4 / 3, nx = d[1] / L * h, ny = -d[0] / L * h;
+    this.goal = { x: p[0], y: p[1] }; ms = Math.max(ms, 16);
+    return new Promise((res) => this.moves.push({ t: 0, dur: ms / 1000, a: o.a ?? .5, free: 1 - Math.min(.5, (o.blend || 0) / ms), d, res, pen: o.pen,
+      c1: o.c1 || [d[0] / 3 + nx, d[1] / 3 + ny], c2: o.c2 ? [d[0] + o.c2[0], d[1] + o.c2[1]] : [d[0] * 2 / 3 + nx, d[1] * 2 / 3 + ny] }));
+  }
+  glide(p, o) { return this.moveTo(p, 380 + 30 * Math.sqrt(Math.hypot(p[0] - this.goal.x, p[1] - this.goal.y)), o); }   // longer ways take longer, but not in proportion
+  rest(ms) { return this.moveTo([this.goal.x, this.goal.y], ms); }
+  // a new job takes over: what was running lets go, and the arrow coasts to a stop from the speed it has
+  begin() {
+    for (const m of this.moves) if (m.res) m.res();
+    const T = .32, d = [this.V.x * T / 2, this.V.y * T / 2];
+    this.base = { x: this.P.x, y: this.P.y }; this.goal = { x: this.P.x + d[0], y: this.P.y + d[1] };
+    this.moves = [{ t: 0, dur: T, coast: 1, free: 2, d, c1: [d[0] / 3, d[1] / 3], c2: [d[0] * 2 / 3, d[1] * 2 / 3] }];
+    return ++this.run;
+  }
+  step(dt) {
+    if (!(dt > 0)) return;
+    const S = this.S, P = this.P, V = this.V, x0 = P.x, y0 = P.y, vx0 = V.x, vy0 = V.y;
+    // 1. the arrow: the place it rests plus what every running move has added so far
+    let sx = 0, sy = 0; this.pen = null;
+    for (let i = 0; i < this.moves.length; i++) {
+      const m = this.moves[i]; m.t += dt * (m.coast ? 1 : SPEED); const u = m.t / m.dur;
+      if (m.res && u >= m.free) { m.res(); m.res = null; }
+      if (u >= 1) { this.base.x += m.d[0]; this.base.y += m.d[1]; this.moves.splice(i--, 1); continue; }
+      const k = m.coast ? u * (2 - u) : ease(u, m.a), q = 1 - k, b1 = 3 * q * q * k, b2 = 3 * q * k * k, b3 = k * k * k;
+      sx += b1 * m.c1[0] + b2 * m.c2[0] + b3 * m.d[0]; sy += b1 * m.c1[1] + b2 * m.c2[1] + b3 * m.d[1]; if (m.pen) this.pen = m.pen;
+    }
+    if (!this.moves.length) { this.base.x = this.goal.x; this.base.y = this.goal.y; }   // at rest: exactly on the point it was sent to
+    P.x = this.base.x + sx; P.y = this.base.y + sy; V.x = (P.x - x0) / dt; V.y = (P.y - y0) / dt;
+    const sp = Math.hypot(V.x, V.y);
+    S.moving = sp > 20 ? Math.min(1, S.moving + dt * 3) : Math.max(0, S.moving - dt * 1.2);
+    // 2. the soul: it hangs below-left of the arrow (kept inside the page), leans back a little against the way, and
+    // follows on a spring whose damping works against the arrow's own speed, so it keeps up without a long tail
+    const bob = Math.sin(S.t * 2 * Math.PI * .7) * 2.4 + Math.sin(S.t * 2 * Math.PI * .7 * 1.618);
+    const ax1 = within(P.x + AX, 23, W - 23), ay1 = within(P.y + AY, 56, H - 5), ax0 = S.ax, ay0 = S.ay, avx = (ax1 - ax0) / dt, avy = (ay1 - ay0) / dt;
+    const lean = sp > 1 ? 9 * Math.tanh(sp * .045 / 9) / sp : 0, n = Math.max(1, Math.ceil(dt / SUB - 1e-6)), h = dt / n;
+    for (let j = 1; j <= n; j++) {
+      const ax = ax0 + (ax1 - ax0) * j / n, ay = ay0 + (ay1 - ay0) * j / n, ox = S.X, oy = S.Y;
+      spring(S.bx, ax - V.x * lean, .45, .9, h, avx); spring(S.by, ay - V.y * lean * .5 + bob, .45, .9, h, avy);
+      // it can swing 15 px away from the label but only 6 px towards it, and 7 px up towards the arrow
+      S.X = ax + soft(S.bx.x - ax, 15, 6); S.Y = ay + soft(S.by.x - ay, 7, 12);
+      const dx = S.X - ox, dy = S.Y - oy;
+      S.rows.forEach((row, i) => { const up = 1 - i / (NR - 1); row.x.x -= dx * up * .32; row.y.x -= dy * up * .18; spring(row.x, 0, .18 + up * .14, .5, h); spring(row.y, 0, .16 + up * .12, .55, h); });
+      for (let i = NR - 2; i >= 0; i--) { const row = S.rows[i], below = S.rows[i + 1].x.x, lim = PW * .55; if (row.x.x > below + lim) { row.x.x = below + lim; row.x.v *= .5; } else if (row.x.x < below - lim) { row.x.x = below - lim; row.x.v *= .5; } row.y.x = clamp(row.y.x, -PW * .35, PW * .35); }
+      spring(S.look, clamp(S.bx.v / 260, -1, 1), .14, .9, h); spring(S.squash, 0, .22, .35, h);
+    }
+    S.ax = ax1; S.ay = ay1; S.t += dt; this.tap += dt;
+    // the code disk: small and faint at reading pace, fuller on a fast way
+    const spinTo = diskOn && S.moving > .2 ? clamp(.5 + sp / 800, .5, 1) : 0; S.spin += clamp(spinTo - S.spin, -dt * 1.2, dt * 1.6);
+    for (const o of this.orb) { o.a += o.dir * o.sp * dt * .7; if ((o.swap -= dt) < 0) { o.swap = 1.5 + Math.random() * 4; o.ch = GL[Math.floor(Math.random() * GL.length)]; } }
+    for (let i = this.parts.length - 1; i >= 0; i--) { const p = this.parts[i]; p.life += dt; if (p.life >= p.max) { this.parts.splice(i, 1); continue; } const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; p.x += p.vx * dt; p.y += p.vy * dt; }
+    for (let i = this.dots.length - 1; i >= 0; i--) if ((this.dots[i].life += dt) > 1.6) this.dots.splice(i, 1);
+    // 3. marks: while the arrow sweeps a line, a noted phrase on that line fills in up to the arrow's tip (not on the way back)
+    if (marksOn && this.pen && Math.abs(P.y - this.pen.y) < 9) { const pb = page.getBoundingClientRect(), x = P.x + pb.left;
+      for (const m of MARKS) {
+        if (m.dataset.by && m.dataset.by !== this.name) continue;
+        const fr = [...m.getClientRects()], total = fr.reduce((s, r) => s + r.width, 0); let before = 0;
+        for (const r of fr) {
+          if (Math.abs((r.top + r.bottom) / 2 - pb.top + 4 - this.pen.y) < 6 && x > r.left) {
+            const f = clamp((before + x - r.left) / total, 0, 1);
+            if (f > Number(m.dataset.f || 0)) { m.dataset.f = f; m.dataset.by = this.name; m.style.background = f >= 1 ? this.mark : `linear-gradient(90deg, ${this.mark} ${f * total - 5}px, transparent ${f * total + 1}px)`; }
+          }
+          before += r.width;
+        }
+      }
+    }
+    // 4. the label: right of the arrow, beside the soul. Near a page edge it takes the next free place: right of the tip, or left of it.
+    ctx.font = LFONT; this.nw = Math.ceil(ctx.measureText(this.name).width) + 10;
+    const want = this.nw + (this.label ? Math.ceil(ctx.measureText(this.label).width) + 12 : 0);
+    this.lw = this.lw ? this.lw + (want - this.lw) * (1 - Math.exp(-dt * 18)) : want; if (Math.abs(want - this.lw) < .4) this.lw = want;
+    const w = this.lw, reach = { x0: ax1 - 39, x1: ax1 + 30, y0: ay1 - 64, y1: ay1 + 16 };   // all the room the soul can ever take
+    const spots = this.spots = { A: [P.x + 15, P.y + 17], R: [P.x + 17, P.y - 14], L: [P.x - 7 - w, P.y - 14] }, order = ['A', 'R', 'L'];
+    const ok = (k, pad) => { const [x, y] = spots[k]; return x >= 2 + pad && x + w <= W - 2 - pad && y >= 2 + pad && y + LH <= H - 2 - pad && (x >= reach.x1 + pad || x + w <= reach.x0 - pad || y + LH <= reach.y0 - pad || y >= reach.y1 + pad); };
+    const best = order.find((k) => ok(k, 5));
+    if (best && best !== this.spot && (!ok(this.spot, 0) || order.indexOf(best) < order.indexOf(this.spot))) { this.old = { spot: this.spot, al: this.lal }; this.spot = best; this.lal = 0; }
+    this.lal = Math.min(1, this.lal + dt / .14); if (this.old && (this.old.al -= dt / .14) <= 0) this.old = null;
+    let [lx, ly] = spots[this.spot]; if (!ok(this.spot, 0)) { lx = clamp(lx, 2, Math.max(2, W - 2 - w)); ly = clamp(ly, 2, Math.max(2, H - 2 - LH)); }
+    const b = this.box();
+    const raw = Math.max(lx - b.x1, b.x0 - lx - w, ly - b.y1, b.y0 - ly - LH);
+    if (raw < 2) { if (this.spot === 'A') lx = Math.ceil(b.x1 + 2) + .4; else ly = Math.floor(b.y0 - 2 - LH); }   // last resort: only in a page corner, where there is no free place left
+    this.lb = { x: Math.round(lx), y: Math.round(ly), w: Math.round(w), h: LH };   // on whole pixels, so its text stays sharp
+    if (TEST) { const l = this.lb, g = Math.max(l.x - b.x1, b.x0 - l.x - l.w, l.y - b.y1, b.y0 - l.y - l.h);
+      probe.frames++; probe.gap = Math.min(probe.gap, g); probe.raw = Math.min(probe.raw, raw); if (g < 0) probe.over++; if (l.x < 0 || l.y < 0 || l.x + l.w > W || l.y + l.h > H) probe.out++;
+      probe.acc = Math.max(probe.acc, Math.hypot(V.x - vx0, V.y - vy0) / dt); }
+  }
+  cell(px, py) {
+    const S = this.S, w = 17 * PW, rowH = PW * (1 + .03 * Math.sin(S.t * 2 * Math.PI / 2.9)) * (1 - S.squash.x * .25), r = S.rows[py];
+    return { x: Math.round((S.X - w / 2 + r.x.x) * 2) / 2 + px * PW * (1 + S.squash.x * .18) - S.squash.x * 2, y: S.Y - (NR - py) * rowH + r.y.x, rowH, w };
+  }
+  // the box around the soul's drawn pixels, as it is this frame
+  box() {
+    let x0 = 1e9, x1 = -1e9, y0 = 0, y1 = 0;
+    for (let i = 0; i < NR; i++) { const a = this.cell(SPAN[i][0], i), z = this.cell(SPAN[i][1], i); x0 = Math.min(x0, a.x); x1 = Math.max(x1, z.x); if (!i) y0 = a.y; y1 = a.y + a.rowH + .5; }
+    return { x0, x1, y0, y1 };
+  }
+  disk(front) {
+    const S = this.S; if (S.spin < .02) return;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const o of this.orb) { if ((Math.sin(o.a) > 0) !== front) continue;
+      const r = o.r * (.55 + .45 * S.spin) + Math.sin(S.t * .8 + o.ph) * 2;
+      ctx.font = (front ? 9 : 8) + 'px Consolas, monospace'; ctx.globalAlpha = clamp(o.al * (front ? .95 : .5) * S.spin, 0, 1); ctx.fillStyle = this.pal.d;
+      ctx.fillText(o.ch, S.X + Math.cos(o.a) * r * 1.25, S.Y - NR * PW * .5 + Math.sin(o.a) * r * .36); }
+    ctx.globalAlpha = 1;
+  }
+  tag(x, y, al) {
+    const w = Math.round(this.lw), nw = Math.min(this.nw, w); if (w < 2) return;
+    ctx.save(); ctx.globalAlpha = al; ctx.beginPath(); ctx.rect(x, y, w, LH); ctx.clip();
+    ctx.fillStyle = '#0d1016'; ctx.fillRect(x, y, w, LH); ctx.fillStyle = this.pal.d; ctx.fillRect(x, y, nw, LH);
+    ctx.font = LFONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff'; ctx.fillText(this.name, x + 5, y + LH / 2 + 1);
+    if (this.label) { ctx.fillStyle = '#d6d0c7'; ctx.fillText(this.label, x + nw + 6, y + LH / 2 + 1); }
+    ctx.strokeStyle = this.pal.d; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, LH);   // half of it is clipped away: a 1 px edge
+    ctx.restore();
+  }
+  draw() {
+    const S = this.S, P = this.P;
+    for (const p of this.parts) { ctx.globalAlpha = Math.pow(1 - p.life / p.max, 1.4) * .9; ctx.fillStyle = p.color; ctx.fillRect(Math.round(p.x - 1), Math.round(p.y - 1), 2, 2); }
+    ctx.globalAlpha = 1;
+    ctx.globalAlpha = .12; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(S.X, S.Y + 8, 15, 3.5, 0, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
+    this.disk(false);
+    for (let i = 0; i < NR; i++) { const c = this.cell(0, i); ctx.drawImage(this.body, 0, i, 17, 1, c.x, c.y, c.w * (1 + S.squash.x * .18), c.rowH + .5); }
+    const bt = S.t - S.blinkAt, closed = bt > 0 && bt < .14; if (bt > .14) S.blinkAt = S.t + 2.2 + Math.random() * 3.5;
+    ctx.fillStyle = this.pal.k;
+    for (const e of this.eyes) { const c = this.cell(e.x + Math.round(S.look.x), e.y); closed ? ctx.fillRect(c.x, c.y + c.rowH * .62, PW, c.rowH * .22) : ctx.fillRect(c.x, c.y, PW, c.rowH + .5); }
+    this.disk(true);
+    // where it clicked: a dot on the exact pixel that holds for a moment, and two rings that open fast and slow down as they fade
+    for (const d of this.dots) { const u = d.life / 1.6;
+      for (const lag of [0, .09]) { const v = clamp((u - lag) * 1.5, 0, 1), e = 1 - Math.pow(1 - v, 3); if (u <= lag || v >= 1) continue;
+        ctx.beginPath(); ctx.arc(d.x, d.y, 4 + e * (lag ? 22 : 15), 0, 6.283); ctx.globalAlpha = Math.pow(1 - v, 1.6) * (lag ? .5 : .95);
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = lag ? 2.5 : 4 - e; ctx.stroke(); ctx.strokeStyle = this.base0; ctx.lineWidth = lag ? 1 : 2.2 - e; ctx.stroke(); }
+      ctx.globalAlpha = clamp((1 - u) * 2.2, 0, 1); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(d.x, d.y, 3.6, 0, 6.283); ctx.fill(); ctx.fillStyle = this.base0; ctx.beginPath(); ctx.arc(d.x, d.y, 2.6, 0, 6.283); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    // the arrow, in the agent's colour with a light edge; its tip is the exact point. On a click it dips towards its tip.
+    const k = this.tap < .26 ? 1 - .14 * Math.sin(Math.PI * this.tap / .26) : 1;
+    ctx.save(); ctx.translate(P.x, P.y); ctx.scale(k, k);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 18); ctx.lineTo(4.8, 13.6); ctx.lineTo(8.4, 21); ctx.lineTo(11.2, 19.8); ctx.lineTo(7.6, 12.6); ctx.lineTo(13.6, 12.6); ctx.closePath();
+    ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
+    ctx.fillStyle = this.base0; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.restore();
+    // the label: who, and what it does now
+    if (this.old) this.tag(Math.round(this.spots[this.old.spot][0]), Math.round(this.spots[this.old.spot][1]), clamp(this.old.al, 0, 1));
+    this.tag(this.lb.x, this.lb.y, this.lal);
+  }
+  click(label) {
+    const S = this.S, P = this.P; S.squash.v += 9; this.tap = 0; this.dots.push({ x: P.x, y: P.y, life: 0 });
+    if (TEST) probe.click = Math.max(probe.click, Math.hypot(P.x - this.goal.x, P.y - this.goal.y));
+    const cols = [this.pal.b, this.pal.l, this.pal.d];
+    for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; this.parts.push({ x: P.x, y: P.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 60, life: 0, max: .55, color: cols[i % 3], drag: 3.4 }); }
+    S.rows.forEach((r, i) => { r.y.v += 140 * (i / NR); });
+    this.label = 'click: ' + label;
+  }
+}
+let lastT = 0;
+function frame(now) {
+  const dt = Math.min(.04, (now - (lastT || now)) / 1000);
+  ctx.clearRect(0, 0, W, H);
+  if (!lastT) { ctx.globalAlpha = .004; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(30, 30, 12, 0, 6.283); ctx.stroke(); ctx.beginPath(); ctx.arc(30, 30, 3, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }   // the first ring is drawn once unseen, so the first click does not stall
+  lastT = now;
+  for (const a of agents) a.step(dt);
+  for (const a of agents) a.draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const pageBox = () => page.getBoundingClientRect();
+const at = (el, fx = .5, fy = .5) => { const r = el.getBoundingClientRect(), pb = pageBox(); return [r.left - pb.left + r.width * fx, r.top - pb.top + r.height * fy]; };
+// reading follows the real lines of text: each line's own box, the arrow's tip on the line, left to right
+function lineBoxes(el) {
+  const rng = document.createRange(); rng.selectNodeContents(el);
+  const rows = []; for (const r of rng.getClientRects()) { const last = rows[rows.length - 1]; if (last && Math.abs(last.top - r.top) < 4) { last.left = Math.min(last.left, r.left); last.right = Math.max(last.right, r.right); } else rows.push({ top: r.top, bottom: r.bottom, left: r.left, right: r.right }); }
+  return rows;
+}
+// an unfilled mark already carries an (invisible) gradient, so the first fill does not cost the browser a stall
+function clearMarks() { MARKS.forEach((m) => { m.style.background = 'linear-gradient(90deg, rgba(0,0,0,.28) -9px, transparent -3px)'; delete m.dataset.f; delete m.dataset.by; }); }
+clearMarks();
+async function read(a, els) {
+  const my = a.begin(); a.label = 'reading'; let first = true;
+  for (const p of els) for (const r of lineBoxes(p)) {
+    const pb = pageBox(), y = (r.top + r.bottom) / 2 - pb.top + 4, x0 = r.left - pb.left, x1 = r.right - pb.left + 5, ms = 260 + (x1 - x0) * 3.4;   // about reading pace
+    // to the start of the line: the first time a plain glide; after that one even run back that sags a little under the new line
+    const back = x0 - a.goal.x;
+    await (first ? a.glide([x0, y], { blend: 140 }) : a.moveTo([x0, y], 440 + Math.abs(back) * .5, { a: .42, c1: [back / 3 + 8, 18], c2: [-back / 3 - 10, 13], blend: 150 }));
+    if (my !== a.run) return; first = false;
+    await a.moveTo([x1, y], ms, { bow: 0, a: clamp(340 / ms, .06, .5), blend: 130, pen: { y } });   // along the line at an even pace
+    if (my !== a.run) return;
+  }
+  await a.rest(130); if (my === a.run) a.label = 'done reading';
+}
+async function clickBuy(a) {
+  const my = a.begin(); a.label = 'moving to "Buy label"';
+  await a.glide(at($('buy'), .35, .5)); if (my !== a.run) return;
+  a.click('"Buy label"');
+}
+async function typeNote(a) {
+  const my = a.begin(), note = $('note'), text = 'gift wrap, no price'; a.label = 'moving to the note field';
+  await a.glide(at(note, .05, .5)); if (my !== a.run) return;
+  a.click('the note field'); await a.rest(360); if (my !== a.run) return;
+  a.label = 'typing'; note.value = ''; const [x0, y] = at(note, 0, .5);
+  for (const ch of text) {   // the arrow drifts along with the text: one short move per letter, each running into the next
+    note.value += ch; ctx.font = '14px Georgia, serif'; a.moveTo([x0 + 12 + ctx.measureText(note.value).width, y], 330);
+    await a.rest(110); if (my !== a.run) return;
+  }
+  await a.rest(330); if (my === a.run) a.label = `typed "${text}"`;
+}
+async function idle(a) { const my = a.begin(); a.label = ''; while (my === a.run) { const pb = pageBox(); await a.moveTo([pb.width * (.3 + Math.random() * .4), pb.height * (.25 + Math.random() * .35)], 2400, { blend: 500 }); } }
+
+const A1 = new Agent('ap1', 'olive', 200, 120), A2 = new Agent('ap2', 'plum', 900, 420);
+agents.push(A1);
+const P = () => [...document.querySelectorAll('#doc h1, #doc p:not(.act)')];
+$('d1').onclick = () => { clearMarks(); read(A1, P()); };
+$('d2').onclick = () => clickBuy(A1);
+$('d5').onclick = () => typeNote(A1);
+$('d3').onclick = () => idle(A1);
+$('d4').onclick = () => { clearMarks(); if (!agents.includes(A2)) agents.push(A2); read(A1, P().slice(0, 3)); setTimeout(() => typeNote(A2), 400); };
+document.querySelectorAll('.tag').forEach((t) => t.onclick = () => {
+  document.querySelectorAll(`.tag[data-o="${t.dataset.o}"]`).forEach((o) => o.classList.toggle('on', o === t));
+  if (t.dataset.o === 'col') A1.setColour(t.dataset.v);
+  else if (t.dataset.o === 'disk') diskOn = t.dataset.v === 'on';
+  else if (t.dataset.o === 'speed') SPEED = Number(t.dataset.v);
+  else { marksOn = t.dataset.v === 'on'; if (!marksOn) clearMarks(); }
+});
+setTimeout(() => read(A1, P()), 500);
+// self-test (index.html#test): after 30 s of reading at least two noted phrases are filled to the end, none is left half
+// filled behind the arrow, and in no frame did a label touch a soul or leave the page
+if (TEST) setTimeout(() => {
+  const f = MARKS.map((m) => Number(m.dataset.f || 0)), full = f.filter((v) => v >= .99).length, part = f.filter((v) => v > 0 && v < .99).length;
+  const ok = full >= 2 && part <= 1 && probe.frames > 300 && probe.over === 0 && probe.out === 0;
+  document.title = `TEST ${ok ? 'OK' : 'FAIL'} marks ${f.map((v) => v.toFixed(2)).join(',')} · label on soul ${probe.over} of ${probe.frames} frames, closest ${probe.gap.toFixed(1)} px · label off page ${probe.out} · hardest speed change ${Math.round(probe.acc)} px/s²`;
+}, 30000);
+</script>
+</body></html>

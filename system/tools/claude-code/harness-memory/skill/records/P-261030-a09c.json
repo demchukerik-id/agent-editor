@@ -1,0 +1,24 @@
+{
+  "id": "P-261030-a09c",
+  "name": "the indexer crashed WSL",
+  "opened": "2026-10-30",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-10-30",
+      "by": "Argi and Oliver v4.1",
+      "model": "",
+      "domain": "project process",
+      "what": "anything that runs by itself is measured on the largest real input, capped, locked against overlap and bounded (resource-safety.md).",
+      "why": "The Agent Files indexer ran after every reply, not awaited, with no memory cap. A byte offset was overwritten with a timestamp, so each run reread whole transcripts and re-added 1560 copy pairs (46 distinct). A copy and its copy back doubled text lists every pass: 11 GB in 3 minutes, WSL crashed, the user restarted the PC.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

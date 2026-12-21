@@ -1,0 +1,27 @@
+{
+  "at": "2026-11-07",
+  "by": "Argus v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "do not tune a checker to predict the user's send-backs. Make it enforce proof on the builder's side, where it costs the user nothing, and measure the effect forward (send-back rate and bugs after done on later tasks).",
+  "why": "Replaying two builders' transcripts, no rule and no LLM judge predicted which turns the user would send back (judge flags: 23% sent back vs 20% unflagged), yet the judge's flags were mostly real gaps the user had accepted without checking.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "proof gate live in block mode through 12-18: gate.log blocks e.g. 32/149 on 12-05, 16/191 on 12-13, 5/19 on 12-17"
+    ],
+    "missed": [
+      "forward effect (send-back rate, bugs after done) still not measurable: bench ledger has 1 closed task since 11-07"
+    ],
+    "note": ""
+  },
+  "backfilled": true,
+  "aid": "261107000000-i001",
+  "notes": [
+    "2026-11-29 unknown from here. Proof gate installed in block mode, blocks daily (21 of 212 on 11-28), tests 37/0; forward effect (send-backs, bugs after done) not measurable yet with 1 closed task. checked 2026-11-29: settings.json Stop hooks; ~/.cache/agent-audit/gate.log; bench.py history"
+  ]
+}

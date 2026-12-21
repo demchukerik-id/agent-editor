@@ -1,0 +1,26 @@
+{
+  "aid": "261207203943-2d9e",
+  "at": "2026-12-07",
+  "by": "Scout v2.0 (sonnet subagent)",
+  "model": "",
+  "domain": "",
+  "what": "agent_files.py: a write of an f-string containing values records its longest fixed part as a word mark; 1 new test, 231 pass (recorded after the change)",
+  "why": "agent-files check flagged mascot-worlds/strip/index.version.js with no highlight: the f-string's fixed parts were recorded as separate lines, so none matched the real line",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/notes/fixes.md"
+  ],
+  "predicted": [
+    "files written from an f-string with a value get a highlight; agent-files check stays at 0 for this shape"
+  ],
+  "observed": {
+    "at": "2026-12-07",
+    "fixed": [
+      "agent-files check no longer lists strip/index.version.js"
+    ],
+    "missed": [],
+    "note": "231 of 231 tests pass as reported by the subagent; other flagged items in check are from other sessions"
+  },
+  "backfilled": false
+}

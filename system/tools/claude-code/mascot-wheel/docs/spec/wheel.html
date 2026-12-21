@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kerr wheel · main</title>
+<style>
+  :root { --bg: #17181c; --panel: #1d1e23; --line: #34353c; --text: #c9cbd1; --dim: #6c6e78; --white: #f4f1ec;
+          --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace; --kerr: #9A88A8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--mono); padding: 22px 18px 40px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .hint { color: var(--dim); margin: 0 0 14px; max-width: 780px; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .bar button { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+  .bar button.on { border-color: var(--kerr); color: var(--white); }
+  .bar span { color: var(--dim); }
+  .stage { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; position: relative; height: 620px; max-width: 980px; overflow: hidden; touch-action: none; user-select: none; }
+  #wheel { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
+  .stage.open #wheel { opacity: 1; }
+  canvas.vi { display: block; }
+  .row canvas.vi { width: 34px; height: 24px; }
+  .tile canvas.vi, .ring canvas.vi { width: 44px; height: 30px; }
+  .arc .ai.v { width: 40px; height: 18px; margin: -9px 0 0 -20px; }
+  #kerr { position: absolute; width: 70px; height: 60px; cursor: grab; z-index: 3; transition: transform .14s ease; }
+  .stage.open #kerr { transform: scale(.86); }
+  .status { position: absolute; left: 12px; right: 12px; bottom: 10px; color: var(--dim); font-size: 12px; z-index: 9; }
+  .status em { color: var(--white); font-style: normal; }
+
+  /* pickers share one frame look */
+  .pk { position: absolute; z-index: 8; opacity: 0; pointer-events: none; transition: opacity .15s ease, transform .15s ease; transform: translateY(6px); }
+  .pk.show { opacity: 1; pointer-events: auto; transform: none; }
+  .frame { background: rgba(20,21,25,.97); border: 1px solid #3a3b43; border-radius: 6px; box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+  .head { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border-bottom: 1px solid #2c2d33; color: var(--dim); font-size: 12px; }
+  .head b { color: var(--text); }
+  .head button { font: inherit; background: none; border: 0; color: var(--dim); cursor: pointer; }
+  .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a3b43 transparent; }
+  .pickbtn { font: inherit; font-size: 11px; color: var(--dim); background: none; border: 1px solid #34353c; border-radius: 3px; padding: 1px 7px; cursor: pointer; }
+  .pickbtn:hover { color: var(--white); border-color: var(--kerr); }
+
+  /* 1 box: a list */
+  .box { width: 290px; max-height: 360px; display: flex; flex-direction: column; }
+  .row { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; padding: 7px 12px; cursor: pointer; border-left: 2px solid transparent; }
+  .row:hover, .row.focus { background: rgba(154,136,168,.09); }
+  .row.cur { border-left-color: var(--kerr); }
+  .row .nm { color: var(--text); } .row .us { color: var(--dim); font-size: 11px; }
+  .row .pickbtn { visibility: hidden; } .row:hover .pickbtn, .row.focus .pickbtn { visibility: visible; }
+
+  /* 2 tiles: a grid in a box */
+  .tiles { width: 330px; max-height: 380px; display: flex; flex-direction: column; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px; }
+  .tile { border: 1px solid #2c2d33; border-radius: 5px; padding: 8px 6px 7px; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .tile:hover, .tile.focus { border-color: #4a4b55; background: rgba(154,136,168,.07); }
+  .tile.cur { border-color: var(--kerr); }
+  .tile .nm { font-size: 11px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 92px; }
+
+  /* 3 strip: one row under Kerr, the middle one is in focus */
+  .strip { left: 0; right: 0; height: 120px; }
+  .strip .rail { position: absolute; left: 0; right: 0; top: 0; height: 120px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+  .strip .track { position: absolute; top: 18px; left: 50%; display: flex; gap: 14px; transition: transform .22s cubic-bezier(.2,.8,.2,1); }
+  .chip { width: 92px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; opacity: .45; transform: scale(.88); transition: opacity .2s, transform .2s; }
+  .chip.focus { opacity: 1; transform: none; }
+  .chip .nm { font-size: 11px; color: var(--text); white-space: nowrap; }
+  .strip .ctl { position: absolute; top: 96px; left: 0; right: 0; text-align: center; color: var(--dim); font-size: 11px; }
+
+  /* 4 ring: the items sit on a second ring outside the wheel */
+  .ring { inset: 0; }
+  .ring .it { position: absolute; transform: translate(-50%, -50%); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; transition: transform .15s; }
+  .ring .it:hover, .ring .it.focus { transform: translate(-50%, -50%) scale(1.15); }
+  .ring .it .nm { font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+  .ring .it.focus .nm, .ring .it:hover .nm { color: var(--white); }
+  .ring .it.cur .nm { color: var(--kerr); }
+  .ring .mid { position: absolute; transform: translate(-50%, 0); color: var(--dim); font-size: 11px; text-align: center; }
+
+  /* 3 strip, colours: three small Kerrs on an arc under Kerr, the middle one in focus */
+  .arc { inset: 0; pointer-events: none; }
+  .arc.show { pointer-events: none; }
+  .arc .ai { position: absolute; width: 36px; height: 31px; margin: -15px 0 0 -18px; cursor: pointer; pointer-events: auto;
+             transition: left .26s cubic-bezier(.2,.8,.2,1), top .26s cubic-bezier(.2,.8,.2,1), opacity .2s, transform .26s; }
+  .arc .ai svg, .arc .ai canvas { width: 100%; height: 100%; display: block; }
+  .arc .cap { position: absolute; transform: translateX(-50%); color: var(--white); font-size: 11px; white-space: nowrap; pointer-events: none; transition: left .26s, top .26s; }
+  .arc .cap small { display: block; color: var(--dim); font-size: 10px; text-align: center; }
+  .arc .ai.focus { transform: scale(1.18); filter: drop-shadow(0 0 7px var(--glow, transparent)); }
+  /* the pinned-header label beside Kerr, and the three rename designs */
+  #tag { position: absolute; z-index: 3; font-size: 13px; line-height: 1.35; min-width: 260px; }
+  #tag .nm { color: var(--kerr); font-weight: 700; } #tag .ver { color: var(--dim); } #tag .sub { color: var(--text); }
+  #tag.editing #tname, #tag.editing #tsub { display: none; }
+  .ed { font: inherit; color: var(--white); background: transparent; border: 0; outline: 0; padding: 0; caret-color: var(--kerr); }
+  .fld { position: relative; display: inline-block; }
+  .fld .rule { position: absolute; left: 0; right: 0; top: 100%; height: 9px; font-size: 9px; line-height: 9px; letter-spacing: 0; color: #4a4a55; overflow: hidden; white-space: pre; pointer-events: none; }
+  .fld.on .rule { color: var(--kerr); }
+  .roll1 { font: inherit; font-size: 11px; color: var(--dim); background: none; border: 0; padding: 0 0 0 6px; cursor: pointer; }
+  .roll1:hover { color: var(--white); } .roll1.spin { color: var(--kerr); }
+  .vtok { color: var(--dim); outline: 0; user-select: none; white-space: nowrap; }
+  .vtok .ar { cursor: pointer; padding: 0 3px; opacity: .45; }
+  .vtok .ar:hover { opacity: 1; color: var(--kerr); }
+  .vtok .vv { display: inline-block; min-width: 2.2ch; text-align: center; color: var(--text); }
+  .vtok.gone .vv { opacity: .4; }
+  .vtok:focus .vv { color: var(--white); }
+  #tag.editing #tver { display: none; }
+  #tag .hint { display: block; margin-top: 12px; font-size: 11px; color: var(--dim); }
+  .ed.nm { color: var(--kerr); font-weight: 700; width: 9ch; } .ed.sub { width: 40ch; }
+  .subrow { display: block; margin-top: 11px; }
+  #rn { position: absolute; z-index: 8; inset: 0; pointer-events: none; }
+  #rn .box { position: absolute; transform: translateX(-50%); text-align: center; pointer-events: auto; }
+  #rn .big { font-size: 22px; font-weight: 700; letter-spacing: .06em; color: var(--kerr); min-height: 30px; white-space: pre; }
+  #rn .small { font-size: 12px; color: var(--text); min-height: 18px; white-space: pre; margin-top: 4px; }
+  #rn .caret { display: inline-block; width: .55ch; background: var(--kerr); animation: blink 1s steps(1) infinite; }
+  #rn .roll { font: inherit; font-size: 12px; color: var(--dim); background: none; border: 0; cursor: pointer; margin-top: 10px; }
+  #rn .roll:hover { color: var(--white); }
+  #rn .opt { position: absolute; transform: translate(-50%, -50%); font-size: 12px; font-weight: 700; color: var(--dim); cursor: pointer; pointer-events: auto; transition: left .26s cubic-bezier(.2,.8,.2,1), top .26s cubic-bezier(.2,.8,.2,1), opacity .2s, transform .26s, color .2s; white-space: nowrap; }
+  #rn .opt.focus { color: var(--kerr); transform: translate(-50%, -50%) scale(1.25); text-shadow: 0 0 10px var(--kerr); }
+  @keyframes blink { 50% { opacity: 0; } }
+  .sw { width: 18px; height: 18px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  canvas.eq { width: 24px; height: 16px; }
+</style>
+</head>
+<body>
+<h1>Kerr wheel · main</h1>
+<p class="hint">Press Kerr, drag toward an icon, let go. Voice (up) and Color (right) open a picker; Mascot (down) and Name (left) are placeholders. Pick a picker style below; it is used for both Voice and Color so you can compare. Click an item to preview it, Pick or double-click or Enter to set it, Esc cancels.</p>
+<div class="bar" id="nbar"><span>Name:</span><button data-n="inline" class="on">N1 · Inline</button><button data-n="decode">N2 · Decode</button><button data-n="arc">N3 · Arc</button></div>
+<div class="bar" id="pbar"><span>Picker:</span>
+  <button data-s="box">1 · Box</button><button data-s="tiles">2 · Tiles</button><button data-s="strip" class="on">3 · Strip</button><button data-s="ring">4 · Ring</button></div>
+
+<div class="stage" id="stage">
+  <svg id="wheel"></svg>
+  <svg id="kerr" shape-rendering="crispEdges"></svg>
+  <div id="tag"><span class="nm" id="tname">Kerr</span> <span class="ver" id="tver">v1</span><div class="sub" id="tsub">found and sped up the black hole code</div></div>
+  <div id="rn"></div>
+  <div class="pk" id="pk"></div>
+  <div class="status" id="status">press Kerr and drag</div>
+</div>
+
+<script src="voices/pool.js"></script>
+<script src="mascots.js"></script>
+<script>
+// ---------- real data ----------
+const VOICES = [{"name": "Nathaniel care", "used": ["Gordon"]}, {"name": "Julian Vale", "used": ["Doc Hudson"]}, {"name": "Kenneth", "used": ["Keeper", "Caesar"]}, {"name": "Adam", "used": []}, {"name": "Mellow Matt", "used": []}, {"name": "Brian Overturf", "used": []}, {"name": "Aerisita", "used": ["Tallis"]}, {"name": "Ryan", "used": ["Guts"]}, {"name": "Liam", "used": []}, {"name": "Brian", "used": []}, {"name": "Andrew", "used": ["Tarn"]}, {"name": "Dayo", "used": ["Ferro"]}, {"name": "Justin", "used": ["Ledger", "Quill"]}, {"name": "Stokes", "used": []}];
+const COLORS = { olive: '#7A7F3A', straw: '#C8B06A', cherry: '#B04A5A', heather: '#9A88A8', steel: '#6E86A0', rose: '#C08A8A', sage: '#7FA08A', plum: '#7E4A6E', amber: '#C98E3A' };   // pinned-buddy's palette
+const state = { voice: null, color: 'heather', mascot: 'puff' };
+
+// ---------- Kerr (pinned-buddy "puff": 14 x 6, half-block pixels) ----------
+// any pinned-buddy mascot, in any colour: half-block pixels (each 1 wide, 2 tall), like the terminal draws them
+const STEM = 'rgb(203,187,166)';
+const shade = (hex, k) => '#' + hex.slice(1).match(/../g).map(c => Math.min(255, Math.round(parseInt(c, 16) * k)).toString(16).padStart(2, '0')).join('');
+function spriteSVG(name, hex, closed) {
+  const m = MASCOTS[name]; let r = '';
+  const fill = c => c === 'd' ? shade(hex, .82) : c === 'l' ? shade(hex, 1.18) : c === 'k' ? '#17161c' : c === 'w' ? STEM : hex;
+  m.rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') r += `<rect x="${x}" y="${y * 2}" width="1.02" height="2.04" fill="${fill(c)}"/>`; }));
+  for (const [x, y] of m.eyes) r += closed ? `<rect x="${x}" y="${y * 2 + 1.3}" width="1.02" height=".7" fill="#17161c"/>` : `<rect x="${x}" y="${y * 2}" width="1.02" height="2.04" fill="#17161c"/>`;
+  return r;
+}
+const dims = name => [MASCOTS[name].rows[0].length, MASCOTS[name].rows.length * 2];
+const kerr = document.getElementById('kerr');
+let shown = state.color, shownM = state.mascot;
+const paintKerr = (closed = false) => {
+  const [w, h] = dims(shownM);   // 5 px per pixel column, like Kerr at 70 x 60
+  kerr.setAttribute('viewBox', `0 0 ${w} ${h}`); kerr.style.width = w * 5 + 'px'; kerr.style.height = h * 5 + 'px';
+  if (cx !== undefined) { kerr.style.left = (cx - w * 2.5) + 'px'; kerr.style.top = (cy - h * 2.5) + 'px'; }
+  kerr.innerHTML = spriteSVG(shownM, COLORS[shown], closed); document.documentElement.style.setProperty('--kerr', COLORS[shown]);
+};
+paintKerr();
+setInterval(() => { paintKerr(true); setTimeout(() => paintKerr(false), 140); }, 4200);
+
+// ---------- pixel icons (no text), one pixel = 2.6 px ----------
+const ICON = {
+  voice:  ['.....1.....', '....11..1..', '1111.1...1.', '1111.1.1..1', '1111.1.1..1', '1111.1...1.', '....11..1..', '.....1.....'],
+  color:  ['...1111....', '..1....1...', '.1.2..3.1..', '1.......11.', '1.4..11...1', '1...1..1..1', '.1..1111.1.', '..111..11..'],
+  mascot: ['...11111...', '..1111111..', '.111111111.', '.11.111.11.', '.11111111..', '..1111111..', '...1...1...', '...........'],
+  name:   ['1111111....', '1.....11...', '1.111..11..', '1.......11.', '1.11111.1..', '1......1...', '1111111....', '...........'],
+};
+const HUE = { 2: '#ff8f7a', 3: '#7ab8ff', 4: '#ffd36a' };
+function iconSVG(rows, x0, y0, P, ink, extraHide) {
+  let s = ''; const w = rows[0].length, h = rows.length;
+  rows.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === '.' || (extraHide && extraHide(x, y))) return;
+    s += `<rect x="${x0 + (x - w / 2) * P}" y="${y0 + (y - h / 2) * P}" width="${P - .5}" height="${P - .5}" fill="${HUE[c] || ink}"/>`;
+  }));
+  return s;
+}
+
+// ---------- the outline wheel ----------
+const SLOTS = ['voice', 'color', 'mascot', 'name'], N = 4, START = -90, SEG = 90, DEAD = 34, R0 = 54, R1 = 124;
+const polar = (cx, cy, r, d) => [cx + r * Math.cos(d * Math.PI / 180), cy + r * Math.sin(d * Math.PI / 180)];
+function arc(cx, cy, r0, r1, a0, a1) {
+  const [x0, y0] = polar(cx, cy, r1, a0), [x1, y1] = polar(cx, cy, r1, a1), [x2, y2] = polar(cx, cy, r0, a1), [x3, y3] = polar(cx, cy, r0, a0);
+  return `M${x0} ${y0}A${r1} ${r1} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 0 ${x3} ${y3}Z`;
+}
+const stage = document.getElementById('stage'), wheel = document.getElementById('wheel'), status = document.getElementById('status');
+var W, H, cx, cy, sel = -1;   // var: Kerr is first drawn before this line runs
+function drawWheel() {
+  const k = COLORS[shown];
+  let s = `<circle cx="${cx}" cy="${cy}" r="${R1 + 1}" fill="rgba(16,16,20,.35)" stroke="#2f3037"/>`;
+  SLOTS.forEach((id, i) => {
+    const a = START + i * SEG, on = i === sel, live = id === 'voice' || id === 'color';
+    s += `<path d="${arc(cx, cy, R0, R1, a - SEG / 2 + 2.2, a + SEG / 2 - 2.2)}" fill="${on ? k + '22' : 'transparent'}" stroke="${k}" stroke-opacity="${on ? 1 : .38}" stroke-width="${on ? 1.4 : 1}"/>`;
+    const [x, y] = polar(cx, cy, (R0 + R1) / 2, a);
+    const ink = on ? '#f4f1ec' : live ? '#bdb6c7' : '#5c5e68';
+    s += `<g ${on ? `style="filter: drop-shadow(0 0 6px ${k})"` : ''}>${iconSVG(ICON[id], x, y, on ? 3 : 2.6, ink, id === 'voice' && !on ? (x2) => x2 >= 9 : null)}</g>`;
+  });
+  wheel.innerHTML = s;
+}
+const size = () => {
+  const r = stage.getBoundingClientRect(); W = r.width; H = r.height; cx = W / 2; cy = H / 2 - 30;
+  wheel.setAttribute('viewBox', `0 0 ${W} ${H}`); paintKerr(); drawWheel();
+  tag.style.left = (cx + R1 + 24) + 'px'; tag.style.top = (cy - 20) + 'px';
+  if (picker) place();
+};
+new ResizeObserver(size).observe(stage);
+
+let down = null, open = false;
+kerr.addEventListener('pointerdown', e => { if (picker || renaming) return; down = { x: e.clientX, y: e.clientY }; kerr.setPointerCapture(e.pointerId); e.preventDefault(); });
+kerr.addEventListener('pointermove', e => {
+  if (!down) return;
+  const r = stage.getBoundingClientRect(), dx = e.clientX - r.left - cx, dy = e.clientY - r.top - cy;
+  if (!open && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { open = true; stage.classList.add('open'); status.textContent = 'drag to an icon, let go to pick'; }
+  if (!open) return;
+  const s2 = Math.hypot(dx, dy) > DEAD ? Math.round(((Math.atan2(dy, dx) * 180 / Math.PI - START + 360) % 360) / SEG) % N : -1;
+  if (s2 !== sel) { sel = s2; drawWheel(); }
+});
+kerr.addEventListener('pointerup', () => { if (open) release(sel); down = null; });
+kerr.addEventListener('pointercancel', () => { if (open) release(-1); down = null; });
+function release(i) {
+  open = false; stage.classList.remove('open'); sel = -1; drawWheel();
+  const id = SLOTS[i];
+  if (id === 'voice' || id === 'color') openPicker(id);
+  else if (id === 'name') openRename();
+  else if (id === 'mascot') openPicker('mascot');
+  else status.innerHTML = i >= 0 ? `<em>${id}</em> is a placeholder for now` : 'cancelled';
+}
+
+// ---------- pickers: one data model, four looks ----------
+let style = 'strip', picker = null, focus = 0, previewT = 0, playing = -1, raf = 0;
+document.querySelectorAll('#pbar button').forEach(b => b.onclick = () => {
+  style = b.dataset.s; document.querySelectorAll('#pbar button').forEach(x => x.classList.toggle('on', x === b));
+  if (picker) { const k = picker.kind; closePicker(true, ''); openPicker(k); }
+});
+const pk = document.getElementById('pk');
+const shuffled = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+function items(kind) {
+  return kind === 'voice'
+    ? shuffled(POOL).slice(0, style === 'strip' ? POOL.length : 14).map((v, i) => ({ key: i, id: v.id, name: v.name, prev: v.prev, sub: v.acc, cur: false }))
+    : kind === 'mascot' ? Object.keys(MASCOTS).map(n => ({ key: n, name: n, sub: n === state.mascot ? 'current' : '', cur: n === state.mascot }))
+    : Object.entries(COLORS).map(([n, hex]) => ({ key: n, name: n, hex, sub: n === state.color ? 'Kerr · current' : hex.toLowerCase(), cur: n === state.color }));
+}
+const mark = (it, kind) => kind === 'voice' ? `<canvas class="vi" width="${style === 'strip' ? 80 : 116}" height="${style === 'strip' ? 36 : 80}" data-k="${it.key}"></canvas>`
+  : `<div class="sw" style="background:${it.hex}"></div>`;
+const puffMini = (hex, m = shownM) => { const [w, h] = dims(m); return `<svg viewBox="0 0 ${w} ${h}" width="42" height="36" shape-rendering="crispEdges">${spriteSVG(m, hex)}</svg>`; };
+const look = (it, kind) => kind === 'color' ? puffMini(it.hex) : kind === 'mascot' ? puffMini(COLORS[shown], it.key) : mark(it, kind);
+
+function openPicker(kind) {
+  const list = items(kind); picker = { kind, list };
+  focus = Math.max(0, list.findIndex(x => x.cur));
+  const title = `<div class="head"><span><b>${kind[0].toUpperCase() + kind.slice(1)}</b> · Kerr</span><button data-x>✕</button></div>`;
+  if (style === 'box') {
+    pk.className = 'pk frame box';
+    pk.innerHTML = title + `<div class="scroll">${list.map((it, i) => `<div class="row${it.cur ? ' cur' : ''}" data-i="${i}">${mark(it, kind)}<div><div class="nm">${it.name}</div><div class="us">${it.sub}</div></div><button class="pickbtn">Pick</button></div>`).join('')}</div>`;
+  } else if (style === 'tiles') {
+    pk.className = 'pk frame tiles';
+    pk.innerHTML = title + `<div class="scroll"><div class="grid">${list.map((it, i) => `<div class="tile${it.cur ? ' cur' : ''}" data-i="${i}">${look(it, kind)}<div class="nm">${it.name}</div></div>`).join('')}</div></div>`;
+  } else if (style === 'strip') {
+    pk.className = 'pk arc';
+    pk.innerHTML = list.map((it, i) => `<div class="ai${it.cur ? ' cur' : ''}${kind === 'voice' ? ' v' : ''}" data-i="${i}" style="--glow:${it.hex || (kind === 'mascot' ? COLORS[shown] : '#ffb070')}">${look(it, kind)}</div>`).join('');
+  } else if (false) {
+    pk.className = 'pk strip';
+    pk.innerHTML = `<div class="rail"><div class="track">${list.map((it, i) => `<div class="chip${it.cur ? ' cur' : ''}" data-i="${i}">${look(it, kind)}<div class="nm">${it.name}</div></div>`).join('')}</div></div><div class="ctl">scroll or ← → · click the middle one or Enter to pick · Esc</div>`;
+  } else {
+    pk.className = 'pk ring';
+    pk.innerHTML = list.map((it, i) => `<div class="it${it.cur ? ' cur' : ''}" data-i="${i}">${kind === 'color' ? `<div class="sw" style="width:22px;height:22px;border-radius:50%;background:${it.hex}"></div>` : mark(it, kind)}<div class="nm">${it.name}</div></div>`).join('') + `<div class="mid">click to preview · double-click or Enter to pick</div>`;
+  }
+  pk.querySelectorAll('[data-i]').forEach(el => {
+    const i = +el.dataset.i;
+    el.onclick = e => { if (e.target.classList.contains('pickbtn')) return choose(i); if (style === 'strip' && i === focus) return choose(i); setFocus(i, true); };
+    el.ondblclick = () => choose(i);
+  });
+  pk.querySelector('[data-x]')?.addEventListener('click', () => closePicker(true));
+  (style === 'strip' ? stage : pk).onwheel = null;
+  (style === 'strip' ? stage : pk).onwheel = style === 'strip' || style === 'ring' ? e => { e.preventDefault(); setFocus((focus + Math.sign(e.deltaY) + list.length) % list.length, true); } : null;
+  place(); setFocus(focus, false); requestAnimationFrame(() => pk.classList.add('show'));
+  status.textContent = style === 'strip' ? `scroll or ← → to ${kind === 'voice' ? 'hear voices' : kind === 'mascot' ? 'try mascots' : 'try colours'} · click the middle one or Enter to pick · Esc` : kind === 'voice' ? 'click a voice to hear it' : 'click a colour to try it on Kerr';
+  tick();
+}
+function place() {
+  const n = picker.list.length;
+  pk.style.left = pk.style.top = '';   // each style sets only what it needs
+  if (style === 'box' || style === 'tiles') { pk.style.left = Math.min(W - (style === 'box' ? 302 : 342), cx + R1 + 20) + 'px'; pk.style.top = Math.max(12, cy - 170) + 'px'; }
+  if (style === 'strip') arcPlace();
+  if (style === 'ring') {
+    const R = picker.kind === 'voice' ? 170 : 150;
+    pk.querySelectorAll('.it').forEach(el => {
+      const i = +el.dataset.i, a = (-90 + i * 360 / n) * Math.PI / 180;
+      el.style.left = (cx + R * 1.35 * Math.cos(a)) + 'px'; el.style.top = (cy + R * Math.sin(a)) + 'px';
+    });
+    const mid = pk.querySelector('.mid'); mid.style.left = cx + 'px'; mid.style.top = (cy + R + 34) + 'px';
+  }
+}
+// three on an arc under Kerr: offset -1, 0, +1 shown; the rest wait just past the ends, hidden
+function arcPlace() {
+  const n = picker.list.length, R = 80, STEP = 50;
+  pk.querySelectorAll('.ai').forEach(el => {
+    let off = +el.dataset.i - focus; off = ((off % n) + n + Math.floor(n / 2)) % n - Math.floor(n / 2);   // -n/2 .. n/2
+    const o = Math.max(-2, Math.min(2, off)), a = (90 - o * STEP) * Math.PI / 180;
+    el.style.left = (cx + R * Math.cos(a)) + 'px'; el.style.top = (cy + 8 + R * Math.sin(a)) + 'px';
+    el.style.opacity = Math.abs(off) <= 1 ? (off === 0 ? 1 : .55) : 0;
+    el.style.pointerEvents = Math.abs(off) <= 1 ? 'auto' : 'none';
+  });
+  const cap = pk.querySelector('.cap');   // voices only: the name under the middle one
+  if (cap) { const it = picker.list[focus]; cap.innerHTML = `${it.name}<small>${it.sub}</small>`; cap.style.left = cx + 'px'; cap.style.top = (cy + 8 + R + 34) + 'px'; }
+}
+function setFocus(i, preview) {
+  focus = i;
+  pk.querySelectorAll('[data-i]').forEach(el => el.classList.toggle('focus', +el.dataset.i === i));
+  const el = pk.querySelector(`[data-i="${i}"]`);
+  if (style === 'strip') arcPlace();
+  else if (false) { const tr = pk.querySelector('.track'); tr.style.transform = `translateX(${-(i * 106 + 46)}px)`; }
+  else el?.scrollIntoView({ block: 'nearest' });
+  if (!preview) return;
+  const it = picker.list[i];
+  if (picker.kind === 'color') { shown = it.key; paintKerr(); drawWheel(); status.innerHTML = `trying <em>${it.name}</em> on Kerr`; }
+  else if (picker.kind === 'mascot') { shownM = it.key; paintKerr(); status.innerHTML = `trying the <em>${it.name}</em>`; }
+  else { playing = i; playClip(it); status.innerHTML = `voice ${i + 1} of ${picker.list.length}`; tick(); }
+}
+function choose(i) {
+  const it = picker.list[i];
+  if (picker.kind === 'color') { state.color = it.key; shown = it.key; } else if (picker.kind === 'mascot') { state.mascot = shownM = it.key; } else state.voice = it;
+  closePicker(false, picker.kind === 'voice' ? `Kerr has a new voice <span style="opacity:.5">(${it.name})</span>` : picker.kind === 'mascot' ? `Kerr is now the <em>${it.name}</em>` : `Kerr's colour is now <em>${it.name}</em>`);
+}
+function closePicker(revert, msg = 'closed') {
+  if (!picker) return;
+  if (revert && picker.kind === 'color') shown = state.color;
+  if (revert && picker.kind === 'mascot') shownM = state.mascot;
+  paintKerr(); drawWheel(); pk.classList.remove('show'); picker = null; playing = -1; stage.onwheel = null; stopClip();
+  if (msg) status.innerHTML = msg;
+}
+addEventListener('keydown', e => {
+  if (renaming) return;   // the rename designs handle their own keys
+  if (e.key === 'Escape') { if (open) { release(-1); down = null; } else closePicker(true, 'cancelled'); return; }
+  if (!picker) return;
+  const n = picker.list.length, cols = style === 'tiles' ? 3 : 1;
+  const mv = { ArrowDown: cols, ArrowUp: -cols, ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (mv) { e.preventDefault(); setFocus((focus + mv + n) % n, true); }
+  if (e.key === 'Enter') choose(focus);
+});
+// ---------- audio: the real ElevenLabs preview of each voice, analysed while it plays ----------
+let actx, analyser, srcNode, freq, clipName = null;
+const buffers = {};
+async function playClip(it) {   // streams the voice's preview from ElevenLabs, plays half of it
+  stopClip();
+  actx = actx || new AudioContext();
+  if (!analyser) { analyser = actx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = .72; analyser.connect(actx.destination); freq = new Uint8Array(analyser.frequencyBinCount); }
+  if (!buffers[it.id]) {
+    try { buffers[it.id] = await actx.decodeAudioData(await (await fetch(it.prev)).arrayBuffer()); }
+    catch { buffers[it.id] = null; if (picker?.list[focus]?.id === it.id) status.textContent = 'this preview is unavailable'; return; }
+  }
+  if (!buffers[it.id] || picker?.kind !== 'voice' || picker.list[focus]?.id !== it.id) return;   // moved on while loading
+  const dur = buffers[it.id].duration / 2, g = actx.createGain(), t0 = actx.currentTime;   // half of the preview, faded out at the end
+  g.gain.setValueAtTime(1, t0 + dur - .25); g.gain.linearRampToValueAtTime(0, t0 + dur); g.connect(analyser);
+  srcNode = actx.createBufferSource(); srcNode.buffer = buffers[it.id]; srcNode.connect(g); srcNode.start(t0, 0, dur);
+  clipName = it.id; srcNode.onended = () => { if (clipName === it.id) clipName = null; };
+  tick();
+}
+function stopClip() { try { srcNode?.stop(); } catch {} srcNode = null; clipName = null; }
+function liveBins(n) {   // n bands, log-spaced over the speech range, 0..1
+  analyser.getByteFrequencyData(freq);
+  const out = [];
+  for (let b = 0; b < n; b++) {
+    const lo = Math.round(1 * Math.pow(48, b / n)), hi = Math.max(lo + 1, Math.round(1 * Math.pow(48, (b + 1) / n)));
+    let m = 0; for (let k = lo; k < hi; k++) m = Math.max(m, freq[k]);
+    out.push(Math.min(1, Math.pow(m / 235, 1.4) * 1.15));
+  }
+  return out;
+}
+// each voice has its own resting shape and glyph offset, from its name
+const seedOf = name => { let h = 7; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+const restBins = (seed, n, t, breathe) => Array.from({ length: n }, (_, i) => .12 + .38 * (((seed >> (i * 3)) & 7) / 7) + (breathe ? .08 * Math.sin(t * 3 + i) : 0));
+
+// ---------- the three ASCII voice icons ----------
+const GL = 'def voice(agent): v = VOICES.get(agent.voice) or pick_free(VOICES); return speak(agent.line, v) #'.replace(/\s+/g, '');
+function heat(h, a) {   // the black hole ramp: violet -> orange -> white-hot
+  h = Math.max(0, Math.min(1, h));
+  const s = [[126, 110, 158], [255, 150, 80], [255, 238, 218]];
+  const k = h < .6 ? h / .6 : (h - .6) / .4, [p, q] = h < .6 ? [s[0], s[1]] : [s[1], s[2]];
+  return `rgba(${p.map((v, j) => Math.round(v + (q[j] - v) * k)).join(',')},${a})`;
+}
+let vstyle = 'D';
+const RAMP = ' .:-=+*#';   // the classic ASCII density ramp, quiet to loud
+const ink = (o, lv) => o.live ? heat(.45 + .55 * lv, .55 + .45 * lv) : o.hot > .7 ? 'rgba(236,230,242,.95)' : 'rgba(170,165,182,.75)';
+const ICONS_V = {
+  D(ctx, w, h, o) {   // ramp line: one row of characters, each picked from the ramp by its band's level
+    ctx.font = `700 ${(h * .62).toFixed(1)}px Consolas, monospace`;
+    for (let c = 0; c < 7; c++) {
+      const lv = o.bins[c], ch = RAMP[Math.max(1, Math.min(RAMP.length - 1, Math.round(lv * (RAMP.length - 1))))];
+      ctx.fillStyle = ink(o, lv); ctx.fillText(ch, w * (c + .5) / 7, h / 2);
+    }
+  },
+  E(ctx, w, h, o) {   // monogram: the voice's first letter, a ramp underline that moves while it speaks
+    ctx.font = `700 ${(h * .56).toFixed(1)}px Consolas, monospace`; ctx.fillStyle = ink(o, o.amp); ctx.fillText(o.name[0], w / 2, h * .4);
+    ctx.font = `700 ${(h * .26).toFixed(1)}px Consolas, monospace`;
+    for (let c = 0; c < 7; c++) {
+      const lv = o.live ? o.bins[c] : .15, ch = o.live ? RAMP[Math.max(1, Math.round(lv * (RAMP.length - 1)))] : '-';
+      ctx.fillStyle = o.live ? heat(.4 + .6 * lv, .45 + .55 * lv) : 'rgba(120,118,132,.6)'; ctx.fillText(ch, w / 2 + (c - 3) * h * .17, h * .82);
+    }
+  },
+  F(ctx, w, h, o) {   // mouth: ( · ) whose inside opens with the sound
+    const lv = o.live ? Math.min(1, o.amp * 1.5) : 0, inner = '·oO@'[Math.min(3, Math.round(lv * 3))];
+    const gap = h * (.26 + .22 * lv);
+    ctx.font = `700 ${(h * .5).toFixed(1)}px Consolas, monospace`; ctx.fillStyle = ink(o, lv);
+    ctx.fillText('(', w / 2 - gap, h / 2); ctx.fillText(')', w / 2 + gap, h / 2);
+    ctx.font = `700 ${(h * (.42 + .16 * lv)).toFixed(1)}px Consolas, monospace`; ctx.fillText(inner, w / 2, h / 2);
+  },
+};
+function drawIcon(c, o) {
+  const x = c.getContext('2d'), w = c.width / 2, h = c.height / 2;
+  x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, w, h); x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.shadowBlur = o.live ? 6 : 0; x.shadowColor = '#ff9a50';
+  ICONS_V[vstyle](x, w, h, o);
+}
+// one loop for every moving icon; it stops by itself when nothing is open
+let liveAmp = 0;
+function tick() {
+  if (raf) return;
+  const loop = now => {
+    const t = now / 1000;
+    if (!picker) { raf = 0; return; }
+    const playingName = clipName;
+    let bins7 = null;
+    if (playingName && analyser) { bins7 = liveBins(7); liveAmp = bins7.reduce((a, b) => a + b, 0) / 7; }
+    if (picker?.kind === 'voice') pk.querySelectorAll('canvas.vi').forEach(c => {
+      if (style === 'strip' && c.parentElement.style.opacity === '0') return;   // only the three on screen are drawn
+      const it = picker.list[+c.dataset.k], isP = it.id === playingName, isF = it.key === picker.list[focus]?.key;
+      drawIcon(c, { bins: isP ? bins7 : restBins(seedOf(it.id), 7, t, false), amp: isP ? liveAmp : 0, hot: isF ? 1 : .4, t, seed: seedOf(it.id) % 50, live: isP, name: it.name });
+    });
+    raf = requestAnimationFrame(loop);
+  };
+  raf = requestAnimationFrame(loop);
+}
+function drawIdleOnce() {}
+
+document.querySelectorAll('.bar button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));   // buttons never keep keyboard focus
+// ---------- Name: three ways to rename the agent ----------
+const tag = document.getElementById('tag'), tver = document.getElementById('tver'), tname = document.getElementById('tname'), tsub = document.getElementById('tsub'), rn = document.getElementById('rn');
+const NAMES = ['Orin', 'Vela', 'Juno', 'Tarn', 'Wren', 'Sable', 'Pike', 'Lumen', 'Corvo', 'Nova', 'Ash', 'Moth', 'Quill', 'Rook', 'Ember', 'Fable', 'Halo', 'Ivo', 'Jett', 'Kestrel', 'Lyra', 'Mire', 'Nyx', 'Onyx', 'Pax', 'Rune', 'Sol', 'Tycho', 'Umber', 'Vex', 'Wisp', 'Yara', 'Zephyr', 'Brisk', 'Cinder', 'Dune', 'Echo', 'Flint', 'Gale', 'Hollow'];
+const taken = new Set(['Kerr', 'Gordon', 'Quill', 'Forge', 'Photon', 'Ferro', 'Snapper', 'Tempo', 'Wren', 'Tarn']);   // names other agents already use
+const freeNames = () => shuffled(NAMES.filter(n => !taken.has(n)));
+let nstyle = 'inline', renaming = null;
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { nstyle = b.dataset.n; document.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('on', x === b)); if (renaming) { endRename(false); openRename(); } });
+const GLYPHS = '.:-=+*#%@<>/\\|{}[]()$&?!';
+// What the subline roll draws from. In the real build the agent writes these from its own session; here they come from Kerr's work today.
+const WORK_SUBS = ['found and sped up the black hole code', 'mascot wheel and pickers', 'black hole hunter, wheel designer', 'voice, colour and name pickers', 'ASCII wheels for Kerr', 'TikTok code tracker', 'black hole render 2.8x faster', 'built the strip pickers', 'wheel, voices, black holes', 'pixel mascot UI'];
+function saveName(name, sub, ver) {
+  name = (name || '').trim() || tname.textContent; sub = (sub || '').trim() || tsub.textContent;
+  tname.textContent = name; tsub.textContent = sub;
+  if (ver !== undefined) { tver.textContent = ver ? 'v' + ver : ''; }
+  endRename(true, `renamed to <em>${name}</em>${tver.textContent ? ' ' + tver.textContent : ''} · ${sub}`);
+}
+function endRename(done, msg) {
+  if (!renaming) return;
+  renaming.stop?.(); renaming = null; tag.classList.remove('editing'); tag.querySelectorAll('.fld, .roll1, .subrow, .hint, .ed, .vtok').forEach(e => e.remove()); rn.innerHTML = ''; stage.onwheel = null;
+  status.innerHTML = msg || (done ? 'saved' : 'cancelled');
+}
+function openRename() {
+  renaming = { style: nstyle };
+  if (nstyle === 'inline') {   // N1: the label turns into two fields in place, each with a roll that decodes a new value in
+    tag.classList.add('editing');
+    const mk = (cls, val, max) => {
+      const w = document.createElement('span'); w.className = 'fld';
+      const i = Object.assign(document.createElement('input'), { className: 'ed ' + cls, value: val, maxLength: max, spellcheck: false });
+      const rule = document.createElement('span'); rule.className = 'rule';
+      w.append(i, rule); return { w, i, rule };
+    };
+    const n = mk('nm', tname.textContent, 14), sb = mk('sub', tsub.textContent, 44);
+    const rn1 = Object.assign(document.createElement('button'), { className: 'roll1', textContent: '[~]', title: 'roll a name', tabIndex: -1 });
+    const rs1 = Object.assign(document.createElement('button'), { className: 'roll1', textContent: '[~]', title: 'roll a subline from what I worked on', tabIndex: -1 });
+    const row = document.createElement('span'); row.className = 'subrow'; row.append(sb.w, rs1);
+    const hint = document.createElement('span'); hint.className = 'hint'; hint.textContent = 'Enter saves · Esc cancels';
+    // the version: ‹ v2 › steps it, ‹ on v1 removes it, › brings it back; scroll and arrow keys do the same
+    let ver = /^v?(\d+)/.test(tver.textContent) ? +/(\d+)/.exec(tver.textContent)[1] : null;
+    const vt = document.createElement('span'); vt.className = 'vtok'; vt.tabIndex = 0;
+    vt.innerHTML = '<span class="ar" data-d="-1" title="down · on v1 removes it">‹</span><span class="vv"></span><span class="ar" data-d="1" title="up">›</span>';
+    const vv = vt.querySelector('.vv');
+    let vrun = 0;
+    const vdraw = flick => {
+      vt.classList.toggle('gone', ver === null);
+      const txt = ver === null ? '—' : 'v' + ver, run = ++vrun;   // a newer step cancels the older flicker
+      if (!flick || ver === null) { vv.textContent = txt; return; }
+      const t0 = performance.now();
+      const step = () => { if (run !== vrun) return; const k = (performance.now() - t0) / 40; vv.textContent = k > 3 ? txt : 'v' + GLYPHS[(Math.random() * GLYPHS.length) | 0]; if (k <= 3) requestAnimationFrame(step); };
+      step();
+    };
+    const bump = d => { ver = ver === null ? (d > 0 ? 1 : null) : ver + d < 1 ? null : ver + d; vdraw(true); };
+    vt.querySelectorAll('.ar').forEach(a => { a.onmousedown = e => e.preventDefault(); a.onclick = () => bump(+a.dataset.d); });
+    vt.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); bump(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+    vt.onkeydown = e => {
+      const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+      if (d) { e.preventDefault(); bump(d); }
+      else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); ver = null; vdraw(); }
+      else if (/^[0-9]$/.test(e.key)) { ver = +e.key || null; vdraw(true); }   // or just type a number
+      else if (e.key === 'Enter') saveName(n.i.value, sb.i.value, ver);
+      else if (e.key === 'Escape') endRename(false);
+    };
+    vdraw();
+    tag.prepend(n.w, rn1, vt); tag.append(row, hint);
+    for (const b of [rn1, rs1]) b.onmousedown = e => e.preventDefault();
+    const fit = () => n.i.style.width = (Math.max(2, n.i.value.length) + .5) + 'ch'; n.i.addEventListener('input', fit); fit();
+    // decode: the new text scrambles through glyphs and settles left to right
+    const decode = (f, text, btn) => {
+      const t0 = performance.now(), len = text.length; btn.classList.add('spin');
+      const step = () => {
+        const k = (performance.now() - t0) / 38;
+        f.i.value = [...text].map((c, j) => j < k - 4 ? c : c === ' ' ? ' ' : GLYPHS[(Math.random() * GLYPHS.length) | 0]).join('');
+        if (f === n) fit();
+        if (k - 4 < len && renaming) requestAnimationFrame(step); else { f.i.value = text; if (f === n) fit(); btn.classList.remove('spin'); f.i.focus(); }
+      };
+      step();
+    };
+    const names = freeNames(); let ni = 0;
+    const subs = shuffled(WORK_SUBS); let si = 0;
+    rn1.onclick = () => decode(n, names[ni++ % names.length], rn1);
+    rs1.onclick = () => decode(sb, subs[si++ % subs.length], rs1);
+    // the ASCII rules under the fields: quiet at rest, a ripple runs through the one you are typing in
+    let last = 0;
+    const ripple = now => {
+      if (!renaming) return;
+      for (const f of [n, sb]) {
+        const on = document.activeElement === f.i, cols = Math.max(4, Math.round(f.w.getBoundingClientRect().width / 5.4)), speed = on ? (now - last < 400 ? 14 : 4) : 0;
+        f.w.classList.toggle('on', on);
+        f.rule.textContent = Array.from({ length: cols }, (_, c) => on ? RAMP[1 + Math.round((Math.sin(c * .7 - now / 1000 * speed) * .5 + .5) * 3)] : '-').join('');
+      }
+      renaming.raf = requestAnimationFrame(ripple);
+    };
+    for (const f of [n, sb]) f.i.addEventListener('input', () => last = performance.now());
+    renaming.stop = () => cancelAnimationFrame(renaming.raf);
+    requestAnimationFrame(ripple);
+    setTimeout(() => { n.i.focus(); n.i.select(); });   // after the mouse release, or the browser takes focus back
+    for (const f of [n, sb]) f.i.onkeydown = e => { if (e.key === 'Enter') saveName(n.i.value, sb.i.value, ver); if (e.key === 'Escape') endRename(false); };
+    status.textContent = 'type, or [~] to roll · the subline roll comes from what this agent worked on';
+  } else if (nstyle === 'decode') {   // N2: letters settle out of glyph noise as you type; [~] rolls a name
+    const box = document.createElement('div'); box.className = 'box'; box.style.left = cx + 'px'; box.style.top = (cy + 52) + 'px';
+    box.innerHTML = '<div class="big"></div><div class="small"></div><button class="roll" tabindex="-1">[~] roll a name</button>';
+    box.querySelector('.roll').onmousedown = e => e.preventDefault();   // keep keyboard focus off the button
+    rn.append(box);
+    const f = { name: '', sub: '', which: 'name', settle: [] }, big = box.querySelector('.big'), small = box.querySelector('.small');
+    const draw = () => {
+      const now = performance.now();
+      const show = (txt, w) => [...txt].map((c, i) => now < (f.settle[w + i] || 0) ? GLYPHS[(Math.random() * GLYPHS.length) | 0] : c).join('');
+      big.innerHTML = show(f.name, 'n') + (f.which === 'name' ? '<span class="caret">&nbsp;</span>' : '');
+      small.innerHTML = (show(f.sub, 's') || (f.which === 'sub' ? '' : '<span style="opacity:.4">what do I do?</span>')) + (f.which === 'sub' ? '<span class="caret">&nbsp;</span>' : '');
+    };
+    const typed = (w, i, delay = 0) => { f.settle[w + i] = performance.now() + 180 + delay; };
+    const loop = () => { draw(); if (renaming) renaming.raf = requestAnimationFrame(loop); };
+    renaming.stop = () => { cancelAnimationFrame(renaming.raf); removeEventListener('keydown', key); };
+    const key = e => {
+      if (e.key === 'Escape') return endRename(false);
+      if (e.key === 'Enter') { e.preventDefault(); if (f.which === 'name' && f.name) { f.which = 'sub'; return; } return saveName(f.name, f.sub); }
+      if (e.key === 'Tab') { e.preventDefault(); f.which = f.which === 'name' ? 'sub' : 'name'; return; }
+      const k = f.which === 'name' ? 'name' : 'sub', w = k === 'name' ? 'n' : 's', max = k === 'name' ? 14 : 40;
+      if (e.key === 'Backspace') { f[k] = f[k].slice(0, -1); return; }
+      if (e.key.length === 1 && f[k].length < max) { f[k] += e.key; typed(w, f[k].length - 1); }
+    };
+    addEventListener('keydown', key);
+    box.querySelector('.roll').onclick = () => { f.name = freeNames()[0]; f.which = 'name'; [...f.name].forEach((_, i) => typed('n', i, i * 70)); };
+    loop(); status.textContent = 'type a name · Enter goes to the subline, Enter again saves · [~] rolls one · Esc';
+  } else {   // N3: suggested names on the arc under Kerr, scroll for more, or type your own
+    const list = freeNames(); let fo = 0, own = '', step = 'name';
+    const els = list.map((nm, i) => { const d = document.createElement('div'); d.className = 'opt'; d.textContent = nm; d.onclick = () => i === fo ? pick() : (fo = i, place()); rn.append(d); return d; });
+    const subBox = document.createElement('div'); subBox.className = 'box'; subBox.style.left = cx + 'px'; subBox.style.top = (cy + 128) + 'px'; subBox.innerHTML = '<div class="small"></div>'; rn.append(subBox);
+    const place = () => {
+      const n = list.length, R = 84, STEP = 46;
+      els.forEach((el, i) => {
+        let off = ((i - fo) % n + n + (n >> 1)) % n - (n >> 1);
+        const o = Math.max(-2, Math.min(2, off)), a = (90 - o * STEP) * Math.PI / 180;
+        el.style.left = (cx + R * 1.25 * Math.cos(a)) + 'px'; el.style.top = (cy + 8 + R * Math.sin(a)) + 'px';
+        el.style.opacity = step === 'name' && Math.abs(off) <= 1 ? (off === 0 ? 1 : .5) : 0; el.style.pointerEvents = step === 'name' && Math.abs(off) <= 1 ? 'auto' : 'none';
+        el.classList.toggle('focus', off === 0); if (off === 0) el.textContent = own || list[i];
+      });
+      tname.textContent = step === 'name' ? (own || list[fo]) : tname.textContent;   // the label shows it live
+      subBox.querySelector('.small').innerHTML = step === 'sub' ? `${own}<span class="caret">&nbsp;</span>` : '';
+    };
+    const before = tname.textContent;
+    const pick = () => { if (step === 'name') { tname.textContent = own || list[fo]; step = 'sub'; own = ''; place(); status.textContent = 'type the subline · Enter saves · Esc'; } else saveName(tname.textContent, own); };
+    stage.onwheel = e => { if (step !== 'name') return; e.preventDefault(); own = ''; fo = (fo + Math.sign(e.deltaY) + list.length) % list.length; place(); };
+    const key = e => {
+      if (e.key === 'Escape') { tname.textContent = before; return endRename(false); }
+      if (e.key === 'Enter') return pick();
+      if (step === 'name' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { own = ''; fo = (fo + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length; return place(); }
+      if (e.key === 'Backspace') { own = own.slice(0, -1); return place(); }
+      if (e.key.length === 1 && own.length < (step === 'name' ? 14 : 40)) { own += e.key; place(); }
+    };
+    addEventListener('keydown', key); renaming.stop = () => removeEventListener('keydown', key);
+    place(); status.textContent = 'scroll or ← → for names, or just type one · click the middle or Enter · Esc';
+  }
+}
+</script>
+</body>
+</html>

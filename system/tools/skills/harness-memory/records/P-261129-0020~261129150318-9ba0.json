@@ -1,0 +1,28 @@
+{
+  "aid": "261129150318-9ba0",
+  "at": "2026-11-29",
+  "by": "demch",
+  "model": "",
+  "domain": "agent-coordination",
+  "what": "new ~/.claude/scripts/agent-board: one line per live agent from pins, @tmax-agent and project outlines (name, working/idle, subline, current note + status, note age when stale, project); --changes prints only lines changed since this pane last looked, run by a UserPromptSubmit hook in every Claude session; global-rules: subline form '<big idea, few words> · <project>', and check the board before telling the user another agent's state",
+  "why": "Erik 2026-11-29: agents (Echo) report stale state about others; he wants every agent on board, efficiently, and a nicer common line under each name",
+  "files": [
+    "~/.claude/scripts/agent-board",
+    "~/.claude/settings.json",
+    "~/.claude/global-rules.md"
+  ],
+  "predicted": [
+    "an agent's next reply after another agent changes its note mentions the new state, not the old one; the hook adds 0 lines when nothing changed and ~1 line per changed agent; all live sublines follow one form within the hour"
+  ],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "hook ran in Quill, Echo and Otter's live sessions at 15:03:59-15:04:00 (seen-state files); Echo and Quill switched to the new subline form and Echo's note became current within 2 min of the message"
+    ],
+    "missed": [
+      "Codex sessions have no board hook yet; whether an agent's reply actually uses the board over memory is not yet observed"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

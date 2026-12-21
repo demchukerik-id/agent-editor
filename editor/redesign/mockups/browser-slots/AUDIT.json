@@ -1,0 +1,291 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Axel v1.0",
+ "task": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/redesign/mockups/browser-slots",
+ "audited_at": 1797853811,
+ "quick": true,
+ "full_at": 1797852927,
+ "new_asks": 0,
+ "one_time": [],
+ "bench_sig": "392fdf8d7dd297f7",
+ "checklist": "bench",
+ "complete": 7,
+ "clean": 43,
+ "counts": [
+  1,
+  14,
+  3,
+  7
+ ],
+ "last_code_write": 1797852996,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-agent-editor/fc590917-a858-4f17-919a-6584615f1517.jsonl"
+ ],
+ "llm_cost_usd": 0.0,
+ "asks": [
+  {
+   "ask": "Make the browser window itself (grabbed by its title/top bar, not a label or the tab) be what is dragged into the slots",
+   "quote": "I want to be able to grab the browser, right? That's what's going to be moving inside the slots.",
+   "on_task": true,
+   "checks": [
+    "B2",
+    "B12"
+   ]
+  },
+  {
+   "ask": "Fix the plus button (new window) that doesn't work",
+   "quote": "the plus button still doesn't work. A new window, like, I'm trying to click it",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Allow two browsers to be put together (parked in slots) not only separated; make it nice",
+   "quote": "I can separate them, but I cannot put the two browsers together. Can you fix that and make it nice?",
+   "on_task": true,
+   "checks": [
+    "B2",
+    "B5"
+   ]
+  },
+  {
+   "ask": "Improve the look/animation of the slot expand/park transition so it doesn't snap to a square and keeps the shape, like the shown yellow outline",
+   "quote": "I don't like where the shape changes to just a square, like this.",
+   "on_task": true,
+   "checks": [
+    "B3",
+    "B4"
+   ]
+  },
+  {
+   "ask": "Fix the floating browser window closing unintentionally; it should close only on its X (hitbox too loose), checking whether drags/clicks near the top bar trigger close",
+   "quote": "fix this issue because the browser keeps getting closed kind of automatically, you know the hitbox is a bit loose.",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Fix the blue window outline (multiple colors, yellow) and make it minimal and beautiful; hide the 25% indicator and window blur during drag",
+   "quote": "One thing I'd like to fix is the outline. You see the blue outline across the window?",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Make the live desktop view real-time instead of 26 seconds behind",
+   "quote": "Can we make it so it's not 26 seconds behind? Just make it live.",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Close all other sessions except this one and Castrol version 2",
+   "quote": "Can you close all of the sessions except you? And keep Castrol version 2 as well.",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Open the live desktop view in the browser",
+   "quote": "can you use desktop and open it in the browser for me?",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Make the drag bar have no opacity",
+   "quote": "I want it to have no opacity.",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Push the update so the user's installed editor shows the updated version",
+   "quote": "Waiting on you to update your editor. I mean, can you do that for me, please?",
+   "on_task": true,
+   "checks": [
+    "B7"
+   ]
+  }
+ ],
+ "asks_missing": 1,
+ "checks": [
+  {
+   "id": "B1",
+   "cat": "intent",
+   "check": "A BROWSERS section with numbered slots sits in the side panel",
+   "verdict": "stale",
+   "why": "passed 12-20 22:10, code written after at 12-21 04:36"
+  },
+  {
+   "id": "B2",
+   "cat": "intent",
+   "check": "A browser window dragged onto a slot goes into it",
+   "verdict": "stale",
+   "why": "passed 12-20 22:10, code written after at 12-21 04:36"
+  },
+  {
+   "id": "B3",
+   "cat": "intent",
+   "check": "A click on the slot grows it back smoothly",
+   "verdict": "stale",
+   "why": "passed 12-20 22:10, code written after at 12-21 04:36"
+  },
+  {
+   "id": "B4",
+   "cat": "intent",
+   "check": "The section looks like the HTML he picked: small slots",
+   "verdict": "failed",
+   "why": "status fail"
+  },
+  {
+   "id": "B5",
+   "cat": "intent",
+   "check": "A browser can be pulled out into its own window",
+   "verdict": "stale",
+   "why": "passed 12-20 22:10, code written after at 12-21 04:36"
+  },
+  {
+   "id": "B6",
+   "cat": "function",
+   "check": "A parked browser keeps its page when it returns",
+   "verdict": "stale",
+   "why": "passed 12-20 22:10, code written after at 12-21 04:36"
+  },
+  {
+   "id": "B7",
+   "cat": "deploy",
+   "check": "The installed editor runs the new build",
+   "verdict": "stale",
+   "why": "passed 12-20 22:10, code written after at 12-21 04:36"
+  },
+  {
+   "id": "B8",
+   "cat": "edge",
+   "check": "Hidden side bar, cancelled drags, closed windows leave nothing stuck",
+   "verdict": "stale",
+   "why": "passed 12-20 22:10, code written after at 12-21 04:36"
+  },
+  {
+   "id": "B9",
+   "cat": "integration",
+   "check": "Moving a window and opening files still work as before",
+   "verdict": "stale",
+   "why": "passed 12-20 22:10, code written after at 12-21 04:36"
+  },
+  {
+   "id": "B10",
+   "cat": "safety",
+   "check": "Tests never touch his own browser profile",
+   "verdict": "stale",
+   "why": "passed 12-20 22:10, code written after at 12-21 04:36"
+  },
+  {
+   "id": "B11",
+   "cat": "cleanup",
+   "check": "Test browser, junction and test folder are removed",
+   "verdict": "stale",
+   "why": "passed 12-20 22:10, code written after at 12-21 04:36"
+  },
+  {
+   "id": "B12",
+   "cat": "intent",
+   "check": "Dragging a tab moves the browser itself, not a label",
+   "verdict": "stale",
+   "why": "passed 12-20 22:28, code written after at 12-21 04:36"
+  },
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "confirmed",
+   "why": "proof after the last code write covers the report"
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "pass",
+   "why": "0 open checks, 0 open items"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "fail",
+   "why": "1 test folders still exist, 0 session files left"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "pass",
+   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+  },
+  {
+   "pass": 2,
+   "name": "uncommitted files",
+   "verdict": "info",
+   "why": "1 of the agent's files uncommitted or never added"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "fail",
+   "why": "docs older than the last code change"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "fail",
+   "why": "no review subagent or double-check after the last code write"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "pass",
+   "why": "the changed part was restarted or reloaded at 12-21 04:42, after the last code write"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "unverified",
+   "why": "no memory or lessons write found"
+  }
+ ],
+ "failures": [
+  "B1 stale: passed 12-20 22:10, code written after at 12-21 04:36",
+  "B2 stale: passed 12-20 22:10, code written after at 12-21 04:36",
+  "B3 stale: passed 12-20 22:10, code written after at 12-21 04:36",
+  "B4 failed: status fail",
+  "B5 stale: passed 12-20 22:10, code written after at 12-21 04:36",
+  "B6 stale: passed 12-20 22:10, code written after at 12-21 04:36",
+  "B7 stale: passed 12-20 22:10, code written after at 12-21 04:36",
+  "B8 stale: passed 12-20 22:10, code written after at 12-21 04:36",
+  "B9 stale: passed 12-20 22:10, code written after at 12-21 04:36",
+  "B10 stale: passed 12-20 22:10, code written after at 12-21 04:36",
+  "B11 stale: passed 12-20 22:10, code written after at 12-21 04:36",
+  "B12 stale: passed 12-20 22:28, code written after at 12-21 04:36",
+  "ask without a check: \"the plus button still doesn't work. A new window, like, I'm trying to click it\"",
+  "cleanup 1 test sessions removed: 1 test folders still exist, 0 session files left",
+  "cleanup 4 docs current: docs older than the last code change",
+  "cleanup 5 code reviewed after last edit: no review subagent or double-check after the last code write",
+  "cleanup 7 memory reviewed: no memory or lessons write found"
+ ],
+ "top_failure": "1 of your requests have no check",
+ "rounds": 0,
+ "frozen": {
+  "B1": "A **BROWSERS section** with numbered slots sits in the side panel",
+  "B2": "A browser window **dragged onto a slot** goes into it",
+  "B3": "A click on the slot **grows it back smoothly**",
+  "B4": "The section **looks like the HTML** he picked: small slots",
+  "B5": "A browser can be **pulled out** into its own window",
+  "B6": "A parked browser **keeps its page** when it returns",
+  "B7": "The **installed editor** runs the new build",
+  "B8": "Hidden side bar, cancelled drags, closed windows leave **nothing stuck**",
+  "B9": "Moving a window and opening files still **work as before**",
+  "B10": "Tests never touch **his own browser profile**",
+  "B11": "Test browser, junction and test folder are **removed**"
+ },
+ "path": "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/redesign/mockups/browser-slots/AUDIT.json",
+ "stale": 11,
+ "clean_stale": 2,
+ "complete_proven": 86,
+ "complete_proven_at": 1797839712,
+ "clean_proven": 71,
+ "clean_proven_at": 1797839712,
+ "nudged_for": 1797852996
+}

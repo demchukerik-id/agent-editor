@@ -1,0 +1,27 @@
+{
+  "at": "2026-10-31",
+  "by": "Twin v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "when a system spans two machines, have the other machine's agent review and test it read-only before it changes anything there, and fix what it reports before it continues.",
+  "why": "The other PC's agent, guided over remote-bridge, did its own inventory, merge, join and tests, and asked the user in its own tab before every change. Its review of my repo found 4 real bugs before they hit its PC (a plain-word placeholder that broke `Path.home()`, a plugin name that differs per PC, an auth failure reported as a conflict, a cron PATH crash), and later a watcher that never re-read its settings.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "rule still at lessons.md:46 and carried by the co-test skill"
+    ],
+    "missed": [
+      "not verifiable: work is single-PC since 11-28 (single-pc-for-now memory); last parity results 2026-11-30, no cross-PC change since"
+    ],
+    "note": ""
+  },
+  "backfilled": true,
+  "aid": "261031000000-i001",
+  "notes": [
+    "2026-11-29 unknown from here. Rule at lessons.md:46, practiced by the co-test skill (codex-reauth-fork 4/4 PASS); no cross-PC run since 11-18 and work is single-PC since 11-28. The next co-test on mmh-012 would tell. checked 2026-11-29: lessons.md:46; ~/pc-link/parity/results latest 2026-11-18"
+  ]
+}

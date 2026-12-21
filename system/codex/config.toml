@@ -1,0 +1,150 @@
+check_for_update_on_startup = false   # the update screen came before our pin, and an npm update replaces the patched Codex (2026-11-25)
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
+approvals_reviewer = "user"
+
+[mcp_servers.supabase]
+url = "https://mcp.supabase.com/mcp?project_ref=dxrkhcxiikynqybjgwys"
+
+[mcp_servers.composio]
+url = "https://connect.composio.dev/mcp"
+
+[mcp_servers.composio.tools.COMPOSIO_MULTI_EXECUTE_TOOL]
+approval_mode = "approve"
+
+[mcp_servers.composio.tools.COMPOSIO_REMOTE_WORKBENCH]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools]
+command = "cmd.exe"
+args = ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]
+startup_timeout_sec = 20.0
+
+[mcp_servers.chrome-devtools.env]
+PROGRAMFILES = 'C:\Program Files'
+SystemRoot = 'C:\Windows'
+
+[mcp_servers.chrome-devtools.tools.click]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.evaluate_script]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.fill_form]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.get_network_request]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.navigate_page]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.new_page]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.press_key]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.take_screenshot]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.take_snapshot]
+approval_mode = "approve"
+
+[features]
+hooks = true
+
+[plugins."composio@composio"]
+enabled = true
+
+[analytics]
+enabled = false
+
+[feedback]
+enabled = false
+
+[otel]
+exporter = "none"
+trace_exporter = "none"
+metrics_exporter = "none"
+log_user_prompt = false
+log_agent_responses = false
+log_guardian_assessments = false
+
+["/home/demch/agent-editor/tools/claude-code/screen/server/index.mjs"]
+
+[mcp_servers.screen]
+command = "/usr/bin/node"
+args = ["/home/demch/agent-editor/tools/claude-code/screen/server/index.mjs"]
+
+[mcp_servers.screen.env]
+SCREEN_CAPTURE_EXE = "/mnt/c/Users/demch/AppData/Local/AgentEditor/tools/screen/ScreenCapture.exe"
+SCREEN_CAPTURES_DIR = "/mnt/c/Users/demch/AppData/Local/AgentEditor/captures"
+
+[mcp_servers.screen.tools.take_screenshot]
+approval_mode = "approve"
+
+[mcp_servers.screen.tools.get_latest_screenshot]
+approval_mode = "approve"
+
+[mcp_servers.screen.tools.get_active_window]
+approval_mode = "approve"
+
+[mcp_servers.screen.tools.list_windows]
+approval_mode = "approve"
+
+[mcp_servers.screen.tools.start_recording]
+approval_mode = "approve"
+
+[mcp_servers.screen.tools.stop_recording]
+approval_mode = "approve"
+
+[mcp_servers.desktop]
+command = "/usr/bin/node"
+args = ["/home/demch/agent-editor/tools/claude-code/desktop-agent/server/index.mjs"]
+tool_timeout_sec = 70
+
+[mcp_servers.desktop.env]
+DESKTOP_AGENT_EXE = "/mnt/c/Users/demch/AppData/Local/AgentEditor/tools/desktop-agent/DesktopAgent.exe"
+DESKTOP_AGENT_PICTURES = "/mnt/c/Users/demch/AppData/Local/AgentEditor/desktop-agent/pictures"
+
+[mcp_servers.desktop.tools.list_windows]
+approval_mode = "approve"
+
+[mcp_servers.desktop.tools.get_window_state]
+approval_mode = "approve"
+
+[mcp_servers.desktop.tools.act]
+approval_mode = "approve"
+
+[mcp_servers.desktop.tools.ask_user]
+approval_mode = "approve"
+
+[mcp_servers.desktop.tools.set_status]
+approval_mode = "approve"
+
+[mcp_servers.desktop.tools.set_cursor_speed]
+approval_mode = "approve"
+
+[mcp_servers.desktop.tools.stop]
+approval_mode = "approve"
+
+[mcp_servers.desktop.tools.create_annotation]
+approval_mode = "approve"
+
+[mcp_servers.desktop.tools.clear_annotations]
+approval_mode = "approve"
+
+[mcp_servers.desktop.tools.move_cursor]
+approval_mode = "approve"
+
+[mcp_servers.desktop.tools.release_cursor]
+approval_mode = "approve"
+
+[mcp_servers.desktop.tools.locate_on_screen]
+approval_mode = "approve"
+
+[mcp_servers.desktop.tools.computer]
+approval_mode = "approve"

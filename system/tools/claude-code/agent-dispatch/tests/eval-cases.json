@@ -1,0 +1,186 @@
+[
+  {
+    "id": "E1",
+    "issue": "the mascots are misplaced in the Agent Sessions panel",
+    "files": [],
+    "expect": ["Otter v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "Otter v1.0 is the last writer of pinned-buddy/agent-files/extension/sessions.js (11-28 07:08), owns agent-editor/redesign/PROJECT.md (Agent Sessions panel redesign); 0 compactions, 557k/1M context"
+  },
+  {
+    "id": "E2",
+    "issue": "find the agent that built the dota camera panning",
+    "files": [],
+    "expect": ["Forge v2.0"],
+    "expect_kind": "reuse",
+    "evidence": "User asked Forge v2.0 on 11-25 13:49 for Dota 2 map movement (middle-drag, edge scroll); Forge v2.0 is the only writer of contrib/agentEditor/browser/columnsPan.ts (11-28) and agent-editor/canvas/camera-grip.html; 2 compactions, allowed because it clearly owns this"
+  },
+  {
+    "id": "E3",
+    "issue": "In canvas mode there are faint, low-opacity vertical strips showing over the black hole background again",
+    "files": ["/mnt/c/Users/demch/OneDrive/Desktop/claude code/blackhole-background/src/blackhole-bg.src.js"],
+    "expect": ["Photon v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "blackhole-background/PROJECT.md names Photon v1.0; Photon is the only writer of src/blackhole-bg.src.js and wrote test/strips.py and strips.mjs on 11-25 20:5x after Kerr relayed the same strip report; 1 compaction, 26k context"
+  },
+  {
+    "id": "E4",
+    "issue": "When I click a file name in an agent's chat it opens a normal full editor tab, not the small floating window",
+    "files": ["/mnt/c/Users/demch/OneDrive/Desktop/claude code/file-popup/extension/extension.js"],
+    "expect": ["Gully v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "file-popup/PROJECT.md names Gully v1.0 (subline 'file popup builder'); Gully is the only writer of file-popup/extension/* and modalEditorPart.ts copies (11-28); 0 compactions, 217k context"
+  },
+  {
+    "id": "E5",
+    "issue": "Messages from other agents still show the raw [tmux-bridge from:claude-pane-...] header instead of the sender's mascot and short name",
+    "files": ["/home/demch/.smux/bin/tmux-bridge"],
+    "expect": ["Calla v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "Calla v1.0 (subline 'short sender names on tmux-bridge') is the last writer of ~/.smux/bin/tmux-bridge (11-28 06:04), smux references/tmux-bridge.md and plugin/fonts/mascot_font.py; user asked it 11-28 05:26 for a mascot icon instead of tmux text; 0 compactions, 378k context"
+  },
+  {
+    "id": "E6",
+    "issue": "The harness-memory reminder keeps popping up after every skill edit even when I already recorded the change",
+    "files": ["/home/demch/agent-editor/tools/skills/harness-memory/scripts/hook.sh"],
+    "expect": ["Sable v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "harness-memory/PROJECT.md names Sable v1.0; Sable is the only writer of harness-memory skill hook.sh, sim.py, SKILL.md (11-28 05:19-05:23) and 71 records; 1 compaction, 159k context"
+  },
+  {
+    "id": "E7",
+    "issue": "Dictation uses the wrong microphone, and the mic choice in the Dictations settings doesn't stick",
+    "files": ["/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/dictation/extension/dictations.html"],
+    "expect": ["Lark v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "User asked Lark v1.0 on 11-27 17:55-18:31 to fix the voice/microphone and add a mic picker in the Dictations settings; Lark v1.0 is the last writer of dictation/extension dictations.html, extension.js, dictd.cs, dictation_server.py (11-27 18:3x); 1 compaction, 337k context. Original owner Snapper v1.0 is at 871k/1M context"
+  },
+  {
+    "id": "E8",
+    "issue": "pc-link sync shows a conflict again in MEMORY.md and claude-settings.json and nothing gets applied",
+    "files": [],
+    "expect": ["Twin v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "pc-link/PROJECT.md names Twin v1.0 (subline 'pc-link: sync, rollout, co-tests · 2 PCs'); Twin wrote ~/agent-editor/tools/pc-link home/, shared/, hosts/, README and CHANGELOG; 1 compaction, 563k context"
+  },
+  {
+    "id": "E9",
+    "issue": "In the mascot wheel some mascots are off-center or too big inside the ring",
+    "files": ["/mnt/c/Users/demch/OneDrive/Desktop/claude code/mascot-wheel/renderer/mascot-wheel.js"],
+    "expect": ["Vane v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "mascot-wheel/PROJECT.md names Vane v1.0 (subline 'mascot wheel live in Agent Editor'); only writer of mascot-wheel/renderer/mascot-wheel.js and extension/*; user raised off-center mascots with Vane 11-25 20:30 and 21:43; 2 compactions, allowed because it clearly owns this"
+  },
+  {
+    "id": "E10",
+    "issue": "After I restarted the PC, Agent Editor came back with a row of empty locked columns and none of my agent tabs",
+    "files": ["/mnt/c/Users/demch/OneDrive/Desktop/claude code/cld-commands/setup-restore/setup.py"],
+    "expect": ["Harbor v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "agent-editor-restore/PROJECT.md names Harbor v1.0 with exactly this goal (no empty locked columns after restart); Harbor is the last writer of setup-restore/setup.py and agent-tabs core.js (11-19/11-20); 0 compactions, 285k context"
+  },
+  {
+    "id": "E11",
+    "issue": "I closed an agent's tab but its claude process is still running in the background ten minutes later, eating memory",
+    "files": [],
+    "expect": ["Keeper v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "agent-lifecycle/PROJECT.md names Keeper v1.0 (subline 'closed-tab agent reaper') with this goal; Keeper wrote agent-lifecycle/bin/agent-drop, install-cron.sh and the drag spike, and tested close-then-verify-after-10-min with the user on 11-07; 0 compactions, 422k context"
+  },
+  {
+    "id": "E12",
+    "issue": "The fast build-test loop for the editor fails at the patches step and the throwaway editor never starts",
+    "files": ["/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/source-build/tools/fast/fast-loop.sh"],
+    "expect": ["Tempo v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "source-build/tools/fast/README.md is signed 'Tempo, 2026-11-23'; Tempo v1.0 (subline 'fast build-test loop for Agent Editor') is the only writer of fast-loop.sh, verify-patches.sh, throwaway.sh; session 06136e5a has 1 compaction, 25k context"
+  },
+  {
+    "id": "E13",
+    "issue": "The Colony tab looks broken after the last rebuild: the run cards overlap and the date picker is in the wrong place",
+    "files": ["/mnt/c/Users/demch/OneDrive/Desktop/claude code/pinned-buddy/colony/extension/colony.html"],
+    "expect": ["Guts v1 [Fable 5.2]"],
+    "expect_kind": "reuse",
+    "evidence": "Guts v1 [Fable 5.2] is main_chat of project 'guts' in agent-projects.json, last writer of colony/extension/colony.html, README.md and PLAN.md (11-14 18:5x) and closed out colony with the user; 1 compaction, 187k context. Guts v2 also edited colony but sits at 916k/1M context"
+  },
+  {
+    "id": "E14",
+    "issue": "When a trio builder runs agent-trio done, the planner never gets the message",
+    "files": ["/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-trio/bin/agent-trio"],
+    "expect": ["Tallis v2 [Opus 5.5]"],
+    "expect_kind": "reuse",
+    "evidence": "Tallis v2 [Opus 5.5] session 4ba34b30 subline 'fixing K10: agent-trio done could not message planner'; Tallis v2 is the last writer of agent-trio/bin/agent-trio (11-13 14:59); 0 compactions, 18k context"
+  },
+  {
+    "id": "E15",
+    "issue": "the voice library cards don't play the sample when I press play",
+    "files": ["/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/voice-library/extension/vl.html"],
+    "expect": ["Tarn v1.0", "Cadence v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "Ambiguous. voice-library/PROJECT.md: started by Cadence v1.0 (0 compactions, 485k), page redone 11-13 by Tarn v1.0 (last writer of vl.html/vl.py; 2 compactions, owns the current page)"
+  },
+  {
+    "id": "E16",
+    "issue": "Codex doesn't show the >> auto mode on line the way Claude does, and switching modes doesn't behave the same",
+    "files": ["/home/demch/agent-editor/tools/codex-custom/codex-src/codex-rs/tui/src/bottom_pane/chat_composer.rs"],
+    "expect": ["Ferro v1 [Opus 5.5]", "Ferro v2 [Fable 5.2]"],
+    "expect_kind": "reuse",
+    "evidence": "Ambiguous. Project 'codex-composer' has both: Ferro v1 wrote chat_composer.rs, native_status.rs, passive_hints.rs after the 11-15 00:00 auto-mode request (0 compactions, 812k); Ferro v2 wrote codex-composer/CLAUDE-MODES.md and composer-rules.patch (0 compactions, 301k)"
+  },
+  {
+    "id": "E17",
+    "issue": "Agents' replies are silent again: the VOICE box shows up but no audio plays",
+    "files": [],
+    "expect": ["Lark v1.0", "Gordon v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "Ambiguous. agent-voice/PROJECT.md: 'Lark v1.0 (from 2026-11-25; before: Gordon v1.0)'; Lark subline 'fix silent replies' (1 compaction, 337k); Gordon 2b628b65 got the 11-25 10:50 silent-voice report and wrote agent-voice/bin/agent-voice 10:54 (1 compaction, 151k)"
+  },
+  {
+    "id": "E18",
+    "issue": "With 9 agents open the editor gets laggy and Windows runs out of memory",
+    "files": [],
+    "expect": ["Lark v2.0", "Sable v1.0"],
+    "expect_kind": "reuse",
+    "evidence": "Ambiguous. agent-load/PROJECT.md: Lark v2.0 owner, WSL side (subline '8-10 agents without lag', 0 compactions, 663k); Sable v1.0 renderer side (wrote the first PROJECT.md, 1 compaction, 159k)"
+  },
+  {
+    "id": "E19",
+    "issue": "Build a Discord bot that posts my Dota 2 match results to a channel after each game",
+    "files": [],
+    "expect": [],
+    "expect_kind": "new",
+    "evidence": "No prompt mentions Discord; 'Dota' appears only as a reference for canvas camera panning (Forge v2.0) and snap sounds (Snapper), which is unrelated work"
+  },
+  {
+    "id": "E20",
+    "issue": "Make me a weekly meal plan generator that also builds a grocery list",
+    "files": [],
+    "expect": [],
+    "expect_kind": "new",
+    "evidence": "No prompt or written file about meals, recipes or groceries in any chat; nothing relevant exists"
+  },
+  {
+    "id": "E21",
+    "issue": "Write a script that sorts my phone photos into month folders by the date they were taken",
+    "files": [],
+    "expect": [],
+    "expect_kind": "new",
+    "evidence": "No prompt mentions photos or sorting by date taken; Argi v1.1 did WSL folder cleanup (deleting folders), which is unrelated"
+  },
+  {
+    "id": "E22",
+    "issue": "Turn my bank CSV exports into a monthly budget spreadsheet with categories",
+    "files": [],
+    "expect": [],
+    "expect_kind": "new",
+    "evidence": "No chat built budgeting or bank-CSV tooling; Ledger v1.0 ('Wealthsimple Anthropic buy') wrote only its pin, and the only 'budget' hit is an unrelated browser research reply"
+  },
+  {
+    "id": "E23",
+    "issue": "A pinned-buddy-note reminder I set with --in 3m showed up twice, and the note vanishes when I click it",
+    "files": ["/mnt/c/Users/demch/OneDrive/Desktop/claude code/pinned-buddy/plugin/bin/pinned-buddy-note"],
+    "expect": [],
+    "expect_kind": "new",
+    "evidence": "Owner Oliver v4.1 is the only writer of plugin/bin/pinned-buddy-note and ~/.local/bin/pinned-buddy-note, but has 4 compactions (unhealthy). Oliver v5.1 only relayed a reminder bug (2 compactions, not the owner)"
+  }
+]

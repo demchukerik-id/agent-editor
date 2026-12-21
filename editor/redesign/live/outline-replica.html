@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Window edge replica</title>
+<!-- Editor groups laid out like Agent Editor's (absolute split-view views), with patch 99's window styles, running the
+     real agent-tabs borders.js. ?old shows the editor before the change (outer ring); #join toggles the project. -->
+<style>
+  body { margin: 0; background: #0f0c0b; font: 12px Consolas, monospace; color: #d9ccbf; }
+  .monaco-workbench { position: relative; width: 1200px; height: 640px; }
+  .part.editor, .content { position: absolute; inset: 0; }
+  .split-view-view { position: absolute; overflow: hidden; }   /* as in the editor: the cell clips its window */
+  .editor-group-container { width: 100%; height: 100%; display: flex; flex-direction: column; background-color: #15110f; }
+  .title { height: 30px; flex: none; display: flex; align-items: flex-end; padding-left: 2px; padding-bottom: 2px; box-sizing: border-box; background-color: #15110f; }
+  .tab { height: 25px; padding: 0 10px; display: flex; align-items: center; gap: 6px; border-radius: 4px 4px 0 0; background: #1d1916; opacity: .5; position: relative; z-index: 1; }
+  .active .tab { opacity: 1; background: #161312; box-shadow: inset 1px 0 0 color-mix(in srgb, var(--agent-tab, #cdbcab) 60%, #161312), inset -1px 0 0 color-mix(in srgb, var(--agent-tab, #cdbcab) 60%, #161312), inset 0 1px 0 color-mix(in srgb, var(--agent-tab, #cdbcab) 60%, #161312); }
+  .tab b { color: var(--agent-tab); }
+  /* patch 99, as installed */
+  .monaco-workbench .part.editor > .content .editor-group-container > .editor-container { flex: 1; background-color: #161312; box-shadow: 0 0 0 1px #161312, 0 0 0 2px #5a4c43; position: relative; transition: box-shadow .2s ease; padding: 10px 14px; line-height: 1.6; margin: 0 3px 0 1px; }
+  .monaco-workbench .part.editor > .content .editor-group-container.active > .editor-container { box-shadow: 0 0 0 1px #161312, 0 0 0 2px color-mix(in srgb, var(--agent-card, #cdbcab) 60%, #161312), 0 0 16px 1px color-mix(in srgb, var(--agent-card, #cdbcab) 30%, transparent); z-index: 1; }
+  .monaco-workbench .part.editor > .content .editor-group-container > .editor-container::after { content: ''; position: absolute; inset: 0; z-index: 50; pointer-events: none; background: #0a0807; opacity: .35; }
+  .monaco-workbench .part.editor > .content .editor-group-container.active > .editor-container::after { opacity: 0; }
+  /* the old project line (SVG) is simulated in ?old mode */
+  .old-line { position: absolute; border: 2px solid #2A8C8C; pointer-events: none; z-index: 100; box-sizing: border-box; }
+  .bar { position: absolute; left: 0; right: 0; bottom: -46px; display: flex; gap: 10px; }
+  .bar button { font: inherit; color: #d9ccbf; background: #1d1916; border: 1px solid #5a4c43; padding: 5px 10px; cursor: pointer; }
+</style>
+<div class="monaco-workbench">
+  <div class="part editor"><div class="content" id="content"></div></div>
+</div>
+<script>
+  // Lark (top-left) and Fjord (below it), Otter (middle, focused), Quill (right).
+  const W = [['claude-pane-1040', 'Lark', '#C98E3A', 0, 0, 380, 320], ['claude-pane-1205', 'Fjord', '#6E86A0', 0, 320, 380, 320],
+    ['claude-pane-1204', 'Otter', '#7A7F3A', 380, 0, 440, 640, true], ['claude-pane-1229', 'Quill', '#C8B06A', 820, 0, 380, 640]];
+  document.getElementById('content').innerHTML = W.map(([s, n, c, x, y, w, h, act]) => `<div class="split-view-view" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
+    <div class="editor-group-container${act ? ' active' : ''}" style="--agent-tab:${c};--agent-card:${c}">
+      <div class="title"><div class="tabs-container"><div class="tab active"><b>${n}</b><span class="label-name" style="display:none">${s}</span><small style="opacity:.6">v1.0</small></div></div></div>
+      <div class="editor-container">${n} terminal<br>$ working on the redesign<br>&nbsp;</div></div></div>`).join('');
+  // The projects file borders.js fetches: Otter and Quill in "agent-editor-redesign", teal.
+  let file = { projects: { 'agent-editor-redesign': { color: 'teal', members: [{ session: 'claude-pane-1204' }, { session: 'claude-pane-1229' }] } } };
+  if (location.hash === '#none') file = { projects: {} };
+  window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(file) });
+  window.setProjects = f => { file = f; };
+  if (location.search === '?old') {
+    // before the change: patch 99's outer ring plus the old SVG line 2 px inside each project window (tab included)
+    for (const i of [2, 3]) { const [, , , x, y, w, h] = W[i]; const d = document.createElement('div'); d.className = 'old-line'; Object.assign(d.style, { left: x + 1 + 'px', top: y + 1 + 'px', width: w - 2 + 'px', height: h - 2 + 'px' }); document.querySelector('.monaco-workbench').appendChild(d); }
+  }
+</script>
+<script>if (location.search !== '?old') document.write('<script src="' + 'borders-under-test.js' + '"><\/script>');</script>

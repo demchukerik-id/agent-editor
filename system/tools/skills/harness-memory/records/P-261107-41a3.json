@@ -1,0 +1,10 @@
+{
+  "id": "P-261107-41a3",
+  "name": "freezing one cron block stopped an unrelated job",
+  "opened": "2026-11-07",
+  "status": "closed",
+  "domain": "project process",
+  "notes": [
+    "2026-11-29 closed: attempt 1 fixed, nothing missed"
+  ]
+}

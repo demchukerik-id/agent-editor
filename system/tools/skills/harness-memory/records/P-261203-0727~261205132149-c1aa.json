@@ -1,0 +1,28 @@
+{
+  "aid": "261205132149-c1aa",
+  "at": "2026-12-05",
+  "by": "Cairn v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "",
+  "what": "recorded the disk-space-map page session (10 rounds) in references/sessions/2026-12-05-disk-map: log.md with Erik's words per round and shots/ per version",
+  "why": "html-file workflow step 7: record every page session unasked",
+  "files": [
+    "~/agent-editor/tools/skills/html-file/references/sessions/2026-12-05-disk-map/log.md",
+    "~/agent-editor/tools/skills/html-file/references/sessions/2026-12-05-disk-map/shots",
+    "~/agent-editor/tools/skills/html-file/references/sessions/2026-12-05-kurzgesagt-repo-plan/log.md",
+    "~/agent-editor/tools/skills/html-file/references/sessions/2026-12-05-kurzgesagt-repo-plan/shots",
+    "~/agent-editor/tools/skills/html-file/references/sessions/2026-12-05-disk-map/log.md"
+  ],
+  "predicted": [
+    "the next agent building an explainer page finds this log and sees that Erik prefers detail folded into an existing section's picture over a new list section (round 4)"
+  ],
+  "observed": {
+    "at": "2026-12-05",
+    "fixed": [
+      "this session produced two session folders with round logs, shots and report.md (repo-tree 24 rounds, one-app 5 rounds); lessons also copied to feedback-log"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

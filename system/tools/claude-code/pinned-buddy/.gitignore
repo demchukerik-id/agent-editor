@@ -1,0 +1,4 @@
+notes/
+agent-files/notes/
+__pycache__/
+*.pyc

@@ -1,0 +1,7 @@
+{
+  "id": "P-261128-704a",
+  "name": "pinned-buddy's update notice asked the user to /reload-plugins and stayed open after he reloaded, so he had to tell the agent he did",
+  "opened": "2026-11-28",
+  "status": "open",
+  "domain": "hooks"
+}

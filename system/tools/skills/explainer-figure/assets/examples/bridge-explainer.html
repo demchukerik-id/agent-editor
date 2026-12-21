@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Browser bridge</title>
+<!-- Drawing engine: Colorfigures, MIT License, Copyright (c) 2026 April Zhu; based on iso-glow (April Zhu) and iso-figure (Tolga Cohce). -->
+</head><body>
+<script src="core.js"></script>
+<script>
+/* Browser bridge: how one message gets from a Claude session to the Claude extension panel in Chrome and back.
+   Drawn as Erik's desk with two monitors. x = depth 64, y = width 176 (+y = viewer-left), z = up.
+
+   How it really works (read from ~/browser-claude-bridge, 2026-10-24):
+   1  The Claude session (an agent in a tmux pane) runs `browser-bridge message`: POST /send to the server, with the token.
+   2  The server (server.py, 127.0.0.1:7777) puts it in its outbox. It never pushes.
+   3  The daemon (cdp_daemon.py) pulls the outbox every 0.2 s (GET /poll) and crosses WSL2 -> Windows through the
+      forwarder (0.0.0.0:9334 -> Chrome 127.0.0.1:9333).
+   4  In the bridge Chrome profile it types the text into the Claude extension panel and clicks Send.
+   5  It reads the panel every 0.3 s until the text differs from before, Claude has finished and the text is still 0.25 s.
+   6  It posts the reply to the server (POST /reply).
+   7  The server pastes the reply into the same pane, stamped [browser-bridge /brN -> %pane]; waits up to 120 s if busy.
+
+   Parts on the desk: LEFT MONITOR (Claude session) + keyboard . SERVER with outbox tray . DAEMON . glass WALL
+   WSL2 | Windows with the FORWARDER gate in it . RIGHT MONITOR (Chrome, bridge profile, Claude extension panel).
+   One cable runs along the front of the desk, port to port; it crosses the wall only through the gate. */
+
+const bbW = 64, bbD = 176, bbH = 58, bbT = 3;
+const bbBLUE = '#2f6fe0', bbCLAY = '#d97757';
+const bbCARD_OUT = { l:'#7ea6ef', m:'#4f83e3', d:'#24407a' }, bbCARD_BACK = { l:'#f7a067', m:'#ec7a32', d:'#7a3a12' };
+const bbSRV  = [14, 40, 100, 118, bbT, 47];
+const bbDMN  = [24, 40, 82, 93, bbT, 17];
+const bbGATE = [44, 60, 69, 78, bbT, 30];
+const bbWALL = [[3, 44]], bbWY = [72.5, 74.5], bbWZ = 27;
+const bbMON  = [18, 22, 6, 66, 17, 53];                              // Chrome monitor, screen on the x = 22 face
+const bbMON2 = [20, 24, 124, 172, 17, 47];                           // Claude session monitor
+const bbCX = 52;                                                      // the cable runs along the front, x = 52
+const bbInside = ([x, y]) => (y > bbGATE[2] - 1 && y < bbGATE[3] + 1); // only the gate hides the card: the one way across
+
+/* ---------- the story: seven steps, told slowly ---------- */
+const bbSTEPS = [
+  { d: 6, title: 'Your Claude session sends the message',
+    text: 'The agent in your terminal runs browser-bridge message. The text goes to the bridge server on this same computer, together with a secret token, so no other program can post messages.',
+    run: 'browser-bridge  >  POST /send  >  127.0.0.1:7777', cloud: ['POST /send', 'to the server'], at: 'session' },
+  { d: 5, title: 'The server puts it in the outbox',
+    text: 'The server never pushes anything out. It drops the message into its outbox and waits for the daemon to come and collect it.',
+    run: 'server.py  ·  outbox', cloud: ['queued', 'in the outbox'], at: 'server' },
+  { d: 7, title: 'The daemon carries it into Windows',
+    text: 'The daemon checks the outbox every 0.2 seconds and picks the message up. Your Claude session lives in WSL2 (Linux) and Chrome lives in Windows. The only door between them is the forwarder on port 9334, which hands the connection to Chrome on port 9333.',
+    run: 'cdp_daemon.py  >  :9334 forwarder  >  Chrome :9333', cloud: ['GET /poll', 'every 0.2 s'], cloud2: ['port 9334', 'into Chrome'], at: 'daemon', at2: 'gate' },
+  { d: 6, title: 'It is typed into the Claude panel',
+    text: 'Chrome runs a separate bridge profile with the Claude extension open in its side panel. The daemon types your text into the panel and clicks Send, the same way you would by hand.',
+    run: 'DevTools  ·  insertText  +  click Send', cloud: ['typing', '+ Send'], at: 'panel' },
+  { d: 8, title: 'Claude in Chrome does the work',
+    text: 'The browser agent opens pages and works on the task. Every 0.3 seconds the daemon reads the panel. It only takes the answer when Claude has finished and the text has not changed for 0.25 seconds.',
+    run: 'reading the panel every 0.3 s', cloud: ['Claude is', 'working...'], at: 'panel' },
+  { d: 6, title: 'The answer goes back',
+    text: 'The daemon posts the finished answer to the server, back through the forwarder and across the wall into WSL2.',
+    run: 'cdp_daemon.py  >  POST /reply  >  server.py', cloud: ['POST /reply', 'answer found'], at: 'server' },
+  { d: 6, title: 'Pasted into your Claude session',
+    text: 'The server pastes the answer into the same terminal that sent the message, stamped with where it came from. If you are typing at that moment, it waits up to 120 seconds for you to finish.',
+    run: 'tmux paste  ·  [browser-bridge /brN > %pane]', cloud: ['reply', 'pasted'], at: 'session' },
+];
+let acc = 0; const bbSTART = bbSTEPS.map(s => { const a = acc; acc += s.d; return a; }), bbEND = acc;
+const bbStepAt = t => { for (let i = bbSTEPS.length - 1; i >= 0; i--) if (t >= bbSTART[i]) return i; return 0; };
+const bbLocal = t => { const i = bbStepAt(t); return t - bbSTART[i]; };
+
+/* ---------- helpers ---------- */
+const bbBox = (b, m, w = .9) => box(b[0], b[2], b[4], b[1], b[3], b[5], m, toneI, w);
+const bbBx = b => [[b[0], b[2], b[4]], [b[1], b[3], b[5]]];
+const bbCorners = b => { const o = []; for (const x of [b[0], b[1]]) for (const y of [b[2], b[3]]) for (const z of [b[4], b[5]]) o.push([x, y, z]); return o; };
+const bbMw = w => `style="stroke-width:${w.toFixed(2)}"`;
+const bbTxYn = (x, y, z, str, size, col = INK, weight = 700) => `<text transform="${txM(P(x, y, z), Dv(-1,0,0), Dv(0,0,-1))}" font-size="${size}" fill="${col}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-weight="${weight}" letter-spacing=".04em">${str}</text>`;
+const bbLerp = (a, b, t) => a.map((v, i) => v + (b[i] - v)*t);
+function bbAlong(pts, t){ const seg = []; let tot = 0;
+  for (let i = 0; i < pts.length - 1; i++){ const l = Math.hypot(...sub(pts[i+1], pts[i])); seg.push(l); tot += l; }
+  let d = Math.max(0, Math.min(1, t))*tot;
+  for (let i = 0; i < seg.length; i++){ if (d <= seg[i] || i === seg.length - 1) return bbLerp(pts[i], pts[i+1], Math.min(1, d/seg[i])); d -= seg[i]; }
+  return pts[pts.length - 1]; }
+function bbBody(b, r, m, frontDeco = '', backDeco = ''){
+  const prof = rrUV(b[2], b[4], b[3], b[5], r, 5), FR = facing([1,0,0]), BK = facing([-1,0,0]);
+  let s = '';
+  if (BK) s += fill(pd(on(PX(b[0]), prof)), tone([-1,0,0], m)) + backDeco;
+  if (FR) s += fill(pd(on(PX(b[1]), prof)), tone([1,0,0], m)) + frontDeco;
+  s += extrude(prof, b[0], b[1], m);
+  if (FR) s += ink(pd(on(PX(b[1]), prof)), 2);
+  if (BK) s += ink(pd(on(PX(b[0]), prof)), 2);
+  return s + hullInk([...on(PX(b[0]), prof), ...on(PX(b[1]), prof)], 2.6);
+}
+const bbDot = (x, y, z, r, col) => shape(on(PX(x), ellUV(y, z, r, r, 12)), col, .5);
+const bbRun = st => st.phase === 'run';
+const bbIs = (st, i) => bbRun(st) && bbStepAt(st.t) === i;
+
+/* ---------- a monitor: thin panel on a stand, screen drawn by scr(u, v) helpers ---------- */
+function bbScreenFns(M){
+  const x1 = M[1], top = M[5] - 2, left = M[3] - 2;
+  const at = (u, v, dx = .06) => [x1 + dx, left - u, top - v];                             // u right, v down on the screen
+  const rect = (u0, v0, u1, v1, dx) => [at(u0, v0, dx), at(u1, v0, dx), at(u1, v1, dx), at(u0, v1, dx)];
+  const text = (u, v, str, size, col, w = 700, dx = .2) => tx(x1 + dx, left - u, top - v, str, size, col, w);
+  const W = M[3] - M[2] - 4, H = M[5] - M[4] - 4;
+  return { at, rect, text, W, H };
+}
+function bbMonitorParts(M, screenSvg){
+  const cy = (M[2] + M[3])/2, cxs = (M[0] + M[1])/2;
+  const back = shape(on(PX(M[0] - .06), rrUV(cy - 8, M[4] + 9, cy + 8, M[4] + 25, 2)), DARK.l, .9);
+  return [
+    { box: [[cxs - 8, cy - 8, bbT], [cxs + 8, cy + 8, bbT + 1.6]], svg: bbBox([cxs - 8, cxs + 8, cy - 8, cy + 8, bbT, bbT + 1.6], DARK, 1.1) },
+    { box: [[cxs - 1.6, cy - 1.6, bbT + 1.6], [cxs + 1.6, cy + 1.6, M[4]]], svg: rod([cxs, cy, bbT + 1.6], [cxs, cy, M[4] + .5], 1.6, DARK, toneI, 1.1) },
+    { box: bbBx(M), svg: bbBody(M, 1.4, DARK, screenSvg, back) } ];
+}
+
+/* ---------- left monitor: the Claude session (a terminal running Claude Code) ---------- */
+function bbSessionScreen(st){
+  const S = bbScreenFns(bbMON2), i = bbRun(st) ? bbStepAt(st.t) : -1, done = st.done;
+  let s = shape(S.rect(0, 0, S.W, S.H), '#1e1c1a', 1);
+  s += fill(pd(S.rect(0, 0, S.W, 3, .08)), '#2c2926') + S.text(S.W/2, 2.2, 'tmux  ·  pane %28', 1.3, '#9a9184');
+  s += shape(on(PX(bbMON2[1] + .12), ellUV(bbMON2[3] - 2 - 3.5, bbMON2[5] - 2 - 6.5, 1.3, 1.3, 10)), bbCLAY, .4);
+  s += S.text(14, 7.3, 'CLAUDE CODE', 1.7, bbCLAY, 800);
+  const L = [];
+  if (i >= 0 || done) L.push(['> browser-bridge message', '#e8e4da']);
+  if (i >= 0 && i < 6) L.push(['  sent  ·  waiting for reply', '#9a9184']);
+  if ((i === 6 && bbLocal(st.t) > 2) || done) L.push(['[browser-bridge /br3 > %28]', '#ffd08a'], ['  here is the answer', '#e8e4da']);
+  if (!L.length) L.push(['> _', '#e8e4da']);
+  L.forEach(([t, c], k) => { s += S.text(18, 12 + k*3.6, t, 1.6, c, 700); });
+  return s;
+}
+
+/* ---------- right monitor: Chrome (bridge profile) with the Claude extension panel ---------- */
+function bbChromeScreen(st){
+  const S = bbScreenFns(bbMON);
+  if (!st.chrome) return shape(S.rect(0, 0, S.W, S.H), '#22201d', 1) + S.text(S.W/2, S.H/2, 'CHROME IS CLOSED', 2.2, '#8f877a');
+  const i = bbRun(st) ? bbStepAt(st.t) : -1, lt = bbLocal(st.t);
+  let s = shape(S.rect(0, 0, S.W, S.H), '#f7f4ec', 1);
+  // title bar: window dots, one tab, new-tab plus
+  s += fill(pd(S.rect(0, 0, S.W, 3.6, .08)), '#dcd6c8');
+  [['#e2483d', 1.6], ['#f4b829', 3.4], ['#43c25c', 5.2]].forEach(([c, u]) => { s += shape(on(PX(bbMON[1] + .1), ellUV(bbMON[3] - 2 - u, bbMON[5] - 2 - 1.8, .55, .55, 8)), c, .3); });
+  s += shape(S.rect(7, .7, 24, 3.6, .1), '#f7f4ec', .5) + S.text(15.5, 2.8, 'Claude', 1.3, INK, 700);
+  s += S.text(26, 2.9, '+', 1.8, '#6b655a', 700);
+  // toolbar: back/forward, address bar, profile avatar
+  s += S.text(2, 6.6, '< >', 1.3, '#6b655a', 700);
+  s += shape(S.rect(5, 4.5, 44, 7.2, .1), '#ffffff', .5) + S.text(14, 6.4, 'claude.ai', 1.3, '#4b463d', 700);
+  s += shape(on(PX(bbMON[1] + .1), ellUV(bbMON[3] - 2 - (S.W - 2.5), bbMON[5] - 2 - 5.8, 1.2, 1.2, 10)), '#f4b829', .5);
+  s += S.text(S.W - 2.5, 6.4, 'B', 1.1, INK, 800, .16);
+  // page area
+  const pw = 20*st.panel, pu = S.W - pw;
+  let bars = ''; for (let v = 10; v <= 34; v += 3.2) bars += pd(S.rect(3, v, Math.max(4, Math.min(pu - 3, 3 + 26*(.55 + .45*Math.sin(v*1.7)))), v + 1.1, .1));
+  s += fill(bars, '#d6d0c2');
+  if (st.panel > .02){
+    s += shape(S.rect(pu, 7.6, S.W, S.H, .14), '#fff1dc', .9);
+    if (pw > 12){
+      s += shape(on(PX(bbMON[1] + .2), ellUV(bbMON[3] - 2 - (pu + 3), bbMON[5] - 2 - 10, .9, .9, 10)), bbCLAY, .3) + S.text(pu + 8, 10.6, 'Claude', 1.5, '#c2551a', 800);
+      if (i >= 3 || st.done) s += shape(S.rect(pu + 5, 13, S.W - 1.5, 17, .18), bbBLUE, .5) + S.text(pu + 5 + (S.W - 1.5 - pu - 5)/2, 15.6, 'your message', 1.2, '#ffffff', 700);
+      if (i === 4){ const n = 1 + Math.floor(performance.now()/350) % 3;
+        s += S.text(pu + 7, 20.5, ['Working', 'Reading page', 'Clicking'][Math.floor(lt/2.7) % 3], 1.2, '#8f877a', 700);
+        for (let k = 0; k < n; k++) s += bbDot(bbMON[1] + .24, bbMON[3] - 2 - (pu + 13 + k*1.6), bbMON[5] - 2 - 20, .45, '#8f877a'); }
+      if (i >= 5 || (i === 4 && lt > 6) || st.done) s += shape(S.rect(pu + 1.5, 19, S.W - 4, 26, .18), '#ffffff', .5)
+        + S.text(pu + 1.5 + (S.W - 5.5 - pu)/2, 21.6, 'the answer', 1.2, '#c2551a', 700) + fill(pd(S.rect(pu + 3, 23.4, S.W - 6, 24.2, .22)), '#e6cdb0');
+      s += shape(S.rect(pu + 1.5, S.H - 4, S.W - 1.5, S.H - 1, .18), '#ffffff', .5);
+    }
+  }
+  return s;
+}
+function bbKeyboard(){
+  const k = [40, 48, 136, 162, bbT, bbT + 1.8];
+  let s = bbBox(k, CERAMIC, 1);
+  if (facing([0,0,1])){ let d = '';
+    for (let x = 41.5; x <= 46.6; x += 1.7) d += pd([[x, 137.5, k[5] + .05], [x, 160.5, k[5] + .05]], false);
+    s += `<path d="${d}" fill="none" stroke="${INK}" stroke-width=".5" opacity=".55"/>`; }
+  return s;
+}
+
+/* ---------- server, outbox, daemon, wall, gate ---------- */
+function bbServer(st){
+  const x1 = bbSRV[1] + .06, on1 = bbIs(st, 1) || bbIs(st, 5) || bbIs(st, 6);
+  let deco = shape(on(PX(x1), rrUV(102.5, 7, 115.5, 43, 1.6)), DARK.m, 1.1);
+  for (let z = 30; z >= 12; z -= 4.5) deco += shape(on(PX(x1 + .05), rectUV(104, z, 114, z + 2.6)), DARK.d, .5);
+  deco += tx(x1 + .1, 109, 38.6, 'SERVER', 2.4, '#e8e4da', 800) + tx(x1 + .1, 109, 35.4, ':7777', 2, '#c9c1b2', 700);
+  deco += bbDot(x1 + .1, 105, 9.5, .8, on1 ? '#43c25c' : '#55504a') + bbDot(x1 + .1, 108, 9.5, .8, '#43c25c');
+  let back = ''; for (let z = 10; z <= 38; z += 3) back += pd([[bbSRV[0] - .06, 104, z], [bbSRV[0] - .06, 114, z]], false);
+  back = `<path d="${back}" fill="none" stroke="${INK}" stroke-width=".8" opacity=".6"/>`;
+  return bbBody(bbSRV, 2.5, METAL, deco, back);
+}
+function bbOutbox(st){
+  const b = [19, 35, 103, 115, bbSRV[5], bbSRV[5] + 3];
+  let s = bbBox(b, matOf('#cfd3d0'), 1);
+  if (facing([0,0,1])) s += shape(on(PZ(b[5] + .05), rectUV(20.2, 104.2, 33.8, 113.8)), '#5b5650', .7);
+  if (bbIs(st, 1) && bbLocal(st.t) > 2.2) s += bbCard([27, 109, b[5] - 2], bbCARD_OUT);
+  return s;
+}
+function bbDaemon(st){
+  const x1 = bbDMN[1] + .06, pulling = bbRun(st) && (bbStepAt(st.t) === 2 || bbStepAt(st.t) === 4 || bbStepAt(st.t) === 5);
+  const blink = pulling && Math.floor(performance.now()/200) % 2;
+  let deco = shape(on(PX(x1), rrUV(84, 6, 91, 14, 1.2)), DARK.m, 1);
+  deco += tx(x1 + .1, 87.5, 11, 'DAEMON', 1.8, '#e8e4da', 800) + bbDot(x1 + .1, 87.5, 8, .8, blink ? '#43c25c' : '#55504a');
+  return bbBody(bbDMN, 2, matOf('#9aa3a8'), deco);
+}
+function bbWall(seg){
+  const b = [seg[0], seg[1], bbWY[0], bbWY[1], bbT, bbWZ];
+  let s = `<g opacity=".78">${bbBox(b, CLEAR, .9)}</g>`;
+  if (facing([0,1,0])) s += `<path d="${pd([[seg[0] + 4, bbWY[1] + .05, 7], [seg[0] + 10, bbWY[1] + .05, 22]], false)}" stroke="#ffffff" ${bbMw(1.2)} opacity=".6"/>`
+    + txY((seg[0] + seg[1])/2, bbWY[1] + .1, 15, 'WSL2 | WINDOWS', 2.8, '#2c4a54', 800);
+  if (facing([0,-1,0])) s += bbTxYn((seg[0] + seg[1])/2, bbWY[0] - .1, 15, 'WINDOWS | WSL2', 2.8, '#2c4a54', 800);
+  return s;
+}
+function bbGate(st){
+  const x1 = bbGATE[1] + .06, c = bbCardPos(st), near = c && Math.abs(c.p[1] - 73.5) < 9;
+  let deco = shape(on(PX(x1), rrUV(71.3, 18, 75.7, 27, 1)), '#fff4d6', .9) + tx(x1 + .1, 73.5, 21.6, '9334', 2.2, INK, 800);
+  deco += bbDot(x1 + .1, 73.5, 13, .8, near ? '#43c25c' : '#55504a');
+  return bbBody(bbGATE, 1.8, PALS.tomato, deco);
+}
+
+/* ---------- cable and the message card ---------- */
+function bbCable(a, b){
+  return { box: [[Math.min(a[0], b[0]) - 1, Math.min(a[1], b[1]), bbT], [Math.max(a[0], b[0]) + 1, Math.max(a[1], b[1]), bbT + 1.8]],
+    svg: rod([a[0], a[1], bbT + .9], [b[0], b[1], bbT + .9], .85, DARK, toneI, .8) };
+}
+function bbCard(p, m){
+  const [x, y, z] = p, b = [x - 4.6, x + 4.6, y - 1, y + 1, z, z + 7.6];
+  let s = bbBox(b, m, 1.1);
+  if (facing([1,0,0])) s += `<path d="${pd([[b[1] + .05, y - 1, b[5] - .3], [b[1] + .05, y, z + 3.6], [b[1] + .05, y + 1, b[5] - .3]], false)}" fill="none" stroke="#ffffff" stroke-width=".6"/>`;
+  return s;
+}
+const bbZ = bbT + .4, bbSES = [(bbMON2[0] + bbMON2[1])/2 + 9, 148], bbBASE = [(bbMON[0] + bbMON[1])/2 + 9, 36];
+const bbP_SEND = [[...bbSES, bbZ], [bbCX, 148, bbZ], [bbCX, 109, bbZ], [bbSRV[1] + 4.6, 109, bbZ]];
+const bbP_PULL = [[bbSRV[1] + 4.6, 109, bbZ], [bbCX, 109, bbZ], [bbCX, 36, bbZ], [...bbBASE, bbZ]];
+const bbP_BACK = [[...bbBASE, bbZ], [bbCX, 36, bbZ], [bbCX, 109, bbZ], [bbSRV[1] + 4.6, 109, bbZ]];
+const bbP_HOME = [[bbSRV[1] + 4.6, 109, bbZ], [bbCX, 109, bbZ], [bbCX, 148, bbZ], [...bbSES, bbZ]];
+function bbCardPos(st){
+  if (!bbRun(st)) return null;
+  const i = bbStepAt(st.t), lt = bbLocal(st.t), go = (path, d0, d1, m) => lt < d0 || lt > d1 ? null : { p: bbAlong(path, ease((lt - d0)/(d1 - d0))), m };
+  if (i === 0) return go(bbP_SEND, 1.2, 4.2, bbCARD_OUT);
+  if (i === 2) return go(bbP_PULL, .8, 5.6, bbCARD_OUT);
+  if (i === 5) return go(bbP_BACK, .6, 4.8, bbCARD_BACK);
+  if (i === 6) return go(bbP_HOME, .2, 2.2, bbCARD_BACK);
+  return null;
+}
+
+/* ---------- part colours: each labelled part gets one, used by its label, its leader and its outline ---------- */
+const bbPARTS = {
+  session: { name: 'CLAUDE SESSION', col: '#d97757', box: [bbMON2[0], bbMON2[1], bbMON2[2], bbMON2[3], bbMON2[4], bbMON2[5]], at: [bbMON2[1], 136, bbMON2[5] - 3] },
+  server:  { name: 'SERVER', col: '#2f6fe0', box: bbSRV, at: [bbSRV[1], 109, 40] },
+  outbox:  { name: 'OUTBOX', col: '#0f9d8a', box: [19, 35, 103, 115, bbSRV[5], bbSRV[5] + 3], at: [27, 109, bbSRV[5] + 3] },
+  daemon:  { name: 'DAEMON', col: '#8b5cf6', box: bbDMN, at: [bbDMN[1], 87.5, 11] },
+  gate:    { name: 'FORWARDER', col: '#e2483d', box: bbGATE, at: [bbGATE[1], 73.5, 25] },
+  chrome:  { name: 'CHROME (BRIDGE PROFILE)', col: '#d99a00', box: bbMON, at: [bbMON[1], 40, bbMON[5] - 3] },
+  panel:   { name: 'EXTENSION PANEL', col: '#d6458f', box: [bbMON[1], bbMON[1] + .3, 8, 28, 19, 43.4], at: [bbMON[1], 14, 36] },
+};
+const bbHullPath = b => sp(hull(bbCorners(b).map(p => P(...p))));
+
+/* labels: two columns either side, straight leaders (drawn outside the hand-drawn filter), one colour per part,
+   and the part itself outlined in that colour. Everything is class "tag", so the Labels switch hides it. */
+function bbLabels(st){
+  const i = bbRun(st) ? bbStepAt(st.t) : -1, lt = bbLocal(st.t);
+  const on = { session: i === 0 || i === 6, server: i === 1 || i === 5, outbox: i === 1, daemon: i === 2 || i === 4 || i === 5,
+    gate: (i === 2 && lt > 3) || (i === 5 && lt < 3), chrome: i === 3 || i === 4, panel: i === 3 || i === 4 };
+  const items = Object.entries(bbPARTS).map(([k, v]) => ({ k, ...v, on: on[k] }));
+  const pts = bbCorners([0, bbW, 0, bbD, 0, bbH]).map(p => P(...p));
+  const xmin = Math.min(...pts.map(p => p[0])), xmax = Math.max(...pts.map(p => p[0])), cx = (xmin + xmax)/2;
+  const k = INK_K, u = window.LBL_U ? LBL_U() : 0, fs = u ? 10*u : 8.6*k, hgt = u ? 17*u : fs*1.9, gap = hgt + (u ? 3*u : 4*k);
+  const svgEl = document.getElementById('fig'), vb = svgEl.viewBox.baseVal, ctm = svgEl.getScreenCTM();
+  const below = el => { if (!el || !ctm) return null; const r = el.getBoundingClientRect(); return new DOMPoint(r.right, r.bottom + 14).matrixTransform(ctm.inverse()).y; };
+  const top = { [-1]: Math.max(fs, (below(document.getElementById('btns')) ?? 0) + hgt), [1]: Math.max(fs, (below(document.querySelector('.vset')) ?? 0) + hgt) };
+  const wMax = u ? hgt*1.3 + 12*k : Math.max(...items.map(it => it.name.length))*fs*.62 + fs*1.6 + 12*k;
+  const roomL = xmin - vb.x >= wMax, roomR = vb.x + vb.width - xmax >= wMax;
+  const Lc = [], Rc = [];
+  for (const it of items){ const [X, Y] = P(...it.at); ((X < cx && roomL) || !roomR ? Lc : Rc).push({ ...it, X, Y }); }
+  let s = '';
+  for (const [col, side] of [[Lc, -1], [Rc, 1]]){
+    col.sort((a, b) => a.Y - b.Y);
+    let y = -1e9; for (const c of col){ c.py = Math.max(c.Y, y + gap, top[side]); y = c.py; }
+    for (const c of col){
+      c.n = ((window.__ln || (window.__ln = {}))[c.name] || (__ln[c.name] = Object.keys(__ln).length + 1));
+      const w = u ? hgt*(c.n > 9 ? 1.3 : 1) : c.name.length*fs*.62 + fs*1.6;
+      let px = side < 0 ? xmin - 10*k - w/2 : xmax + 10*k + w/2; px = Math.max(vb.x + w/2 + 2*k, Math.min(vb.x + vb.width - w/2 - 2*k, px));
+      const ex = px - side*w/2, elbow = ex + side*-14*k;
+      s += `<g class="tag${c.on ? ' on' : ''}" data-n="${c.n}" data-t="${c.name}">`
+        + `<path d="${bbHullPath(c.box)}" fill="${c.col}" fill-opacity="${c.on ? .16 : .07}" stroke="${c.col}" stroke-width="${c.on ? 3 : 2.2}" stroke-linejoin="round"/>`
+        + `<path d="M${f(c.X)} ${f(c.Y)}L${f(elbow)} ${f(c.py)}L${f(ex)} ${f(c.py)}" fill="none" stroke="${c.col}" stroke-width="1.6" stroke-linejoin="round"/>`
+        + `<circle cx="${f(c.X)}" cy="${f(c.Y)}" r="${f(2.2*k)}" fill="${c.col}" stroke="${INK}" stroke-width=".8"/>`
+        + `<rect x="${f(px - w/2)}" y="${f(c.py - hgt/2)}" width="${f(w)}" height="${f(hgt)}" rx="${f(hgt/2)}" fill="${c.on ? c.col : '#fff8e8'}" stroke="${c.col}" stroke-width="2"/>`
+        + `<text x="${f(px)}" y="${f(c.py + fs*.36)}" font-size="${f(fs)}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-weight="800" letter-spacing=".04em" fill="${c.on ? '#ffffff' : INK}">${u ? c.n : c.name}</text></g>`;
+    }
+  }
+  return s;
+}
+
+/* ---------- the speech card: what is running right now, over the part doing it ---------- */
+const bbANCHOR = {
+  session: [bbMON2[1], (bbMON2[2] + bbMON2[3])/2, bbMON2[5]],
+  server:  [27, 109, bbSRV[5] + 3],
+  daemon:  [bbDMN[1], 87.5, bbDMN[5]],
+  gate:    [bbGATE[1], 73.5, bbGATE[5]],
+  panel:   [bbMON[1] + .3, 9, 34],
+};
+function bbCloud(st){
+  if (!bbRun(st)) return '';
+  const i = bbStepAt(st.t), lt = bbLocal(st.t), step = bbSTEPS[i];
+  const second = step.cloud2 && lt > 3.4, lines = second ? step.cloud2 : step.cloud, where = second ? step.at2 : step.at;
+  const fadeIn = Math.min(1, lt/.5, second ? (lt - 3.4)/.5 : 1), fadeOut = Math.min(1, (step.d - lt)/.4);
+  const op = Math.max(0, Math.min(fadeIn, fadeOut)), part = bbPARTS[where];
+  const k = INK_K, [X, Y] = P(...bbANCHOR[where]), fs = 9.5*k, hs = 7*k, lh = 12.5*k, pad = 10*k;
+  const w = Math.max(part.name.length*hs*.68, ...lines.map(l => l.length*fs*.62)) + 2*pad + 6*k, h = hs + 6*k + lines.length*lh + 2*pad - 4*k;
+  // keep the card inside the figure, below the top-right buttons and right of the label column
+  const svgEl = document.getElementById('fig'), vb = svgEl.viewBox.baseVal, ctm = svgEl.getScreenCTM();
+  const toSvg = (cx2, cy2) => ctm ? new DOMPoint(cx2, cy2).matrixTransform(ctm.inverse()) : { x: 0, y: 0 };
+  const vs = document.querySelector('.vset'), vr = vs ? vs.getBoundingClientRect() : null;
+  const topY = vr ? toSvg(vr.right, vr.bottom + 10).y : vb.y;
+  const lab = document.querySelectorAll('#bbc .tag rect'); let labR = vb.x;
+  if (!document.documentElement.classList.contains('nolabels')) for (const r of lab){ const xr = +r.getAttribute('x') + +r.getAttribute('width'); if (xr < X) labR = Math.max(labR, xr); }
+  const side = where === 'panel' || where === 'gate';                                         // these sit high: the card goes beside them
+  const sh = 3*k;
+  let x0, y0, ptr;
+  if (side){
+    x0 = Math.min(X + 22*k, vb.x + vb.width - w - 6*k); y0 = Math.max(topY, Y - h/2);
+    const ty = Math.min(Math.max(Y, y0 + 12*k), y0 + h - 12*k);
+    ptr = `M${f(x0 + .5)} ${f(ty - 7*k)}L${f(X + 4*k)} ${f(Y)}L${f(x0 + .5)} ${f(ty + 7*k)}`;
+    var cover = `<path d="M${f(x0 + .8)} ${f(ty - 6*k)}L${f(x0 + .8)} ${f(ty + 6*k)}" stroke="#fbf8f0" stroke-width="2.4"/>`;
+  } else {
+    x0 = Math.max(labR + 8*k, vb.x + 4*k, X - w*.3); y0 = Math.max(topY, Y - 26*k - h);
+    const tipX = Math.min(Math.max(X, x0 + 14*k), x0 + w - 14*k);
+    ptr = `M${f(tipX - 7*k)} ${f(y0 + h - .5)}L${f(X)} ${f(Y - 5*k)}L${f(tipX + 7*k)} ${f(y0 + h - .5)}`;
+    var cover = `<path d="M${f(tipX - 6*k)} ${f(y0 + h - .8)}L${f(tipX + 6*k)} ${f(y0 + h - .8)}" stroke="#fbf8f0" stroke-width="2.4"/>`;
+  }
+  let s = `<g opacity="${f(op)}">`
+    + `<rect x="${f(x0 + sh)}" y="${f(y0 + sh)}" width="${f(w)}" height="${f(h)}" rx="${f(9*k)}" fill="${INK}"/>`
+    + `<path d="${ptr}" fill="#fbf8f0" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>`
+    + `<rect x="${f(x0)}" y="${f(y0)}" width="${f(w)}" height="${f(h)}" rx="${f(9*k)}" fill="#fbf8f0" stroke="${INK}" stroke-width="1.5"/>`
+    + cover
+    + `<circle cx="${f(X)}" cy="${f(Y - 3*k)}" r="${f(2.6*k)}" fill="${part.col}" stroke="${INK}" stroke-width="1"/>`
+    + `<rect x="${f(x0 + pad)}" y="${f(y0 + pad - 1*k)}" width="${f(6*k)}" height="${f(6*k)}" rx="${f(1.5*k)}" fill="${part.col}" stroke="${INK}" stroke-width=".8"/>`
+    + `<text x="${f(x0 + pad + 10*k)}" y="${f(y0 + pad + 4.4*k)}" font-size="${f(hs)}" font-family="ui-monospace,Menlo,monospace" font-weight="800" letter-spacing=".12em" fill="#857d6e">${part.name}</text>`;
+  lines.forEach((l, j) => { s += `<text x="${f(x0 + pad)}" y="${f(y0 + pad + hs + 6*k + j*lh + fs*.8)}" font-size="${f(fs)}" font-family="ui-monospace,Menlo,monospace" font-weight="${j ? 700 : 800}" fill="${j ? '#4b463d' : INK}">${l}</text>`; });
+  return s + '</g>';
+}
+
+/* ---------- scene ---------- */
+function scene(st, m){
+  let s = board(0, 0, bbW, bbD, bbT, 6, WOOD);
+  const top = boardTop(0, 0, bbW, bbD, bbT, 6);
+  for (const b of [bbSRV, bbDMN, bbGATE, [bbMON[0], bbMON[1], bbMON[2], bbMON[3], bbT, bbMON[5]], [bbMON2[0], bbMON2[1], bbMON2[2], bbMON2[3], bbT, bbMON2[5]]])
+    s += castShadow(bbCorners(b), bbT, top);
+  s += `<g opacity=".45">${castShadow(bbCorners([3, 44, bbWY[0], bbWY[1], bbT, bbWZ]), bbT, top)}</g>`;
+
+  const parts = [], put = (b, svg) => parts.push({ box: b, svg });
+  parts.push(...bbMonitorParts(bbMON2, bbSessionScreen(st)));
+  put(bbBx([40, 48, 136, 162, bbT, bbT + 1.8]), bbKeyboard());
+  put(bbBx(bbSRV), bbServer(st));
+  put(bbBx([19, 35, 103, 115, bbSRV[5], bbSRV[5] + 3]), bbOutbox(st));
+  put(bbBx(bbDMN), bbDaemon(st));
+  for (const seg of bbWALL) put([[seg[0], bbWY[0], bbT], [seg[1], bbWY[1], bbWZ]], bbWall(seg));
+  put(bbBx(bbGATE), bbGate(st));
+  parts.push(...bbMonitorParts(bbMON, bbChromeScreen(st)));
+  const cab = [[bbSES, [bbCX, 148]], [[bbCX, 148], [bbCX, 109]], [[bbSRV[1], 109], [bbCX, 109]], [[bbCX, 109], [bbCX, 87.5]],
+               [[bbDMN[1], 87.5], [bbCX, 87.5]], [[bbCX, 87.5], [bbCX, bbGATE[3]]], [[bbCX, bbGATE[2]], [bbCX, 36]], [bbBASE, [bbCX, 36]]];
+  for (const [a, b] of cab) parts.push(bbCable(a, b));
+  const c = bbCardPos(st);
+  if (c && !bbInside(c.p)) put([[c.p[0] - 4.6, c.p[1] - 1, c.p[2]], [c.p[0] + 4.6, c.p[1] + 1, c.p[2] + 7.6]], bbCard(c.p, c.m));
+  s += byDepth(parts);
+
+  return s;
+}
+
+/* ---------- the story box under the figure ---------- */
+function bbStoryMount(){
+  const css = document.createElement('style');
+  css.textContent = `
+    .controls .ctl:has(#wb), .controls .ctl:has(#pals){display:none}
+    .story{width:100%;max-width:760px;margin:2px 0 18px;background:#fbf8f0;border:1.5px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink);padding:18px 22px 20px}
+    .story .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+    .story .no{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+    .story .pips{display:flex;gap:5px;flex:1;max-width:340px}
+    .story .pip{flex:1;height:9px;cursor:pointer;transition:transform .12s;border-radius:999px;border:1.2px solid var(--ink);background:transparent;overflow:hidden;position:relative}
+    .story .pip:hover{transform:scaleY(1.5)}
+    .story .pip.cur i{width:100%}
+    .story .pip.cur{outline:2px solid var(--ink);outline-offset:2px}
+    .story .pip.done i{opacity:.45}
+    .zchip{display:none!important}
+    .controls{display:none!important}
+    .vset .vrow button{white-space:nowrap}
+    .story .pip i{position:absolute;inset:0;width:0;background:var(--c,#2f6fe0)}
+    .story .pip.done i{width:100%}
+    .story h2{font:800 19px/1.25 ui-monospace,Menlo,monospace;margin:0 0 8px;letter-spacing:-.01em}
+    .story p{font:15px/1.6 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;margin:0 0 14px;color:#2e2a23;min-height:4.8em}
+    .story .runrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .story .rl{font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+    .story code{font:700 12.5px ui-monospace,Menlo,monospace;background:#231e16;color:#f2efe7;border-radius:8px;padding:5px 10px}
+    .story .dir{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-left:auto}
+    .story .dir b{width:12px;height:12px;border-radius:3px;border:1.2px solid var(--ink)}
+    .story.idle p{min-height:0}
+    @media (max-width:560px){.story{padding:14px 14px 16px}.story h2{font-size:16px}.story p{font-size:14px;min-height:0}.story .dir{margin-left:0}}`;
+  document.head.appendChild(css);
+  const box = document.createElement('section'); box.className = 'story'; box.setAttribute('aria-live', 'polite');
+  document.querySelector('.controls').before(box);
+  return box;
+}
+let bbStoryEl, bbStoryKey = '';
+function bbStory(st){
+  if (!bbStoryEl) return;
+  const run = bbRun(st), i = run ? bbStepAt(st.t) : -1, key = run ? 'r' + i : st.done ? 'done' : st.chrome ? 'idle' : 'closed';
+  if (key !== bbStoryKey){ bbStoryKey = key;
+    const pips = bbSTEPS.map((_, k) => `<span class="pip${k < i || st.done ? ' done' : k === i ? ' cur' : ''}" data-k="${k}" title="Go to step ${k + 1}" style="--c:${k >= 5 ? '#ec7a32' : '#4f83e3'}"><i></i></span>`).join('');
+    if (run){ const s = bbSTEPS[i], back = i >= 5;
+      bbStoryEl.className = 'story';
+      bbStoryEl.innerHTML = `<div class="top"><span class="no">Step ${i + 1} of ${bbSTEPS.length}${i < bbSTEPS.length - 1 ? '  ·  click the next bar to go on' : ''}</span><span class="pips">${pips}</span></div>
+        <h2>${s.title}</h2><p>${s.text}</p>
+        <div class="runrow"><span class="rl">Running</span><code>${s.run}</code><span class="dir"><b style="background:${back ? '#ec7a32' : '#4f83e3'}"></b>${back ? 'reply coming back' : i >= 3 ? 'in Chrome' : 'message going out'}</span></div>`; }
+    else if (st.done){ bbStoryEl.className = 'story';
+      bbStoryEl.innerHTML = `<div class="top"><span class="no">Done</span><span class="pips">${pips}</span></div>
+        <h2>One message, there and back</h2><p>Out in blue: session, server, daemon, forwarder, Chrome. Back in orange along the same cable. In real use the trip itself takes well under a second; almost all the waiting is Claude doing the task.</p>
+        <div class="runrow"><span class="rl">Try</span><code>Send a message</code><span class="dir">or drag the desk to turn it</span></div>`; }
+    else { bbStoryEl.className = 'story idle';
+      bbStoryEl.innerHTML = st.chrome
+        ? `<div class="top"><span class="no">How it works</span><span class="pips">${pips}</span></div><h2>Press Send a message</h2><p>Watch one message go from your Claude session on the left to the Claude panel in Chrome on the right, and the answer come back. Each of the seven steps is explained here as it happens.</p>`
+        : `<div class="top"><span class="no">Chrome is closed</span><span class="pips">${pips}</span></div><h2>Nothing can reach the panel</h2><p>The watchdog restarts the server, daemon and forwarder every 60 seconds if they stop, but it never opens Chrome. Erik opens it with the Bridge Profiles shortcut.</p>`; } }
+}
+
+/* ---------- behaviour ---------- */
+let ui;
+// a step plays its motion once and then holds; only clicking a bar moves on to another step
+let bbLoopOn = false;
+const bbHold = i => bbSTART[i] + bbSTEPS[i].d - .45;
+function bbLoop(){
+  if (bbLoopOn) return; bbLoopOn = true;
+  let last = performance.now();
+  ui.animate(() => { const st = ui.st, now = performance.now(), lim = bbHold(st.step); st.t += Math.min(.1, (now - last)/1000)*st.speed; last = now;
+    if (!bbRun(st)){ bbLoopOn = false; return false; }
+    if (st.t >= lim){ st.t = lim; bbLoopOn = false; return false; }
+    return true; });
+}
+function bbOpenPanel(st, then){
+  if (!st.chrome) return ui.flash('Chrome is closed. The watchdog never opens it: Erik does.');
+  if (st.panel >= 1) return then ? then() : ui.flash('The panel is already open.');
+  ui.flash('open-panel brings the bridge Chrome to the front, presses Ctrl+T, then Alt+W.', 2400);
+  ui.animate(dt => { st.panel = Math.min(1, st.panel + dt/.6); if (st.panel >= 1){ if (then) setTimeout(then, 300); return false; } return true; });
+}
+function bbSend(st){
+  if (!st.chrome) return ui.flash('Chrome is closed. The watchdog never opens it: Erik does.');
+  if (st.panel < 1) return bbOpenPanel(st, () => bbSend(st));
+  st.phase = 'run'; st.t = 0; st.step = 0; st.done = false; bbLoop();
+}
+function bbJump(st, k){
+  if (!st.chrome) return ui.flash('Chrome is closed. The watchdog never opens it: Erik does.');
+  st.panel = 1; st.done = false; st.step = k; st.t = bbSTART[k] + .01; st.phase = 'run'; bbStoryKey = '';
+  bbLoop();
+}
+function bbChrome(st, on){
+  st.chrome = on; if (!on){ st.panel = 0; st.done = false; st.phase = 'idle'; bbStoryKey = ''; }
+}
+
+ui = mountFigure({
+  fig:'01', turn:'full', title:'Browser bridge', credit:false,
+  size:[bbW, bbD, bbH], palette:'mint',
+  state:{ phase:'idle', t:0, step:0, done:false, panel:0, chrome:true, speed:1 },
+  scene,
+  buttons:[
+    { label:'Open a panel', onClick:(st) => bbOpenPanel(st) },
+    { label:'Send a message', onClick:(st) => bbSend(st) },
+    { label:'Chrome', choices: st => [
+      { label:'Open', current: st.chrome, onClick:(st) => bbChrome(st, true) },
+      { label:'Closed', current: !st.chrome, onClick:(st) => bbChrome(st, false) } ] },
+  ],
+  params:(st, q) => {
+    if (q.has('panel')) st.panel = +q.get('panel');
+    if (q.get('chrome') === '0'){ st.chrome = false; st.panel = 0; }
+    if (q.has('t')){ st.phase = 'run'; st.t = +q.get('t'); st.step = bbStepAt(st.t); st.panel = 1; }
+    if (q.get('done') === '1'){ st.done = true; st.panel = 1; }
+    if (q.has('speed')) st.speed = +q.get('speed');
+  },
+});
+bbStoryEl = bbStoryMount();
+{ const fig = document.getElementById('fig'), g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.id = 'bbc'; fig.appendChild(g);
+  const r0 = ui.render; ui.render = () => { r0(); g.innerHTML = inkScale(bbLabels(ui.st) + bbCloud(ui.st)); bbStory(ui.st); }; }
+xrMount(() => ui, () => '', { labelsOnly: true });
+// view buttons sit next to the Labels switch; the drawing wobbles less
+{ const row = document.querySelector('.vset .vrow'); row.prepend(document.getElementById('vreset'), document.getElementById('vspin'));
+  const wob = document.getElementById('wob'); if (wob) wob.setAttribute('scale', (1.1*INK_K).toFixed(2)); }
+bbStoryEl.addEventListener('click', e => { const p = e.target.closest('.pip'); if (p) { bbJump(ui.st, +p.dataset.k); ui.render(); } });
+// the mouse wheel zooms whenever the pointer is over the figure (no Ctrl needed)
+addEventListener('load', () => { const zw = document.querySelector('.zwrap'); if (!zw) return;
+  zw.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); e.stopImmediatePropagation();
+    zw.dispatchEvent(new WheelEvent('wheel', { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, clientX: e.clientX, clientY: e.clientY, ctrlKey: true, bubbles: true, cancelable: true })); },
+    { capture: true, passive: false }); });
+ui.render();
+</script></body></html>

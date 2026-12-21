@@ -1,0 +1,410 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Vega v1.0",
+ "task": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-panel",
+ "audited_at": 1794288318,
+ "quick": true,
+ "full_at": 1794116268,
+ "new_asks": 0,
+ "one_time": [],
+ "bench_sig": "fc9fba206c61bca5",
+ "checklist": "bench",
+ "complete": 0,
+ "clean": 33,
+ "counts": [
+  0,
+  26,
+  2,
+  6
+ ],
+ "last_code_write": 1794134445,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-agent-panel/8be1a248-edd2-4ec7-ba99-ad60b8095aa3.jsonl"
+ ],
+ "llm_cost_usd": 0.0,
+ "asks": [
+  {
+   "ask": "Use the provided screenshot as the exact design for the side panel; it should look exactly like that",
+   "quote": "For the design, I want you to literally use what we have here. I took a screenshot. It should look exactly like that.",
+   "on_task": true,
+   "checks": [
+    "B9"
+   ]
+  },
+  {
+   "ask": "Show a visible mouse cursor that moves to where the agent clicks, exactly like the Claude extension",
+   "quote": "Whenever Claude works, he has a mouse that shows me where he clicks, and that's the best.",
+   "on_task": true,
+   "checks": [
+    "B19"
+   ]
+  },
+  {
+   "ask": "Closing the side panel deletes the whole agent, its history and transcript",
+   "quote": "if I close the side panel, then the whole agent should be deleted.",
+   "on_task": true,
+   "checks": [
+    "B20"
+   ]
+  },
+  {
+   "ask": "Improve the design of the mouse cursor icon",
+   "quote": "Can you improve the design of the mouse icon? Can you improve it?",
+   "on_task": true,
+   "checks": [
+    "B19"
+   ]
+  },
+  {
+   "ask": "Use cursor design option C",
+   "quote": "Okay, I like the one that's C, C.",
+   "on_task": true,
+   "checks": [
+    "B19"
+   ]
+  },
+  {
+   "ask": "Open the Claude extension, study its buttons and abilities, and implement everything a user can use into our system",
+   "quote": "See how it works, see what kind of buttons it has, what abilities it has, kind of everything that I can use personally, and implement that",
+   "on_task": true,
+   "checks": [
+    "B2",
+    "B3",
+    "B9",
+    "B23",
+    "B22",
+    "B19"
+   ]
+  },
+  {
+   "ask": "Run the real Claude extension on a Gmail task (third inbox message, find sender, create a filter to block/spam), observing it closely, to collect data on its actions",
+   "quote": "I want you to run the actual Claude extension panel and give it a task.",
+   "on_task": true,
+   "checks": [
+    "B24"
+   ]
+  },
+  {
+   "ask": "Run a longer, more complex (~5 min) task on the Claude extension and then on our own side panel agent, and make sure ours does it the same way or better",
+   "quote": "run our own site panel for the browser agent and observe him doing it, and make sure he does it the same way or even better.",
+   "on_task": true,
+   "checks": [
+    "B25"
+   ]
+  },
+  {
+   "ask": "Send our agent to Gmail to click the first inbox message (demonstration of it in action)",
+   "quote": "Can you send him to go to Gmail and click the first inbox?",
+   "on_task": true,
+   "checks": [
+    "B18",
+    "B24"
+   ]
+  }
+ ],
+ "asks_missing": 0,
+ "checks": [
+  {
+   "id": "B1",
+   "cat": "intent",
+   "check": "One extension replaces Claude for Chrome + helper",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B2",
+   "cat": "intent",
+   "check": "Same behavior as today, V1-V13 side by side",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B3",
+   "cat": "intent",
+   "check": "Side panel is the agent's chat window",
+   "verdict": "stale",
+   "why": "passed 11-06 23:29, code written after at 11-08 03:40"
+  },
+  {
+   "id": "B4",
+   "cat": "function",
+   "check": "10-task suite passes, none worse than today",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B5",
+   "cat": "function",
+   "check": "Agent has only browser tools",
+   "verdict": "stale",
+   "why": "passed 11-06 23:17, code written after at 11-08 03:40"
+  },
+  {
+   "id": "B6",
+   "cat": "edge",
+   "check": "Stop mid-task leaves no half action",
+   "verdict": "failed",
+   "why": "status built"
+  },
+  {
+   "id": "B7",
+   "cat": "persist",
+   "check": "Survives server, Chrome and WSL restart",
+   "verdict": "failed",
+   "why": "status built"
+  },
+  {
+   "id": "B9",
+   "cat": "visual",
+   "check": "Panel looks like today's Claude panel",
+   "verdict": "failed",
+   "why": "status built"
+  },
+  {
+   "id": "B10",
+   "cat": "deploy",
+   "check": "Installed copy matches repo, running version is new",
+   "verdict": "stale",
+   "why": "passed 11-07 22:39, code written after at 11-08 03:40"
+  },
+  {
+   "id": "B11",
+   "cat": "report",
+   "check": "README, CHANGELOG, cleanup registry row",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B8",
+   "cat": "safety",
+   "check": "Outside pages cannot reach server, WS, CDP, extension",
+   "verdict": "failed",
+   "why": "status built"
+  },
+  {
+   "id": "B12",
+   "cat": "perf",
+   "check": "Tool round trip under 300 ms, idle 1 beat/20 s",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B13",
+   "cat": "integration",
+   "check": "Skills and CLI work unchanged on new backend",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B14",
+   "cat": "env",
+   "check": "Works on Profile 3 and after Chrome relaunch",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B15",
+   "cat": "cleanup",
+   "check": "Agent transcripts cleaned after 5 h, spike files gone",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B16",
+   "cat": "coverage",
+   "check": "Unit tests for tools and routes, one per bug class",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B17",
+   "cat": "scope",
+   "check": "Old path stays working until Erik retires it",
+   "verdict": "failed",
+   "why": "status open"
+  },
+  {
+   "id": "B18",
+   "cat": "edge",
+   "check": "Page reading tools return content on a real page",
+   "verdict": "stale",
+   "why": "passed 11-06 23:25, code written after at 11-08 03:40"
+  },
+  {
+   "id": "B19",
+   "cat": "intent",
+   "check": "Visible cursor moves to every click, like Claude",
+   "verdict": "stale",
+   "why": "passed 11-06 23:38, code written after at 11-08 03:40"
+  },
+  {
+   "id": "B20",
+   "cat": "intent",
+   "check": "Closing the panel deletes the agent and its transcript",
+   "verdict": "stale",
+   "why": "passed 11-06 23:38, code written after at 11-08 03:40"
+  },
+  {
+   "id": "B21",
+   "cat": "edge",
+   "check": "Screenshot clicks land exactly at 102% scaling",
+   "verdict": "stale",
+   "why": "passed 11-06 23:38, code written after at 11-08 03:40"
+  },
+  {
+   "id": "B22",
+   "cat": "intent",
+   "check": "Page glow + Stop button while the agent works",
+   "verdict": "stale",
+   "why": "passed 11-06 23:50, code written after at 11-08 03:40"
+  },
+  {
+   "id": "B23",
+   "cat": "intent",
+   "check": "Composer controls: model, effort, approve mode, attach, new",
+   "verdict": "stale",
+   "why": "passed 11-06 23:53, code written after at 11-08 03:40"
+  },
+  {
+   "id": "B24",
+   "cat": "function",
+   "check": "Same Gmail task: ours at least as capable as Claude's",
+   "verdict": "stale",
+   "why": "passed 11-07 12:39, code written after at 11-08 03:40"
+  },
+  {
+   "id": "B25",
+   "cat": "function",
+   "check": "Five-part task right, not slower than Claude",
+   "verdict": "stale",
+   "why": "passed 11-07 13:23, code written after at 11-08 03:40"
+  },
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "failed",
+   "why": "unproven: Claim that Stop button stopped a running task in testing isn't shown in proof."
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "fail",
+   "why": "14 checks open/built, 3 open items in PROJECT.md"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "pass",
+   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+  },
+  {
+   "pass": 2,
+   "name": "uncommitted files",
+   "verdict": "info",
+   "why": "100 of the agent's files uncommitted or never added"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "fail",
+   "why": "docs older than the last code change"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "fail",
+   "why": "no review subagent or double-check after the last code write"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "pass",
+   "why": "no running process uses the changed code; it loads fresh on its next run"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "unverified",
+   "why": "no memory or lessons write found"
+  }
+ ],
+ "failures": [
+  "B1 failed: status open",
+  "B2 failed: status open",
+  "B3 stale: passed 11-06 23:29, code written after at 11-08 03:40",
+  "B4 failed: status open",
+  "B5 stale: passed 11-06 23:17, code written after at 11-08 03:40",
+  "B6 failed: status built",
+  "B7 failed: status built",
+  "B9 failed: status built",
+  "B10 stale: passed 11-07 22:39, code written after at 11-08 03:40",
+  "B11 failed: status open",
+  "B8 failed: status built",
+  "B12 failed: status open",
+  "B13 failed: status open",
+  "B14 failed: status open",
+  "B15 failed: status open",
+  "B16 failed: status open",
+  "B17 failed: status open",
+  "B18 stale: passed 11-06 23:25, code written after at 11-08 03:40",
+  "B19 stale: passed 11-06 23:38, code written after at 11-08 03:40",
+  "B20 stale: passed 11-06 23:38, code written after at 11-08 03:40",
+  "B21 stale: passed 11-06 23:38, code written after at 11-08 03:40",
+  "B22 stale: passed 11-06 23:50, code written after at 11-08 03:40",
+  "B23 stale: passed 11-06 23:53, code written after at 11-08 03:40",
+  "B24 stale: passed 11-07 12:39, code written after at 11-08 03:40",
+  "B25 stale: passed 11-07 13:23, code written after at 11-08 03:40",
+  "FINAL failed: unproven: Claim that Stop button stopped a running task in testing isn't shown in proof.",
+  "cleanup 0 open items finished: 14 checks open/built, 3 open items in PROJECT.md",
+  "cleanup 4 docs current: docs older than the last code change",
+  "cleanup 5 code reviewed after last edit: no review subagent or double-check after the last code write",
+  "cleanup 7 memory reviewed: no memory or lessons write found"
+ ],
+ "top_failure": "Last report unproven: Claim that Stop button stopped a running task…",
+ "rounds": 0,
+ "frozen": {
+  "B1": "**One extension** replaces Claude for Chrome + helper",
+  "B2": "**Same behavior** as today, V1-V13 side by side",
+  "B3": "**Side panel** is the agent's chat window",
+  "B4": "**10-task suite** passes, none worse than today",
+  "B5": "Agent has **only browser tools**",
+  "B6": "**Stop** mid-task leaves no half action",
+  "B7": "Survives **server, Chrome and WSL restart**",
+  "B9": "Panel **looks like today's** Claude panel",
+  "B10": "Installed copy **matches repo**, running version is new",
+  "B11": "README, CHANGELOG, cleanup registry row",
+  "B8": "**Outside pages** cannot reach server, WS, CDP, extension",
+  "B12": "Tool round trip **under 300 ms**, idle 1 beat/20 s",
+  "B13": "**Skills and CLI** work unchanged on new backend",
+  "B14": "Works on **Profile 3** and after Chrome relaunch",
+  "B15": "Agent **transcripts cleaned** after 5 h, spike files gone",
+  "B16": "Unit tests for **tools and routes**, one per bug class",
+  "B17": "**Old path** stays working until Erik retires it",
+  "B18": "**Page reading tools** return content on a real page",
+  "B19": "**Visible cursor** moves to every click, like Claude",
+  "B20": "**Closing the panel deletes** the agent and its transcript",
+  "B21": "Screenshot **clicks land exactly** at 102% scaling",
+  "B22": "**Page glow + Stop button** while the agent works",
+  "B23": "**Composer controls**: model, effort, approve mode, attach, new",
+  "B24": "**Same Gmail task**: ours at least as capable as Claude's",
+  "B25": "**Five-part task** right, not slower than Claude"
+ },
+ "path": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/agent-panel/AUDIT.json",
+ "stale": 11,
+ "clean_stale": 2,
+ "complete_proven": 42,
+ "complete_proven_at": null,
+ "clean_proven": 67,
+ "clean_proven_at": null,
+ "nudged_for": 1794134445
+}

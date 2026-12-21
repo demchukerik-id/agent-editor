@@ -1,0 +1,624 @@
+#!/usr/bin/env python3
+"""Text-first control of the editor's browser; no packages or TCP listener."""
+import argparse
+import base64
+from datetime import datetime, timezone
+import errno
+import fcntl
+import json
+import math
+import os
+from pathlib import Path
+import selectors
+import socket
+import stat
+import subprocess
+import sys
+import time
+
+LIMIT = 32 * 1024 * 1024
+SOCK = os.environ.get('AGENT_BROWSER_SOCK', str(Path.home() / '.local/state/agent-browser/sock'))
+
+
+def relay():
+    path = Path(SOCK)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = path.parent.stat()
+    if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
+        raise ValueError('socket folder must belong to you and have mode 0700')
+    lock = os.open(str(path) + '.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(lock)
+        raise ValueError('a relay already owns this socket') from None
+    selector = selectors.DefaultSelector()
+    listener = socket.socket(socket.AF_UNIX)
+    inode = None
+    clients, pending = {}, {}
+    output, incoming = bytearray(), bytearray()
+    serial = 0
+
+    def drop(client):
+        try:
+            selector.unregister(client)
+        except KeyError:
+            pass
+        clients.pop(client, None)
+        for key in [key for key, value in pending.items() if value[0] is client]:
+            del pending[key]
+        client.close()
+
+    def queue(client, message):
+        if client not in clients:
+            return
+        data = clients[client]
+        data['out'].extend((json.dumps(message, separators=(',', ':')) + '\n').encode())
+        if len(data['out']) > LIMIT:
+            drop(client)
+        else:
+            selector.modify(client, selectors.EVENT_READ | selectors.EVENT_WRITE, 'client')
+
+    try:
+        if path.exists() or path.is_symlink():
+            if not stat.S_ISSOCK(path.lstat().st_mode):
+                raise ValueError('refusing to replace a non-socket file')
+            with socket.socket(socket.AF_UNIX) as probe:
+                probe.settimeout(.3)
+                try:
+                    probe.connect(SOCK)
+                except OSError as error:
+                    if error.errno not in (errno.ECONNREFUSED, errno.ENOENT):
+                        raise
+                else:
+                    raise ValueError('a relay is already listening on this socket')
+            path.unlink(missing_ok=True)
+        listener.bind(SOCK)
+        inode = path.stat().st_ino
+        os.chmod(path, 0o600)
+        listener.listen(64)
+        listener.setblocking(False)
+        selector.register(listener, selectors.EVENT_READ, 'listen')
+        for fd in (sys.stdin.fileno(), sys.stdout.fileno()):
+            os.set_blocking(fd, False)
+        selector.register(sys.stdin.fileno(), selectors.EVENT_READ, 'stdin')
+        while True:
+            for key, ready in selector.select():
+                if key.data == 'listen':
+                    client, _ = listener.accept()
+                    client.setblocking(False)
+                    clients[client] = {'in': bytearray(), 'out': bytearray()}
+                    selector.register(client, selectors.EVENT_READ, 'client')
+                elif key.data == 'stdin':
+                    part = os.read(sys.stdin.fileno(), 65536)
+                    if not part:
+                        return
+                    incoming.extend(part)
+                    if len(incoming) > LIMIT:
+                        raise ValueError('extension reply exceeds 32 MiB')
+                    while b'\n' in incoming:
+                        line, _, rest = incoming.partition(b'\n')
+                        incoming[:] = rest
+                        try:
+                            message = json.loads(line)
+                            ident = message.get('id')
+                            item = pending.pop(ident, None)
+                        except (ValueError, AttributeError, TypeError):
+                            raise ValueError('invalid JSON reply from extension') from None
+                        if item:
+                            client, original = item
+                            message['id'] = original
+                            queue(client, message)
+                elif key.data == 'stdout':
+                    try:
+                        count = os.write(sys.stdout.fileno(), output)
+                        del output[:count]
+                    except BlockingIOError:
+                        continue
+                    if not output:
+                        selector.unregister(sys.stdout.fileno())
+                else:
+                    client = key.fileobj
+                    data = clients.get(client)
+                    if not data:
+                        continue
+                    if ready & selectors.EVENT_READ:
+                        try:
+                            part = client.recv(65536)
+                        except (ConnectionError, OSError):
+                            drop(client)
+                            continue
+                        if not part:
+                            drop(client)
+                            continue
+                        data['in'].extend(part)
+                        if len(data['in']) > LIMIT:
+                            drop(client)
+                            continue
+                        while b'\n' in data['in']:
+                            line, _, rest = data['in'].partition(b'\n')
+                            data['in'][:] = rest
+                            message = None
+                            try:
+                                message = json.loads(line)
+                                if not isinstance(message, dict) or type(message.get('id')) is not int or not isinstance(message.get('op'), str):
+                                    raise ValueError('request needs numeric id and op')
+                            except (ValueError, UnicodeError):
+                                queue(client, {'id': message.get('id') if isinstance(message, dict) else None,
+                                               'ok': False, 'error': 'invalid bridge request'})
+                                continue
+                            serial += 1
+                            pending[serial] = (client, message['id'])
+                            message['id'] = serial
+                            was_empty = not output
+                            output.extend((json.dumps(message, separators=(',', ':')) + '\n').encode())
+                            if len(output) > LIMIT:
+                                raise ValueError('relay request queue exceeds 32 MiB')
+                            if was_empty:
+                                selector.register(sys.stdout.fileno(), selectors.EVENT_WRITE, 'stdout')
+                    if client in clients and ready & selectors.EVENT_WRITE:
+                        try:
+                            count = client.send(data['out'])
+                            del data['out'][:count]
+                        except BlockingIOError:
+                            continue
+                        except OSError:
+                            drop(client)
+                            continue
+                        if not data['out']:
+                            selector.modify(client, selectors.EVENT_READ, 'client')
+    finally:
+        for client in list(clients):
+            drop(client)
+        listener.close()
+        selector.close()
+        if inode is not None:
+            try:
+                if path.stat().st_ino == inode:
+                    path.unlink()
+            except FileNotFoundError:
+                pass
+        os.close(lock)
+
+
+def request(op, *, deadline=None, **fields):
+    deadline = time.monotonic() + 35 if deadline is None else deadline
+
+    def remaining():
+        value = deadline - time.monotonic()
+        if value <= 0:
+            raise TimeoutError('operation timed out')
+        return value
+
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(remaining())
+        try:
+            client.connect(SOCK)
+        except (FileNotFoundError, ConnectionRefusedError):
+            raise ValueError('bridge unavailable; open Agent Editor with Agent Browser enabled') from None
+        client.settimeout(remaining())
+        client.sendall((json.dumps({'id': 1, 'op': op, **fields}) + '\n').encode())
+        data = bytearray()
+        while b'\n' not in data:
+            client.settimeout(remaining())
+            part = client.recv(65536)
+            if not part:
+                raise ValueError('bridge disconnected')
+            data.extend(part)
+            if len(data) > LIMIT:
+                raise ValueError('bridge reply exceeds 32 MiB')
+        remaining()
+        reply = json.loads(data.partition(b'\n')[0])
+        if not isinstance(reply, dict) or reply.get('id') != 1 or type(reply.get('ok')) is not bool:
+            raise ValueError('invalid bridge reply')
+        if not reply['ok']:
+            raise ValueError(reply.get('error') or 'bridge request failed')
+        return reply
+
+
+def cdp(tab, method, params=None, deadline=None, *, retry_safe=False):
+    return request('cdp', tab=tab, method=method, params=params or {}, deadline=deadline, retrySafe=retry_safe)['result']
+
+
+def evaluate(tab, expression, deadline=None, *, retry_safe=False, await_promise=False):
+    result = cdp(tab, 'Runtime.evaluate', {'expression': expression, 'returnByValue': True,
+                                          'awaitPromise': await_promise}, deadline, retry_safe=retry_safe)
+    if result.get('exceptionDetails'):
+        details = result['exceptionDetails']
+        raise ValueError(details.get('exception', {}).get('description') or details.get('text') or 'JavaScript failed')
+    value = result.get('result', {})
+    if value.get('subtype') == 'error':
+        raise ValueError(value.get('description') or 'JavaScript failed')
+    return value.get('value', value.get('unserializableValue'))
+
+
+SNAPSHOT = r'''/* agent-browser:read */ (() => {
+  const full = FULL;
+  const attr = 'data-agent-browser-id';
+  document.querySelectorAll('[' + attr + ']').forEach(el => el.removeAttribute(attr));
+  const selector = 'a[href],button,input,select,textarea,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[contenteditable]:not([contenteditable="false"])';
+  const elements = [...document.querySelectorAll(selector)].filter(el => {
+    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.visibility !== 'collapse' &&
+      (el.checkVisibility ? el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) : s.display !== 'none' && s.opacity !== '0');
+  });
+  const lines = elements.map((el, i) => {
+    el.setAttribute(attr, String(i + 1));
+    const tag = el.tagName.toLowerCase();
+    const role = el.getAttribute('role') || (tag === 'a' ? 'link' : tag);
+    const labels = (el.getAttribute('aria-labelledby') || '').split(/\s+/).map(id => document.getElementById(id)?.textContent || '').join(' ');
+    const name = el.getAttribute('aria-label') || labels.trim() || (el.labels && [...el.labels].map(l => l.innerText).join(' ')) || el.getAttribute('placeholder') || el.innerText || el.getAttribute('title') || el.getAttribute('alt') || '';
+    return '[' + (i + 1) + '] ' + role + (tag === 'input' ? ' ' + el.type : '') + ' ' + JSON.stringify(name.replace(/\s+/g, ' ').trim());
+  });
+  const text = 'Title: ' + document.title + '\nURL: ' + location.href + '\n\n' + lines.join('\n') + '\n\n' + (document.body?.innerText || '');
+  return full || text.length <= 6000 ? text : text.slice(0, 6000) + '\n[Truncated; use read --full for the rest]';
+})()'''
+
+
+def element_script(number, action, body=None):
+    return '/* agent-browser:' + action + ' */ (() => {\n' + f'''
+const el = document.querySelector('[data-agent-browser-id="{number}"]');
+if (!el || !el.isConnected) throw Error('Element {number} is stale or missing; read the page again');
+if (el.disabled || el.getAttribute('aria-disabled') === 'true') throw Error('Element {number} is disabled');
+el.scrollIntoView({{block:'center', inline:'center', behavior:'instant'}});
+''' + ('''
+const r = el.getBoundingClientRect();
+const x = Math.max(0, r.left) + (Math.min(innerWidth,r.right) - Math.max(0,r.left)) / 2;
+const y = Math.max(0, r.top) + (Math.min(innerHeight,r.bottom) - Math.max(0,r.top)) / 2;
+if (!r.width || !r.height || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) throw Error('Element is not visible');
+const top = document.elementFromPoint(x,y);
+if (!top || (top !== el && !el.contains(top))) throw Error('Element is covered by another element');
+return {x,y};
+''' if action == 'locate' else body if body is not None else '''
+if (el.readOnly) throw Error('Element is read-only');
+el.focus();
+if (document.activeElement !== el && !el.contains(document.activeElement)) throw Error('Element cannot receive text');
+return true;
+''') + '})()'
+
+
+INPUT_HELPERS = r'''
+function insertText(el, text) {
+  if (!el || el.disabled || el.readOnly) throw Error('Focused element cannot receive text');
+  const before = new InputEvent('beforeinput', {bubbles:true, cancelable:true, composed:true, inputType:'insertText', data:text});
+  if (!el.dispatchEvent(before)) throw Error('Page canceled text input');
+  if (submitted) return;
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    const start = el.selectionStart ?? el.value.length, end = el.selectionEnd ?? start;
+    const value = el.value.slice(0, start) + text + el.value.slice(end);
+    const prototype = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, 'value').set.call(el, value);
+    try { el.setSelectionRange(start + text.length, start + text.length); } catch (_) {}
+  } else if (el.isContentEditable) {
+    const selection = window.getSelection();
+    const range = selection?.rangeCount && el.contains(selection.anchorNode) && el.contains(selection.focusNode) ? selection.getRangeAt(0) : document.createRange();
+    if (!selection?.rangeCount || !el.contains(selection.anchorNode) || !el.contains(selection.focusNode)) { range.selectNodeContents(el); range.collapse(false); }
+    range.deleteContents(); const node = document.createTextNode(text); range.insertNode(node); range.setStartAfter(node); range.collapse(true);
+    selection?.removeAllRanges(); selection?.addRange(range);
+  } else throw Error('Focused element is not a text field');
+  el.dispatchEvent(new InputEvent('input', {bubbles:true, composed:true, inputType:'insertText', data:text}));
+  if (!submitted) el.dispatchEvent(new Event('change', {bubbles:true}));
+}
+'''
+
+
+def in_page_type(number, text):
+    return element_script(number, 'type', 'const text = ' + json.dumps(text) + ';\n' + INPUT_HELPERS + r'''
+let submitted = false;
+const onSubmit = () => { submitted = true; };
+document.addEventListener('submit', onSubmit, true);
+try {
+  el.focus({preventScroll:true});
+  insertText(el, text);
+  return {submitted};
+} finally { document.removeEventListener('submit', onSubmit, true); }
+''')
+
+
+def in_page_key(params):
+    return '/* agent-browser:key */ (() => {\nconst params = ' + json.dumps(params) + ';\n' + INPUT_HELPERS + r'''
+const el = document.activeElement;
+if (!el || el === document.body) throw Error('No control is focused; read the page and type into a field first');
+if (el.disabled || el.getAttribute('aria-disabled') === 'true') throw Error('Focused element is disabled');
+let submitted = false;
+const onSubmit = () => { submitted = true; };
+document.addEventListener('submit', onSubmit, true);
+try {
+const key = params.key, modifiers = params.modifiers || 0;
+const options = {key, code:params.code, bubbles:true, cancelable:true, composed:true,
+  altKey:!!(modifiers & 1), ctrlKey:!!(modifiers & 2), metaKey:!!(modifiers & 4), shiftKey:!!(modifiers & 8)};
+const allowed = el.dispatchEvent(new KeyboardEvent('keydown', options));
+const pressed = !allowed || (key !== 'Enter' && key.length !== 1) || el.dispatchEvent(new KeyboardEvent('keypress', options));
+if (allowed && pressed) {
+  if ((modifiers & 6) && key.toLowerCase() === 'a' && !(modifiers & 1)) {
+    if (typeof el.select === 'function') el.select();
+    else if (el.isContentEditable) { const range = document.createRange(); range.selectNodeContents(el); const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range); }
+    else throw Error('Focused element cannot select text');
+  } else if (modifiers & 7) {
+    throw Error('This shortcut needs trusted input; ask the user to show the tab');
+  } else if (key === 'Enter') {
+    if (el instanceof HTMLTextAreaElement || el.isContentEditable) insertText(el, '\n');
+    else if (!submitted && el.matches('a[href],button,input[type="submit"],input[type="button"],input[type="reset"]')) el.click();
+    else if (!submitted && el.form) {
+      const submitter = [...el.form.querySelectorAll('button,input[type="submit"],input[type="image"]')].find(item => item.type === 'submit' || item.type === 'image');
+      if (submitter) { if (!submitter.disabled) el.form.requestSubmit(submitter); }
+      else {
+        const blocking = [...el.form.elements].filter(item => item instanceof HTMLInputElement && ['text','search','url','tel','email','password','date','month','week','time','datetime-local','number'].includes(item.type));
+        if (blocking.length <= 1) el.form.requestSubmit();
+      }
+    }
+  } else if (key === 'Backspace' || key === 'Delete') {
+    if (typeof el.value !== 'string' || el.selectionStart === null) throw Error('Deletion needs a text selection');
+    let start = el.selectionStart, end = el.selectionEnd;
+    if (start === end) { if (key === 'Backspace') start = Math.max(0, start - 1); else end = Math.min(el.value.length, end + 1); }
+    el.setSelectionRange(start,end); insertText(el, '');
+  } else if (['ArrowLeft','ArrowRight','Home','End'].includes(key)) {
+    if (typeof el.setSelectionRange !== 'function' || el.selectionStart === null) throw Error('Focused element has no text caret');
+    const next = key === 'Home' ? 0 : key === 'End' ? el.value.length : key === 'ArrowLeft' ? Math.max(0,el.selectionStart-1) : Math.min(el.value.length,el.selectionEnd+1);
+    el.setSelectionRange(next,next);
+  } else if (key === 'Tab') {
+    const controls = [...document.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')].filter(item => !item.disabled && item.tabIndex >= 0 && item.getClientRects().length);
+    const next = controls[(controls.indexOf(el) + (modifiers & 8 ? controls.length - 1 : 1)) % controls.length];
+    next?.focus({preventScroll:true});
+  } else if (key.length === 1) insertText(el, key);
+  else if (key !== 'Escape') throw Error('This key needs trusted input; ask the user to show the tab');
+}
+el.dispatchEvent(new KeyboardEvent('keyup', options));
+return true;
+} finally { document.removeEventListener('submit', onSubmit, true); }
+})()'''
+
+
+def key_params(key):
+    parts = ['+'] if key == '+' else key[:-2].split('+') + ['+'] if key.endswith('++') else key.split('+')
+    modifiers = 0
+    for part in parts[:-1]:
+        bit = {'alt': 1, 'ctrl': 2, 'control': 2, 'meta': 4, 'cmd': 4, 'shift': 8}.get(part.lower())
+        if bit is None:
+            raise argparse.ArgumentTypeError('unknown key modifier: ' + part)
+        modifiers |= bit
+    key = {'Esc': 'Escape', 'Return': 'Enter', 'Space': ' '}.get(parts[-1], parts[-1])
+    codes = {'Enter': 13, 'Tab': 9, 'Escape': 27, 'Backspace': 8, 'Delete': 46,
+             'ArrowLeft': 37, 'ArrowUp': 38, 'ArrowRight': 39, 'ArrowDown': 40,
+             'Home': 36, 'End': 35, 'PageUp': 33, 'PageDown': 34}
+    if key in codes:
+        code, number = key, codes[key]
+    elif len(key) == 1 and key.isprintable():
+        shifted = {'~':'`', '!':'1', '@':'2', '#':'3', '$':'4', '%':'5', '^':'6', '&':'7',
+                   '*':'8', '(':'9', ')':'0', '_':'-', '+':'=', '{':'[', '}':']', '|':'\\',
+                   ':':';', '"':"'", '<':',', '>':'.', '?':'/'}
+        if modifiers & 8:
+            key = key.upper() if key.isascii() and key.isalpha() else {v:k for k,v in shifted.items()}.get(key,key)
+        elif key.isascii() and key.isalpha() and modifiers & 7:
+            key = key.lower()
+        if key in shifted or (key.isascii() and key.isupper() and not (modifiers & 7)):
+            modifiers |= 8
+        base = shifted.get(key, key)
+        punctuation = {';': ('Semicolon', 186), '=': ('Equal', 187), ',': ('Comma', 188),
+                       '-': ('Minus', 189), '.': ('Period', 190), '/': ('Slash', 191),
+                       '`': ('Backquote', 192), '[': ('BracketLeft', 219), '\\': ('Backslash', 220),
+                       ']': ('BracketRight', 221), "'": ('Quote', 222), ' ': ('Space', 32)}
+        if base.isascii() and base.isalpha():
+            code, number = 'Key' + base.upper(), ord(base.upper())
+        elif base.isascii() and base.isdigit():
+            code, number = 'Digit' + base, ord(base)
+        else:
+            code, number = punctuation.get(base, ('', 0))
+    else:
+        raise argparse.ArgumentTypeError('unknown key: ' + key)
+    value = {'key': key, 'code': code, 'windowsVirtualKeyCode': number,
+             'nativeVirtualKeyCode': number, 'modifiers': modifiers}
+    if not (modifiers & 7) and (len(key) == 1 or key == 'Enter'):
+        value['text'] = '\r' if key == 'Enter' else key
+    return value
+
+
+def send_key(tab, params):
+    cdp(tab, 'Input.dispatchKeyEvent', {'type': 'keyDown', **params})
+    cdp(tab, 'Input.dispatchKeyEvent', {'type': 'keyUp', **{k: v for k, v in params.items() if k != 'text'}})
+
+
+def visible(tab):
+    return evaluate(tab, 'document.visibilityState === "visible"', retry_safe=True)
+
+
+def click(tab, number):
+    if visible(tab):
+        point = evaluate(tab, element_script(number, 'locate'), retry_safe=True)
+        for kind in ('mouseMoved', 'mousePressed', 'mouseReleased'):
+            fields = {} if kind == 'mouseMoved' else {'button': 'left', 'clickCount': 1}
+            cdp(tab, 'Input.dispatchMouseEvent', {'type': kind, **point, **fields})
+        return 'trusted input'
+    evaluate(tab, element_script(number, 'click', r''' 
+const r = el.getBoundingClientRect();
+if (!r.width || !r.height) throw Error('Element is not visible');
+const options = {bubbles:true, cancelable:true, composed:true, clientX:r.left+r.width/2, clientY:r.top+r.height/2, button:0, pointerId:1, pointerType:'mouse', isPrimary:true};
+for (const kind of ['pointerover','pointerenter','mouseover','mouseenter','pointerdown','mousedown']) {
+  const EventType = kind.startsWith('pointer') ? PointerEvent : MouseEvent;
+  el.dispatchEvent(new EventType(kind, {...options, bubbles:!kind.endsWith('enter'), buttons:kind.endsWith('down') ? 1 : 0}));
+}
+if (typeof el.focus === 'function') el.focus({preventScroll:true});
+for (const kind of ['pointerup','mouseup']) el.dispatchEvent(new (kind.startsWith('pointer') ? PointerEvent : MouseEvent)(kind, {...options, buttons:0}));
+// One activation only: HTMLElement.click supplies native link/button defaults.
+if (el.matches('a[href],button,input[type="button"],input[type="submit"],input[type="reset"],input[type="checkbox"],input[type="radio"]')) el.click();
+else el.dispatchEvent(new MouseEvent('click', {...options, buttons:0, detail:1}));
+return true;
+'''))
+    return 'in-page'
+
+
+def type_text(tab, number, text, enter=False):
+    trusted = visible(tab)
+    submitted = False
+    if trusted:
+        evaluate(tab, element_script(number, 'focus'), retry_safe=True)
+        cdp(tab, 'Input.insertText', {'text': text})
+    else:
+        outcome = evaluate(tab, in_page_type(number, text))
+        submitted = isinstance(outcome, dict) and outcome.get('submitted', False)
+    if enter and not submitted:
+        if trusted:
+            send_key(tab, key_params('Enter'))
+        else:
+            evaluate(tab, in_page_key(key_params('Enter')))
+    return 'trusted input' if trusted else 'in-page'
+
+
+def positive(value):
+    try:
+        n = int(value)
+        if n > 0:
+            return n
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError('element number must be positive')
+
+
+def seconds(value):
+    try:
+        n = float(value)
+        if math.isfinite(n) and n > 0:
+            return n
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError('timeout must be a positive finite number')
+
+
+def outbox_path():
+    if os.environ.get('AGENT_EDITOR_LINK_OUTBOX'):
+        return Path(os.environ['AGENT_EDITOR_LINK_OUTBOX'])
+    folder = subprocess.run(['cmd.exe', '/d', '/c', 'echo', '%LOCALAPPDATA%'], capture_output=True, text=True, timeout=10).stdout.strip()
+    if not folder or '%' in folder:
+        raise ValueError('Windows LOCALAPPDATA is unavailable')
+    return Path(subprocess.run(['wslpath', '-u', folder], capture_output=True, text=True, timeout=10).stdout.strip()) / 'AgentBrowser/link/outbox.jsonl'
+
+
+def instant(value):
+    when = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def sent(since, follow):
+    path, offset, rest = outbox_path(), 0, b''
+    while True:
+        try:
+            with open(path, 'rb') as file:
+                if os.fstat(file.fileno()).st_size < offset:
+                    offset, rest = 0, b''
+                file.seek(offset)
+                data = file.read()
+                offset += len(data)
+        except FileNotFoundError:
+            data = b''
+        lines = (rest + data).split(b'\n')
+        rest = lines.pop()
+        for line in lines:
+            try:
+                item = json.loads(line)
+                when = item['receivedAt']
+                if since and instant(when) < since:
+                    continue
+                print('\t'.join(' '.join(str(item.get(key, '')).split()) for key in ('receivedAt', 'title', 'url')), flush=True)
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
+        if not follow:
+            return
+        time.sleep(.5)
+
+
+def iso_time(value):
+    try:
+        return instant(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError('time must be ISO 8601, like 2026-01-01T12:00:00Z') from None
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(2, 'agent-browser: ' + ' '.join(message.split()) + '\n')
+
+
+def main():
+    parser = Parser(description=__doc__)
+    subs = parser.add_subparsers(dest='command', required=True, parser_class=Parser)
+    subs.add_parser('relay')
+    subs.add_parser('tabs')
+    subs.add_parser('profiles')
+    p = subs.add_parser('sent'); p.add_argument('--since', type=iso_time); p.add_argument('--follow', action='store_true')
+    p = subs.add_parser('open'); p.add_argument('url'); p.add_argument('--show', action='store_true'); p.add_argument('--full', action='store_true'); p.add_argument('--profile', metavar='NAME')
+    p = subs.add_parser('view'); p.add_argument('view', choices=('browser', 'agents', 'window'))
+    p = subs.add_parser('lite'); p.add_argument('tab'); p.add_argument('mode', choices=('on', 'off'))
+    for name in ('goto', 'read', 'click', 'type', 'key', 'wait', 'shot', 'eval', 'close', 'show'):
+        p = subs.add_parser(name); p.add_argument('tab')
+        if name == 'goto': p.add_argument('url')
+        if name == 'read': p.add_argument('--full', action='store_true')
+        if name in ('click', 'type'): p.add_argument('number', type=positive)
+        if name == 'type': p.add_argument('text'); p.add_argument('--enter', action='store_true')
+        if name == 'key': p.add_argument('key', type=key_params)
+        if name == 'wait': p.add_argument('text'); p.add_argument('--timeout', type=seconds, default=10)
+        if name == 'shot': p.add_argument('file')
+        if name == 'eval': p.add_argument('js')
+    a = parser.parse_args()
+    if a.command == 'relay':
+        relay()
+    elif a.command == 'open':
+        print(request('open', url=a.url, background=not a.show, full=a.full, **({'profile': a.profile} if a.profile is not None else {}))['tab'])
+    elif a.command == 'sent':
+        sent(a.since, a.follow)
+    elif a.command == 'profiles':
+        for profile in request('profiles')['profiles']:
+            print(f"{profile['name']}\t{profile['id']}")
+    elif a.command == 'lite':
+        request('lite', tab=a.tab, enabled=a.mode == 'on')
+    elif a.command == 'view':
+        request('view', view=a.view)
+    elif a.command == 'tabs':
+        for tab in request('tabs')['tabs']:
+            print(f"{tab['tab']}\t{'*' if tab['active'] else '-'}\t{tab['title']}\t{tab['url']}\t{'unknown' if tab.get('lite') is None else 'lite' if tab['lite'] else 'full'}")
+    elif a.command in ('close', 'show'):
+        request(a.command, tab=a.tab)
+    elif a.command == 'goto':
+        deadline = time.monotonic() + 30
+        result = cdp(a.tab, 'Page.navigate', {'url': a.url}, deadline)
+        if result.get('errorText'):
+            raise ValueError(result['errorText'])
+        while evaluate(a.tab, 'document.readyState', deadline, retry_safe=True) != 'complete':
+            if time.monotonic() >= deadline:
+                raise TimeoutError('navigation timed out')
+            time.sleep(min(.1, max(0, deadline - time.monotonic())))
+    elif a.command == 'read':
+        print(evaluate(a.tab, SNAPSHOT.replace('FULL', 'true' if a.full else 'false'), retry_safe=True))
+    elif a.command == 'click':
+        print('click: ' + click(a.tab, a.number))
+    elif a.command == 'type':
+        print('type: ' + type_text(a.tab, a.number, a.text, a.enter))
+    elif a.command == 'key':
+        if visible(a.tab):
+            send_key(a.tab, a.key)
+            print('key: trusted input')
+        else:
+            evaluate(a.tab, in_page_key(a.key))
+            print('key: in-page')
+    elif a.command == 'wait':
+        deadline = time.monotonic() + a.timeout
+        expression = '/* agent-browser:text */ ((document.body?.innerText || "").trim() ? document.body.innerText : document.body?.textContent || "").includes(' + json.dumps(a.text) + ')'
+        while not evaluate(a.tab, expression, deadline, retry_safe=True):
+            if time.monotonic() >= deadline:
+                raise TimeoutError('text did not appear before timeout')
+            time.sleep(min(.1, max(0, deadline - time.monotonic())))
+    elif a.command == 'shot':
+        image = cdp(a.tab, 'Page.captureScreenshot', {'format': 'png'})['data']
+        Path(a.file).expanduser().write_bytes(base64.b64decode(image, validate=True))
+    elif a.command == 'eval':
+        print(json.dumps(evaluate(a.tab, a.js, await_promise=True), ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        message = 'operation timed out' if isinstance(error, TimeoutError) else str(error)
+        print('agent-browser: ' + ' '.join(message.split()), file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)

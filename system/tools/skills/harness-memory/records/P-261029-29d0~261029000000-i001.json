@@ -1,0 +1,22 @@
+{
+  "at": "2026-10-29",
+  "by": "Oliver v4.1",
+  "model": "",
+  "domain": "project process",
+  "what": "one project per agent, with PROJECT.md as the record. Start a new agent for a new project.",
+  "why": "pinned-buddy, Agent Files, notes, setup-restore and cld-commands ran in one chat over two days. It was compacted 4 times, and each summary lost detail.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "Rule at lessons.md:8 and enforced in SKILL.md:24 (hand off via agent-spawn + PROJECT.md). agent-project list shows a separate main per project; 10+ PROJECT.md made since 11-20."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: ~/agent-skills/project-run/SKILL.md:24; lessons.md:5-8; agent-project list; find Desktop -name PROJECT.md -newermt 2026-11-20"
+  },
+  "backfilled": true,
+  "aid": "261029000000-i001"
+}

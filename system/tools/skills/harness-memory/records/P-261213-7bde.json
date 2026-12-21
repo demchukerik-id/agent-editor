@@ -1,0 +1,7 @@
+{
+  "id": "P-261213-7bde",
+  "name": "editor-restart restarts only the editor window; there was no way to restart the editor AND every agent session and get each chat back in its own tab, column and work group (Erik 2026-12-13); chats in plain editor tabs outside tmux were lost on any restart",
+  "opened": "2026-12-13",
+  "status": "open",
+  "domain": ""
+}

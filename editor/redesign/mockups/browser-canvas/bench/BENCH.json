@@ -1,0 +1,314 @@
+{
+  "v": 2,
+  "id": "b3b190",
+  "host": "desktop-fpco25a",
+  "task": "Browser view of Agent Editor works like the Agent Canvas with browser windows as cards",
+  "said": "that looks correct (the browser canvas mockup: Alt+drag draws browser windows, x in the corner, no window buttons)",
+  "size": "1d",
+  "created": "2026-12-13T02:44:30-07:00",
+  "delivered": null,
+  "transcript": "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/5e61a5e1-0cd1-4646-a9d6-208c9af8b752.jsonl",
+  "checks": [
+    {
+      "id": "B1",
+      "cat": "intent",
+      "check": "**Alt+drag** on empty canvas draws a new browser window",
+      "verify": "test editor with a test LOCALAPPDATA: CDP alt-drag on empty ground, count hosted windows in the ChromeHost log (attached) and cards; screenshot",
+      "said": "Alt+drag draws browser windows",
+      "status": "built",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T03:15:12-07:00"
+    },
+    {
+      "id": "B2",
+      "cat": "intent",
+      "check": "Each window is a **canvas card**: edge drag, grip resize, snap",
+      "verify": "CDP drag a card edge and the grip; native window rect (helper 'placed' event) equals c.screenRect within 1 px",
+      "said": "works exactly like the Agent Canvas",
+      "status": "built",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T03:15:12-07:00"
+    },
+    {
+      "id": "B3",
+      "cat": "intent",
+      "check": "Close **x inside** the top-right corner on hover; closes that window",
+      "verify": "screenshot with pointer over the corner shows the x drawn over the browser; click closes only that Tern window (chrome-closed for its hwnd)",
+      "said": "x in the corner",
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:31-07:00"
+    },
+    {
+      "id": "B4",
+      "cat": "intent",
+      "check": "**No window buttons** in the browser's top row",
+      "verify": "screenshot of a hosted window: no minimize/maximize/close; ChromeHost launch args contain --tern-no-window-buttons; needs the native build",
+      "said": "no window buttons",
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:31-07:00"
+    },
+    {
+      "id": "B5",
+      "cat": "intent",
+      "check": "**Browser icon** toggles the browser canvas; Sessions icon and canvas button go back",
+      "verify": "CDP click each of the three; class/visibility state and screenshot after each",
+      "said": "Browser icon: browser canvas on/off",
+      "status": "built",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T03:15:12-07:00"
+    },
+    {
+      "id": "B6",
+      "cat": "intent",
+      "check": "Browser view has **plain ground**, agents' canvas keeps the black hole",
+      "verify": "screenshots of both views; no blackhole canvas element mounted in the browser view",
+      "said": "no black hole in the browser view",
+      "status": "built",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T03:15:12-07:00"
+    },
+    {
+      "id": "B7",
+      "cat": "function",
+      "check": "**Several windows** stay usable at once (type, click, tabs) at 100%",
+      "verify": "two windows side by side in the test editor, load a page in each over the control port; screenshot shows both live",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:31-07:00"
+    },
+    {
+      "id": "B8",
+      "cat": "visual",
+      "check": "**Pan, zoom, overview** show each window as a picture in its card, no stray native window",
+      "verify": "CDP ctrl+wheel and overview; screenshot: every card shows its thumbnail, no native window outside its card; back at 100% the live window returns",
+      "said": null,
+      "status": "built",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T03:15:12-07:00"
+    },
+    {
+      "id": "B9",
+      "cat": "visual",
+      "check": "Checked on a **fresh screenshot** of the installed editor in every state",
+      "verify": "after install: screenshots of enter, two windows, zoomed out, closed one, back to agents; read each",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:31-07:00"
+    },
+    {
+      "id": "B10",
+      "cat": "coverage",
+      "check": "Every window follows its card, **not only the first**",
+      "verify": "3 windows: move each, compare all three native rects with screenRect",
+      "said": null,
+      "status": "pass",
+      "evidence": "hidden test desktop: two windows; window rects 822,378 and 596,127 equal editor origin 227,82 plus card bodies 602,296 and 369,45 (frame inset 7)",
+      "history": [],
+      "at": "2026-12-13T03:15:12-07:00"
+    },
+    {
+      "id": "B11",
+      "cat": "edge",
+      "check": "Editor **minimize, move, resize**, another page on top: windows hide/follow",
+      "verify": "move and minimize the test editor window; helper log and screenshot: no browser window left on the desktop",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:31-07:00"
+    },
+    {
+      "id": "B12",
+      "cat": "edge",
+      "check": "Closing the **last window** or a window closing itself keeps the canvas sane",
+      "verify": "close all cards, and close a window with its own last tab: card removed, canvas stays empty and Alt+drag still works",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:31-07:00"
+    },
+    {
+      "id": "B13",
+      "cat": "persist",
+      "check": "Windows and their places **come back** after leaving the view and after an editor restart",
+      "verify": "leave and re-enter; restart the test editor; cards at the same x,y,w,h with their tabs (session restore)",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:32-07:00"
+    },
+    {
+      "id": "B14",
+      "cat": "deploy",
+      "check": "The **installed** editor runs the new code",
+      "verify": "after install: log line 'Agent Browser: canvas' with the new version marker, ChromeHost.exe hash in the app equals out/ChromeHost.exe",
+      "said": null,
+      "status": "pass",
+      "evidence": "installed ChromeHost.exe is byte-equal to out/ChromeHost.exe; installed workbench bundle contains the new log text 'canvas shown with'",
+      "history": [],
+      "at": "2026-12-13T03:15:12-07:00"
+    },
+    {
+      "id": "B15",
+      "cat": "integration",
+      "check": "**Agent Canvas**, floating file window and built-in browser page still work",
+      "verify": "fast loop gates pass (restart test, editor-steps recording); built-in browser setting opens the old page",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:32-07:00"
+    },
+    {
+      "id": "B16",
+      "cat": "integration",
+      "check": "ChromeHost **self-test** passes with the new multi-window ops",
+      "verify": "browser/host/build.sh --test prints all passed",
+      "said": null,
+      "status": "pass",
+      "evidence": "browser/host/build.sh --test printed 34/34 passed with the canvas ops",
+      "history": [],
+      "at": "2026-12-13T03:15:12-07:00",
+      "run": "bash ../../../../browser/host/build.sh --test | grep -q 'failed: 0\\|passed'"
+    },
+    {
+      "id": "B17",
+      "cat": "perf",
+      "check": "Dragging a card: the native window **keeps up** with the card",
+      "verify": "motion-check recording of a card drag; lag between card and window at most 1 frame at rest, no pops",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:32-07:00"
+    },
+    {
+      "id": "B18",
+      "cat": "scope",
+      "check": "Nothing pushed, **no native build started**, Meadow's parts untouched",
+      "verify": "git status of the tern repo: origin unchanged; gh run list shows no run started by this task",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:32-07:00"
+    },
+    {
+      "id": "B19",
+      "cat": "cleanup",
+      "check": "No leftover **test browser** or editor processes, patches 98/99 match the work tree",
+      "verify": "verify-patches.sh passes; tasklist shows no fast-app or test-profile chrome.exe",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:32-07:00"
+    },
+    {
+      "id": "B20",
+      "cat": "safety",
+      "check": "Tests never start the **user's real browser** profile or take his focus",
+      "verify": "every test run passes FAST_PS_ENV with a test LOCALAPPDATA; process list shows chrome.exe only with the test user-data-dir",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:32-07:00"
+    },
+    {
+      "id": "B21",
+      "cat": "report",
+      "check": "Report says what is installed, what waits on the **native build**, percent done",
+      "verify": "final reply has the step table, integrity line and the one word the user must say",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:32-07:00"
+    },
+    {
+      "id": "B22",
+      "cat": "env",
+      "check": "Works with the **chromium** engine setting; built-in and chrome settings unchanged",
+      "verify": "humanBrowser=builtin: icon opens the built-in page as before (screenshot)",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:33-07:00"
+    },
+    {
+      "id": "B23",
+      "cat": "data",
+      "check": "Card count equals **hosted window count** at all times",
+      "verify": "after each create/close in the test: cards.size == helper wins count from its 'state' event",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-12-13T02:44:33-07:00"
+    }
+  ],
+  "rounds": [
+    {
+      "id": "R1",
+      "kind": "reiteration",
+      "by": "erik",
+      "cause": "misread",
+      "said": "i want it t be a seperate window more like this (floating window over the agents, not a tile)",
+      "ref": null,
+      "prompts": 1,
+      "missed": null,
+      "false_pass": false,
+      "at": "2026-12-13T03:40:41-07:00"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "M1",
+      "name": "**Follow lag** of a window behind its card while dragging",
+      "unit": "ms",
+      "better": "lower",
+      "target": 34.0,
+      "how": "motion-check frames of a card drag: max offset frames x 16.7",
+      "desc": "how far the real browser window trails the card you drag",
+      "measures": [],
+      "waived": null
+    },
+    {
+      "id": "M2",
+      "name": "Time from **Alt+drag release** to a usable browser window",
+      "unit": "ms",
+      "better": "lower",
+      "target": 1500.0,
+      "how": "ChromeHost attached ms for a --new-window launch",
+      "desc": "how long a new window takes to appear",
+      "measures": [
+        {
+          "value": 275.0,
+          "at": "2026-12-13T03:15:12-07:00",
+          "note": "second window: helper 'attached in 275 ms' and 152 ms (first start with session restore 2711 ms)"
+        }
+      ],
+      "waived": null
+    }
+  ],
+  "skips": {},
+  "dropped": [],
+  "page": {}
+}

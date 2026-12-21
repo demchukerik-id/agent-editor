@@ -1,0 +1,7 @@
+{
+  "id": "P-261213-1962",
+  "name": "the Dec 5 one-app move took ~/agent-skills away, but the sim wrapper on PATH and agent-orient's SIM path still point there, so 'sim' fails for every agent and the start digest drops its sim-due line",
+  "opened": "2026-12-13",
+  "status": "open",
+  "domain": "hooks"
+}

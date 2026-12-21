@@ -1,0 +1,227 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Sable v1.0",
+ "task": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/harness-memory",
+ "audited_at": 1795864502,
+ "quick": true,
+ "full_at": 1795762948,
+ "new_asks": 0,
+ "one_time": [
+  "B11"
+ ],
+ "bench_sig": "0eaaf7179e3c1ef4",
+ "checklist": "bench",
+ "complete": 7,
+ "clean": 83,
+ "counts": [
+  1,
+  14,
+  5,
+  6
+ ],
+ "last_code_write": 1795754478,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-agent-voice/9dfa9b39-6526-4d0c-9766-91d7ca6f5c69.jsonl"
+ ],
+ "llm_cost_usd": 0.0,
+ "asks": [
+  {
+   "ask": "Implement the video's approach (SIM-style harness) into the Agent Editor app",
+   "quote": "see if we can implement this into our app",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Set up memory and rules",
+   "quote": "setup memory and rules.",
+   "on_task": true,
+   "checks": [
+    "B1",
+    "B2"
+   ]
+  },
+  {
+   "ask": "Build it as part of the Agent Editor app to be sent to and downloaded on the user's other PC",
+   "quote": "we are building this app agenets editor for other pc",
+   "on_task": true,
+   "checks": []
+  }
+ ],
+ "asks_missing": 2,
+ "checks": [
+  {
+   "id": "B1",
+   "cat": "intent",
+   "check": "Memory holds root cause, change, prediction, result",
+   "verdict": "stale",
+   "why": "passed 11-26 21:37, code written after at 11-26 21:41"
+  },
+  {
+   "id": "B2",
+   "cat": "intent",
+   "check": "Rules: read memory, cite or open, predict before edit",
+   "verdict": "stale",
+   "why": "passed 11-26 21:37, code written after at 11-26 21:41"
+  },
+  {
+   "id": "B3",
+   "cat": "function",
+   "check": "Reminder fires on a harness edit in Claude",
+   "verdict": "stale",
+   "why": "passed 11-26 21:37, code written after at 11-26 21:41"
+  },
+  {
+   "id": "B4",
+   "cat": "function",
+   "check": "Reminder fires in Codex too",
+   "verdict": "stale",
+   "why": "passed 11-26 21:37, code written after at 11-26 21:41"
+  },
+  {
+   "id": "B5",
+   "cat": "edge",
+   "check": "Silent on non-harness tool calls",
+   "verdict": "stale",
+   "why": "passed 11-26 21:37, code written after at 11-26 21:41"
+  },
+  {
+   "id": "B6",
+   "cat": "edge",
+   "check": "Hook never blocks and fails open",
+   "verdict": "stale",
+   "why": "passed 11-26 21:37, code written after at 11-26 21:41"
+  },
+  {
+   "id": "B7",
+   "cat": "edge",
+   "check": "Two PCs writing never conflict",
+   "verdict": "stale",
+   "why": "passed 11-26 21:37, code written after at 11-26 21:41"
+  },
+  {
+   "id": "B8",
+   "cat": "persist",
+   "check": "Seeded from lessons.md incidents",
+   "verdict": "stale",
+   "why": "passed 11-26 21:37, code written after at 11-26 21:41"
+  },
+  {
+   "id": "B9",
+   "cat": "intent",
+   "check": "No personal names or paths in shipped skill",
+   "verdict": "stale",
+   "why": "passed 11-26 21:37, code written after at 11-26 21:41"
+  },
+  {
+   "id": "B10",
+   "cat": "deploy",
+   "check": "Installed live and verified in a fresh session",
+   "verdict": "stale",
+   "why": "passed 11-26 21:37, code written after at 11-26 21:41"
+  },
+  {
+   "id": "B11",
+   "cat": "report",
+   "check": "Report with score line and files list",
+   "verdict": "confirmed",
+   "why": "a one-time event recorded 11-26 21:37; later code changes do not undo it"
+  },
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "failed",
+   "why": "unproven: Hidden tabs saving drawing time: combined GPU and renderer CPU rose."
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "fail",
+   "why": "0 checks open/built, 4 open items in PROJECT.md"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "pass",
+   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+  },
+  {
+   "pass": 2,
+   "name": "uncommitted files",
+   "verdict": "info",
+   "why": "82 of the agent's files uncommitted or never added"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "pass",
+   "why": "PROJECT.md written after the last code change"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "pass",
+   "why": "review at 11-26 21:40, the last code write 11-26 21:41 is after it or within 30 min (its fixes)"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "pass",
+   "why": "the changed part was restarted or reloaded at 11-26 21:55, after the last code write"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "pass",
+   "why": "1 memory or lessons files written"
+  }
+ ],
+ "failures": [
+  "B1 stale: passed 11-26 21:37, code written after at 11-26 21:41",
+  "B2 stale: passed 11-26 21:37, code written after at 11-26 21:41",
+  "B3 stale: passed 11-26 21:37, code written after at 11-26 21:41",
+  "B4 stale: passed 11-26 21:37, code written after at 11-26 21:41",
+  "B5 stale: passed 11-26 21:37, code written after at 11-26 21:41",
+  "B6 stale: passed 11-26 21:37, code written after at 11-26 21:41",
+  "B7 stale: passed 11-26 21:37, code written after at 11-26 21:41",
+  "B8 stale: passed 11-26 21:37, code written after at 11-26 21:41",
+  "B9 stale: passed 11-26 21:37, code written after at 11-26 21:41",
+  "B10 stale: passed 11-26 21:37, code written after at 11-26 21:41",
+  "FINAL failed: unproven: Hidden tabs saving drawing time: combined GPU and renderer CPU rose.",
+  "ask without a check: \"see if we can implement this into our app\"",
+  "ask without a check: \"we are building this app agenets editor for other pc\"",
+  "cleanup 0 open items finished: 0 checks open/built, 4 open items in PROJECT.md"
+ ],
+ "top_failure": "Last report unproven: Hidden tabs saving drawing time: combined GPU…",
+ "rounds": 3,
+ "frozen": {
+  "B1": "**Memory** holds root cause, change, prediction, result",
+  "B2": "**Rules**: read memory, cite or open, predict before edit",
+  "B3": "**Reminder** fires on a harness edit in Claude",
+  "B4": "Reminder fires in **Codex** too",
+  "B5": "**Silent** on non-harness tool calls",
+  "B6": "Hook **never blocks** and fails open",
+  "B7": "Two PCs writing **never conflict**",
+  "B8": "Seeded from **lessons.md** incidents",
+  "B9": "**No personal** names or paths in shipped skill",
+  "B10": "**Installed** live and verified in a fresh session",
+  "B11": "Report with score line and **files list**"
+ },
+ "path": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/harness-memory/AUDIT.json",
+ "stale": 10,
+ "clean_stale": 0,
+ "complete_proven": 79,
+ "complete_proven_at": 1795754345,
+ "clean_proven": 83,
+ "clean_proven_at": 1795864502,
+ "nudged_for": 1795754478
+}

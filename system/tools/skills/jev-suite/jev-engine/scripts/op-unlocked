@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""op-unlocked: is 1Password unlocked for the Jev Chrome? Any agent or script can call it.
+
+    op-unlocked                       # prints "unlocked" or "locked", exit 0 / 1 (2 = could not tell)
+    op-unlocked --wait 600            # wait up to 600 s for it to be unlocked, then exit 0 / 1
+    op-unlocked --account erik@mymagichealer.com --debug
+
+How: opens the 1Password extension's own page in a hidden background tab of that Chrome
+profile, looks at whether it shows a lock screen, and closes the tab. It reads only the
+page's structure, never any vault text. Side effect to know about: while 1Password is
+locked, opening that page makes the 1Password app show its "trying to unlock the browser
+extension" prompt. That is the same prompt Erik types his password into.
+"""
+import argparse, importlib.util, json, subprocess, sys, time, urllib.request
+from pathlib import Path
+
+ENGINE = Path.home() / "agent-skills/jev-suite/jev-engine"
+OP_EXTENSION = "aeblfdkhhhdcdjpifhhbdiojplfjncoa"
+PROBE_JS = r"""JSON.stringify({
+  password_field: !!document.querySelector('input[type=password]'),
+  text_chars: (document.body ? document.body.innerText : '').length,
+  says_unlock: /unlock|locked|master password/i.test(document.body ? document.body.innerText : ''),
+  buttons: document.querySelectorAll('button').length,
+  ready: document.readyState
+})"""
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ENGINE / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    return mod
+
+
+def probe(account, debug=False):
+    """'unlocked', 'locked', or 'unknown'."""
+    jr, ja = load("jev_run"), load("jev_agent")
+    gw = subprocess.run(["ip", "route", "show", "default"], capture_output=True, text=True).stdout.split()[2]
+    ctxs, _ = jr.contexts_with_accounts(gw, 9334)
+    ctx = next((c for c, (_, a) in ctxs.items() if a and a.lower() == account.lower()), None)
+    if not ctx:
+        return "unknown", {"why": f"no chrome-debug window for {account}"}
+    b = jr.CDPClient(jr.browser_ws(gw, 9334)); b.connect()
+    tid = None
+    try:
+        tid = b.send_command("Target.createTarget", {"url": f"chrome-extension://{OP_EXTENSION}/popup/index.html",
+                                                     "browserContextId": ctx, "background": True})["result"]["targetId"]
+        info = {}
+        for _ in range(8):              # the page needs a moment to draw either screen
+            time.sleep(1.5)
+            t = next((x for x in json.loads(urllib.request.urlopen(f"http://{gw}:9334/json/list", timeout=10).read())
+                      if x["id"] == tid), None)
+            if not t:
+                break
+            c = ja.CDPClient(t["webSocketDebuggerUrl"].replace("localhost", gw).replace("127.0.0.1", gw)); c.connect()
+            try:
+                info = json.loads(ja.ev(c, PROBE_JS) or "{}")
+            finally:
+                c.close()
+            if info.get("text_chars", 0) > 0 or info.get("password_field"):
+                break
+        if not info:
+            return "unknown", {"why": "the extension page did not load"}
+        state = "locked" if info.get("password_field") or (info.get("says_unlock") and info.get("text_chars", 0) < 400) else "unlocked"
+        return state, info
+    finally:
+        if tid:
+            try:
+                b.send_command("Target.closeTarget", {"targetId": tid})
+            except Exception:
+                pass
+        b.close()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--account", default="erik@mymagichealer.com")
+    ap.add_argument("--wait", type=float, default=0, help="seconds to wait for it to be unlocked")
+    ap.add_argument("--every", type=float, default=8, help="seconds between checks while waiting")
+    ap.add_argument("--debug", action="store_true", help="print the page structure that was read")
+    a = ap.parse_args()
+    deadline = time.time() + a.wait
+    while True:
+        state, info = probe(a.account, a.debug)
+        if a.debug:
+            print(json.dumps(info))
+        if state == "unlocked" or time.time() >= deadline:
+            break
+        time.sleep(a.every)
+    print(state)
+    sys.exit({"unlocked": 0, "locked": 1}.get(state, 2))
+
+
+if __name__ == "__main__":
+    main()

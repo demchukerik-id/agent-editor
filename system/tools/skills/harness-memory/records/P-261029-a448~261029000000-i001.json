@@ -1,0 +1,27 @@
+{
+  "at": "2026-10-29",
+  "by": "Oliver v4.1",
+  "model": "",
+  "domain": "project process",
+  "what": "for visual choices, show several variants side by side in one HTML page and let the user pick.",
+  "why": "About 40 rounds of \"a bit darker\", \"a bit wider\" on colors and pixels.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "rule still at lessons.md:13; agents now show visual choices as variants in one HTML page: file-popup-round2.html (12-05, option tags with dotted pick), agent-browser-chromium one-row.html (12-04), tern-look (11-29)"
+    ],
+    "missed": [
+      "tweak rounds per visual task not counted, so the drop from ~40 rounds is not measured"
+    ],
+    "note": ""
+  },
+  "backfilled": true,
+  "aid": "261029000000-i001",
+  "notes": [
+    "2026-11-29 unknown from here. Rule at lessons.md:13, now carried by review-page skill and decide-then-show-options memory; no measure of tweak rounds per visual task since 10-29. Counting send-backs in one recent visual session would settle it. checked 2026-11-29: lessons.md:13; review-page skill"
+  ]
+}

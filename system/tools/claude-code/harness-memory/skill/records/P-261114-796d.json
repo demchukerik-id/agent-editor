@@ -1,0 +1,24 @@
+{
+  "id": "P-261114-796d",
+  "name": "protection keyed by a reusable name kept producing defects",
+  "opened": "2026-11-14",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-14",
+      "by": "Guts v1",
+      "model": "",
+      "domain": "project process",
+      "what": "when the same kind of finding returns in a second review round, stop patching and remove what causes it. State about an object belongs on the object, not in a shared file keyed by an id that gets reused.",
+      "why": "Colony protected its sessions from agent-reaper through a shared keep file with one session name per line. tmux reuses names and pane ids after a restart, so six review findings over five rounds were all \"the line now points at someone else's session\". Patching each case left the next one. Moving the protection onto the session itself (a tmux session option the reaper skips) removed the whole class and 40 lines.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

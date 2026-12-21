@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""co-test: run a setup feature's test on both PCs with the 4 co-testers.
+
+  co-test new <slug> "<title>"     write ~/agent-editor/tools/pc-link/parity/<slug>.md with this PC's repo commits
+  co-test send <slug>              sync, then message the (claude) and (codex) Castor on both PCs
+  co-test check <slug>             does this PC have the commits the spec names?
+  co-test result <slug> PASS|FAIL|PARTIAL --as claude|codex <notes-file>
+  co-test status [slug]            the four results per spec
+"""
+import json, os, re, socket, subprocess, sys, time
+
+HOME = os.path.expanduser("~")
+LINK = os.path.join(HOME, "pc-link")
+PARITY = os.path.join(LINK, "parity")
+HOST = socket.gethostname().lower()
+TESTERS = ("claude", "codex")  # one Castor of each agent type per PC
+
+
+def run(*a, **k):
+    return subprocess.run(a, capture_output=True, text=True, **k)
+
+
+def host_vars(host=HOST):
+    v = {}
+    for line in open(os.path.join(LINK, "hosts", f"{host}.env")):
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, val = line.split("=", 1)
+            v[k.strip()] = val.strip().strip('"')
+    return v
+
+
+def repos():
+    """{label: path} for the code repos pc-link tracks, with this PC's paths."""
+    m, v = json.load(open(os.path.join(LINK, "manifest.json"))), host_vars()
+    out = {}
+    for r in m.get("repos", []):
+        p = re.sub(r"\{\{([A-Z_]+)\}\}", lambda x: v.get(x.group(1), x.group(0)), r)
+        out[r] = os.path.expanduser(p)
+    return out
+
+
+def is_spec(name):
+    """A spec is a .md in parity/ whose frontmatter starts with `feature:` (not TESTERS.md)."""
+    p = os.path.join(PARITY, name)
+    return name.endswith(".md") and open(p).read(300).startswith("---\nfeature:")
+
+
+def spec_path(slug):
+    p = os.path.join(PARITY, f"{slug}.md")
+    if not os.path.exists(p):
+        sys.exit(f"co-test: no spec {p}")
+    return p
+
+
+def spec_commits(slug):
+    text = open(spec_path(slug)).read()
+    return dict(re.findall(r"^  (\S+): ([0-9a-f]{7,40})$", text, re.M))
+
+
+def sync():
+    """pc-link sync, waiting for a running one: a skipped sync left the spec unpushed while the
+    testers were already told to run it."""
+    r = run(os.path.join(LINK, "pc-link"), "sync", "--wait")
+    if r.returncode:
+        sys.exit(f"co-test: pc-link sync failed, nothing sent: {(r.stdout + r.stderr).strip()[-200:]}")
+
+
+def cmd_new(slug, title):
+    os.makedirs(PARITY, exist_ok=True)
+    p = os.path.join(PARITY, f"{slug}.md")
+    if os.path.exists(p):
+        sys.exit(f"co-test: {p} exists")
+    commits = []
+    for label, path in repos().items():
+        c = run("git", "-C", path, "rev-parse", "--short", "HEAD").stdout.strip()
+        if c:
+            commits.append(f"  {label}: {c}")
+            if not run("git", "-C", path, "branch", "-r", "--contains", c).stdout.strip():
+                print(f"co-test: warning: {label} {c} is not pushed; the other PC's rollout stays BLOCKED until it is")
+    pane = os.environ.get("TMUX_PANE", "?")
+    tpl = open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "references", "spec-template.md")).read()
+    text = tpl.format(slug=slug, title=title, builder=f"{HOST} {pane}", created=time.strftime("%F %H:%M"),
+                      commits="\n".join(commits))
+    open(p, "w").write(text)
+    print(p)
+
+
+def tester_pane(rows, kind):
+    """The pane of the (<kind>) Castor among (pane, session, command) rows: a session named
+    castor* whose pane runs that agent. The session name alone is not enough: mmh-012's Claude
+    tester ran in `castor` while this looked for `castor-claude`, and was never messaged."""
+    return next((p for p, s, c in rows if s.startswith("castor") and c == kind), None)
+
+
+def local_rows():
+    """(pane, session, command) of every pane. A pane whose command is a shell reports the agent it
+    runs, for a tester started or resumed under a shell wrapper (as remote-bridge does)."""
+    r = run("tmux", "list-panes", "-a", "-F", "#{pane_id} #{session_name} #{pane_current_command} #{pane_pid}")
+    rows = []
+    for line in r.stdout.splitlines():
+        pane, session, cmd, pid = (line.split() + ["", "", ""])[:4]
+        if cmd in ("bash", "sh", "zsh") and pid:
+            kids = run("ps", "--ppid", pid, "-o", "comm=").stdout.split()
+            cmd = next((k for k in kids if k in ("claude", "codex")), cmd)
+        rows.append((pane, session, cmd))
+    return rows
+
+
+def remote_rows(peer):
+    r = run(os.path.join(HOME, ".local/bin/remote-bridge"), "list", peer)
+    return [tuple(l.split()[:3]) for l in r.stdout.splitlines() if len(l.split()) >= 3]
+
+
+def cmd_send(slug):
+    spec_path(slug)
+    sync()
+    msg = (f"co-test {slug}: run the spec ~/agent-editor/tools/pc-link/parity/{slug}.md with the co-test skill "
+           f"(pc-link rollout {slug} first). Write your result with co-test result.")
+    peers = [p for p in host_vars().get("NOTIFY", "").split(",") if p]
+    here = local_rows()
+    for kind in TESTERS:
+        pane = tester_pane(here, kind)
+        if pane:
+            run("tmux-bridge", "read", pane)  # tmux-bridge refuses to type into an unread pane
+            r = run("tmux-bridge", "message", pane, msg)
+            print(f"{HOST}:({kind}) Castor {pane}: {'sent' if r.returncode == 0 else r.stderr.strip()[:80]}")
+        else:
+            print(f"{HOST}:({kind}) Castor: no castor* session running {kind}")
+    for peer in peers:
+        rows = remote_rows(peer)
+        for kind in TESTERS:
+            rp = tester_pane(rows, kind)
+            if not rp:
+                print(f"{peer}:({kind}) Castor: no castor* session running {kind}")
+                continue
+            r = run(os.path.join(HOME, ".local/bin/remote-bridge"), "send", f"{peer}:{rp}", msg)
+            print(f"{peer}:({kind}) Castor {rp}: {'sent' if r.returncode == 0 else (r.stdout + r.stderr).strip()[:80]}")
+
+
+def cmd_check(slug):
+    have, bad = repos(), 0
+    for label, want in spec_commits(slug).items():
+        path = have.get(label)
+        ok = path and run("git", "-C", path, "merge-base", "--is-ancestor", want, "HEAD").returncode == 0
+        print(f"{'ok     ' if ok else 'MISSING'} {label} {want}")
+        bad += not ok
+    sys.exit(1 if bad else 0)
+
+
+def cmd_result(slug, verdict, agent, notes):
+    spec_path(slug)
+    if verdict not in ("PASS", "FAIL", "PARTIAL") or agent not in ("claude", "codex"):
+        sys.exit("co-test: result <slug> PASS|FAIL|PARTIAL --as claude|codex <notes-file>")
+    d = os.path.join(PARITY, "results", slug)
+    os.makedirs(d, exist_ok=True)
+    p = os.path.join(d, f"{HOST}-{agent}.md")
+    open(p, "w").write(f"---\nverdict: {verdict}\nhost: {HOST}\nagent: {agent}\nat: {time.strftime('%F %H:%M')}\n---\n\n"
+                       + open(notes).read())
+    sync()
+    print(p)
+
+
+def results(slug):
+    d = os.path.join(PARITY, "results", slug)
+    out = {}
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        m = re.search(r"^verdict: (\w+)", open(os.path.join(d, f)).read(), re.M)
+        out[f[:-3]] = m.group(1) if m else "?"
+    return out  # <host>-<agent> results, and <host>-rollout from pc-link
+
+
+def cmd_status(slug=None):
+    slugs = [slug] if slug else sorted(f[:-3] for f in os.listdir(PARITY) if is_spec(f)) if os.path.isdir(PARITY) else []
+    for s in slugs:
+        r = results(s)
+        tests = {k: v for k, v in r.items() if not k.endswith("-rollout")}
+        rolled = {k: v for k, v in r.items() if k.endswith("-rollout")}
+        print(f"{s}: " + (", ".join(f"{k} {v}" for k, v in tests.items()) or "no results yet") + f" ({len(tests)}/4)" +
+              ("; " + ", ".join(f"{k} {v}" for k, v in rolled.items()) if rolled else ""))
+
+
+def main(a):
+    if not a:
+        sys.exit(__doc__)
+    c = a[0]
+    if c == "new" and len(a) == 3:
+        return cmd_new(a[1], a[2])
+    if c == "send" and len(a) == 2:
+        return cmd_send(a[1])
+    if c == "check" and len(a) == 2:
+        return cmd_check(a[1])
+    if c == "result" and len(a) == 6 and a[3] == "--as":
+        return cmd_result(a[1], a[2], a[4], a[5])
+    if c == "status":
+        return cmd_status(a[1] if len(a) > 1 else None)
+    sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

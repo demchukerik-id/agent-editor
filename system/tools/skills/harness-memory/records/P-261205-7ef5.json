@@ -1,0 +1,7 @@
+{
+  "id": "P-261205-7ef5",
+  "name": "harness-memory touched-file tracking reports ~/agent-skills/html-file/scripts/build.py as changed when a command only runs it (python3 build.py <src> <out>); the file is unchanged (mtime 2026-10-25, git clean), so the Stop hook asks for a record every turn",
+  "opened": "2026-12-05",
+  "status": "open",
+  "domain": ""
+}

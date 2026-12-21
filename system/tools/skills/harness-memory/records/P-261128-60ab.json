@@ -1,0 +1,7 @@
+{
+  "id": "P-261128-60ab",
+  "name": "Routing an issue to an agent is manual: no ranker, agent-resume skips the brief, kickoff, index and tab check that agent-spawn has, and no skill says when to reuse vs start new",
+  "opened": "2026-11-28",
+  "status": "open",
+  "domain": ""
+}

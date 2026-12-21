@@ -1,0 +1,57 @@
+{
+  "name": "chatgpt-image-noref-effort",
+  "description": "Set ChatGPT's thinking-effort pill (one arrow press on its slider), then send a text-only image prompt, wait for the generated image and save it. Verified 2026-09-19.",
+  "start_url": "https://chatgpt.com/",
+  "ready_when": "[...document.querySelectorAll('form button[aria-haspopup=\"menu\"]')].some(b => /^(High|Medium|Low)$/.test((b.innerText||'').trim()))",
+  "params": [
+    "prompt",
+    "out",
+    "effort_from",
+    "effort_key",
+    "effort_to"
+  ],
+  "private": true,
+  "scope": "form",
+  "steps": [
+    {
+      "action": "click",
+      "target": "{effort_from}",
+      "expect_after": "a menu is open whose text names the current effort level and says to use Left and Right arrow keys to adjust power"
+    },
+    {
+      "action": "key",
+      "key": "{effort_key}",
+      "focus": "[role=\"menu\"] [role=\"slider\"]",
+      "expect_after": "the open menu text now names the effort level {effort_to}"
+    },
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect_after": "no menu is open and one of the composer setting pills now reads {effort_to}"
+    },
+    {
+      "action": "type",
+      "target": "Ask ChatGPT (the message box, formerly Chat with ChatGPT)",
+      "text": "{prompt}",
+      "expect_after": "composer_text starts with the same words as typed_text_starts_with, and a Send prompt button is visible"
+    },
+    {
+      "action": "click",
+      "target": "Send prompt",
+      "retry": 1,
+      "expect_after": "the prompt was sent: composer_text is empty, and stop_button_present is true or the assistant is generating or a new turn appeared",
+      "done_if": "!((document.querySelector('#prompt-textarea')||{}).innerText||'').trim() && (!!document.querySelector('button[aria-label*=\"Stop\"]') || /generating|hang tight|creating image/i.test(((document.querySelector('main')||document.body).innerText||'').slice(-2000)))"
+    },
+    {
+      "action": "wait_until",
+      "condition": "assistant_image",
+      "timeout": 420,
+      "expect_after": "a new generated image arrived: generated_images_now is greater than generated_images_before_this_run, and generation has finished"
+    },
+    {
+      "action": "save_image",
+      "out": "{out}",
+      "expect_after": "the new generated image is still shown on the page and no error or policy message is displayed"
+    }
+  ]
+}

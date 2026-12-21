@@ -1,0 +1,28 @@
+{
+  "aid": "261205203733-24dd",
+  "at": "2026-12-05",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "one-app step 2: OneDrive\\Desktop\\claude code copied to ~/agent-editor/tools/claude-code (31597 files, counts match); ~/browser-claude-bridge and ~/agent-skills moved to tools/bridge and tools/skills with links; 93 files re-pointed (settings.json hooks + marketplace, known_marketplaces.json, codex hooks.json, tmux.conf, pc-link host env, setup-restore snapshots, 65 tool scripts, jev scripts), 21 command links, editor build config/manifest/roster, agent-projects.json, about-erik source; pin strips and remote-bridge restarted from the new path; old OneDrive folder kept (rename blocked by a Windows lock) with MOVED.txt",
+  "why": "Erik 2026-12-05 one-app move, step 2; Cairn and Finch closed on his word because they ran inside the folder",
+  "files": [
+    "~/.claude/settings.json",
+    "~/.codex/hooks.json",
+    "~/agent-editor/tools"
+  ],
+  "predicted": [
+    "every tool runs from the new path; verified: a spawned test agent got its brief, kickoff, pin and a strip from the new path and replied; commands resolve to the new path; settings/hooks JSON valid; tmux conf reloads"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "settings.json and codex hooks.json valid JSON, 0 old-path refs; all 21 settings.json hook paths exist; agent-spawn, editor-restart, agent-files, agent-voice resolve under ~/agent-editor; old OneDrive 'claude code' folder gone"
+    ],
+    "missed": [
+      "codex hooks.json (SessionStart + UserPromptSubmit) calls ~/agent-editor/tools/claude-code/first-source/load-communication.sh, which does not exist (first-source not under tools/claude-code); the [ -f ] guard makes it a silent no-op, so Codex gets no communication-contract injection"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

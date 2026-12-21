@@ -1,0 +1,11 @@
+*.env
+!typesafe.env.example
+__pycache__/
+*.pyc
+# explainer-figure is its own repo (github.com/demchukerik-id/explainer-figure); install.sh clones it
+explainer-figure/
+
+# Erik's Apps Script pages (business data); pulled per PC by html-file/scripts/pull-pages.py
+html-file/references/erik-pages/
+
+message-corrections/lessons.html

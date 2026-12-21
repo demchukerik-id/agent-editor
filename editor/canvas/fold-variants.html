@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Canvas close · fold variants</title>
+<style>
+  :root { --bg: #0d0c10; --text: #c9cbd1; --dim: #6c6e78; --mono: "Cascadia Mono", Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(ellipse at 50% 40%, #1a1420, var(--bg) 70%); color: var(--text); font: 13px/1.45 var(--mono); padding: 22px 18px 40px; min-height: 100vh; }
+  h1 { font-size: 15px; margin: 0 0 4px; } .hint { color: var(--dim); margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; }
+  .slot h2 { font-size: 12px; margin: 0 0 6px; } .slot h2 span { color: var(--dim); font-weight: 400; }
+  .stagebox { position: relative; height: 250px; border: 1px dashed #2a2830; border-radius: 4px; overflow: hidden; }
+  .card { position: absolute; left: 30px; top: 22px; width: 260px; height: 200px; background: #161312; border: 1px solid #5a4c43; padding: 10px 12px; font-size: 11px; color: #b9b3a8; overflow: hidden; }
+  .card .hd { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; color: #d8cfc4; }
+  .card .hd i { width: 20px; height: 16px; background: #9A88A8; display: inline-block; }
+  .card .x { position: absolute; right: 4px; top: 3px; width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid #5a4c43; color: #cdbcab; cursor: pointer; font-size: 11px; }
+  .card .x:hover { color: #fff; border-color: #cdbcab; }
+  .again { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: inherit; color: var(--dim); background: none; border: 1px solid #2a2830; border-radius: 4px; padding: 5px 12px; cursor: pointer; display: none; }
+</style>
+</head>
+<body>
+<h1>Fold away · refinements</h1>
+<p class="hint">Click × to watch, "again" to replay. D is the one you picked; D1 to D4 build on it.</p>
+<div class="grid" id="grid"></div>
+<script>
+const LINES = ['● Reading 3 files', '  ⎿ src/canvas/agent-canvas.js', '● Ran 2 shell commands', '  ⎿ fast-loop ok · 0 pops', '● The close animation is wired.', '', '❯ ', '──────────────────────────────', '⏵⏵ auto mode on · 1 agent'];
+function makeCard(box) {
+  const c = document.createElement('div'); c.className = 'card';
+  c.innerHTML = `<div class="x">×</div><div class="hd"><i></i><b>Demo v1</b> <span style="color:#7b766e">closing test</span></div>` + LINES.map(l => `<div>${l || '&nbsp;'}</div>`).join('');
+  box.append(c); return c;
+}
+const centre = el => [el.offsetLeft + el.offsetWidth / 2, el.offsetTop + el.offsetHeight / 2];
+const add = (box, css) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;pointer-events:none;' + css; box.append(d); return d; };
+const HOT = '#ffd9b0', GLOW = '#ffb070';
+
+// Frame-only fold, done right: the frame is its own 1 px outline whose real width/height animate, so it stays
+// crisp the whole way (scaling the window squashed the border below a pixel and it blurred out).
+function frameFold(el, box, k) {
+  const [cx, cy] = centre(el), w = el.offsetWidth, h = el.offsetHeight, T = ms => ms * k;
+  const fr = add(box, `left:${cx}px;top:${cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%);border:1px solid #5a4c43;border-radius:1px`);
+  // 1. the content lets go: fades and settles back a hair, the frame stays
+  el.style.transformOrigin = '50% 50%';
+  el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.985)' }], { duration: T(170), easing: 'cubic-bezier(.2,0,0,1)', fill: 'forwards' });
+  return wait(T(150)).then(() => {
+    el.remove();
+    // 2. the frame eases shut into a line, warming as it closes
+    return fr.animate([
+      { height: h + 'px', borderColor: '#5a4c43', boxShadow: '0 0 0 transparent' },
+      { height: '0px', borderColor: '#ffd9b0', boxShadow: '0 0 10px #ffb07099' },
+    ], { duration: T(300), easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' }).finished;
+  }).then(() => wait(T(45)))   // 3. a short beat on the line
+    .then(() => fr.animate([   // 4. the line pulls in to a bright dot
+      { width: w + 'px', borderColor: '#ffd9b0', boxShadow: '0 0 10px #ffb07099' },
+      { width: '0px', borderColor: '#fff3e6', boxShadow: '0 0 12px #ffb070' },
+    ], { duration: T(280), easing: 'cubic-bezier(.7,0,.25,1)', fill: 'forwards' }).finished)
+    .then(() => fr.animate([{ opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }, { opacity: 0, transform: 'translate(-50%,-50%) scale(2.2)' }],   // 5. the dot breathes out
+      { duration: T(220), easing: 'cubic-bezier(.2,0,0,1)', fill: 'forwards' }).finished)
+    .then(() => fr.remove());
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const VARIANTS = [
+  { name: 'D · Fold away', note: 'the one you picked', run(el) {
+      el.style.transformOrigin = '50% 50%';
+      return el.animate([{ transform: 'none', opacity: 1, filter: 'none' }, { transform: 'scale(1,.012)', opacity: 1, filter: 'brightness(1.8)', offset: .45 },
+        { transform: 'scale(.012,.012)', opacity: 1, filter: 'brightness(2.2)', offset: .8 }, { transform: 'scale(.012,.012)', opacity: 0 }],
+        { duration: 460, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.then(() => el.remove());
+  } },
+  { name: 'D3 · Frame only', note: 'the content fades first, then just the thin frame folds to a line and a dot', run(el, box) {
+      el.style.transformOrigin = '50% 50%';
+      [...el.children].forEach(ch => ch.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }));
+      const bgOff = el.animate([{ backgroundColor: '#161312' }, { backgroundColor: 'rgba(22,19,18,0)' }], { duration: 160, fill: 'forwards' });
+      return bgOff.finished.then(() => el.animate([{ transform: 'none', borderColor: '#5a4c43', opacity: 1 }, { transform: 'scale(1,.01)', borderColor: HOT, opacity: 1, offset: .5 },
+        { transform: 'scale(.01,.01)', borderColor: HOT, opacity: 1, offset: .85 }, { transform: 'scale(.01,.01)', opacity: 0 }],
+        { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished).then(() => el.remove());
+  } },
+  { name: 'D3a · Frame only, smooth', note: 'crisp frame (real size, not scaled), eases shut, beat, pulls to a dot', run: (el, box) => frameFold(el, box, 1) },
+  { name: 'D3b · Frame only, softer', note: 'the same, slower and gentler', run: (el, box) => frameFold(el, box, 1.35) },
+];
+for (const v of VARIANTS) {
+  const slot = document.createElement('div'); slot.className = 'slot';
+  slot.innerHTML = `<h2>${v.name} <span>· ${v.note}</span></h2><div class="stagebox"><button class="again">again</button></div>`;
+  document.getElementById('grid').append(slot);
+  const box = slot.querySelector('.stagebox'), again = slot.querySelector('.again');
+  const arm = () => { const c = makeCard(box); c.querySelector('.x').onclick = () => v.run(c, box).then(() => again.style.display = 'block'); };
+  again.onclick = () => { again.style.display = 'none'; arm(); };
+  arm();
+}
+</script>
+</body>
+</html>

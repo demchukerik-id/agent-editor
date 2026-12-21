@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Accretion disc wheel · icons</title>
+<style>
+  :root { --bg: #17181c; --panel: #1d1e23; --line: #34353c; --text: #c9cbd1; --dim: #6c6e78; --heather-hi: #cdb8ec;
+          --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--mono); padding: 22px 18px 40px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .hint { color: var(--dim); margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; position: relative; height: 420px; overflow: hidden; touch-action: none; user-select: none; }
+  .card header { position: absolute; left: 12px; top: 9px; right: 12px; color: var(--dim); font-size: 12px; z-index: 4; }
+  .card header b { color: var(--text); font-weight: 600; display: block; }
+  .mascot { position: absolute; left: 50%; top: calc(50% + 20px); width: 56px; height: 56px; margin: -28px 0 0 -28px; cursor: grab; z-index: 3; transition: transform .14s ease; }
+  .card.open .mascot { transform: scale(.86); }
+  .status { position: absolute; left: 12px; right: 12px; bottom: 10px; color: var(--dim); font-size: 12px; z-index: 4; }
+  .status em { color: var(--heather-hi); font-style: normal; }
+  canvas { position: absolute; inset: 0; pointer-events: none; }
+  canvas.back { z-index: 2; } canvas.front { z-index: 4; }
+</style>
+</head>
+<body>
+<h1>Accretion disc wheel · same disc, 5 icons</h1>
+<p class="hint">Press the mascot, drag toward a slot, let go. Only the Voice icon differs between cards. Voice is up; left, right and down are empty slots.</p>
+<div class="grid" id="grid"></div>
+
+<script>
+const SLICES = [{ label: 'Voice', live: true }, {}, {}, {}];
+const N = SLICES.length, START = -90, SEG = 360 / N, DEAD = 30, TILT = .5;
+const SRC = (`def voice(agent): v = VOICES.get(agent.voice) or pick_free(VOICES); return speak(agent.line, voice=v, speed=1.1)
+def wheel(mascot, drag): a = atan2(drag.y, drag.x); i = round(a / SEG) % N; return SLICES[i] if hypot(drag.x, drag.y) > DEAD else None`).replace(/\s+/g, ' ');
+const SPRITE = ['..1111..', '.111111.', '11111111', '11211211', '11211211', '13111131', '.133331.', '..1..1..'];
+function mascotSVG() {
+  const col = { 1: '#a48fc0', 2: '#1b1a22', 3: '#8a76a6' }; let r = '';
+  SPRITE.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${col[c]}"/>`; }));
+  return `<svg class="mascot" viewBox="0 0 8 8" shape-rendering="crispEdges">${r}</svg>`;
+}
+const rad = d => d * Math.PI / 180, wrap = d => (d % 360 + 540) % 360 - 180, center = i => START + i * SEG;
+const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+const sliceOf = deg => ((Math.round(wrap(deg - START) / SEG) % N) + N) % N;
+const gap = deg => { const d = ((wrap(deg - START - SEG / 2) % SEG) + SEG) % SEG; return d < 5 || d > SEG - 5; };
+function heat(h, a) {   // black-hole ramp: violet -> orange -> white-hot
+  const s = [[126, 110, 158], [255, 150, 80], [255, 238, 218]];
+  const k = h < .6 ? h / .6 : (h - .6) / .4, [p, q] = h < .6 ? [s[0], s[1]] : [s[1], s[2]];
+  return `rgba(${p.map((v, j) => Math.round(v + (q[j] - v) * k)).join(',')},${a})`;
+}
+
+// ---------- the five icons, all drawn at (0,0) centre, ~20 px, h = heat 0..1, t = seconds ----------
+const ink = h => h > .5 ? '#fff4e8' : '#cfc9db';
+const glow = (ctx, h) => { if (h > .3) { ctx.shadowColor = '#ffa860'; ctx.shadowBlur = 10 * h; } };
+const SPK = new Path2D('M-8.5 -2h3l4.5-4v12l-4.5-4h-3z');
+const ICONS = [
+  { name: 'Speaker (current)', draw(ctx, h, t) {
+      ctx.strokeStyle = ink(h); ctx.lineWidth = 1.4; ctx.lineJoin = ctx.lineCap = 'round'; glow(ctx, h);
+      ctx.translate(0, -2); ctx.stroke(SPK);
+      for (const [r, a] of [[5, .9], [8.5, .9]]) { ctx.beginPath(); ctx.arc(-1, 0, r, -a, a); ctx.stroke(); }
+  } },
+  { name: 'Pixel speaker', draw(ctx, h, t) {   // drawn on the mascot's pixel grid
+      const P = ['.....1....', '....11..1.', '1111.1...1', '1111.1.1.1', '1111.1.1.1', '1111.1...1', '....11..1.', '.....1....'];
+      const s = 2.2; glow(ctx, h); ctx.fillStyle = ink(h);
+      P.forEach((row, y) => [...row].forEach((c, x) => {
+        if (c === '.') return;
+        const wave = x >= 6, on = !wave || h > .3 || (x === 7);   // the outer wave only lights up when chosen
+        if (!on) return;
+        ctx.fillRect((x - 5) * s, (y - 4) * s, s - .3, s - .3);
+      }));
+  } },
+  { name: 'Equalizer', draw(ctx, h, t) {   // bars dance only while chosen
+      glow(ctx, h); ctx.fillStyle = ink(h);
+      for (let i = 0; i < 5; i++) {
+        const base = [.35, .7, 1, .6, .4][i];
+        const v = h > .2 ? base * (.55 + .45 * Math.abs(Math.sin(t * 7 + i * 1.9))) : base * .6;
+        const bh = 3 + 13 * v;
+        ctx.beginPath(); ctx.roundRect(-9 + i * 4, 7 - bh, 2.4, bh, 1.2); ctx.fill();
+      }
+  } },
+  { name: 'Glyph waves', draw(ctx, h, t) {   // a code-character speaker: the black-hole font
+      ctx.font = '700 13px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; glow(ctx, h);
+      ctx.fillStyle = ink(h); ctx.fillText('◀', -6, 0);
+      const parts = [')', ')', ')'];
+      parts.forEach((p, i) => {
+        const pulse = h > .2 ? .55 + .45 * Math.max(0, Math.sin(t * 6 - i * 1.1)) : .5;
+        ctx.fillStyle = heat(Math.min(1, .3 + .7 * h), (.35 + .65 * h) * (h > .2 ? pulse : 1) + (h > .2 ? 0 : .1 * (2 - i)));
+        ctx.fillText(p, 2 + i * 4.5, 0);
+      });
+  } },
+  { name: 'Ripple', draw(ctx, h, t) {   // a sound dot with rings moving out of it
+      glow(ctx, h); ctx.fillStyle = ink(h); ctx.beginPath(); ctx.arc(0, 0, 3, 0, 7); ctx.fill();
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 3; i++) {
+        const ph = h > .2 ? (t * .9 + i / 3) % 1 : (i + 1) / 4;
+        const r = 4 + 8 * ph, a = (1 - ph) * (h > .2 ? 1 : .7);
+        ctx.strokeStyle = h > .2 ? heat(.65 + .35 * (1 - ph), a) : `rgba(207,201,219,${a})`;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke();
+      }
+  } },
+];
+
+// ---------- the disc ----------
+const BANDS = [{ r: 102 }, { r: 130 }].map(b => {   // glyphs every 10.5 px along the ellipse as seen on screen
+  const M = 1440, cum = [0];
+  for (let j = 1; j <= M; j++) {
+    const a0 = rad((j - 1) / M * 360), a1 = rad(j / M * 360);
+    cum.push(cum[j - 1] + Math.hypot(b.r * (Math.cos(a1) - Math.cos(a0)), b.r * TILT * (Math.sin(a1) - Math.sin(a0))));
+  }
+  const L = cum[M], n = Math.round(L / 10.5);
+  const angleAt = s => { s = ((s % L) + L) % L; let lo = 0, hi = M; while (hi - lo > 1) { const mid = (lo + hi) >> 1; cum[mid] <= s ? lo = mid : hi = mid; } return lo / M * 360 + (s - cum[lo]) / (cum[lo + 1] - cum[lo] || 1) * 360 / M; };
+  return { r: b.r, n, L, angleAt };
+});
+function disc(ctx, cx, cy, st, back) {
+  BANDS.forEach((b, bi) => {
+    const step = b.L / b.n, shift = st.t * (bi ? 9 : 12);   // px per second along the band; inner turns faster
+    for (let k = 0; k < b.n; k++) {
+      const deg = b.angleAt(k * step + shift + bi * step / 2);
+      const a = rad(deg), depth = Math.sin(a);   // -1 far edge, +1 near edge
+      if ((depth < 0) !== back || gap(deg)) continue;
+      const i = sliceOf(deg), h = st.hot[i] * (1 - Math.min(1, Math.abs(wrap(deg - center(i))) / (SEG / 2)) * .5);
+      const o = ease(st.o * 1.3 - k / b.n * .3 - bi * .08);
+      if (o <= 0) continue;
+      const r = b.r * o;
+      const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a) * TILT;
+      const size = 9 + 2 * (depth + 1) / 2;            // near side larger
+      const dop = .72 + .28 * Math.cos(a);             // the side turning towards you is brighter
+      ctx.font = `600 ${size.toFixed(1)}px Consolas, monospace`;
+      ctx.shadowBlur = h > .45 ? 7 * h : 0; ctx.shadowColor = '#ff9a50';
+      ctx.fillStyle = heat(Math.max(h, .18 * dop), (back ? .2 : .34) * dop * o + .62 * h * o);
+      ctx.fillText(SRC[(k * 5 + bi * 17) % SRC.length], x, y);
+    }
+  });
+  ctx.shadowBlur = 0;
+}
+function ring(ctx, cx, cy, st) {   // photon ring around the mascot
+  ctx.save(); ctx.globalAlpha = st.o; ctx.shadowColor = '#ffc890'; ctx.shadowBlur = 9;
+  ctx.strokeStyle = 'rgba(255,205,150,.6)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(cx, cy, 40 + .5 * Math.sin(st.t * 3), 0, 7); ctx.stroke(); ctx.restore();
+}
+function slots(ctx, cx, cy, st, icon) {
+  SLICES.forEach((sl, i) => {
+    const a = rad(center(i)), R = 168;
+    const x = cx + R * Math.cos(a), y = cy + R * Math.sin(a) * .64;   // all four on one ellipse outside the disc
+    const h = st.hot[i];
+    ctx.save(); ctx.globalAlpha = st.o; ctx.translate(x, y);
+    if (!sl.live) {
+      ctx.strokeStyle = `rgba(110,112,122,${.5 + .5 * h})`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(0, 0, 4, 0, 7); ctx.stroke(); ctx.restore(); return;
+    }
+    ctx.fillStyle = 'rgba(23,24,28,.85)'; ctx.strokeStyle = h > .3 ? `rgba(255,170,100,${.3 + .5 * h})` : 'rgba(70,72,80,.8)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(-26, -20, 52, 42, 7); ctx.fill(); ctx.stroke();
+    ctx.save(); ctx.translate(0, -5); icon.draw(ctx, h, st.t); ctx.restore();
+    ctx.font = '600 11px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = ink(h); ctx.fillText(sl.label, 0, 13);
+    ctx.restore();
+  });
+}
+
+function mount(icon, n) {
+  const card = document.createElement('div'); card.className = 'card';
+  card.innerHTML = `<header><b>${n}. ${icon.name}</b>accretion disc, aligned bands</header><canvas class="back"></canvas>${mascotSVG()}<canvas class="front"></canvas><div class="status">press the mascot and drag</div>`;
+  document.getElementById('grid').appendChild(card);
+  const [bk, fr] = card.querySelectorAll('canvas'), bx = bk.getContext('2d'), fx = fr.getContext('2d');
+  const m = card.querySelector('.mascot'), status = card.querySelector('.status');
+  let cx, cy, W, H, st = { sel: -1, hot: SLICES.map(() => 0), o: 0, t: 0 }, opening = false, raf = 0, last = 0, down = null;
+  const size = () => {
+    const r = card.getBoundingClientRect(), k = devicePixelRatio || 1; W = r.width; H = r.height; cx = W / 2; cy = H / 2 + 20;
+    for (const [c, x] of [[bk, bx], [fr, fx]]) { c.width = W * k; c.height = H * k; x.setTransform(k, 0, 0, k, 0, 0); x.textAlign = 'center'; x.textBaseline = 'middle'; }
+  };
+  const frame = now => {
+    const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; st.t += dt;
+    st.o += ((opening ? 1 : 0) - st.o) * Math.min(1, dt * (opening ? 8 : 13));
+    st.hot = st.hot.map((h, i) => h + ((i === st.sel ? 1 : 0) - h) * Math.min(1, dt * 13));
+    bx.clearRect(0, 0, W, H); fx.clearRect(0, 0, W, H);
+    disc(bx, cx, cy, st, true); ring(bx, cx, cy, st);     // far side + photon ring behind the mascot
+    disc(fx, cx, cy, st, false); slots(fx, cx, cy, st, icon);   // near side and slots in front of it
+    if (opening || st.o > .01) raf = requestAnimationFrame(frame);   // closed: no frames at all
+    else { bx.clearRect(0, 0, W, H); fx.clearRect(0, 0, W, H); raf = 0; }
+  };
+  const kick = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
+  const close = pick => {
+    opening = false; card.classList.remove('open');
+    status.innerHTML = pick >= 0 && SLICES[pick].live ? `picked <em>${SLICES[pick].label}</em> → voice picker opens here (next step)` : pick >= 0 ? 'empty slot' : 'cancelled';
+    st.sel = -1; kick();
+  };
+  m.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; m.setPointerCapture(e.pointerId); e.preventDefault(); });
+  m.addEventListener('pointermove', e => {
+    if (!down) return;
+    const r = card.getBoundingClientRect(), dx = e.clientX - r.left - cx, dy = (e.clientY - r.top - cy) / .64;   // pick on the same ellipse the slots sit on
+    if (!opening && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { opening = true; card.classList.add('open'); st.t = 0; status.textContent = 'drag to a slot, let go to pick'; kick(); }
+    if (!opening) return;
+    st.sel = Math.hypot(dx, dy * .64) > DEAD ? Math.round(((Math.atan2(dy, dx) * 180 / Math.PI - START + 360) % 360) / SEG) % N : -1;
+  });
+  m.addEventListener('pointerup', () => { if (opening) close(st.sel); down = null; });
+  m.addEventListener('pointercancel', () => { if (opening) close(-1); down = null; });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && opening) { close(-1); down = null; } });
+  new ResizeObserver(size).observe(card);
+}
+ICONS.forEach((ic, i) => mount(ic, i + 1));
+</script>
+</body>
+</html>

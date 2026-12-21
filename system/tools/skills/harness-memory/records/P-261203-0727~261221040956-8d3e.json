@@ -1,0 +1,30 @@
+{
+  "aid": "261221040956-8d3e",
+  "at": "2026-12-21",
+  "by": "Fig",
+  "model": "gpt-6.3-astra",
+  "domain": "",
+  "what": "Record the second Jarvis design round with the screenshot reference, feedback, and updated page capture.",
+  "why": "Erik requested a cleaner interface using his agent pane as the art reference. Keep the comparison and context with v1.",
+  "files": [
+    "~/.agents/skills/html-file",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/log.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/report.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/shots/v2-preview.png",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/shots/erik-input-v2.png",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/shots/erik-mascot-v2.png"
+  ],
+  "predicted": [
+    "The session folder will contain both design versions, the source screenshot and the feedback that prompted the change."
+  ],
+  "observed": {
+    "at": "2026-12-21",
+    "fixed": [
+      "Both preview images, pane and mascot references, user feedback and the second round report are in the session folder."
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "01a2982d-3d7a-7390-9684-3695216a5c4e"
+}

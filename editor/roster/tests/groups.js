@@ -1,0 +1,1 @@
+JSON.stringify([...document.querySelectorAll('.editor-group-container')].map(g => [g.offsetWidth, g.classList.contains('active'), ...[...g.querySelectorAll('.tab')].map(t => t.getAttribute('aria-label').split(',')[0])]))

@@ -1,0 +1,349 @@
+#!/usr/bin/env bun
+// pinned-buddy-pin: the pin for a Codex chat, which has no mod API (Claude chats use the pin tool).
+//
+//   pinned-buddy-pin --name Ada --version v1.0 --subline "what it builds" [--link URL]
+//                    [--color sage] [--mascot morel]     set or change fields; the rest stay
+//   pinned-buddy-pin --attach                            reopen the strip of a pinned chat, or pin
+//                                                        mascot and color only to a chat with none
+//                                                        (the Codex SessionStart hook runs it)
+//   pinned-buddy-pin --detach                            the chat ended: close its strip, clear @chat,
+//                                                        index 3 s later (the SessionEnd hook runs it)
+//   --pane %N                                            the chat's tmux pane, when it is not found
+//   The strip shows by default; PINNED_BUDDY_CODEX_STRIP=0 or the pane option @pb-strip 0 saves the pin
+//   with no strip (agent-spawn codex --no-strip sets the pane option)
+//
+// Writes the same pin file the plugin writes (~/.local/state/pinned-buddy/<thread id>.json),
+// names the chat's tmux window for the Agent Files sidebar (@chat), and opens or redraws the
+// strip above the chat. Messages (pinned-buddy-note) work as in a Claude chat.
+import { COLORS, DEFAULT_MASCOT, MASCOTS, RANDOM_MASCOTS, STRIP_H, W, colorOf, frameLines } from '../hooks/sprites.ts'
+import { NAMES } from '../hooks/names.ts'
+import { appendFileSync, closeSync, existsSync, symlinkSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'fs'
+import { dirname, join } from 'path'
+
+// --check-update is also installed as a Claude SessionStart hook. The worker has no
+// inherited hook pipes and never waits on the chat, including on a slow/failed CLI.
+const state = join(process.env.HOME!, '.local/state/pinned-buddy')
+const json = (path: string) => JSON.parse(readFileSync(path, 'utf8'))
+const newer = (a: string, b: string) => {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number)
+  return x.length === 3 && y.length === 3 && x.every(Number.isInteger) && y.every(Number.isInteger)
+    && (x[0]! > y[0]! || x[0] === y[0] && (x[1]! > y[1]! || x[1] === y[1] && x[2]! > y[2]!))
+}
+async function updatePlugin() {
+  mkdirSync(state, { recursive: true })
+  const log = (text: string) => appendFileSync(join(state, 'plugin-update.log'), `${new Date().toISOString()} ${text.replace(/[\r\n]+/g, ' ')}\n`)
+  const lock = join(state, 'plugin-update.lock')
+  try {
+    // A killed worker must not disable updates forever. Commands below time out in 60 s.
+    if (existsSync(lock) && Date.now() - statSync(lock).mtimeMs > 300_000) rmSync(lock, { recursive: true, force: true })
+    try { mkdirSync(lock) } catch { return }
+    try {
+      const base = join(process.env.HOME!, '.claude/plugins')
+      const installs = () => json(join(base, 'installed_plugins.json')).plugins?.['pinned-buddy@pinned-buddy'] ?? []
+      const installed = installs().find((p: any) => p.scope === 'user')
+      if (!installed) { log('skipped: no user installation'); return }
+      const market = json(join(base, 'known_marketplaces.json'))['pinned-buddy']
+      const repo = market?.source?.path ?? market?.installLocation
+      if (!repo || !existsSync(join(repo, 'plugin/.claude-plugin/plugin.json'))) { log('skipped: repository missing'); return }
+      const version = json(join(repo, 'plugin/.claude-plugin/plugin.json')).version
+      const updating = newer(version, installed.version)
+      if (updating) {
+        const claude = Bun.which('claude')
+        if (!claude) { log('skipped: claude missing'); return }
+        const run = (args: string[]) => Bun.spawnSync([claude, ...args], {
+          cwd: repo, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', timeout: 60_000,
+        }).exitCode === 0
+        if (!run(['plugin', 'marketplace', 'update', 'pinned-buddy']) ||
+            !(run(['plugin', 'update', 'pinned-buddy@pinned-buddy', '--scope', 'user']) ||
+              run(['plugin', 'install', 'pinned-buddy@pinned-buddy', '--scope', 'user']))) {
+          log(`failed: update to ${version}`); return
+        }
+      }
+      const fresh = installs().find((p: any) => p.scope === 'user')
+      if (!fresh || newer(version, fresh.version) || !existsSync(join(fresh.installPath, 'strip/strip.py'))) {
+        log(`failed: installed version did not reach ${version}`); return
+      }
+      const target = join(fresh.installPath, 'strip/strip.py')
+      if (Bun.spawnSync(['python3', '-c', 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")', target],
+        { stdout: 'ignore', stderr: 'ignore' }).exitCode !== 0) {
+        log('failed: installed strip does not compile'); return
+      }
+      if (updating) Bun.spawnSync(['python3', join(repo, 'plugin/bin/pinned-buddy-note'), '--all', '--id', 'plugin-update',
+        `Pinned-buddy updated to ${fresh.version}. Run /reload-plugins in open Claude chats.`], { stdout: 'ignore', stderr: 'ignore' })
+      // Bootstrap strips older than 0.3.22: those never checked for new code at all.
+      const rows = Bun.spawnSync(['tmux', 'list-panes', '-a', '-F', '#{pane_id} #{pane_pid}']).stdout.toString()
+      for (const row of rows.trim().split('\n')) {
+        try {
+          const [pane, pid] = row.split(' ')
+          const args = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').filter(Boolean)
+          const old = args[1]
+          if (!old?.startsWith(join(base, 'cache/pinned-buddy/pinned-buddy') + '/') || !old.endsWith('/strip/strip.py') ||
+              old === join(fresh.installPath, 'strip/strip.py') || args.length !== 4) continue
+          if (!newer(fresh.version, json(join(dirname(dirname(old)), '.claude-plugin/plugin.json')).version)) continue
+          const env = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0')
+            .filter(v => /^(HOME|PATH|AGENT_PROJECTS_FILE)=/.test(v)).flatMap(v => ['-e', v])
+          Bun.spawnSync(['tmux', 'respawn-pane', '-k', '-t', pane!, ...env, args[0]!, target, ...args.slice(2)])
+        } catch {}
+      }
+
+      if (updating) log(`updated ${installed.version} -> ${fresh.version}; run /reload-plugins`)
+    } finally { rmSync(lock, { recursive: true, force: true }) }
+  } catch (e) { log(`skipped: ${e instanceof Error ? e.message : e}`) }
+}
+if (process.argv.includes('--update-plugin')) {
+  await updatePlugin().catch(() => {})
+  process.exit(0)
+}
+if (process.argv.includes('--attach') || process.argv.includes('--check-update')) {
+  process.on('exit', () => {
+    try {
+      Bun.spawn([process.execPath, import.meta.path, '--update-plugin'], {
+        stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', detached: true,
+      }).unref()
+    } catch {}
+  })
+}
+if (process.argv.includes('--check-update')) process.exit(0)
+
+const FIELDS = ['name', 'version', 'subline', 'link', 'color', 'mascot', 'pane']
+// A hook gets the thread in its JSON input (session_id) when its environment lacks it, and the
+// chat's folder (cwd): a chat that just started may have no rollout yet to read it from.
+const hook: { session_id?: string; cwd?: string } = !process.stdin.isTTY && (process.argv.includes('--attach') || process.argv.includes('--detach'))
+  ? await Bun.stdin.text().then(t => JSON.parse(t)).catch(() => ({})) : {}
+const id = process.env.CODEX_THREAD_ID || hook.session_id
+const tmux = (...args: string[]) => Bun.spawnSync(['tmux', ...args]).stdout.toString().trim()
+
+const set: Record<string, string> = {}
+const argv = process.argv.slice(2)
+for (let i = 0; i < argv.length; i++) {
+  const key = argv[i]!.replace(/^--/, '')
+  if (FIELDS.includes(key) && i + 1 < argv.length) set[key] = argv[++i]!
+  else if (key !== 'attach' && key !== 'detach') {
+    console.error(`Unknown: ${argv[i]}. Fields: ${FIELDS.map(f => '--' + f).join(' ')}, or --attach, --detach.`)
+    process.exit(2)
+  }
+}
+if (!id) {
+  console.error('No CODEX_THREAD_ID: run this from a Codex chat (Claude chats use the pin tool).')
+  process.exit(2)
+}
+
+// The chat's pane, first that holds: --pane; the window already named for this thread
+// (@chat); the pane saved in the pin; the one codex process that names the thread or one it
+// was forked from (`codex resume <id>`) or holds its rollout open, walked up to a pane.
+// Codex runs tools and hooks under a shared app-server, and $TMUX_PANE can be another
+// chat's, so neither is trusted. Every answer is a live, non-strip pane.
+function livePane(saved?: string): string {
+  const rows = tmux('list-panes', '-a', '-F', '#{pane_id} #{pane_pid} #{window_id} #{@pinned-buddy-for}| #{@chat}')
+    .split('\n').map(l => l.split(' ')).filter(r => r[0])
+  const chats = rows.filter(([, , , owner]) => owner === '|')
+  const live = (p?: string) => (p && chats.some(r => r[0] === p) ? p : '')
+  // A pane found any way but --pane must not hold another chat (its window's @chat).
+  const free = (p?: string) => {
+    const chat = live(p) ? chats.find(r => r[0] === p)![4] ?? '' : undefined
+    return chat !== undefined && ([id, ''].includes(chat) || chat.startsWith('pending-')) ? p! : ''   // a spawn's placeholder
+  }
+  if (set.pane) return live(set.pane)
+  const named = chats.filter(r => r[4] === id)
+  if (named.length === 1) return named[0]![0]!
+  if (free(saved)) return saved!                      // unless the pane was reused
+  const byPid = new Map(chats.map(r => [r[1]!, r[0]!]))
+  const up = (pid: string) => {
+    for (let i = 0; pid && pid !== '0' && pid !== '1' && i < 64; i++) {
+      if (byPid.has(pid)) return byPid.get(pid)!
+      try {
+        pid = readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^.*\) /, '').split(' ')[1]!
+      } catch {
+        return ''
+      }
+    }
+    return ''
+  }
+  // `codex resume <id>` forks a new thread (forked_from_id) under the same TUI, so the TUI
+  // names this thread or one it was forked from, or holds this thread's rollout open.
+  const { ids, cwd } = threadAndForks()
+  const naming = new Set<string>(), fresh = new Set<string>()
+  for (const pid of readdirSync('/proc').filter(d => /^\d+$/.test(d))) {
+    try {
+      // Only codex processes: a shell command that mentions the id is not the chat.
+      if (!readFileSync(`/proc/${pid}/comm`, 'utf8').startsWith('codex')) continue
+      const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8')
+      if (ids.some(t => cmd.includes(t)) || (readdirSync(`/proc/${pid}/fd`)
+        .some(fd => { try { return readlinkSync(`/proc/${pid}/fd/${fd}`).endsWith(`-${id}.jsonl`) } catch { return false } })))
+        naming.add(up(pid))
+      // A fresh `codex` (no thread id in its arguments) started in the thread's folder.
+      // (Its helpers, Codex's shared app-server and `codex exec` are not TUIs.)
+      else if (cwd && readFileSync(`/proc/${pid}/comm`, 'utf8').trim() === 'codex' && !cmd.includes('app-server')
+               && !['exec', 'e'].includes(cmd.split('\0')[1] ?? '')
+               && !/[0-9a-f]{8}-[0-9a-f]{4}-/.test(cmd) && readlinkSync(`/proc/${pid}/cwd`) === cwd) fresh.add(free(up(pid)))
+    } catch {}
+  }
+  naming.delete('')
+  fresh.delete('')
+  // A fresh Codex has no other link to its thread than its folder: used only when no TUI names
+  // the thread and exactly one free fresh TUI sits in that folder (chats sharing one refuse).
+  if (!naming.size) return fresh.size === 1 ? [...fresh][0]! : ''
+  // Not this process's own pane: Codex runs commands under its shared server, which may sit
+  // in another chat's pane. Several or none: no guess (the caller passes --pane).
+  return naming.size === 1 ? free([...naming][0]) : ''
+}
+
+// This thread's id and the ids it was forked from (each rollout's first line, session_meta).
+function threadAndForks(): { ids: string[]; cwd?: string } {
+  const ids = [id!]
+  let cwd: string | undefined = hook.cwd
+  const root = join(process.env.HOME!, '.codex/sessions')
+  for (let i = 0; i < 5 && existsSync(root); i++) {
+    const found = [...new Bun.Glob(`*/*/*/rollout-*-${ids.at(-1)}.jsonl`).scanSync(root)][0]
+    if (!found) break
+    const buf = Buffer.alloc(1 << 17), fd = openSync(join(root, found), 'r')
+    const head = buf.subarray(0, readSync(fd, buf, 0, buf.length, 0)).toString()
+    closeSync(fd)
+    let parent: string | undefined
+    try {
+      const meta = JSON.parse(head.slice(0, head.indexOf('\n'))).payload ?? {}
+      parent = meta.forked_from_id
+      if (ids.length === 1) cwd = meta.cwd ?? cwd
+    } catch {}
+    if (!parent || ids.includes(parent)) break
+    ids.push(parent)
+  }
+  return { ids, cwd }
+}
+
+const file = join(process.env.HOME!, '.local/state/pinned-buddy', `${id}.json`)
+// The index runs a moment later: Codex still holds the thread while its hook runs, and the
+// Agent Sessions view shows the chat open until it lets go.
+const index = (delay: number) => Bun.spawn(['sh', '-c', `sleep ${delay}; command -v agent-files >/dev/null && agent-files index --quiet`],
+  { stdio: ['ignore', 'ignore', 'ignore'] }).unref()
+
+if (process.argv.includes('--detach')) {
+  // Only windows named for this thread: their strips go, and @chat with them, as when a
+  // Claude chat ends. The pin file stays, so --attach brings the strip back on resume.
+  for (const [pane, owner, chat] of tmux('list-panes', '-a', '-F', '#{pane_id} #{@pinned-buddy-for}| #{@chat}')
+    .split('\n').map(l => l.split(' '))) {
+    if (chat !== id) continue
+    if (owner !== '|') tmux('kill-pane', '-t', pane!)
+    else tmux('set', '-w', '-u', '-t', pane!, '@chat')
+  }
+  // A spawn's placeholder that links to this pin goes with the chat.
+  for (const f of readdirSync(dirname(file)).filter(f => f.startsWith('pending-'))) {
+    try { if (readlinkSync(join(dirname(file), f)) === file) rmSync(join(dirname(file), f)) } catch {}
+  }
+  // The record keeps the pin without the mascot frames, which only the open strip reads (10 KB).
+  try {
+    const { cols: _c, idle: _i, anims: _a, playId: _p, ...kept } = JSON.parse(readFileSync(file, 'utf8'))
+    writeFileSync(`${file}.${process.pid}.tmp`, JSON.stringify(kept))
+    renameSync(`${file}.${process.pid}.tmp`, file)
+  } catch {}
+  index(3)
+  process.exit(0)
+}
+const saved = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+const pane = livePane(saved.pane)
+// agent-spawn opens a Codex chat's strip at once on a placeholder pin (pending-<pane>), since Codex runs
+// its SessionStart hook only with the first message: the thread's pin takes over its mascot and color.
+const pending = pane && !saved.mascot ? join(dirname(file), `pending-${pane.slice(1)}.json`) : ''
+const old = pending && existsSync(pending) && !id!.startsWith('pending-') ? { ...JSON.parse(readFileSync(pending, 'utf8')), notes: [], closed: [] } : saved
+const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)]!
+// A thread's first pin gets a character name no pin has had, as Claude chats do (register.tsx freshName). The
+// placeholder agent-spawn opens for a Codex pane gets none: the thread's own pin names it.
+function freshName(dir: string): string {
+  const taken = new Set<string>()
+  try { for (const n of readFileSync(join(dir, 'names-used'), 'utf8').split('\n')) taken.add(n.trim().toLowerCase()) } catch {}
+  for (const f of readdirSync(dir)) {
+    if (f.endsWith('.json')) try { const n = JSON.parse(readFileSync(join(dir, f), 'utf8')).name; if (n) taken.add(String(n).toLowerCase()) } catch {}
+  }
+  const free = NAMES.filter(n => !taken.has(n.toLowerCase()))
+  if (!free.length) return ''
+  const name = pick(free)
+  appendFileSync(join(dir, 'names-used'), name + '\n')
+  return name
+}
+const mascotName = set.mascot && MASCOTS[set.mascot] ? set.mascot : old.mascot ?? pick(RANDOM_MASCOTS)
+const colorName = set.color && COLORS[set.color] ? set.color : old.colorName ?? pick(Object.keys(COLORS))
+const mascot = MASCOTS[mascotName] ?? MASCOTS[DEFAULT_MASCOT]!
+const color = colorOf(mascot, colorName)
+// Every strip draws on the taller strip canvas (STRIP_H), as a Claude chat's does: the sprite sits a pixel row down,
+// so a Codex strip has the same gap above its mascot and the same 4 rows (the user, 2026-11-29).
+const height = STRIP_H
+// --attach in a chat with no pin pins it, mascot and color only, when the chat has a pane:
+// a `codex exec` run has none and gets no pin.
+if (!Object.keys(set).length && !old.mascot && !pane) process.exit(0)
+if (set.pane && !pane) {
+  console.error(`${set.pane} is not a live tmux pane.`)
+  process.exit(1)
+}
+delete set.pane
+const record = {
+  ...old,
+  tmux: pane ? tmux('display', '-p', '-t', pane, '#S') : '',
+  name: set.name ?? (old.name || (!saved.mascot && !id!.startsWith('pending-') ? freshName(dirname(file)) : '')),
+  version: set.version ?? (old.version || 'v1.0'),   // every new chat starts at v1.0, as a Claude chat does
+  subline: set.subline ?? old.subline ?? '',
+  link: set.link ?? old.link ?? '',
+  mascot: mascotName,
+  colorName,
+  color,
+  pane,
+  notes: old.notes ?? [],
+  closed: old.closed ?? [],
+  cols: W / 2,
+  idle: frameLines(mascot, {}, color, height),
+  anims: Object.fromEntries(Object.entries(mascot.anims).map(([name, list]) =>
+    [name, list.map(frame => ({ lines: frameLines(mascot, frame, color, height), hold: frame.hold ?? 1 }))])),
+  playId: Date.now(),
+}
+mkdirSync(dirname(file), { recursive: true })
+// A placeholder whose chat closed before its first message stays behind: a new one clears those of panes that are gone.
+if (id!.startsWith('pending-')) {
+  const panes = new Set(tmux('list-panes', '-a', '-F', '#{pane_id}').split('\n'))
+  for (const f of readdirSync(dirname(file))) {
+    const m = f.match(/^pending-(\d+)\.json$/)
+    if (m && !panes.has(`%${m[1]}`)) try { rmSync(join(dirname(file), f)) } catch {}
+  }
+}
+writeFileSync(`${file}.${process.pid}.tmp`, JSON.stringify(record))
+renameSync(`${file}.${process.pid}.tmp`, file)
+
+if (pane) {
+  tmux('set', '-w', '-t', pane, '@chat', id)
+  let strip = tmux('list-panes', '-t', pane, '-F', '#{pane_id} #{@pinned-buddy-for} #{pane_pid} #{pane_start_command}')
+    .split('\n').map(l => l.split(' ')).find(([, owner]) => owner === pane)
+  // A strip started on another chat's file (this pane resumed another thread) is replaced:
+  // a strip rereads only the file it was started with.
+  // The placeholder's strip stays: its file becomes a link to the thread's pin, which it then follows.
+  if (strip && pending && old !== saved && strip.slice(3).join(' ').includes(pending)) {
+    symlinkSync(file, `${pending}.${process.pid}.tmp`)
+    renameSync(`${pending}.${process.pid}.tmp`, pending)
+  } else if (strip && !strip.slice(3).join(' ').includes(file)) {
+    tmux('kill-pane', '-t', strip[0]!)
+    strip = undefined
+  }
+  // A Codex chat gets its strip like a Claude chat (the user, 2026-11-29), unless PINNED_BUDDY_CODEX_STRIP=0 or
+  // the pane option @pb-strip is 0 (agent-spawn --no-strip): the pin is then still saved, so the chat keeps its
+  // name, mascot and color in Agent Sessions and on its editor tab. The pane option is the reliable switch:
+  // Codex runs this hook under its shared app-server, whose environment is not the chat's.
+  if (process.env.PINNED_BUDDY_CODEX_STRIP === '0' || tmux('show', '-pqv', '-t', pane, '@pb-strip') === '0') {
+    if (strip) tmux('kill-pane', '-t', strip[0]!)
+  } else if (strip) {
+    process.kill(Number(strip[2]), 'SIGUSR1')
+  } else {
+    const made = tmux('split-window', '-b', '-v', '-d', '-l', '4', '-t', pane, '-P', '-F', '#{pane_id}',
+      'python3', join(dirname(import.meta.dir), 'strip/strip.py'), file, pane)
+    if (made) {
+      tmux('set', '-p', '-t', made, '@pinned-buddy-for', pane)
+      tmux('set', '-p', '-t', made, '@name', 'pinned-buddy')
+      for (const [option, value] of [['pane-border-style', 'hidden'], ['pane-active-border-style', 'hidden'],
+        ['pane-border-indicators', 'off'], ['pane-border-status', 'off']]) tmux('set', '-w', '-t', pane, option!, value!)
+      tmux('resize-pane', '-t', made, '-y', '3')
+    }
+  }
+}
+// The Agent Files sidebar lists the chat under its new name; a new chat's bare pin has nothing to list.
+if (record.name || old.mascot) index(0)
+// Quiet as a hook: a SessionStart hook's output goes into the chat.
+if (!process.argv.includes('--attach')) console.log(`Pinned ${[record.name, record.version].filter(Boolean).join(' ') || 'this chat'} (${mascotName}, ${colorName})` +
+  (pane ? ` above ${pane}.` : '. No tmux pane found for this chat: run again with --pane %N to show the strip.'))
+// Loud for an agent: a pin without a pane shows nothing and leaves the chat closed in Agent Sessions.
+if (!pane && !process.argv.includes('--attach')) process.exit(1)

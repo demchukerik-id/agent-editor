@@ -1,0 +1,24 @@
+{
+  "id": "P-261105-3abc",
+  "name": "an install staged from a tree that was being rebuilt",
+  "opened": "2026-11-05",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-05",
+      "by": "Forge v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "a build writes its output beside the live one and swaps it in at the end, each agent stages into its own folder, and an installer stages fully before it closes anything.",
+      "why": "Doc Hudson's install read the shared build output while Forge's rebuild had just cleaned it, so staging failed after the editor was already closed. A second agent's staging run had also overwritten Forge's test stage once.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

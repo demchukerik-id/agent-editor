@@ -1,0 +1,27 @@
+{
+  "aid": "261130002025-b98b",
+  "at": "2026-11-30",
+  "by": "Cinder v1.0",
+  "model": "",
+  "domain": "skills",
+  "what": "record.mjs removes sibling run folders (ones holding frames/ or report.txt) older than 7 days when its --out parent is named motion-check",
+  "why": "the code that writes the runs cleans them (project-run rule 8); 7 days keeps every before/after a fix still needs",
+  "files": [
+    "~/agent-editor/tools/skills/motion-check/scripts/record.mjs",
+    "~/agent-editor/tools/skills/motion-check/scripts"
+  ],
+  "predicted": [
+    "next recording leaves only the last 7 days of runs: about 43 of 100 folders, well under 3.4 GB"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "cleanup in record.mjs:33-42; on 12-18 %TEMP%/motion-check holds 833 MB, every folder with run data is from the last 7 days (28), none older"
+    ],
+    "missed": [
+      "68 empty folders older than 7 days (11-29..12-09) remain; the cleanup only removes folders holding frames/ or report.txt"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

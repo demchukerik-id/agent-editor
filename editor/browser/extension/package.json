@@ -1,0 +1,33 @@
+{
+  "name": "agent-browser",
+  "publisher": "local",
+  "displayName": "Agent Browser",
+  "description": "The editor browser, controlled through a local WSL socket.",
+  "version": "0.0.1",
+  "engines": { "vscode": "^1.143.0" },
+  "enabledApiProposals": ["browser"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Agent Browser",
+      "properties": {
+        "agentBrowser.wslDistro": {
+          "type": "string",
+          "default": "",
+          "description": "WSL distribution for the browser relay. Empty uses Agent Editor's WSL distribution, then the default distribution."
+        },
+        "agentBrowser.socket": {
+          "type": "string",
+          "default": "",
+          "description": "Absolute WSL path of the browser relay's socket. Empty uses the agent-browser default. Give a second editor (a test copy) its own path so it does not take the first editor's browser."
+        }
+      }
+    },
+    "commands": [{ "command": "agentBrowser.open", "title": "Agent Browser: Open" }],
+    "viewsContainers": {
+      "activitybar": [{ "id": "agentBrowser", "title": "Browser", "icon": "browser.svg" }]
+    },
+    "views": { "agentBrowser": [{ "id": "agentBrowser.launcher", "name": "Browser" }] }
+  }
+}

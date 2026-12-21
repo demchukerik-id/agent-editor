@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recording marker · options</title>
+<style>
+:root{--bg:#0d1017;--line:#2a3340;--tx:#c4ccd1;--hi:#e6edf2;--dim:#7d8890;--acc:#7cc8ea;--ac:176,74,90;--acl:212,150,160}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:13px/1.5 'Segoe UI',system-ui,sans-serif}
+canvas.m{image-rendering:pixelated;display:inline-block;vertical-align:middle}
+.top{display:flex;align-items:center;gap:14px;padding:7px 14px;border-bottom:1px solid var(--line);background:#10141c;flex-wrap:wrap}
+.top h1{font-size:14px;margin:0;color:var(--hi);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px 2px 5px;border:1px solid #33404d;background:#151a23;color:var(--hi);font-size:12px}
+.chip small{color:var(--dim)}
+.top .upd{color:var(--dim);font-size:12px;margin-left:auto}
+.try{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 14px;border-bottom:1px solid var(--line)}
+.try>span{color:var(--dim);font-size:12px;margin-right:4px}
+.try button{font:12px 'Segoe UI',sans-serif;color:var(--hi);background:transparent;border:1px solid #3a4756;padding:3px 9px;cursor:pointer}
+.try button:hover{border-color:var(--acc);color:var(--acc)}
+.try button i{font-style:normal;color:var(--acc);margin-right:5px}
+.try .optsw{margin-left:auto;color:#d9b56a;background:#2a2416;border:0}
+/* the editor: its real title bar and a slice of the workbench */
+.ed{position:relative;margin:70px auto 0;width:min(1200px,94vw);height:360px;background:#0f131b;border:1px solid #232b37}
+.tb{height:30px;display:flex;align-items:center;background:#151a23;border-bottom:1px solid #222a35;padding-left:10px;gap:8px;color:#9aa6ac;font-size:12px}
+.tb .logo{color:#B04A5A}.tb .fill{flex:1}
+.tb .grid{width:16px;height:16px;display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:0 10px}.tb .grid i{background:#6b777e;border-radius:1px}
+.tb .wc{display:flex;height:100%}.tb .wc span{width:46px;display:grid;place-items:center}
+.body{display:flex;height:calc(100% - 30px)}
+.side{width:200px;border-right:1px solid #222a35;padding:10px;color:#7d8890;font:11px Consolas,monospace}
+.cols{flex:1;display:flex;gap:4px;padding:4px}.col{flex:1;border:1px solid #232b37;padding:10px;font:11px Consolas,monospace;color:#8e9aa2}
+.col.target{box-shadow:inset 0 0 0 1px rgba(var(--ac),.55)}
+.col b{color:rgb(var(--acl));font-weight:400}
+/* option tags (amber), my pick dotted */
+.opt{position:absolute;z-index:8;display:flex;flex-direction:column;gap:2px;font:11px 'Segoe UI',sans-serif}
+.opt .l{color:#d9b56a;font-size:10px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.opt button{font:11px 'Segoe UI',sans-serif;color:#d9c9a0;background:#2a2416;border:0;padding:3px 8px;cursor:pointer;text-align:left}
+.opt button:hover{background:#3a3220}.opt button.on{background:#d9b56a;color:#1a1508}
+.opt button.mine::before{content:'';display:inline-block;width:5px;height:5px;background:currentColor;margin-right:5px;vertical-align:1px}
+body.noopts .opt{display:none}
+
+/* the marker: every design lives in .mk and is switched by data-style */
+.mk{display:flex;align-items:center;height:20px;margin-right:6px;font:10px Consolas,monospace;color:#9aa6ac;cursor:pointer;position:relative}
+.mk .tm{font-variant-numeric:tabular-nums;letter-spacing:.08em}
+.mk .nm{color:#e6edf2}
+.dot{width:7px;height:7px;border-radius:50%;background:rgb(var(--ac));flex:none}
+.rec .dot{animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 3px rgba(var(--ac),0),0 0 7px rgba(var(--ac),.7)}}
+.sq{width:8px;height:8px;border-radius:1.5px;background:rgb(var(--acl));flex:none}
+/* M1 today: viewfinder box, red */
+.mk[data-style=today]{gap:6px;padding:0 8px 0 6px;border:1px solid #3b4754;background:linear-gradient(#181e29,#10141c)}
+.mk[data-style=today].rec{border-color:rgba(224,83,60,.75);color:#ffb3a8;box-shadow:0 0 10px rgba(224,83,60,.25)}
+.mk[data-style=today] .vf{position:relative;width:14px;height:14px;display:grid;place-items:center}
+.mk[data-style=today] .vf i{position:absolute;width:4px;height:4px;border:0 solid currentColor}
+.mk[data-style=today] .vf .a{top:0;left:0;border-width:1px 0 0 1px}.mk[data-style=today] .vf .b{top:0;right:0;border-width:1px 1px 0 0}.mk[data-style=today] .vf .c{bottom:0;left:0;border-width:0 0 1px 1px}.mk[data-style=today] .vf .d{bottom:0;right:0;border-width:0 1px 1px 0}
+.mk[data-style=today] .vf .dot{width:6px;height:6px;background:#ff5a3c}
+.mk[data-style=today] .sep{width:1px;height:11px;background:rgba(224,83,60,.35)}
+/* M2 the same pill as other apps: rounded, agent colour, timer · name · stop */
+.mk[data-style=pill]{gap:8px;height:22px;padding:0 3px 0 10px;border-radius:11px;border:1px solid rgba(var(--ac),.7);background:#10141c;box-shadow:0 0 10px rgba(var(--ac),.22)}
+.mk[data-style=pill] .tm{color:rgb(var(--acl))}
+.mk[data-style=pill] .sep{width:1px;height:11px;background:rgba(var(--ac),.4)}
+.mk[data-style=pill] .stop{width:18px;height:18px;border-radius:50%;display:grid;place-items:center}.mk[data-style=pill] .stop:hover{background:#2a3242}
+.mk[data-style=pill]:not(.rec){border-color:#3b4754;box-shadow:none}
+/* M3 no box: a pulsing dot, the timer, the name in its colour */
+.mk[data-style=bare]{gap:7px;padding:0 6px}
+.mk[data-style=bare] .nm{color:rgb(var(--acl))}
+.mk[data-style=bare]:not(.rec) .dot{background:#5a6570}
+/* M4 mascot: the agent's mascot with a red badge, then the timer */
+.mk[data-style=mascot]{gap:6px;padding:0 6px}
+.mk[data-style=mascot] .ms{position:relative;display:inline-flex}
+.mk[data-style=mascot] .ms .dot{position:absolute;right:-3px;top:-2px;width:6px;height:6px;border:1px solid #151a23}
+.mk[data-style=mascot]:not(.rec) .ms{filter:grayscale(1) opacity(.6)}
+/* M5 level: tiny bars that move with the microphone, then the timer */
+.mk[data-style=level]{gap:6px;padding:0 8px;border-radius:3px;background:rgba(var(--ac),.12)}
+.mk[data-style=level] .bars{display:flex;gap:1px;align-items:flex-end;height:11px}
+.mk[data-style=level] .bars i{width:2px;height:3px;background:rgb(var(--acl));opacity:.5}
+.mk[data-style=level].rec .bars i{animation:lv .7s ease-in-out infinite alternate;opacity:1}
+.mk[data-style=level].rec .bars i:nth-child(2){animation-duration:.45s}.mk[data-style=level].rec .bars i:nth-child(3){animation-duration:.9s}.mk[data-style=level].rec .bars i:nth-child(4){animation-duration:.55s}
+.mk[data-style=level].nomic .bars i{animation:none;height:2px;opacity:.4}
+@keyframes lv{from{height:2px}to{height:11px}}
+/* the title bar's edge: optional thin line in the agent's colour while recording */
+.edge{position:absolute;left:0;right:0;top:29px;height:2px;background:linear-gradient(90deg,transparent,rgba(var(--ac),.9) 50%,transparent);opacity:0;transition:opacity .3s}
+.ed[data-edge=line].isrec .edge{opacity:1;animation:sweep 2.6s linear infinite;background-size:200% 100%}
+@keyframes sweep{from{background-position:100% 0}to{background-position:-100% 0}}
+.note{position:absolute;left:0;top:-48px;color:var(--dim);font-size:12px}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Recording marker · options</h1>
+  <span class="chip" title="Made by Mica v1.0, the agent that built the recording system"><canvas class="m" data-m="Mica" data-s="2"></canvas>Mica v1.0 <small>recording system · this whole page · Dec 1</small></span>
+  <span class="upd" id="upd"></span>
+</div>
+<div class="try">
+  <span>Try:</span>
+  <button data-demo="idle"><i>1</i>Idle</button>
+  <button data-demo="rec"><i>2</i>Recording for Mica</button>
+  <button data-demo="gully"><i>3</i>Recording for Gully</button>
+  <button data-demo="mic"><i>4</i>With the microphone</button>
+  <button data-demo="saving"><i>5</i>Saving</button>
+  <button class="optsw" id="optsw">Hide options</button>
+</div>
+<div class="ed" id="ed">
+  <div class="tb"><span class="logo">◆</span><span>Agent Editor</span><span class="fill"></span>
+    <span class="mk" id="mk" title="Record (click again to stop)"></span>
+    <span class="grid"><i></i><i></i><i></i><i></i></span><span class="wc"><span>—</span><span>▢</span><span>✕</span></span></div>
+  <div class="edge"></div>
+  <div class="body"><div class="side">AGENT SESSIONS<br><br>Mica · Gully · Finch</div>
+    <div class="cols"><div class="col target" id="col"><b id="colname">Mica v1.0</b><br>Recording system · agent-editor<br><br>waiting for your next request…</div><div class="col">Finch v1.0<br>Agent drag handover</div></div></div>
+</div>
+<script>
+window.MASCOTS={"Mica": [[null, null, null, null, "#72303a", "#72303a", null, null, null, null], [null, null, null, "#72303a", "#b04a5a", "#b04a5a", "#72303a", null, null, null], [null, null, "#b04a5a", "#b04a5a", "#72303a", "#b04a5a", "#b04a5a", "#b04a5a", null, null], [null, "#72303a", "#b04a5a", "#000000", "#b04a5a", "#b04a5a", "#000000", "#b04a5a", "#72303a", null], ["#72303a", "#72303a", "#b04a5a", "#b04a5a", "#b04a5a", "#b04a5a", "#b04a5a", "#b04a5a", "#72303a", "#72303a"], [null, null, null, "#b04a5a", "#b04a5a", "#b04a5a", "#b04a5a", null, null, null]], "Gully": [[null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], [null, null, null, null, null, null, "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", null, null], [null, null, "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#000000", "#7fa08a", "#7fa08a", "#000000", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a"], [null, null, "#53685a", "#53685a", "#53685a", "#53685a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#53685a", "#53685a", "#53685a", "#53685a", null, null], ["#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", null, null], [null, null, "#53685a", "#53685a", "#53685a", "#53685a", "#53685a", "#53685a", "#53685a", "#53685a", "#53685a", "#53685a", "#53685a", "#53685a", "#53685a", "#53685a", null, null, null, null]], "Violet": [[null, null, null, null, "#7d5a5a", "#7d5a5a", null, null, null, null], [null, null, null, "#7d5a5a", "#c08a8a", "#c08a8a", "#7d5a5a", null, null, null], [null, null, "#c08a8a", "#c08a8a", "#7d5a5a", "#c08a8a", "#c08a8a", "#c08a8a", null, null], [null, "#7d5a5a", "#c08a8a", "#000000", "#c08a8a", "#c08a8a", "#000000", "#c08a8a", "#7d5a5a", null], ["#7d5a5a", "#7d5a5a", "#c08a8a", "#c08a8a", "#c08a8a", "#c08a8a", "#c08a8a", "#c08a8a", "#7d5a5a", "#7d5a5a"], [null, null, null, "#c08a8a", "#c08a8a", "#c08a8a", "#c08a8a", null, null, null]], "Finch": [[null, "#7fa08a", "#7fa08a", "#7fa08a", null, null, null, "#7fa08a", "#7fa08a", "#7fa08a", null, null, null, "#7fa08a", "#7fa08a", "#7fa08a", null], ["#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a"], [null, null, null, "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#000000", "#7fa08a", "#000000", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", null, null, null], [null, null, null, null, null, "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", null, null, null, null, null], [null, null, null, null, null, null, null, "#7fa08a", "#7fa08a", "#7fa08a", null, null, null, null, null, null, null], [null, null, null, null, null, null, null, null, "#7fa08a", null, null, null, null, null, null, null, null]]};window.AGENT_COLORS={"Mica": "#B04A5A", "Gully": "#7FA08A", "Violet": "#C08A8A", "Finch": "#7FA08A"};
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+document.getElementById('upd').textContent = 'updated ' + new Date(document.lastModified).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+function mascot(name, s = 2, el = document.createElement('canvas')) {
+  const px = MASCOTS[name]; if (!px) return el;
+  el.className = 'm'; el.width = px[0].length; el.height = px.length * 2; el.style.width = px[0].length * s + 'px'; el.style.height = px.length * 2 * s + 'px';
+  const g = el.getContext('2d'); px.forEach((row, y) => row.forEach((c, x) => { if (c) { g.fillStyle = c; g.fillRect(x, y * 2, 1, 2); } }));
+  return el;
+}
+$$('canvas[data-m]').forEach(c => mascot(c.dataset.m, +c.dataset.s, c));
+const ed = $('#ed'), mk = $('#mk');
+let st = { rec: false, who: 'Mica', mic: false, saving: false, t0: Date.now() };
+const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+function colors() { const c = rgb((window.AGENT_COLORS || {})[st.who] || '#B04A5A'), l = c.map(v => Math.round(v + (255 - v) * 0.45)); document.documentElement.style.setProperty('--ac', c.join(',')); document.documentElement.style.setProperty('--acl', l.join(',')); }
+const time = () => { const s = Math.floor((Date.now() - st.t0) / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+function draw() {
+  const s = ed.dataset.style, rec = st.rec || st.saving, t = st.saving ? 'SAVE' : st.rec ? time() : 'REC';
+  mk.dataset.style = s; mk.className = 'mk' + (rec ? ' rec' : '') + (st.mic ? '' : ' nomic'); ed.classList.toggle('isrec', rec);
+  const nm = rec ? `<span class="nm">${st.who}</span>` : '';
+  if (s === 'today') mk.innerHTML = `<span class="vf"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><i class="dot"></i></span><span class="tm">${t}</span>${rec ? `<span class="sep"></span>${nm}` : ''}`;
+  if (s === 'pill') mk.innerHTML = rec ? `<span class="tm">${t}</span><span class="sep"></span>${nm}<span class="stop"><i class="sq"></i></span>` : `<span class="dot" style="background:#5a6570"></span><span class="tm" style="color:#9aa6ac">REC</span><span class="stop"></span>`;
+  if (s === 'bare') mk.innerHTML = `<span class="dot"></span><span class="tm">${t}</span>${nm}`;
+  if (s === 'mascot') { mk.innerHTML = `<span class="ms"></span><span class="tm">${t}</span>`; const ms = $('.ms', mk); ms.appendChild(mascot(rec ? st.who : 'Mica', 1)); ms.insertAdjacentHTML('beforeend', '<span class="dot"></span>'); }
+  if (s === 'level') mk.innerHTML = `<span class="bars"><i></i><i></i><i></i><i></i></span><span class="tm">${t}</span>${nm}`;
+  $('#col').classList.toggle('target', rec); $('#colname').textContent = `${st.who} v1.0`;
+}
+setInterval(() => { if (st.rec) draw(); }, 500);
+// options
+const OPTS = {
+  style: ['Marker', [['pill', 'Pill in the agent’s colour (same as other apps)'], ['bare', 'No box: dot, timer, name'], ['mascot', 'The agent’s mascot with a red badge'], ['level', 'Microphone level bars'], ['today', 'Viewfinder box (today)']], 'pill'],
+  edge: ['While recording', [['none', 'Nothing else'], ['line', 'A thin line under the title bar']], 'none'],
+};
+const optEls = {};
+for (const [k, [label, vals, pick]] of Object.entries(OPTS)) {
+  const o = document.createElement('div'); o.className = 'opt';
+  o.innerHTML = `<span class="l">${label}</span>` + vals.map(([v, t]) => `<button data-v="${v}" class="${v === pick ? 'mine' : ''}">${t}</button>`).join('');
+  o.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setOpt(k, b.dataset.v); });
+  optEls[k] = o; document.body.appendChild(o);
+}
+function setOpt(k, v) { ed.dataset[k] = v; $$('button', optEls[k]).forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); place(); }
+function place() {
+  const m = mk.getBoundingClientRect();
+  Object.assign(optEls.style.style, { left: m.left - 330 + scrollX + 'px', top: m.bottom + 14 + scrollY + 'px' });
+  const e = ed.getBoundingClientRect(); Object.assign(optEls.edge.style, { left: e.left + scrollX + 'px', top: e.bottom + 12 + scrollY + 'px' });
+}
+addEventListener('resize', place);
+$('#optsw').addEventListener('click', e => { const off = document.body.classList.toggle('noopts'); e.target.textContent = off ? 'Show options' : 'Hide options'; });
+mk.addEventListener('click', () => { st.rec = !st.rec; st.saving = false; st.t0 = Date.now(); draw(); });
+const DEMOS = {
+  idle: () => { st = { ...st, rec: false, saving: false }; draw(); },
+  rec: () => { st = { ...st, rec: true, saving: false, who: 'Mica', mic: false, t0: Date.now() - 178000 }; colors(); draw(); },
+  gully: () => { st = { ...st, rec: true, saving: false, who: 'Gully', t0: Date.now() - 42000 }; colors(); draw(); },
+  mic: () => { st = { ...st, rec: true, saving: false, mic: true }; draw(); },
+  saving: () => { st = { ...st, rec: false, saving: true }; draw(); },
+};
+$('.try').addEventListener('click', e => { const b = e.target.closest('[data-demo]'); if (b) DEMOS[b.dataset.demo](); });
+// start, and reload in the same tab when the page is updated
+const KEEP = 'record-marker';
+let restored = null; try { restored = JSON.parse(sessionStorage.getItem(KEEP) || 'null'); sessionStorage.removeItem(KEEP); } catch {}
+colors(); Object.entries(OPTS).forEach(([k, o]) => setOpt(k, (restored && restored.opts && restored.opts[k]) || o[2]));
+DEMOS.rec();
+(() => {
+  let ver;
+  const check = () => {
+    const sc = document.createElement('script'); sc.src = 'record-marker.version.js?' + Date.now();
+    sc.onload = sc.onerror = () => {
+      sc.remove();
+      if (ver === undefined) ver = window.PAGE_VERSION ?? null;
+      else if ((window.PAGE_VERSION ?? null) !== ver) { try { sessionStorage.setItem(KEEP, JSON.stringify({ opts: { style: ed.dataset.style, edge: ed.dataset.edge } })); } catch {} location.reload(); }
+    };
+    document.head.appendChild(sc);
+  };
+  check(); setInterval(check, 1000);
+})();
+(async () => { for (const d of location.hash.slice(1).split(',').filter(Boolean)) { const [n, a] = d.split(':'); if (n === 'opt') { const [k, v] = a.split('='); setOpt(k, v); } else if (DEMOS[n]) DEMOS[n](); } })();
+</script>
+</body>
+</html>

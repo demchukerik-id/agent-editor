@@ -1,0 +1,11 @@
+{
+  "id": "P-261218-7536",
+  "name": "AGENT_TAB_BELOW takes a tab name, but agents pass a flag value (1) or a pane id (%550); the editor then shows 'Agent Tabs: cannot move X below 1' and the tab lands beside instead of under the caller",
+  "opened": "2026-12-18",
+  "status": "closed",
+  "domain": "agent-tabs",
+  "notes": [
+    "2026-12-18 closed: attempt 1 fixed, nothing missed",
+    "2026-12-18 closed: attempt 4 fixed, nothing missed"
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "name": "Katana item movements",
+  "description": "Log in through 1Password if the login page appears, set the Katana inventory location by its visible label, filter the Variant code / SKU column, open Inventory Intel on the row whose SKU matches exactly, assert the panel names that SKU, write the summary tiles to out, then click Export. The CSV is generated client-side as <SKU>_InventoryMovements.csv in Downloads and holds the full history. Read-only apart from the grid filter. Built 2026-09-20 from the browser-agent mapping, not yet run.",
+  "start_url": "https://factory.katanamrp.com/inventory",
+  "params": [
+    "sku",
+    "location",
+    "out"
+  ],
+  "private": true,
+  "popups": false,
+  "verified": false,
+  "steps": [
+    {
+      "action": "wait_until",
+      "js": "!!document.querySelector('[data-testid=\"current-inventory-grid\"]') || !!document.querySelector('[id=\"1-email\"]')",
+      "timeout": 90,
+      "expect_after": "Katana settled: either the inventory grid is up, or it redirected to the sign-in page"
+    },
+    {
+      "action": "op_fill",
+      "field": "[id=\"1-email\"]",
+      "password": "[id=\"1-password\"]",
+      "entry": "Katana",
+      "skip_if": "!!document.querySelector('[data-testid=\"current-inventory-grid\"]')",
+      "expect_after": "1Password filled the Katana credentials"
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('button, input[type=submit]')].find(b => (b.innerText || b.value || '').trim() === 'Sign in')",
+      "real": true,
+      "optional": true,
+      "skip_if": "!!document.querySelector('[data-testid=\"current-inventory-grid\"]')",
+      "done_if": "!!document.querySelector('[data-testid=\"current-inventory-grid\"]')",
+      "done_wait": 60,
+      "expect_after": "Katana is signing in"
+    },
+    {
+      "action": "wait_until",
+      "js": "!!document.querySelector('[data-testid=\"current-inventory-grid\"]')",
+      "timeout": 120,
+      "skip_if": "!!document.querySelector('[data-testid=\"current-inventory-grid\"]')",
+      "expect_after": "the Katana inventory grid is up, the login page is gone"
+    },
+    {
+      "action": "wait_until",
+      "js": "document.querySelectorAll('[data-testid=\"current-inventory-grid\"] .ag-row').length > 0",
+      "timeout": 60,
+      "expect_after": "the inventory grid has rows"
+    },
+    {
+      "action": "click_js",
+      "js": "(() => { const b = document.querySelector('[data-testid=\"locationPickerButton\"]'); return (b && !b.innerText.includes('{location}')) ? b : null; })()",
+      "real": true,
+      "optional": true,
+      "skip_if": "document.querySelector('[data-testid=\"locationPickerButton\"]').innerText.includes('{location}')",
+      "done_if": "[...document.querySelectorAll('[data-testid^=\"locationPickerMenuItem\"]')].some(e => e.getBoundingClientRect().height > 0)",
+      "expect_after": "the location menu is open"
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('[data-testid^=\"locationPickerMenuItem\"]')].find(e => e.innerText.trim() === '{location}')",
+      "real": true,
+      "optional": true,
+      "skip_if": "document.querySelector('[data-testid=\"locationPickerButton\"]').innerText.includes('{location}')",
+      "done_if": "document.querySelector('[data-testid=\"locationPickerButton\"]').innerText.includes('{location}')",
+      "expect_after": "the location button reads the wanted location"
+    },
+    {
+      "action": "wait_until",
+      "js": "document.querySelector('[data-testid=\"locationPickerButton\"]').innerText.includes('{location}') && document.querySelectorAll('[data-testid=\"current-inventory-grid\"] .ag-row').length > 0",
+      "timeout": 45,
+      "expect_after": "the grid reloaded for the wanted location"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const el = document.querySelector('[data-testid=\"skuFilterInput\"]'); if (!el) return false;\n            if (el.value !== '{sku}') { const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;\n              set.call(el, '{sku}'); el.dispatchEvent(new Event('input', {bubbles: true})); }\n            return el.value === '{sku}'; })()",
+      "timeout": 30,
+      "expect_after": "the Variant code / SKU filter holds the wanted value"
+    },
+    {
+      "action": "wait_until",
+      "js": "[...document.querySelectorAll('[data-testid=\"current-inventory-grid\"] .ag-row')].some(r => { const c = r.querySelector('[col-id=\"sku\"]'); return c && c.innerText.trim() === '{sku}'; })",
+      "timeout": 30,
+      "expect_after": "a row whose Variant code / SKU is exactly the wanted SKU is in the grid"
+    },
+    {
+      "action": "click_js",
+      "js": "(() => { const r = [...document.querySelectorAll('[data-testid=\"current-inventory-grid\"] .ag-row')].find(r => { const c = r.querySelector('[col-id=\"sku\"]'); return c && c.innerText.trim() === '{sku}'; }); if (!r) return null; const m = r.querySelector('[col-id=\"mac\"]'); return m && (m.querySelector('a, button, span[role=button]') || m); })()",
+      "real": true,
+      "done_if": "!!document.querySelector('[data-testid=\"IICExport\"]')",
+      "expect_after": "the Inventory Intel panel is open for the wanted SKU"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const h = document.body.innerText; return h.includes('Inventory Intel of') && h.includes('[{sku}]'); })()",
+      "timeout": 20,
+      "expect_after": "the panel header names the wanted SKU"
+    },
+    {
+      "action": "extract",
+      "js": "(() => { const txt = document.body.innerText;\n            const head = (txt.match(/Inventory Intel of\\s*\\n?\\s*(.+)/) || [])[1] || '';\n            const tile = n => { const m = txt.match(new RegExp(n + '\\\\s+([\\\\d,.]+)\\\\s*EA')); return m ? m[1] : null; };\n            const loc = [...document.querySelectorAll('button')].map(b => (b.innerText||'').trim()).find(t => t === '{location}') || null;\n            return JSON.stringify({sku: '{sku}', heading: head.trim(), panel_location_matches: !!loc,\n              in_stock: tile('In stock'), expected: tile('Expected'), committed: tile('Committed'),\n              safety_stock: tile('Safety stock'), calculated_stock: tile('Calculated stock'), url: location.href}); })()",
+      "expect_after": "not used, the runner reads this",
+      "out": "{out}"
+    },
+    {
+      "action": "click_js",
+      "js": "document.querySelector('[data-testid=\"IICExport\"]')",
+      "real": true,
+      "done_if": "true",
+      "done_wait": 3,
+      "expect_after": "the CSV download has been triggered"
+    },
+    {
+      "action": "key",
+      "key": "Escape",
+      "skip_if": "!document.querySelector('[data-testid=\"IICExport\"]')",
+      "done_if": "!document.querySelector('[data-testid=\"IICExport\"]')",
+      "done_wait": 6,
+      "expect_after": "the Inventory Intel panel is closed, so the grid is usable for the next item"
+    }
+  ]
+}

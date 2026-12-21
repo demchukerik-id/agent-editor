@@ -1,0 +1,36 @@
+{
+ "task": "tinykv",
+ "arm": "solo-opus",
+ "brief": false,
+ "quality": 1.0,
+ "passed": 69,
+ "total": 69,
+ "cost_usd": 0.426,
+ "wall_s": 108.0,
+ "tokens": {
+  "claude-opus-5-5": {
+   "inputTokens": 8,
+   "outputTokens": 13418,
+   "cacheReadInputTokens": 41520,
+   "cacheCreationInputTokens": 18666
+  }
+ },
+ "calls": 1,
+ "steps": [
+  {
+   "id": "build",
+   "model": "claude-opus-5-5",
+   "cost_usd": 0.426,
+   "wall_s": 108.0,
+   "turns": 4,
+   "tokens": {
+    "in": 8,
+    "out": 13418,
+    "cache_write": 18666,
+    "cache_read": 41520
+   }
+  }
+ ],
+ "error": "",
+ "key": "d086762940346c3244ffacc4bbf1e8fb428f1601097d4b484065f22163fea45b"
+}

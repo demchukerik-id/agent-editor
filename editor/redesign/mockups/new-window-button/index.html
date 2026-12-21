@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New window button · mockup</title>
+<style>
+  :root { --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace; --bg: #1b1c24; --side: #27313b; --act: #101824; --line: #3d4049; --dim: #7d828c;
+    --faint: #555a63; --on: #d7d7d7; --gold: #e0a43c; --amber: #e2a23c; --cy: #7cc8ea; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0b0d10; color: var(--on); font: 12px var(--mono); overflow: hidden; }
+  button { font: inherit; color: inherit; }
+  .mk { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid #20262c; color: var(--dim); white-space: nowrap; }
+  .mk b { color: var(--on); font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 5px; border: 1px solid #c98e3a; border-radius: 3px; color: #f0c98a; }
+  .chip small { color: var(--dim); }
+
+  .win { position: absolute; top: 30px; bottom: 44px; left: 0; right: 0; display: flex; }
+  /* left bar */
+  .act { width: 50px; background: var(--act); display: flex; flex-direction: column; align-items: center; gap: 20px; padding-top: 13px; position: relative; }
+  .act i { width: 22px; height: 22px; border: 1.5px solid #4c5866; border-radius: 4px; opacity: .8; }
+  .act i.on { border-color: #d9dee3; box-shadow: -15px 0 0 -12px var(--gold); }
+  /* sessions panel */
+  .side { width: 336px; background: var(--side); padding: 10px 10px 0 8px; position: relative; }
+  .side h4 { margin: 0 0 12px 10px; font-weight: 500; letter-spacing: .18em; color: #aab4bd; font-size: 11px; display: flex; align-items: center; gap: 8px; height: 22px; }
+  .side h4 span { margin-left: auto; display: flex; gap: 8px; align-items: center; color: #aab4bd; letter-spacing: 0; }
+  .sec { margin: 14px 0 6px; padding: 0 0 5px 10px; letter-spacing: .14em; font-size: 10.5px; color: #c3ccd4; border-bottom: 1px dashed #55616d; }
+  .grp { display: flex; align-items: center; gap: 9px; padding: 4px 10px; color: #dfe5ea; font-size: 13px; }
+  .grp::before { content: ""; width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid #8a96a2; }
+  .grp.on::before { background: var(--cy); border-color: var(--cy); } .grp.on span { text-decoration: underline; text-underline-offset: 3px; color: #a9dcf2; } .grp small { color: var(--dim); }
+  .ses { display: flex; align-items: center; gap: 14px; padding: 9px 6px 9px 22px; border-bottom: 1px solid #323d48; }
+  .ses b { font-weight: 600; } .ses small { color: var(--dim); margin-left: 4px; }
+  .ses .bar { margin-top: 9px; width: 190px; height: 6px; background: repeating-linear-gradient(90deg, #45525e 0 15px, transparent 15px 19px); }
+
+  /* the button that opens a new window, in its three places */
+  .nw { all: unset; cursor: pointer; display: none; align-items: center; justify-content: center; color: #c9d1d9; border-radius: 4px; }
+  .nw:hover { background: rgba(255, 255, 255, .09); color: #fff; } .nw svg { width: 14px; height: 14px; }
+  .place1 #nwTab, .place2 #nwAct, .place3 #nwSide { display: inline-flex; }
+  #nwTab { width: 26px; height: 22px; margin: 4px 0 0 4px; } #nwAct { width: 30px; height: 30px; margin-top: -4px; } #nwAct svg { width: 18px; height: 18px; } #nwSide { width: 22px; height: 22px; }
+  .flash { animation: fl .9s ease-out; } @keyframes fl { 0% { box-shadow: 0 0 0 2px var(--amber); } 100% { box-shadow: 0 0 0 2px transparent; } }
+
+  /* window area */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); position: relative; }
+  .tabs { height: 30px; display: flex; background: #131210; border-bottom: 1px solid #4a4640; position: relative; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 10px; border-right: 1px solid #2c2a27; color: #9aa0a9; cursor: pointer; margin-top: 4px; border-top: 1px solid transparent; font-size: 12px; }
+  .tab.on { background: var(--bg); color: #f0f0f0; border: 1px solid #6b6660; border-bottom-color: var(--bg); margin-bottom: -1px; font-weight: 600; }
+  .tab svg { width: 13px; height: 13px; } .tab button { all: unset; cursor: pointer; color: var(--dim); } .tab button:hover { color: #fff; }
+  .page { flex: 1; position: relative; min-height: 0; font-size: 13px; }
+  .page.mid { display: flex; align-items: center; justify-content: center; }
+  .boxes { position: relative; margin: 22px 0 0 24px; width: 620px; } .page.mid .boxes { margin: 0; }
+  .box { width: 280px; border: 1px solid var(--line); padding: 8px 10px 6px; }
+  .box button { all: unset; cursor: pointer; display: flex; width: 100%; padding: 3px 0; color: var(--dim); }
+  .box button::before { content: '  '; white-space: pre; } .box button.on { color: var(--on); } .box button.on::before { content: '❯ '; color: var(--gold); }
+  .box button small { margin-left: auto; font-size: 11px; color: var(--faint); } .box button .go { margin-left: 8px; color: #4a4e56; }
+  .box button.on .go { color: #9aa0a9; } .box button.open .go { color: var(--gold); }
+  .box .sep { height: 1px; margin: 6px 0 4px 18px; background: #34373f; }
+  .box .hint { margin: 6px -10px 0; padding: 5px 10px 0; border-top: 1px solid #2a2d35; color: var(--faint); font-size: 11px; white-space: nowrap; }
+  #sub { position: absolute; left: 288px; width: 240px; }
+  .text { padding: 16px 24px; white-space: pre; line-height: 1.55; color: #c4c8ce; }
+  .card { position: relative; width: 430px; margin: 22px 24px 14px; border: 1px solid var(--line); padding: 12px 14px 9px; }
+  .card .lab { position: absolute; top: -9px; left: 10px; padding: 0 7px; background: var(--bg); color: #ece6e1; } .card .lab small { color: var(--dim); }
+  .card div { display: flex; padding: 2px 0; color: var(--dim); } .card i { font-style: normal; width: 104px; color: #e6e0da; } .card div:first-of-type i { color: var(--faint); }
+  .cur { display: inline-block; width: 8px; height: 15px; background: #c4c8ce; vertical-align: -2px; animation: bl 1s steps(1) infinite; } @keyframes bl { 50% { opacity: 0; } }
+
+  /* option tags */
+  .opt { position: absolute; display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 10.5px; z-index: 5; }
+  .opt em { font-style: normal; color: var(--amber); margin-right: 2px; }
+  .opt button { all: unset; cursor: pointer; background: rgba(226, 162, 60, .12); border: 1px solid rgba(226, 162, 60, .55); color: #f0c98a; border-radius: 3px; padding: 1px 7px; }
+  .opt button.on { background: var(--amber); color: #1a1408; font-weight: 600; } .opt button.pick::after { content: " •"; }
+  .notags .opt { display: none; }
+  .optB { right: 14px; top: 38px; } .optN { right: 14px; top: 62px; } .optX { right: 14px; top: 86px; }
+
+  .demo { position: absolute; bottom: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-top: 1px solid #20262c; }
+  .demo button { background: #1a2027; border: 1px solid #36404a; border-radius: 4px; padding: 5px 11px; cursor: pointer; } .demo button:hover { border-color: var(--cy); }
+  .demo label { margin-left: auto; color: var(--dim); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="mk"><b>New window button</b><span>mockup · made by</span>
+  <span class="chip" title="Nimbus v1.0 built this whole page on 2026-12-11"><svg width="14" height="12" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M1 0h5v1h1v1H0V1h1z" fill="#c98e3a"/><path d="M2 2h3v3H2z" fill="#cbbba6"/></svg>Nimbus <small>v1.0 · whole page</small></span>
+  <span id="upd"></span></div>
+
+<div class="win" id="win">
+  <div class="act"><button class="nw" id="nwAct" title="New window">PLUS</button><i></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
+  <div class="side">
+    <h4>AGENT SESSIONS<span><button class="nw" id="nwSide" title="New window">PLUS</button><svg width="14" height="14" viewBox="0 0 14 14" fill="#aab4bd"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="8" y="1" width="5" height="5" rx="1"/><rect x="1" y="8" width="5" height="5" rx="1"/><rect x="8" y="8" width="5" height="5" rx="1"/></svg>···</span></h4>
+    <div class="sec">GROUPS</div>
+    <div class="grp on"><span>group-01</span><small id="gn">1</small></div>
+    <div class="grp"><span>group-02</span><small>0</small></div>
+    <div class="sec" style="margin-top:86px">SESSIONS</div>
+    <div class="ses"><svg width="42" height="36" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M1 0h5v1h1v1H0V1h1z" fill="#c98e3a"/><path d="M2 2h3v3H2z" fill="#cbbba6"/><path d="M2 3h1v1H2zM4 3h1v1H4z" fill="#15110f"/></svg><div><b>Nimbus</b><small>v1.0</small><div class="bar"></div></div></div>
+  </div>
+  <div class="main">
+    <div class="tabs" id="tabs"></div>
+    <div class="page" id="page"></div>
+    <div class="opt optB" data-o="place"><em>button</em></div>
+    <div class="opt optN" data-o="name"><em>tab name</em></div>
+    <div class="opt optX" data-o="pos"><em>box</em></div>
+  </div>
+</div>
+
+<div class="demo">
+  <button data-d="reset">1 Start</button><button data-d="open">2 Click the button</button><button data-d="down">3 Arrow down</button><button data-d="right">4 → side list</button>
+  <button data-d="enter">5 Enter</button><button data-d="close">6 Close the tab</button><button data-d="reset">Reset</button>
+  <label><input type="checkbox" id="tags" checked> option tags</label>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const PLUS = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 2.5v9M2.5 7h9"/></svg>';
+$$('.nw').forEach((b) => b.innerHTML = PLUS);
+const OPTS = { place: ['in the tab bar, after the last tab', 'on the left bar', 'in the sessions header'], name: ['new window', 'start', 'new'], pos: ['top left', 'middle'] };   // first entry = Nimbus's pick
+const st = Object.assign({ place: 0, name: 0, pos: 0, tags: true }, JSON.parse(sessionStorage.getItem('nwb') || '{}'));
+let tabs, active, at, sub, sat, seq = 0;   // tabs: { id, kind: agent | picker | console | harness, title }
+const SUBS = { harness: ['claude', 'codex'], console: ['powershell', 'cmd', 'wsl'] }, last = { harness: 'claude', console: 'powershell' };
+const reset = () => { tabs = [{ id: ++seq, kind: 'agent', title: 'Nimbus v1.0' }]; active = tabs[0].id; at = 0; sub = null; };
+const cur = () => tabs.find((t) => t.id === active);
+const openPicker = () => { tabs.push({ id: ++seq, kind: 'picker' }); active = seq; at = 0; sub = null; paint(); };
+const closeTab = (id) => { const i = tabs.findIndex((t) => t.id === id); tabs.splice(i, 1); if (active === id) active = (tabs[i] || tabs[i - 1] || {}).id; sub = null; paint(); };
+function take(group, k) { const t = cur(); last[group] = k; sub = null;
+  Object.assign(t, group === 'console' ? { kind: 'console', title: k } : { kind: 'harness', title: (k === 'claude' ? 'Juniper' : 'Pike') + ' v1.0', tool: k }); paint(); }
+const enter = () => { const g = ['harness', 'console'][at]; take(g, sub ? SUBS[g][sat] : last[g]); };
+const right = () => { if (!sub) { sub = ['harness', 'console'][at]; sat = SUBS[sub].indexOf(last[sub]); paint(); } };
+
+function paint() {
+  $('#win').className = `win place${st.place + 1}` + (st.tags ? '' : ' notags');
+  $('#tags').checked = st.tags; sessionStorage.setItem('nwb', JSON.stringify(st));
+  $$('.opt').forEach((o) => o.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', st[o.dataset.o] === i)));
+  const term = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="11" height="9" rx="1.5"/><path d="M4 5.5l2 1.5-2 1.5M7 9h3"/></svg>';
+  $('#tabs').innerHTML = tabs.map((t) => `<div class="tab${t.id === active ? ' on' : ''}" data-id="${t.id}">${t.kind === 'picker' ? PLUS : t.kind === 'console' ? term : ''}<span>${t.kind === 'picker' ? OPTS.name[st.name] : t.title}</span><button title="Close">✕</button></div>`).join('')
+    + `<button class="nw" id="nwTab" title="New window">${PLUS}</button>`;
+  $$('.tab').forEach((el) => { const id = +el.dataset.id; el.onclick = (e) => e.target.tagName === 'BUTTON' ? closeTab(id) : (active = id, sub = null, paint()); });
+  $('#nwTab').onclick = openPicker;
+  $('#gn').textContent = tabs.length;
+  const t = cur(), page = $('#page'); page.className = 'page' + (t && t.kind === 'picker' && st.pos === 1 ? ' mid' : '');
+  if (!t) page.innerHTML = '';
+  else if (t.kind === 'agent') page.innerHTML = '<div class="text">Nimbus v1.0\nempty group start page · agent-editor\n\n&gt; <i class="cur"></i></div>';
+  else if (t.kind === 'console') page.innerHTML = `<div class="card"><span class="lab">${t.title}</span><div><i>folder</i>C:\\Users\\alex\\project</div><div><i>${t.title === 'cmd' ? 'back Enter' : 'Alt + ←'}</i>back to the picker</div><div><i>exit Enter</i>close this window</div></div><div class="text" style="padding-top:0"><span style="color:#555a63">C:\\Users\\alex\\project</span>\n<span style="color:#e0a43c">❯</span> <i class="cur"></i></div>`;
+  else if (t.kind === 'harness') page.innerHTML = `<div class="text">${t.title}\n<span style="color:#7d828c">a new ${t.tool} agent</span>\n\n&gt; <i class="cur"></i></div>`;
+  else {
+    const row = (k, i) => `${i ? '<div class="sep"></div>' : ''}<button data-i="${i}" class="${i === at ? 'on' : ''}${sub === k ? ' open' : ''}">${k}<small>${last[k]}</small><span class="go">→</span></button>`;
+    page.innerHTML = `<div class="boxes"><div class="box" id="box">${row('harness', 0)}${row('console', 1)}<div class="hint">↑ ↓ Enter · → more · Esc console</div></div>`
+      + (sub ? `<div class="box" id="sub">${SUBS[sub].map((k, i) => `<button data-i="${i}" class="${i === sat ? 'on' : ''}">${k}</button>`).join('')}<div class="hint">↑ ↓ Enter · ← back</div></div>` : '') + '</div>';
+    $$('#box button').forEach((b) => { const i = +b.dataset.i; b.onmouseenter = () => { if (at !== i && !sub) { at = i; paint(); } }; b.onclick = (e) => { at = i; e.target.classList.contains('go') ? right() : enter(); }; });
+    if (sub) { $('#sub').style.top = $$('#box button')[at].offsetTop - 9 + 'px';
+      $$('#sub button').forEach((b) => { const i = +b.dataset.i; b.onmouseenter = () => { if (sat !== i) { sat = i; paint(); } }; b.onclick = () => { sat = i; enter(); }; }); }
+  }
+}
+for (const o of $$('.opt')) OPTS[o.dataset.o].forEach((t, i) => {
+  const b = document.createElement('button'); b.textContent = `${i + 1} ${t}`; if (!i) b.className = 'pick'; b.title = i ? 'Other option' : "Nimbus's pick";
+  b.onclick = (e) => { e.stopPropagation(); st[o.dataset.o] = i; paint(); if (o.dataset.o === 'place') { const n = $(['#nwTab', '#nwAct', '#nwSide'][i]); n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash'); } }; o.appendChild(b);
+});
+$('#nwAct').onclick = $('#nwSide').onclick = openPicker;
+$('#tags').onchange = (e) => { st.tags = e.target.checked; paint(); };
+const onPicker = () => cur() && cur().kind === 'picker';
+$$('.demo button').forEach((b) => b.onclick = () => {
+  const d = b.dataset.d;
+  if (d === 'reset') { reset(); paint(); } else if (d === 'open') openPicker(); else if (d === 'close') { if (cur()) closeTab(active); }
+  else { if (!onPicker()) openPicker(); if (d === 'down') { if (sub) sat = (sat + 1) % SUBS[sub].length; else at = 1 - at; paint(); } else if (d === 'right') right(); else enter(); }
+  b.blur();
+});
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || !cur()) return;
+  const k = e.key, t = cur();
+  if (t.kind === 'console' && ((e.altKey && k === 'ArrowLeft'))) { t.kind = 'picker'; at = 1; sub = null; paint(); return e.preventDefault(); }
+  if (t.kind !== 'picker' || e.altKey) return;
+  const d = k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0;
+  if (sub) { const n = SUBS[sub].length; if (d) { sat = (sat + d + n) % n; paint(); } else if (k === 'Enter') enter(); else if (k === 'ArrowLeft' || k === 'Escape') { sub = null; paint(); } else return; }
+  else if (d) { at = 1 - at; paint(); } else if (k === 'ArrowRight') right(); else if (k === 'Enter') enter(); else if (k === 'Escape') take('console', last.console); else return;
+  e.preventDefault();
+});
+const m = new Date(document.lastModified), p2 = (n) => String(n).padStart(2, '0');
+$('#upd').textContent = `· updated ${m.getMonth() + 1}-${p2(m.getDate())} ${p2(m.getHours())}:${p2(m.getMinutes())}`;
+reset(); paint();
+
+// live reload: the open tab reloads itself when index.version.js changes
+let seen = null;
+setInterval(() => { const s = document.createElement('script'); s.src = 'index.version.js?' + Date.now();
+  s.onload = () => { s.remove(); if (seen === null) seen = window.PAGE_VERSION; else if (window.PAGE_VERSION !== seen) location.reload(); }; s.onerror = () => s.remove(); document.head.appendChild(s); }, 1000);
+</script>
+</body>
+</html>

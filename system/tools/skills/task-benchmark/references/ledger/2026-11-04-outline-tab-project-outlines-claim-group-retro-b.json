@@ -1,0 +1,152 @@
+{
+  "task": "Outline-tab: project outlines + /claim-group (retro baseline)",
+  "closed": "2026-11-04 22:04",
+  "score": -210,
+  "checks": 19,
+  "unverified": 3,
+  "prompts": 34,
+  "metrics": [
+    {
+      "name": "**Add or remove** a tab",
+      "unit": "s",
+      "baseline": 0.742,
+      "final": 0.742,
+      "target": 1.0,
+      "met": false
+    },
+    {
+      "name": "**Re-iteration** rate",
+      "unit": "%",
+      "baseline": 47.1,
+      "final": 47.1,
+      "target": 10.0,
+      "met": false
+    }
+  ],
+  "sendbacks": 16,
+  "misses": [
+    {
+      "kind": "reiteration",
+      "by": "erik",
+      "said": "what should i do ? (P3)",
+      "cat": "report"
+    },
+    {
+      "kind": "bug",
+      "by": "erik",
+      "said": "i reloaded but i dont see the lines, i seems like it doesnt work (P4)",
+      "cat": "function"
+    },
+    {
+      "kind": "reiteration",
+      "by": "erik",
+      "said": "hard to uderstand... i actually want those [lines] like... i hold the edge of that tab... add 1 more line (P5)",
+      "cat": "intent"
+    },
+    {
+      "kind": "reiteration",
+      "by": "erik",
+      "said": "devide should be that line, but 2 and dif colors (P6)",
+      "cat": "intent"
+    },
+    {
+      "kind": "bug",
+      "by": "erik",
+      "said": "some lines are just a bit thicker and some are thiner (P7)",
+      "cat": "visual"
+    },
+    {
+      "kind": "bug",
+      "by": "erik",
+      "said": "still the same (P8)",
+      "cat": "deploy"
+    },
+    {
+      "kind": "bug",
+      "by": "erik",
+      "said": "when i zoom in or zoom out the thickness... aren't still constent (P10)",
+      "cat": "visual"
+    },
+    {
+      "kind": "bug",
+      "by": "erik",
+      "said": "still not fixed, go ahead do you see where the issue is at? or you're not sure? (P11, sent twice P12)",
+      "cat": "deploy"
+    },
+    {
+      "kind": "bug",
+      "by": "erik",
+      "said": "these lines which i put an arrow on... are 2 both a bit thicker then the others (P13)",
+      "cat": "deploy"
+    },
+    {
+      "kind": "reiteration",
+      "by": "erik",
+      "said": "okay perfect now it's good, but i wnt you to remove highlight (P14)",
+      "cat": "visual"
+    },
+    {
+      "kind": "bug",
+      "by": "erik",
+      "said": "a text inside my codex chat is being imputeed... is this a bug? (P15)",
+      "cat": "integration"
+    },
+    {
+      "kind": "bug",
+      "by": "erik",
+      "said": "yes they are still typed (P16)",
+      "cat": "integration"
+    },
+    {
+      "kind": "reiteration",
+      "by": "erik",
+      "said": "im not sure in which group/team this claude session is at... make sure that it's outlined (P18, repeated P19)",
+      "cat": "none"
+    },
+    {
+      "kind": "bug",
+      "by": "erik",
+      "said": "this one is the only one who doesnt have the outilne yet (P20, P22 screenshot)",
+      "cat": "coverage"
+    },
+    {
+      "kind": "reiteration",
+      "by": "erik",
+      "said": "can we make so it's easier for me... pick on or off quicker (P33)",
+      "cat": "function"
+    },
+    {
+      "kind": "bug",
+      "by": "erik",
+      "said": "the outline is a bit slower then my action of moving so it creates this deatachment effect (P130, after 'perfect')",
+      "cat": "edge"
+    }
+  ],
+  "global": {
+    "S1_first_try": false,
+    "S2_causes": {
+      "verify": 7,
+      "misread": 3,
+      "bug": 5,
+      "other": 1
+    },
+    "S4_bugs_after_done": 10,
+    "S7_size": "8h",
+    "S7_ok": false,
+    "S3_erik_minutes": 135.4,
+    "S5_proof_pct": 65.0,
+    "S6_unattended_median_min": 1.01,
+    "S6_unattended_p90_min": 2.8
+  },
+  "by_cat": {
+    "report": 1,
+    "integration": 2,
+    "edge": 1,
+    "function": 2,
+    "coverage": 1,
+    "intent": 2,
+    "deploy": 3,
+    "none": 1,
+    "visual": 3
+  }
+}

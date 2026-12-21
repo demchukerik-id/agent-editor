@@ -1,0 +1,44 @@
+{
+  "name": "agent-recorder",
+  "displayName": "Agent Recorder",
+  "description": "Records the editor window with the cursor and, when on, the microphone. Agents start and stop it with the rec command; every recording gets a note.",
+  "publisher": "local",
+  "version": "0.1.0",
+  "engines": { "vscode": "^1.80.0" },
+  "extensionKind": ["ui"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "agentRecorder.toggle", "title": "Start / Stop Recording", "category": "Recording", "icon": "$(record)" },
+      { "command": "agentRecorder.start", "title": "Start Recording", "category": "Recording" },
+      { "command": "agentRecorder.stop", "title": "Stop Recording", "category": "Recording" },
+      { "command": "agentRecorder.pickMicrophone", "title": "Pick Microphone", "category": "Recording" },
+      { "command": "agentRecorder.toggleMicrophone", "title": "Microphone On / Off", "category": "Recording" },
+      { "command": "agentRecorder.openFolder", "title": "Open Recordings Folder", "category": "Recording" }
+    ],
+    "configuration": {
+      "title": "Agent Recorder",
+      "properties": {
+        "agentRecorder.folder": { "type": "string", "default": "", "scope": "machine", "description": "Where recordings are kept. Empty: %LOCALAPPDATA%\\AgentEditor\\recordings. A folder synced by OneDrive is refused." },
+        "agentRecorder.ffmpegPath": { "type": "string", "default": "", "scope": "machine", "description": "ffmpeg.exe 8.1 or newer (needs Windows Graphics Capture). Empty: found automatically." },
+        "agentRecorder.microphone": { "type": "string", "default": "", "scope": "machine", "description": "Exact microphone name. Only this device is ever opened; if it is not connected the recording has no sound." },
+        "agentRecorder.microphoneOn": { "type": "boolean", "default": false, "scope": "machine", "description": "Record the microphone in recordings you start." },
+        "agentRecorder.capUserMinutes": { "type": "number", "default": 60, "scope": "machine", "description": "A recording you start stops by itself after this many minutes." },
+        "agentRecorder.capAgentMinutes": { "type": "number", "default": 30, "scope": "machine", "description": "A recording an agent starts stops by itself after this many minutes." },
+        "agentRecorder.minFreeGBToStart": { "type": "number", "default": 12, "scope": "machine", "description": "Do not start when the drive has less free space than this." },
+        "agentRecorder.minFreeGBToContinue": { "type": "number", "default": 10, "scope": "machine", "description": "Stop cleanly when free space drops below this." },
+        "agentRecorder.fps": { "type": "number", "default": 30, "scope": "machine", "description": "Frames per second." },
+        "agentRecorder.cropPixels": { "type": "number", "default": 0, "scope": "machine", "description": "Pixels cut from each edge of the video (keeps an on-screen frame out of it)." },
+        "agentRecorder.globalShortcut": { "type": "boolean", "default": true, "scope": "machine", "description": "Ctrl+Alt+R in any app opens the window picker (and stops a running recording); a tray icon does the same." },
+        "agentRecorder.rewind": { "type": "boolean", "default": true, "scope": "machine", "description": "Keep the last 10 minutes of the screen (4 frames a second, 1280 px wide, about 1 MB a minute) so agents can look back at what happened. Deleted as it goes; nothing older than 10 minutes is kept." },
+        "agentRecorder.windowCapture": { "type": "string", "enum": ["stream", "area", "window"], "default": "stream", "scope": "machine", "description": "How a window, a tab or the browser is recorded: 'stream' from the window's own picture (nothing in front of it is recorded, no frame on screen); 'area' that part of the screen (an app in front of it is recorded too); 'window' Windows Graphics Capture (Windows 10 draws a yellow frame round the window)." },
+        "agentRecorder.otherAppCapture": { "type": "string", "enum": ["area", "window"], "default": "area", "scope": "machine", "description": "Another app's recording: 'area' records that part of the screen (the cursor halo shows live; a window moved over it is recorded too); 'window' records the window alone and draws the halo in after the stop." },
+        "agentRecorder.processAutomatically": { "type": "boolean", "default": true, "scope": "machine", "description": "After each recording, make its note (transcript, summary, frames) with the rec command in WSL." }
+      }
+    },
+    "keybindings": [
+      { "command": "agentRecorder.toggle", "key": "ctrl+alt+r" }
+    ]
+  }
+}

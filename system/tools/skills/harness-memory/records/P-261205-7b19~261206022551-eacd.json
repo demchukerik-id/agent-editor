@@ -1,0 +1,28 @@
+{
+  "aid": "261206022551-eacd",
+  "at": "2026-12-06",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "more one-app leftovers (Finch): home-built paths not caught by the ~/ pattern (Path.home()/'agent-editor-build', os.path.join(HOME,'agent-skills'), f'{HOME}/pc-link') fixed in package.py, release make-installer/make-extensions, browser main-install/preflight, voice-library vl.py (source + installed), agent-drop, agent_audit.py, 3 jev weekly scripts, pc-link sync-map; motion-check record.mjs now finds ffmpeg via $FFMPEG, PATH or the winget Gyan.FFmpeg folder (ffmpeg 9.1 reinstalled; the user PATH still names a removed 8.1 folder; editing PATH was refused)",
+  "why": "a plain package.py --restart failed and fast-loop recordings failed (ffmpeg ENOENT)",
+  "files": [
+    "/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/build/package.py",
+    "~/agent-editor/tools/skills/motion-check/scripts/record.mjs",
+    "~/agent-editor/tools/skills/agent-audit/scripts/agent_audit.py"
+  ],
+  "predicted": [
+    "package.py works without --source; motion-check records again; verified: all edited Python compiles, the ffmpeg lookup finds 9.1 under Windows node, record.mjs passes node --check"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "package.py WORK = ~/agent-editor/build; record.mjs passes node --check and has the FFMPEG/winget lookup; agent_audit.py compiles; scan of ~/agent-editor/tools finds no home-built old paths except 2 mockup html files"
+    ],
+    "missed": [
+      "record.mjs line 20 calls execFileSync(FFMPEG,...) inside FFMPEG's own initializer (TDZ ReferenceError, caught), so the PATH ffmpeg is never used; works only via $FFMPEG or winget; ~/agent-editor-build (1003 MB: downloads, rcedit-cache, stage-source) recreated 2026-12-06 01:57-02:20 by the pre-fix run, still in home"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

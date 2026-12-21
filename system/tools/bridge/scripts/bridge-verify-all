@@ -1,0 +1,218 @@
+#!/usr/bin/env bash
+# bridge-verify-all — one-shot, repeatable health verification for the whole
+# browser bridge. Designed so ANY agent (new, old, swarm, remote) runs ONE
+# command and instantly knows if the system is healthy — with an append-only
+# pass/fail ledger so breakage is trivially trackable / automatable.
+#
+# Usage:
+#   bridge-verify-all              # non-intrusive: control-plane + per-panel routing
+#   bridge-verify-all --ping       # also dispatch a benign msg per live panel and
+#                                  #   confirm DELIVERY via activity bump (full round-trip)
+#   bridge-verify-all --prune      # remove stale panels.json rows (tab no longer live)
+#   bridge-verify-all --json       # machine-readable summary on stdout
+#   bridge-verify-all --quiet      # only the final PASS/FAIL line + ledger row
+#
+# Design notes (why this shape):
+#   * Truth source = CDP-discovered live panels, NOT panels.json (which is a
+#     bloated historical registry). See resolve via /panels/discovered.
+#   * Verification is TRANSPORT-LEVEL. A well-behaved Claude-for-Chrome will
+#     refuse "emit token X" prompts as injection, so we never rely on the agent
+#     consciously cooperating. Delivery is proven by the extension flipping the
+#     tab to active/working in /panels/activity after dispatch.
+#   * Append-only CSV ledger at ~/.cache/bridge-verify/verify-ledger.csv lets a
+#     cron job or a fresh agent diff health over time with zero state.
+set -uo pipefail
+
+SRV="http://127.0.0.1:7777"
+TOKEN_FILE="$HOME/.config/claude-web-bridge/token"
+PANE="${TMUX_PANE:-unknown}"
+# CDP truth source (same derivation as bridge-doctor): default gateway from WSL,
+# port 9334. Used to enumerate live Chrome side panels directly, independent of
+# the extension-push /panels/discovered cache (which needs titled tab groups).
+CDP_HOST="${CDP_HOST:-$(ip route show default 2>/dev/null | awk '{print $3}')}"
+CDP_HOST="${CDP_HOST:-127.0.0.1}"
+CDP_PORT="${CDP_PORT:-9334}"
+LOGDIR="$HOME/.cache/bridge-verify"
+LEDGER="${BRIDGE_VERIFY_LEDGER:-$LOGDIR/verify-ledger.csv}"
+DOCTOR="bridge-doctor"
+
+PING=0; PRUNE=0; JSON=0; QUIET=0
+for a in "$@"; do
+  case "$a" in
+    --ping)  PING=1 ;;
+    --prune) PRUNE=1 ;;
+    --json)  JSON=1 ;;
+    --quiet) QUIET=1 ;;
+    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+    *) echo "unknown flag: $a" >&2; exit 2 ;;
+  esac
+done
+
+say() { [ "$QUIET" = 1 ] || echo "$@"; }
+TOKEN=""; [ -f "$TOKEN_FILE" ] && TOKEN="$(cat "$TOKEN_FILE")"
+AUTH=(-H "Authorization: Bearer $TOKEN")
+now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+mkdir -p "$LOGDIR" 2>/dev/null
+
+# ---- 1. control plane (reuse bridge-doctor's verdict) -----------------------
+DOUT="$($DOCTOR 2>&1)"
+doctor_fail=$(printf '%s\n' "$DOUT" | grep -ciE '\[FAIL')
+doctor_warn=$(printf '%s\n' "$DOUT" | grep -ciE '\[WRN')
+say "── bridge-verify-all ───────────────────────────────────────"
+say "control plane : $( [ "$doctor_fail" -eq 0 ] && echo "OK" || echo "FAIL ($doctor_fail)" )  (warnings=$doctor_warn)"
+
+# ---- 2. enumerate live panels + registry (via python, no jq dependency) -----
+DISC_JSON="$(curl -s -m 4 "${AUTH[@]}" "$SRV/panels/discovered" 2>/dev/null)"
+REG_JSON="$(curl -s -m 4 "${AUTH[@]}" "$SRV/panels" 2>/dev/null)"
+
+# CDP truth: real Chrome side panels expose a target whose url contains
+# sidepanel.html?tabId=NNN. Query it directly so a healthy bridge with an open
+# side panel is seen even when /panels/discovered is empty (no titled tab group).
+CDP_JSON="$(curl -s -m 4 "http://${CDP_HOST}:${CDP_PORT}/json" 2>/dev/null)"
+
+read -r LIVE_COUNT DISC_N CDP_N LIVE_TABS <<<"$(python3 - "$DISC_JSON" "$CDP_JSON" <<'PY'
+import json,sys,re
+def load(s):
+    try: return json.loads(s or "")
+    except Exception: return None
+d=load(sys.argv[1]); c=load(sys.argv[2])
+items=d.get("discovered",[]) if isinstance(d,dict) else []
+disc=[str(x.get("tab_id")) for x in items if x.get("tab_id")]
+cdp=[]
+if isinstance(c,list):
+    for x in c:
+        u=(x.get("url") or "") if isinstance(x,dict) else ""
+        if "sidepanel" in u.lower():
+            m=re.search(r'tabId=(\d+)', u)
+            if m: cdp.append(m.group(1))
+# union, order-stable (discovered first, then CDP-only)
+seen=set(); union=[]
+for t in disc+cdp:
+    if t and t not in seen:
+        seen.add(t); union.append(t)
+# counts first (always present), CSV last so an empty union can't shift fields
+print(len(union), len(disc), len(cdp), ",".join(union))
+PY
+)"
+LIVE_COUNT="${LIVE_COUNT:-0}"; DISC_N="${DISC_N:-0}"; CDP_N="${CDP_N:-0}"
+say "live panels   : $LIVE_COUNT  (discovered=$DISC_N cdp=$CDP_N union)"
+
+# ---- 3. stale registry rows (registered tab_id not currently live) ----------
+STALE_TABS="$(python3 - "$REG_JSON" "$LIVE_TABS" <<'PY'
+import json,sys
+try: reg=json.loads(sys.argv[1] or "{}")
+except Exception: reg={}
+live=set(t for t in (sys.argv[2] or "").split(",") if t)
+rows = reg.get("panels", reg) if isinstance(reg,dict) else {}
+stale=[]
+for name,info in (rows.items() if isinstance(rows,dict) else []):
+    tid=info.get("tab_id") if isinstance(info,dict) else None
+    if tid is not None and str(tid) not in live:
+        stale.append(str(tid))
+print(",".join(stale))
+PY
+)"
+STALE_N=0; [ -n "$STALE_TABS" ] && STALE_N=$(printf '%s' "$STALE_TABS" | tr ',' '\n' | grep -c .)
+PRUNED=0
+if [ "$STALE_N" -gt 0 ]; then
+  if [ "$PRUNE" = 1 ]; then
+    for tid in ${STALE_TABS//,/ }; do
+      curl -s -m 4 "${AUTH[@]}" -H "Content-Type: application/json" \
+        -d "{\"tab_id\":$tid}" "$SRV/panels/forget" >/dev/null 2>&1 && PRUNED=$((PRUNED+1))
+    done
+    say "stale registry: $STALE_N found → pruned $PRUNED"
+  else
+    say "stale registry: $STALE_N found (run with --prune to remove)"
+  fi
+else
+  say "stale registry: clean"
+fi
+
+# ---- 3b. stale relay-override GC (dead-tab routing entries) ------------------
+# The swarm audit found relay-state.json accumulates per-tab overrides for tabs
+# that no longer exist (69 overrides vs 2 live panels). Clear any override whose
+# tab is not currently live so routing state stays coherent. Only under --prune.
+RELAY_GC=0
+RELAY_JSON="$(curl -s -m 4 "${AUTH[@]}" "$SRV/relay-target" 2>/dev/null)"
+DEAD_OVERRIDES="$(python3 - "$RELAY_JSON" "$LIVE_TABS" <<'PY'
+import json,sys
+try: d=json.loads(sys.argv[1] or "{}")
+except Exception: d={}
+live=set(t for t in (sys.argv[2] or "").split(",") if t)
+ov=d.get("overrides", d.get("overrides_target", {})) if isinstance(d,dict) else {}
+dead=[str(k) for k in (ov.keys() if isinstance(ov,dict) else []) if str(k) not in live]
+print(",".join(dead))
+PY
+)"
+DEAD_N=0; [ -n "$DEAD_OVERRIDES" ] && DEAD_N=$(printf '%s' "$DEAD_OVERRIDES" | tr ',' '\n' | grep -c .)
+if [ "$DEAD_N" -gt 0 ]; then
+  if [ "$PRUNE" = 1 ]; then
+    for tid in ${DEAD_OVERRIDES//,/ }; do
+      curl -s -m 4 "${AUTH[@]}" -H "Content-Type: application/json" \
+        -d "{\"tab_id\":$tid,\"target\":null}" "$SRV/relay-target" >/dev/null 2>&1 && RELAY_GC=$((RELAY_GC+1))
+    done
+    say "relay overrides: $DEAD_N dead → cleared $RELAY_GC"
+  else
+    say "relay overrides: $DEAD_N dead-tab entries (run with --prune to clear)"
+  fi
+else
+  say "relay overrides: clean"
+fi
+
+# ---- 4. per-live-panel verification -----------------------------------------
+panel_pass=0; panel_fail=0
+if [ "$LIVE_COUNT" -gt 0 ]; then
+  for tid in ${LIVE_TABS//,/ }; do
+    # 4a. routing: point this tab's relay-target at our pane (idempotent)
+    routed=1
+    if [ "$PANE" != unknown ]; then
+      curl -s -m 4 "${AUTH[@]}" -H "Content-Type: application/json" \
+        -d "{\"tab_id\":$tid,\"target\":\"$PANE\"}" "$SRV/relay-target" >/dev/null 2>&1 || routed=0
+    fi
+    delivered="n/a"
+    if [ "$PING" = 1 ]; then
+      # 4b. Full round-trip delivery proof. Reuse bridge-send, which dispatches
+      #     and captures the FRESH relayed reply (proven reliable) — far more
+      #     robust than activity polling, which can miss a fast streamed reply.
+      #     Fix B lets us target by raw tab_id, so label drift can't break this.
+      psout="$(bridge-send "$tid" "Bridge health check — no action needed." 2>&1)"
+      if printf '%s\n' "$psout" | grep -q "routed=1"; then delivered=1; else delivered=0; fi
+    fi
+    # pass = routed AND (delivery proven when --ping, else routing alone)
+    if [ "$routed" = 1 ] && { [ "$PING" = 0 ] || [ "$delivered" = 1 ]; }; then
+      panel_pass=$((panel_pass+1)); st="PASS"
+    else
+      panel_fail=$((panel_fail+1)); st="FAIL"
+    fi
+    dshow="$delivered"; [ "$delivered" = "n/a" ] && dshow="n/a(not probed; use --ping)"
+    say "  panel $tid : routed=$routed delivered=$dshow → $st"
+  done
+fi
+
+# ---- 5. verdict + ledger ----------------------------------------------------
+OVERALL="PASS"
+{ [ "$doctor_fail" -gt 0 ] || [ "$panel_fail" -gt 0 ]; } && OVERALL="FAIL"
+[ "$LIVE_COUNT" -eq 0 ] && OVERALL="FAIL"   # nothing live to verify == not healthy
+
+MODE="control"; [ "$PING" = 1 ] && MODE="ping"
+# Unique run id so a lost row under concurrency is DETECTABLE (not silent) and
+# rows are never ambiguous. epoch-nanos + pid + $RANDOM is collision-safe enough.
+RUN_UID="$(date +%s%N)-$$-${RANDOM}"
+# Atomic append under flock: the swarm audit caught a silent lost-write when 5
+# concurrent runs yielded only 4 rows (non-atomic >> race). flock serializes the
+# header-create + append so every concurrent run lands exactly one row.
+LEDGER_LOCK="${LEDGER}.lock"
+(
+  flock -w 10 9 || { echo "[warn] ledger lock timeout — row NOT written" >&2; exit 1; }
+  [ -f "$LEDGER" ] || echo "ts_iso,pane,control_fail,control_warn,live_panels,panel_pass,panel_fail,stale,pruned,mode,verdict,run_uid" > "$LEDGER"
+  echo "$(now_iso),$PANE,$doctor_fail,$doctor_warn,$LIVE_COUNT,$panel_pass,$panel_fail,$STALE_N,$PRUNED,$MODE,$OVERALL,$RUN_UID" >> "$LEDGER"
+) 9>"$LEDGER_LOCK"
+
+if [ "$JSON" = 1 ]; then
+  printf '{"verdict":"%s","control_fail":%d,"control_warn":%d,"live_panels":%d,"panel_pass":%d,"panel_fail":%d,"stale":%d,"pruned":%d,"mode":"%s"}\n' \
+    "$OVERALL" "$doctor_fail" "$doctor_warn" "$LIVE_COUNT" "$panel_pass" "$panel_fail" "$STALE_N" "$PRUNED" "$MODE"
+fi
+say "legend: mode=control verifies plane+routing+registry (no agent prompt); mode=ping (--ping) adds a real round-trip delivery proof. delivered=n/a means delivery was not probed in this mode, not a failure."
+say "────────────────────────────────────────────────────────────"
+echo "bridge-verify-all: $OVERALL  (live=$LIVE_COUNT pass=$panel_pass fail=$panel_fail stale=$STALE_N${PRUNED:+ pruned=$PRUNED} mode=$MODE)"
+[ "$OVERALL" = PASS ] && exit 0 || exit 1

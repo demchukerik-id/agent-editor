@@ -1,0 +1,29 @@
+{
+  "task": "pc-link: sync the agent setup between two PCs (retro baseline)",
+  "closed": "2026-11-04 16:30",
+  "retro": true,
+  "score": null,
+  "checks": 0,
+  "unverified": 0,
+  "prompts": 108,
+  "sendbacks": 33,
+  "metrics": [],
+  "misses": [],
+  "note": "Built before task-benchmark existed; counts from the transcript research on 2026-11-04 (cleanup 5, edge 4, report 4, other PC 3, restart 3, UI not looked at 3, speed not measured 3).",
+  "global": {
+    "S1_first_try": false,
+    "S2_causes": {
+      "verify": 9,
+      "bug": 7,
+      "scope": 5,
+      "other": 4
+    },
+    "S4_bugs_after_done": 8,
+    "S7_size": "1d",
+    "S7_ok": false,
+    "S3_erik_minutes": 348.3,
+    "S5_proof_pct": 69.6,
+    "S6_unattended_median_min": 1.71,
+    "S6_unattended_p90_min": 9.58
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "id": "P-261130-4f7f",
+  "name": "motion-check never removes old run folders: %TEMP%/motion-check grew to 100 runs, 3.4 GB since 2026-11-23, and one agent's mkdir -p of it got the whole folder credited in Agent Files",
+  "opened": "2026-11-30",
+  "status": "open",
+  "domain": "skills"
+}

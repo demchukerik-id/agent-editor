@@ -1,0 +1,861 @@
+#!/usr/bin/env -S python3 -S
+"""colony: scheduled agents. Definitions -> runner -> events -> view (colony/PLAN.md, Contract).
+
+  colony add <file.json> | remove <id> | list        store, delete, list definitions
+  colony pause <id> | resume <id>                     set paused
+  colony tick                                          cron, every minute: watch runs, start due ones, write the view
+  colony run <id>                                      start that agent now if a seat is free
+  colony step N | ask "<text>" | stop "<why>" [--short S] [--fix W] | done [--tokens N]
+                                                       the running agent reports (its run: $COLONY_RUN or its session)
+  colony data [YYYY-MM-DD]                             print the view JSON of a day (default today)
+  colony open <id>                                     open the tab of the agent's session
+
+Env: COLONY_HOME (both store roots under one folder), COLONY_DRY=1 (nothing external runs, prints
+'DRY: <command>'), COLONY_NOW (ISO local time, tests), COLONY_DEAD (dry mode: sessions taken as gone).
+"""
+import fcntl, json, os, re, sys
+from datetime import date, datetime, timedelta
+
+HOME = os.environ.get('COLONY_HOME')
+CFG = HOME or os.path.expanduser('~/.config/colony')
+STATE = HOME or os.path.expanduser('~/.local/state/colony')
+DEFS, RUNS, BRIEFS = os.path.join(CFG, 'agents'), os.path.join(STATE, 'runs'), os.path.join(STATE, 'briefs')
+DRY = os.environ.get('COLONY_DRY') == '1'
+GRACE, KEEP_DAYS, SEATS, UNSURE = 60, 90, 4, 20       # minutes, days, runs at once, minutes an unconfirmed launch holds
+MASCOTS = {'morel', 'inkcap', 'puff', 'chanty', 'enoki', 'deathcap', 'parasol', 'chicken'}   # never sakura
+COLORS = {'olive', 'straw', 'cherry', 'heather', 'steel', 'rose', 'sage', 'plum', 'amber'}
+WEEK = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']
+
+
+class Use(Exception): pass      # wrong use: exit 2
+class Fail(Exception): pass     # anything else: exit 1
+
+
+def aware(t):
+    """t with its UTC offset: a naive time (COLONY_NOW, an old event line) is local time."""
+    return t if t.tzinfo else t.astimezone()
+
+
+def now():
+    return aware(datetime.fromisoformat(os.environ['COLONY_NOW'])) if os.environ.get('COLONY_NOW') else datetime.now().astimezone()
+
+
+def hours(t, day):
+    """Decimal local wall-clock hours of t counted from the midnight of day (tomorrow is 24 + hour)."""
+    return round((t.astimezone().replace(tzinfo=None) - datetime.combine(day, datetime.min.time())).total_seconds() / 3600, 4)
+
+
+def hm(s):
+    if not (isinstance(s, str) and re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d', s)):
+        raise Use(f'bad time {s!r}, use HH:MM')
+    return int(s[:2]) * 60 + int(s[3:])
+
+
+def run_external(cmd, timeout=120):
+    """Runs cmd; DRY prints it instead. Returns stdout ('' on failure)."""
+    import shlex, subprocess
+    if DRY:
+        print('DRY: ' + shlex.join(cmd))
+        return ''
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+def write_atomic(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f'{path}.{os.getpid()}.tmp'
+    with open(tmp, 'w') as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+# ---------- definitions ----------
+
+FIELDS = {'id': str, 'name': str, 'mascot': str, 'color': str, 'job': str, 'skill': str, 'prompt': str, 'dir': str,
+          'agent': str, 'model': str, 'schedule': dict, 'you': str, 'steps': list, 'est_min': (int, float),
+          'max_min': (int, float), 'paused': bool}
+DEFAULTS = {'skill': '', 'agent': 'claude', 'model': 'sonnet', 'you': '', 'est_min': 15, 'max_min': 60, 'paused': False}
+
+
+def check(d):
+    """The definition, validated and with defaults filled in; raises Use with what is wrong."""
+    if not isinstance(d, dict):
+        raise Use('a definition is a JSON object')
+    d = {**DEFAULTS, **d}
+    for k in d:
+        if k not in FIELDS:
+            raise Use(f'unknown field {k!r}')
+    for k, t in FIELDS.items():
+        if k not in d:
+            raise Use(f'missing field {k!r}')
+        if not isinstance(d[k], t) or (t is not bool and isinstance(d[k], bool)):
+            raise Use(f'field {k!r} has the wrong type')
+    if not re.fullmatch(r'[a-z0-9-]+', d['id']):
+        raise Use(f"bad id {d['id']!r}: use a-z, 0-9 and -")
+    if d['mascot'] not in MASCOTS:
+        raise Use(f"mascot {d['mascot']!r} is not one of {', '.join(sorted(MASCOTS))}")
+    if d['color'] not in COLORS:
+        raise Use(f"color {d['color']!r} is not one of {', '.join(sorted(COLORS))}")
+    if d['agent'] not in ('claude', 'codex'):
+        raise Use('agent is claude or codex')
+    if not d['name'].strip() or not d['steps'] or not all(isinstance(s, str) and s.strip() for s in d['steps']):
+        raise Use('name and every step need text')
+    if d['est_min'] <= 0 or not 0 < d['max_min'] <= 1440:
+        raise Use('est_min is minutes above 0, max_min is 1 to 1440 minutes (a run never outlives two day files)')
+    s = d['schedule']
+    days = s.get('days', list(range(7)))
+    if not (isinstance(days, list) and days and all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 6 for x in days)):
+        raise Use('schedule days are 0 (Sunday) to 6')
+    if set(s) <= {'at', 'days'} and 'at' in s:
+        if not (isinstance(s['at'], list) and s['at']):
+            raise Use('schedule at is a list of HH:MM')
+        for t in s['at']:
+            hm(t)
+    elif set(s) <= {'every_min', 'from', 'to', 'days'} and 'every_min' in s:
+        e = s['every_min']
+        if not isinstance(e, int) or isinstance(e, bool) or not 1 <= e <= 1440:
+            raise Use('schedule every_min is whole minutes, 1 to 1440')
+        if hm(s.get('from', '00:00')) > hm(s.get('to', '23:59')):
+            raise Use('schedule from is after to')
+    else:
+        raise Use('schedule is {"at": [...], "days": [...]} or {"every_min": N, "from": ..., "to": ..., "days": [...]}')
+    return d
+
+
+def defs():
+    """id -> (definition, file mtime as datetime). Broken files are left out."""
+    out = {}
+    try:
+        names = os.listdir(DEFS)
+    except OSError:
+        return out
+    for n in names:
+        if n.endswith('.json'):
+            p = os.path.join(DEFS, n)
+            try:
+                with open(p) as f:
+                    d = check(json.load(f))
+                out[d['id']] = (d, datetime.fromtimestamp(os.stat(p).st_mtime).astimezone())
+            except (OSError, ValueError, Use):
+                pass
+    return out
+
+
+def one_def(aid):
+    """The definition of aid read from disk now, or None."""
+    try:
+        with open(os.path.join(DEFS, aid + '.json')) as f:
+            return check(json.load(f))
+    except (OSError, ValueError, Use):
+        return None
+
+
+def store(d):
+    write_atomic(os.path.join(DEFS, d['id'] + '.json'), json.dumps(d, indent=1) + '\n')
+
+
+def slots(d, day):
+    """Datetimes of the agent's slots on day."""
+    s = d['schedule']
+    if day.isoweekday() % 7 not in s.get('days', range(7)):
+        return []
+    if 'at' in s:
+        mins = sorted({hm(t) for t in s['at']})
+    else:
+        mins = range(hm(s.get('from', '00:00')), hm(s.get('to', '23:59')) + 1, s['every_min'])
+    base = datetime.combine(day, datetime.min.time())
+    return [aware(base + timedelta(minutes=m)) for m in mins]
+
+
+def next_slot(d, after, days=8):
+    """The first slot strictly after the datetime after, within days."""
+    for i in range(days):
+        for t in slots(d, after.date() + timedelta(days=i)):
+            if t > after:
+                return t
+    return None
+
+
+def pending(d, mtime, t, handled):
+    """The agent's waiting slot as of t: one inside its grace that has no event yet and whose next slot has not
+    come, else the first one after t."""
+    s = next_slot(d, max(t - timedelta(minutes=GRACE), mtime))
+    while s and s <= t:
+        later = next_slot(d, s)
+        if f"{s.date()}/{d['id']}@{s:%H:%M}" not in handled and (not later or later > t):
+            return s
+        s = later
+    return s
+
+
+def every(d):
+    """The schedule in words, as the tab shows it."""
+    s, days = d['schedule'], sorted(set(d['schedule'].get('days', range(7))))
+    when = {(0, 1, 2, 3, 4, 5, 6): 'Every day', (1, 2, 3, 4, 5): 'Weekdays', (0, 6): 'Weekends'}.get(tuple(days)) \
+        or ' and '.join(', '.join(WEEK[x] for x in days).rsplit(', ', 1))
+    if 'at' in s:
+        times = sorted(s['at'])
+        return f"{when} {' and '.join(', '.join(times).rsplit(', ', 1))}"
+    e = s['every_min']
+    step = 'Every hour' if e == 60 else f'Every {e // 60} hours' if e % 60 == 0 else f'Every {e} min'
+    window = '' if (s.get('from', '00:00'), s.get('to', '23:59')) == ('00:00', '23:59') else f", {s.get('from', '00:00')} to {s.get('to', '23:59')}"
+    return (step if when == 'Every day' else f'{when}, {step[0].lower() + step[1:]}') + window
+
+
+# ---------- events ----------
+
+def day_file(day):
+    return os.path.join(RUNS, f'{day.isoformat()}.jsonl')
+
+
+def append(day, ev, first=False):
+    """Appends one event to day's file under its lock (safe against a concurrent tick). A torn last line is
+    ended first, so it cannot swallow this event. first=True: returns whether no event of this kind for this run
+    was there yet, decided under the same lock."""
+    os.makedirs(RUNS, exist_ok=True)
+    with open(day_file(day), 'ab+') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        f.seek(0)
+        text = f.read()
+        was = first and not any(e.get('run') == ev['run'] and e.get('ev') == ev['ev'] for e in map(parse, text.split(b'\n')))
+        f.write((b'\n' if text and not text.endswith(b'\n') else b'') + (json.dumps(ev) + '\n').encode())
+        return was
+
+
+def parse(line):
+    try:
+        e = json.loads(line)
+        return e if isinstance(e, dict) else {}
+    except ValueError:
+        return {}
+
+
+def fold(day):
+    """run id -> its state on day: agent, slot, start, session, n, ask, stop, done, skip."""
+    runs = {}
+    try:
+        with open(day_file(day)) as f:
+            lines = f.read().split('\n')
+    except OSError:
+        return runs
+    for line in lines:
+        try:
+            e = json.loads(line)
+            r = runs.setdefault(e['run'], {'run': e['run'], 'day': day, 'agent': e['agent'], 'n': 0, 'ask': '', 'asked': 0,
+                                           'start': None, 'end': None, 'session': '', 'server': '',
+                                           'released': False, 'tokens': 0})
+            t, ev = aware(datetime.fromisoformat(e['t'])), e['ev']
+        except (ValueError, KeyError, TypeError):
+            continue                                  # a torn or foreign line
+        if ev == 'start':
+            r['start'] = t
+        elif ev == 'session':
+            if e.get('session') and e.get('server'):  # else it counts as no session
+                r.update(session=e['session'], server=e['server'])
+        elif ev == 'release':                         # its tag is off: the reaper may close the session
+            r['released'] = True
+        elif ev == 'step':
+            r['n'] = int(e.get('n', 0))
+        elif ev == 'ask':
+            r.update(ask=e.get('text', ''), asked=r['asked'] + 1)
+        elif ev in ('stop', 'done', 'skip') and not r.get('ev'):
+            r.update(ev=ev, end=t, why=e.get('why', ''), short=e.get('short', ''), fix=e.get('fix', ''),
+                     tokens=int(e.get('tokens') or 0))
+    return runs
+
+
+def is_open(r):
+    return r['start'] and not r.get('ev')
+
+
+def find_run():
+    """(day, run) of the calling agent's open run, from $COLONY_RUN (every report command in the brief sets it)."""
+    spec = os.environ.get('COLONY_RUN', '')
+    m = re.fullmatch(r'(\d{4}-\d\d-\d\d)/([a-z0-9-]+@\d\d:\d\d)', spec)
+    if not m:
+        raise Use('COLONY_RUN is not set or not <day>/<id>@HH:MM: run the report commands exactly as the brief gives them')
+    day = date.fromisoformat(m[1])
+    r = fold(day).get(m[2])
+    if not r or not is_open(r):
+        raise Fail('no open run to report on')
+    return day, r
+
+
+# ---------- view ----------
+
+def history(defs_, upto, want=14):
+    """agent -> finished runs [(start, 1 done | 0 stopped, minutes)], oldest first, newest last, up to want each."""
+    hist = {a: [] for a in defs_}
+    try:
+        days = sorted((f[:10] for f in os.listdir(RUNS) if f.endswith('.jsonl') and f[:10] <= upto.isoformat()), reverse=True)
+    except OSError:
+        days = []
+    for name in days:
+        for r in fold(date.fromisoformat(name)).values():
+            if r['agent'] in hist and r['start'] and r.get('ev') in ('done', 'stop'):
+                hist[r['agent']].append((r['start'], int(r['ev'] == 'done'), (r['end'] - r['start']).total_seconds() / 60))
+        if all(len(h) >= want for h in hist.values()):
+            break
+    return {a: sorted(h)[-want:] for a, h in hist.items()}
+
+
+def view(day=None):
+    """The view of day: today folded live, a past day from its events, a coming day from the schedules."""
+    t = now()
+    today = t.date()
+    day = day or today
+    ds = defs()
+    hist = history(ds, min(day, today))
+    runs = {}                                         # agent -> its runs on day, by start
+    for d in ([day - timedelta(days=1), day] if day == today else [day] if day < today else []):
+        for r in fold(d).values():
+            if r['agent'] in ds and r['start'] and (d == day or is_open(r)):
+                runs.setdefault(r['agent'], []).append(r)
+    shown = fold(day) if day <= today else {}
+    skipped = {}                                      # agent -> slots of the shown day that were skipped
+    for r in shown.values():
+        if r.get('ev') == 'skip':
+            skipped.setdefault(r['agent'], []).append(int(r['run'][-5:-3]) + int(r['run'][-2:]) / 60)
+    handled = set()                                   # 'day/run' of every slot that has an event
+    if day == today:
+        for d_ in (today - timedelta(days=1), today):
+            handled |= {f'{d_}/{r}' for r in fold(d_)}
+    agents = []
+    for aid, (d, mtime) in ds.items():
+        h = hist[aid]
+        lens = sorted(m for _, ok, m in h if ok)
+        a = {'id': aid, 'name': d['name'], 'mascot': d['mascot'], 'color': d['color'], 'job': d['job'], 'every': every(d),
+             'you': d['you'], 'skill': d['skill'], 'where': 'prep', 'at': None,
+             'len': round((lens[len(lens) // 2] if len(lens) % 2 else (lens[len(lens) // 2 - 1] + lens[len(lens) // 2]) / 2)
+                          / 60 if lens else d['est_min'] / 60, 2),
+             'ended': None, 'steps': d['steps'], 'step': 0, 'failStep': None, 'why': '', 'short': '', 'fix': '', 'ask': '',
+             'tokens': sum(r['tokens'] for r in runs.get(aid, []) if r.get('ev') == 'done'),
+             'last14': [ok for _, ok, _ in h], 'paused': d['paused'], 'session': '',
+             'skipped': [round(x, 4) for x in sorted(skipped.get(aid, []))]}
+        mine = sorted(runs.get(aid, []), key=lambda r: r['start'])
+        last = mine[-1] if mine else None
+        if last and (is_open(last) and day == today):
+            a.update(where='work', at=hours(last['start'], day), step=max(0, min(last['n'], len(d['steps'])) - 1),
+                     ask=last['ask'], session=last['session'])
+        elif last and (last.get('ev') != 'done' and day <= today):
+            fail = max(0, min(last['n'], len(d['steps'])) - 1)
+            a.update(where='stopped', at=hours(last['start'], day), step=fail, failStep=fail, session=last['session'],
+                     why=last.get('why') or 'It ended without reporting.', short=last.get('short') or 'Ended without reporting',
+                     fix=last.get('fix') or 'Look')
+        else:
+            nxt = pending(d, mtime, t, handled) if day == today else (slots(d, day) or [None])[0] if day > today else None
+            if last and last.get('ev') == 'done' and (not nxt or nxt.date() != day):
+                a.update(where='done', at=hours(last['start'], day), ended=hours(last['end'], day), step=len(d['steps']))
+            elif nxt:
+                a['at'] = hours(nxt, day)
+            else:
+                continue                              # nothing on this day
+        agents.append(a)
+    for lane in ('', 'you'):                          # the two soonest waiting runs per lane are next
+        waiting = sorted((a for a in agents if a['where'] == 'prep' and not a['paused'] and bool(a['you']) == bool(lane)),
+                         key=lambda a: a['at'])
+        for a in waiting[:2]:
+            a['where'] = 'next'
+    agents.sort(key=lambda a: (a['at'] if a['at'] is not None else 99, a['id']))
+    return {'day': day.isoformat(), 'today': day == today,
+            'now': hours(t, day) if day == today else 24 if day < today else 0,
+            'seats': seats(), 'agents': agents}
+
+
+def seats():
+    try:
+        with open(os.path.join(CFG, 'config.json')) as f:
+            return int(json.load(f).get('seats', SEATS))
+    except (OSError, ValueError, AttributeError):
+        return SEATS
+
+
+def view_path():
+    """Where the tab reads today's view: $COLONY_HOME/view.json, else <Windows profile>/.claude/colony/view.json,
+    resolved once and cached in the state folder (no cmd.exe call per tick)."""
+    if HOME:
+        return os.path.join(HOME, 'view.json')
+    cache = os.path.join(STATE, 'view-path')
+    try:
+        with open(cache) as f:
+            return f.read().strip()
+    except OSError:
+        pass
+    win = ''
+    import subprocess
+    try:
+        prof = subprocess.run(['cmd.exe', '/c', 'echo %USERPROFILE%'], capture_output=True, text=True, timeout=10, cwd='/mnt/c').stdout.strip()
+        win = subprocess.run(['wslpath', prof], capture_output=True, text=True, timeout=10).stdout.strip() if prof else ''
+    except (OSError, subprocess.SubprocessError):
+        pass
+    path = os.path.join(win, '.claude', 'colony', 'view.json') if win else os.path.join(STATE, 'view.json')
+    write_atomic(cache, path)
+    return path
+
+
+def write_view():
+    """Rewrites today's view.json when its content changed. The fold runs under the view lock, so the last
+    writer always folds every event appended before it."""
+    os.makedirs(STATE, exist_ok=True)
+    with open(os.path.join(STATE, 'view.lock'), 'a') as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        src = view_source(now().date())               # taken before the fold: a later event always shows as a change
+        text = json.dumps(view(), separators=(',', ':'))
+        path = view_path()
+        try:
+            with open(path) as f:
+                same = f.read() == text
+        except OSError:
+            same = False
+        if not same:
+            write_atomic(path, text)
+        write_atomic(os.path.join(STATE, 'view.src'), src)
+
+
+# ---------- runner ----------
+
+CLOSED, UNTAGGED = set(), set()                      # dry mode: sessions this process closed or untagged
+
+
+TMUX = {}                                             # this process's answer from tmux, asked once (again after a close)
+
+
+def sessions(fresh=False):
+    """(server pid, {tag: session name}) from the tmux server that answered, or None when it did not answer.
+    The tag is the session option @reaper-keep. The one place that asks tmux; its error text is never read."""
+    if fresh or 'list' not in TMUX:
+        import subprocess
+        try:
+            # The server's pid on the first line, then one line per session: the pid comes even with no sessions.
+            p = subprocess.run(['tmux', 'display-message', '-p', '#{pid}', ';', 'list-sessions', '-F', '#{@reaper-keep}\t#{session_name}'],
+                               capture_output=True, text=True, timeout=10)
+            lines = p.stdout.splitlines()
+            TMUX['list'] = (lines[0].strip(), dict(x.split('\t', 1) for x in lines[1:] if '\t' in x and not x.startswith('\t'))) \
+                if p.returncode == 0 and lines and lines[0].strip().isdigit() else None
+        except (OSError, subprocess.SubprocessError):
+            TMUX['list'] = None
+    return TMUX['list']
+
+
+def server_alive(pid):
+    """Whether pid is a running tmux process. A missing /proc entry or another program is dead; an entry that
+    cannot be read is taken as alive (unknown, never gone)."""
+    if DRY:
+        return os.environ.get('COLONY_SERVER') != 'dead'
+    try:
+        with open(f'/proc/{int(pid)}/comm') as f:
+            return f.read().startswith('tmux')
+    except (FileNotFoundError, ValueError):
+        return False
+    except OSError:
+        return True
+
+
+def carrier(spec, fresh=False):
+    """(name of the session tagged with run spec, or None; pid of the server that answered). ('', '') without an answer."""
+    if DRY:                                           # tests: COLONY_TMUX=fail, COLONY_DEAD (gone), and this process's own tags
+        name = 'colony-' + spec.split('/')[1].split('@')[0]
+        return ('', '') if os.environ.get('COLONY_TMUX') == 'fail' else \
+            (None if name in CLOSED or name in UNTAGGED or name in os.environ.get('COLONY_DEAD', '').split() else name, 'dry')
+    ss = sessions(fresh)
+    return ('', '') if ss is None else (ss[1].get(spec), ss[0])
+
+
+def answer(r, fresh=False):
+    """'gone' (its tmux server process is dead, or that server answered and no session carries its tag), 'ours'
+    (a session there carries its tag) or 'unknown' (no answer while the server lives, or another server answered)."""
+    if not server_alive(r['server']):
+        return 'gone'
+    name, server = carrier(f"{r['day']}/{r['run']}", fresh)
+    return 'unknown' if server != r['server'] else 'ours' if name else 'gone'
+
+
+def tag(name, spec):
+    """Sets (spec) or removes (None) the @reaper-keep tag on session name."""
+    if DRY:
+        (UNTAGGED.discard if spec else UNTAGGED.add)(name)
+        return
+    run_external(['tmux', 'set-option', *(['-u'] if spec is None else []), '-t', f'={name}:', '@reaper-keep', *([spec] if spec else [])])
+
+
+def close(session):
+    if DRY:
+        run_external(['agent-close', session])
+        if session not in os.environ.get('COLONY_STUCK', '').split():
+            CLOSED.add(session)
+        return
+    pane = run_external(['tmux', 'list-panes', '-t', f'={session}:', '-F', '#{pane_id}']).split()
+    if pane:
+        run_external(['agent-close', pane[0]])
+
+
+def ev(r, kind, t, first=False, **extra):
+    return append(r['day'], {'t': t.isoformat(timespec='seconds'), 'run': r['run'], 'agent': r['agent'], 'ev': kind, **extra}, first)
+
+
+def runner_lock(wait):
+    """The one runner lock every start goes through (tick, run); held until the process ends. None if busy."""
+    import time
+    os.makedirs(STATE, exist_ok=True)
+    global LOCK
+    LOCK = open(os.path.join(STATE, 'lock'), 'a')
+    end = time.monotonic() + wait
+    while True:
+        try:
+            fcntl.flock(LOCK, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return LOCK
+        except OSError:
+            if time.monotonic() >= end:
+                return None
+            time.sleep(.1)
+
+
+def start(d, slot, t):
+    """Starts a run of d for the slot (a datetime): a lean session named colony-<id>, then the start event."""
+    run, day = f"{d['id']}@{slot:%H:%M}", slot.date()
+    spec = f'{day.isoformat()}/{run}'
+    brief = os.path.join(BRIEFS, f"{day.isoformat()}_{d['id']}@{slot:%H%M}.md")
+    c = f'COLONY_RUN={spec} colony'
+    write_atomic(brief, '\n'.join([
+        f"You are {d['name']}, a scheduled agent of the Colony. Your job: {d['job']}." + (f" Use the {d['skill']} skill." if d['skill'] else ''),
+        '', d['prompt'], '', 'Steps:', *[f'{i}. {s}' for i, s in enumerate(d['steps'], 1)], '',
+        'Report as you go, each with the Bash tool:',
+        f'- `{c} step N` when you begin step N.',
+        f'- `{c} ask "<what you need>"` when you need the user; then wait for the answer in this chat.',
+        f'- `{c} stop "<why>" --short "<a few words>"` when you cannot go on. Do not retry.',
+        f'- `{c} done --tokens <thousands of tokens used>` when every step is finished.', '']))
+    # The start event is durable before the spawn: a runner that dies in between leaves a started run the
+    # watchdog settles, never a second launch. The session is the one agent-spawn reports, recorded after it.
+    r = {'day': day, 'run': run, 'agent': d['id'], 'session': ''}
+    ev(r, 'start', t)
+    # --lean starts without skills: only an agent that names none can use it.
+    out = run_external(['agent-spawn', d['agent'], d['dir'], '--no-tab', *([] if d['skill'] else ['--lean']), '--model', d['model'],
+                        '--context-file', brief], 300)
+    m = re.search(r'peer: (\S+) = %\d+', out)
+    name = 'colony-' + d['id'] if DRY else m[1] if m else ''      # dry: a stand-in name for the tests
+    CLOSED.discard(name)
+    if name:                                          # the tag keeps the reaper away and is the run's identity
+        tag(name, spec)
+    found, server = carrier(spec, fresh=True) if name else (None, '')
+    if found == name and name and server:             # read back: only a session it can find again is recorded
+        r['session'] = name
+        ev(r, 'session', t, session=name, server=server)
+    elif name:
+        print(f'colony: {name} ({run}) could not be tagged; treated as an unconfirmed launch', file=sys.stderr)
+    # else: unconfirmed. It stays open UNSURE minutes, holding its seat, then stops; nothing is closed.
+
+
+def end(r, t, why, short, close_it=False):
+    """The engine ends a run. Its own session is closed (close_it: over its limit) or untagged so the reaper takes
+    it; either is checked by asking again, and only then the release and the stop are written. Anything else
+    leaves the run open (seat taken) for the next tick. Returns whether the run ended."""
+    if r['session'] and not release(r, close_it):
+        return False
+    ev(r, 'stop', t, why=why, short=short, fix='Look')
+    return True
+
+
+def release(r, close_it=False):
+    """Takes the run's session out of the run: closed or untagged when ours, nothing to do when gone; writes the
+    release event. False (and one stderr line) when it is unknown or still ours afterwards."""
+    a = answer(r)
+    if a == 'ours':
+        close(r['session']) if close_it else tag(r['session'], None)
+        a = answer(r, fresh=True)
+    if a != 'gone':
+        what = 'close' if close_it and a == 'ours' else 'untag' if a == 'ours' else 'tell whether it still has'
+        print(f"colony: could not {what} {r['session']} ({r['run']}); trying again next tick", file=sys.stderr)
+        return False
+    ev(r, 'release', now())
+    r['released'] = True
+    return True
+
+
+UNCONFIRMED = ('It could not confirm its session.', 'Could not confirm its session')
+GONE = ('It ended without reporting.', 'Ended without reporting')
+
+def tick():
+    t = now()
+    today = t.date()
+    if not runner_lock(0):
+        return                                        # another runner is at work
+    changed = False
+    try:
+        with open(os.path.join(STATE, 'day')) as f:
+            fresh = f.read().strip() != today.isoformat()
+    except OSError:
+        fresh = True
+    busy = set()
+    if fresh:                                         # first tick of a day: cleanup, then the new day's view
+        cleanup(today)
+        for name in sorted(os.listdir(RUNS)) if os.path.isdir(RUNS) else []:
+            if name.endswith('.jsonl') and name[:10] < (today - timedelta(days=1)).isoformat():
+                for r in fold(date.fromisoformat(name[:10])).values():   # a run open in an older file outlived max_min
+                    if is_open(r) and not end(r, t, *(GONE if r['session'] else UNCONFIRMED)):
+                        busy.add(r['agent'])          # its session would not close: seat held, swept again next tick
+        if not busy:
+            write_atomic(os.path.join(STATE, 'day'), today.isoformat())
+        changed = True
+    ds = defs()
+    folded = {d: fold(d) for d in (today - timedelta(days=1), today)}
+    for runs in folded.values():
+        for r in runs.values():
+            if not is_open(r):
+                if r['session'] and not r['released'] and r['end'] and release(r):   # its own done/stop left the tag on
+                    changed = True
+                continue
+            if not r['session']:                      # unconfirmed launch: holds its seat UNSURE minutes
+                ended = t - r['start'] >= timedelta(minutes=UNSURE) and end(r, t, *UNCONFIRMED)
+            elif r['agent'] not in ds:                # its file was deleted by hand (remove refuses while it runs)
+                ended = end(r, t, 'Its definition was removed.', 'Definition removed')
+            elif (a := answer(r)) == 'unknown':
+                ended = False
+                print(f"colony: could not tell whether {r['session']} ({r['run']}) still has its session; trying again next tick",
+                      file=sys.stderr)
+            elif a != 'ours':
+                ended = end(r, t, *GONE)
+            elif t - r['start'] > timedelta(minutes=(limit := ds[r['agent']][0]['max_min'])):
+                ended = end(r, t, f'It ran over its limit of {limit} min.', 'Ran over its limit', close_it=True)
+            else:
+                ended = False
+            if ended:
+                changed = True
+            else:
+                busy.add(r['agent'])
+    free = seats() - len(busy)
+    due = []
+    for aid, (d, mtime) in ds.items():
+        for day in folded:
+            for s in slots(d, day):
+                # today's slots, and yesterday's still inside the grace (a 23:50 slot seen after midnight)
+                if s <= t and s > mtime and (day == today or t - s < timedelta(minutes=GRACE)) \
+                        and f'{aid}@{s:%H:%M}' not in folded[day]:
+                    due.append((s, aid))
+    for s, aid in sorted(due):
+        d = one_def(aid)                              # read again right before deciding: removed, edited, paused
+        if not d or s not in slots(d, s.date()):
+            continue
+        r = {'day': s.date(), 'run': f'{aid}@{s:%H:%M}', 'agent': aid}
+        late = (t - s).total_seconds() / 60
+        later = next_slot(d, s)
+        if d['paused']:
+            ev(r, 'skip', t, why='Paused.')
+        elif late >= GRACE or (later and later <= t):
+            ev(r, 'skip', t, why=f'Not started in time ({int(late)} min late).')
+        elif aid in busy or free <= 0:
+            continue                                  # waits for a seat (or its own last run) inside the grace
+        else:
+            start(d, s, t)
+            busy.add(aid)
+            free -= 1
+        changed = True
+    # Repairs what a crashed or failed writer left: view.json follows the events, checked from small reads
+    # only; nothing is written when it already matches.
+    if changed or not view_current(today):
+        write_view()
+
+
+def view_source(today):
+    """A cheap fingerprint of everything today's view is folded from: the two day files, the definitions, the config."""
+    def st(p):
+        try:
+            x = os.stat(p)
+            return f'{x.st_size}:{x.st_mtime_ns}'
+        except OSError:
+            return '-'
+    try:
+        names = sorted(os.listdir(DEFS))
+    except OSError:
+        names = []
+    return '|'.join([today.isoformat(), st(day_file(today - timedelta(days=1))), st(day_file(today)), st(os.path.join(CFG, 'config.json')),
+                     *(n + '=' + st(os.path.join(DEFS, n)) for n in names)])
+
+
+def view_current(today):
+    try:
+        with open(os.path.join(STATE, 'view.src')) as f:
+            return f.read() == view_source(today) and os.path.exists(view_path())
+    except OSError:
+        return False
+
+
+def conversation(agent, spec, since):
+    """The id of the conversation that reported with COLONY_RUN=spec: the agent's own transcript names it.
+    Only transcripts written since the run started are read."""
+    import glob
+    pattern = '~/.claude/projects/*/*.jsonl' if agent == 'claude' else '~/.codex/sessions/*/*/*/rollout-*.jsonl'
+    stamp, needle = since.timestamp(), ('COLONY_RUN=' + spec).encode()
+    for p in sorted(glob.glob(os.path.expanduser(pattern)), key=os.path.getmtime, reverse=True):
+        if os.path.getmtime(p) < stamp:
+            break
+        try:
+            with open(p, 'rb') as f:
+                if needle in f.read():
+                    m = re.search(r'([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$', p)
+                    return m[1] if m else None
+        except OSError:
+            pass
+    return None
+
+
+def cleanup(today):
+    cut = (today - timedelta(days=KEEP_DAYS)).isoformat()
+    try:
+        for f in os.listdir(RUNS):
+            if f.endswith('.jsonl') and f[:10] < cut:
+                os.remove(os.path.join(RUNS, f))
+    except OSError:
+        pass
+    open_ = {f"{d.isoformat()}_{r['run'].replace(':', '')}.md" for d in (today - timedelta(days=1), today)
+             for r in fold(d).values() if is_open(r)}
+    try:
+        for f in os.listdir(BRIEFS):
+            if f not in open_:
+                os.remove(os.path.join(BRIEFS, f))
+    except OSError:
+        pass
+
+
+# ---------- commands ----------
+
+def get(aid):
+    d = defs().get(aid)
+    if not d:
+        raise Fail(f'no agent {aid!r}')
+    return d[0]
+
+
+def opts(args, names):
+    """(positional args, {--name: value}) for the options in names."""
+    pos, kw = [], {}
+    it = iter(args)
+    for a in it:
+        if a in names:
+            kw[a] = next(it, None)
+            if kw[a] is None:
+                raise Use(f'{a} needs a value')
+        else:
+            pos.append(a)
+    return pos, kw
+
+
+def main(argv):
+    if not argv or argv[0] in ('-h', '--help', 'help'):
+        print(__doc__.strip())
+        return 0 if argv else 2
+    cmd, args = argv[0], argv[1:]
+    def one():
+        if len(args) != 1:
+            raise Use(f'colony {cmd} takes one argument')
+        return args[0]
+    if cmd == 'add':
+        try:
+            with open(one()) as f:
+                d = check(json.load(f))
+        except OSError as e:
+            raise Fail(f'cannot read {args[0]}: {e.strerror}')
+        except ValueError as e:
+            raise Use(f'not JSON: {e}')
+        store(d)
+        write_view()
+    elif cmd == 'remove':
+        get(one())
+        if not runner_lock(15):
+            raise Fail('the runner is busy, try again')
+        today = now().date()
+        if any(r['agent'] == args[0] and is_open(r) for d in (today - timedelta(days=1), today) for r in fold(d).values()):
+            raise Use(f'{args[0]} is running: remove it after its run ends')
+        os.remove(os.path.join(DEFS, args[0] + '.json'))
+        write_view()
+    elif cmd == 'list':
+        for aid, (d, _) in sorted(defs().items()):
+            print(f"{aid}\t{d['name']}\t{every(d)}{'  (paused)' if d['paused'] else ''}")
+    elif cmd in ('pause', 'resume'):
+        d = get(one())
+        d['paused'] = cmd == 'pause'
+        store(d)
+        write_view()
+    elif cmd == 'tick':
+        tick()
+    elif cmd == 'run':
+        aid = one()
+        if not runner_lock(15):
+            raise Fail('the runner is busy, try again')
+        d = one_def(aid)                              # read under the lock: removed or paused meanwhile
+        if not d or d['paused']:
+            raise Use(f"{aid} is {'paused' if d else 'not defined'}")
+        t = now()
+        open_runs = [r for day in (t.date() - timedelta(days=1), t.date()) for r in fold(day).values() if is_open(r)]
+        if any(r['agent'] == d['id'] for r in open_runs):
+            raise Fail(f"{d['id']} is already running")
+        if len(open_runs) >= seats():
+            raise Fail('no free seat')
+        slot = t.replace(second=0, microsecond=0)
+        if f"{d['id']}@{slot:%H:%M}" in fold(t.date()):
+            raise Fail(f"{d['id']} already ran at {slot:%H:%M}")
+        start(d, slot, t)
+        write_view()
+    elif cmd in ('step', 'ask', 'stop', 'done'):
+        pos, kw = opts(args, {'stop': ('--short', '--fix'), 'done': ('--tokens',)}.get(cmd, ()))
+        if len(pos) != (0 if cmd == 'done' else 1):
+            raise Use(f'usage: colony {cmd} ' + {'step': 'N', 'ask': '"<text>"', 'stop': '"<why>" [--short S] [--fix W]',
+                                                  'done': '[--tokens N]'}[cmd])
+        day, r = find_run()
+        t = now()
+        if cmd == 'step':
+            if not pos[0].isdigit() or int(pos[0]) < 1:
+                raise Use('step N is a whole number from 1')
+            ev(r, 'step', t, n=int(pos[0]))
+        elif cmd == 'ask':
+            if ev(r, 'ask', t, first=True, text=pos[0]):    # the first ask of a run speaks, once (D8)
+                name = defs().get(r['agent'], ({'name': r['agent']},))[0]['name']
+                run_external(['agent-voice', 'say', f'{name} needs you: {pos[0]}'], 20)
+        elif cmd == 'stop':
+            why = pos[0].strip()
+            ev(r, 'stop', t, why=why, short=kw.get('--short') or re.split(r'(?<=[.!?])\s', why)[0].rstrip('.')[:40], fix=kw.get('--fix') or 'Look')
+        else:
+            tok = kw.get('--tokens', '0')
+            if not tok.isdigit():
+                raise Use('--tokens is a whole number (thousands)')
+            ev(r, 'done', t, tokens=int(tok))
+        if cmd in ('stop', 'done') and r['session']:
+            release(r)                                # the reaper may close it now; a tick retries if this fails
+        write_view()
+    elif cmd == 'data':
+        if len(args) > 1:
+            raise Use('colony data takes at most one day')
+        try:
+            day = date.fromisoformat(args[0]) if args else None
+        except ValueError:
+            raise Use(f'bad day {args[0]!r}, use YYYY-MM-DD')
+        print(json.dumps(view(day), indent=1))
+    elif cmd == 'open':
+        d, today = get(one()), now().date()
+        mine = sorted((r for day in (today - timedelta(days=1), today) for r in fold(day).values()
+                       if r['agent'] == d['id'] and r['session']), key=lambda r: r['start'])
+        if not mine:
+            raise Fail(f"{d['id']} has no run to open")
+        r = mine[-1]
+        if answer(r) == 'ours':
+            run_external(['agent-spawn', 'retab', r['session']])
+        else:                                         # the reaper closed it: reopen the conversation
+            sid = conversation(d['agent'], f"{r['day'].isoformat()}/{r['run']}", r['start'])
+            if not sid:
+                raise Fail(f"{d['id']}: its session is gone and its conversation was not found")
+            run_external(['agent-resume', d['agent'], sid, '--dir', d['dir']])
+    else:
+        raise Use(f'unknown command {cmd!r} (colony --help)')
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Use as e:
+        print(f'colony: {e}', file=sys.stderr)
+        sys.exit(2)
+    except (Fail, OSError) as e:
+        print(f'colony: {e}', file=sys.stderr)
+        sys.exit(1)

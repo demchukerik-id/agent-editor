@@ -1,0 +1,182 @@
+{
+  "name": "fedex-dispute-one",
+  "description": "Log in through 1Password if the login page appears (same six steps as fedex-invoices-last-n, verified 2026-09-20), then file one FedEx duty/tax dispute on one tracking ID of one invoice: row menu (runner picks the row), Dispute (Jev), type Incorrect charge, reason Duty/Tax, the standard comment, SUBMIT DISPUTE, then read the dispute ID back from Dispute activity. Every run files a real dispute. Built 2026-09-20 from the browser-agent trace and a DOM probe. With --param confirm=api (the batch, since 2026-10-05) the last three steps (Dispute activity read-back) are skipped and scripts/fedex-api.py confirm reads the new dispute ID from FedEx's API instead.",
+  "start_url": "https://www.fedex.com/online/billing/cbs/invoices/invoice-details?accountNo=202744967&countryCode=CA&invoiceNumber={invoice_digits}",
+  "params": [
+    "invoice_digits",
+    "tracking_id",
+    "comment",
+    "out"
+  ],
+  "private": true,
+  "steps": [
+    {
+      "action": "op_fill",
+      "field": "#username",
+      "password": "#password",
+      "entry": "FedEx",
+      "skip_if": "!location.href.includes('secure-login')",
+      "expect_after": "1Password filled the FedEx User ID and Password. op_fill clicks the entry inside 1Password's own frame, so it works in a background window where ArrowDown+Enter did not (2026-09-21, own_window)"
+    },
+    {
+      "action": "wait_until",
+      "js": "!location.href.includes('secure-login') || (document.querySelector('#username') && document.querySelector('#username').value.length > 0 && document.querySelector('#password') && document.querySelector('#password').value.length > 0)",
+      "timeout": 12,
+      "skip_if": "!location.href.includes('secure-login')",
+      "expect_after": "1Password filled both fields (or the page already left the login)"
+    },
+    {
+      "action": "click",
+      "target": "LOG IN",
+      "optional": true,
+      "skip_if": "!location.href.includes('secure-login')",
+      "done_if": "!location.href.includes('secure-login')",
+      "expect_after": "FedEx is logging in: the login form is gone or a spinner shows"
+    },
+    {
+      "action": "wait_until",
+      "js": "!location.href.includes('secure-login')",
+      "timeout": 45,
+      "skip_if": "!location.href.includes('secure-login')",
+      "expect_after": "the login page is gone"
+    },
+    {
+      "action": "wait_until",
+      "js": "location.href.includes('invoiceNumber={invoice_digits}')",
+      "timeout": 10,
+      "expect_after": "the attached tab shows invoice {invoice_digits} and no other. Guard added 2026-09-21: a plan that opened the wrong invoice would otherwise have every dispute of the batch filed on it"
+    },
+    {
+      "action": "wait_until",
+      "js": "/Viewing\\s+\\d+\\s+OF\\s+\\d+/.test(document.body.innerText)",
+      "timeout": 120,
+      "expect_after": "the invoice details page shows the Shipments table"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const p = [...document.querySelectorAll('.pill-close')].filter(x => /^SEARCHED\\b/i.test((x.parentElement.innerText || '').trim())); if (!p.length) return /Viewing\\s+\\d+\\s+OF\\s+\\d+/.test(document.body.innerText) && document.querySelectorAll('app-shipment-table tbody tr').length > 0; if (!window.__jevPill || Date.now() - window.__jevPill > 1500) { (p[0].querySelector('a') || p[0]).dispatchEvent(new MouseEvent('click', {bubbles: true})); window.__jevPill = Date.now(); } return false; })()",
+      "timeout": 30,
+      "expect_after": "no SEARCHED pill is left on the Shipments list and its rows are back. FedEx keeps every search as a pill in sessionStorage (shipmentTableFilters) across page loads and ANDs them: two SEARCHED pills showed 'There were no results' and the plan found no table (2-750-04563, 2026-10-05)"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const i = document.querySelector('input[placeholder^=\"Search (e.g. tracking\"]'); if (i && i.getBoundingClientRect().width > 100) { if (i.value) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ''); i.dispatchEvent(new Event('input', {bubbles: true})); } return true; } if (!window.__jevSearchClick || Date.now() - window.__jevSearchClick > 2000) { const s = document.querySelector('app-shipment-table .icon-search') || document.querySelector('.tabsNav.icon-search'); if (s) { s.click(); window.__jevSearchClick = Date.now(); } } return false; })()",
+      "timeout": 15,
+      "expect_after": "the Shipments search box is open (the box is 10 px wide until the magnifier is clicked, ~730 px after) and empty (a leftover value makes the type step skip typing, and FedEx only searches on real typing). Since 2026-10-05 the row is found by FedEx's own search, not by scrolling: on 2-750-04563 (174 rows) the virtual-list seek missed rows and once opened the menu of the wrong row"
+    },
+    {
+      "action": "type",
+      "target": "Search (e.g. tracking number)",
+      "text": "{tracking_id}",
+      "expect_after": "the Shipments search box holds the tracking id {tracking_id}"
+    },
+    {
+      "action": "key",
+      "key": "Enter",
+      "focus": "input[placeholder^=\"Search (e.g. tracking\"]",
+      "expect_after": "the search ran"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const rows = [...document.querySelectorAll('app-shipment-table table tbody tr')]; return rows.length === 1 && rows[0].innerText.includes('{tracking_id}'); })()",
+      "timeout": 20,
+      "expect_after": "the Shipments list shows exactly one row, the one for {tracking_id} (Viewing 1 OF 1), so the row menu can only belong to it"
+    },
+    {
+      "action": "extract",
+      "js": "(() => { const rows = [...document.querySelectorAll('app-shipment-table table tbody tr')].map(tr => (tr.innerText||'').replace(/\\s+/g,' ').trim()); const hit = rows.findIndex(r => r.includes('{tracking_id}')); return JSON.stringify({loaded_rows: rows.length, row_index: hit, error: hit < 0 ? 'tracking id {tracking_id} is not among the loaded shipment rows' : ''}); })()",
+      "expect_after": "not used"
+    },
+    {
+      "action": "click_js",
+      "js": "(() => { const tr = [...document.querySelectorAll('app-shipment-table table tbody tr')].find(tr => tr.innerText.includes('{tracking_id}')); return tr && tr.querySelector('button.fdx-c-dropdown__button, td button'); })()",
+      "expect_after": "the row menu is open with the items Dispute and Pay Shipment (FedEx renders it outside the row)",
+      "done_if": "[...document.querySelectorAll('.fdx-c-dropdown__menu button')].some(b => b.innerText.trim() === 'Dispute' && b.getBoundingClientRect().height > 0)",
+      "real": true
+    },
+    {
+      "action": "click",
+      "target": "Dispute",
+      "done_if": "location.href.includes('/create-dispute/')",
+      "expect_after": "the Dispute shipment form page is open: url contains /create-dispute/, heading Dispute shipment, fields Dispute amount and Dispute type",
+      "scope": ".fdx-c-dropdown__menu"
+    },
+    {
+      "action": "wait_until",
+      "js": "location.href.includes('/create-dispute/{invoice_digits}/{tracking_id}/')",
+      "timeout": 8,
+      "expect_after": "the form is for {tracking_id}. A row menu opened on the wrong row filed two disputes on 381720533410 meant for 381061732373 (2-750-04563, 2026-10-05): stop here, before anything is typed or submitted"
+    },
+    {
+      "action": "wait_until",
+      "js": "!!document.querySelector('input[name=\"disputeAmount\"]') && [...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'Select')",
+      "timeout": 20,
+      "expect_after": "the form fields are rendered"
+    },
+    {
+      "action": "click",
+      "target": "Select",
+      "expect_after": "a list of dispute types is open under Dispute type: Incorrect account, Incorrect charge, Payment previously sent and more"
+    },
+    {
+      "action": "click",
+      "target": "Incorrect charge",
+      "done_if": "[...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'Incorrect charge') && [...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'Select')",
+      "expect_after": "Dispute type now reads Incorrect charge and a new field Dispute reason with a Select button has appeared"
+    },
+    {
+      "action": "click",
+      "target": "Select",
+      "expect_after": "a list of dispute reasons is open under Dispute reason: Dimensions, Duplicate shipment, Duty/Tax and more"
+    },
+    {
+      "action": "click",
+      "target": "Duty/Tax",
+      "done_if": "[...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'Duty/Tax') && !!document.querySelector('textarea')",
+      "expect_after": "Dispute reason now reads Duty/Tax and the Additional dispute comments box has appeared"
+    },
+    {
+      "action": "type",
+      "target": "Additional dispute comments",
+      "text": "{comment}",
+      "expect_after": "the comments box holds the comment and the counter reads 125/1000 characters"
+    },
+    {
+      "action": "click",
+      "target": "SUBMIT DISPUTE",
+      "done_if": "!location.href.includes('/create-dispute/') && document.body.innerText.includes('You have successfully submitted your dispute')",
+      "expect_after": "the page is back on Invoice Details and a green toast says You have successfully submitted your dispute. done_wait 25 s: FedEx took over 8 s to confirm on 2026-10-19, and both slow submits were recorded twice by FedEx (one click each); never re-click.",
+      "done_wait": 25
+    },
+    {
+      "action": "wait_until",
+      "js": "!location.href.includes('/create-dispute/') && /Viewing\\s+\\d+\\s+OF\\s+\\d+/.test(document.body.innerText)",
+      "timeout": 60,
+      "expect_after": "the invoice details page is back with its Shipments table"
+    },
+    {
+      "action": "click",
+      "target": "Dispute activity",
+      "optional": true,
+      "skip_if": "'{confirm}' === 'api'",
+      "done_if": "[...document.querySelectorAll('th, [role=\"columnheader\"]')].some(h => /DISPUTE ID/i.test(h.innerText))",
+      "expect_after": "the Dispute activity table is expanded with columns DISPUTE ID, DISPUTE REASON, DATE, NAME, AIR WAYBILL NUMBER"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const today = new Date().toLocaleDateString('en-US', {month: '2-digit', day: '2-digit', year: 'numeric'}); const rows = [...document.querySelectorAll('table tbody tr')].map(tr => [...tr.querySelectorAll('td')].map(td => (td.innerText||'').trim())); if (rows.some(r => r.length === 5 && r[4] === '{tracking_id}' && r[2] === today)) return true; const now = Date.now(); if (now - (window.__jevDaRefresh || 0) > 6000) { window.__jevDaRefresh = now; const h = [...document.querySelectorAll('button')].find(b => (b.innerText||'').trim() === 'Dispute activity'); if (h) { h.click(); setTimeout(() => h.click(), 800); } } return false; })()",
+      "timeout": 60,
+      "expect_after": "Dispute activity lists a row for {tracking_id} dated today. Right after a submit FedEx can still show only the older rows, so the section is closed and reopened every 6 s to refetch (2026-10-02: the read-back reported the old dispute 25823840 while the new 25931941 had been filed).",
+      "skip_if": "'{confirm}' === 'api'"
+    },
+    {
+      "action": "extract",
+      "js": "(() => { const rows = [...document.querySelectorAll('table tbody tr')].map(tr => [...tr.querySelectorAll('td')].map(td => (td.innerText||'').trim()));\n  // an ID disputed before has several rows: the new dispute is the highest ID (2026-10-02)\n  const mine = rows.filter(r => r.length === 5 && r[4] === '{tracking_id}' && /^\\d+$/.test(r[0])).sort((a, b) => Number(b[0]) - Number(a[0]));\n  const hit = mine[0];\n  const disputes = rows.filter(r => r.length === 5 && /^\\d+$/.test(r[0]) && /^\\d{2}\\/\\d{2}\\/\\d{4}$/.test(r[2]));\n  return JSON.stringify({tracking_id: '{tracking_id}', dispute_id: hit ? hit[0] : null, row: hit || null, all_ids_for_tracking: mine.map(r => r[0]), disputes_on_invoice: disputes.length, url: location.href, error: hit ? '' : 'tracking id not found in the Dispute activity table (5 columns: DISPUTE ID, DISPUTE REASON, DATE, NAME, AIR WAYBILL NUMBER)'}); })()",
+      "out": "{out}",
+      "expect_after": "not used",
+      "skip_if": "'{confirm}' === 'api'"
+    }
+  ],
+  "popups": true,
+  "own_window": true
+}

@@ -1,0 +1,49 @@
+{
+  "name": "agent-setup",
+  "displayName": "Agent Editor Setup",
+  "description": "Starts agents from the editor, and sets up and repairs the Linux side they run in.",
+  "publisher": "local",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "agentEditor.newClaudeAgent",
+        "title": "Agent Editor: New Claude Agent",
+        "icon": "$(add)"
+      },
+      {
+        "command": "agentEditor.newCodexAgent",
+        "title": "Agent Editor: New Codex Agent"
+      },
+      {
+        "command": "agentEditor.setup",
+        "title": "Agent Editor: Setup / Repair"
+      },
+      {
+        "command": "agentEditor.checkSetup",
+        "title": "Agent Editor: Check Setup"
+      },
+      {
+        "command": "agentEditor.patchNotes",
+        "title": "Agent Editor: Patch Notes"
+      }
+    ],
+    "configuration": {
+      "title": "Agent Editor",
+      "properties": {
+        "agentEditor.wslDistro": {
+          "type": "string",
+          "default": "",
+          "description": "The WSL distribution the agents run in. Empty: your default distribution."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+:root {
+  color-scheme:dark;
+  --ground:#161519; --ink:#d7d8d6; --soft:#a3a5b1; --frame:#61646e;
+  --steel:#4c5a6a; --steelLow:#333c46; --accent:#a4c2df;
+  --mono:Consolas,"Cascadia Mono","DejaVu Sans Mono",monospace;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--ground);color:var(--ink);font:14px/1.5 var(--mono)}
+#prototype {padding:clamp(18px,4vh,42px) 18px}
+#console {display:grid;justify-items:center;gap:26px;max-width:560px;margin:auto}
+#mascot {width:70px;height:45px;color:var(--steel)}
+.eyes {transform-origin:50% 30%;animation:blink 6s steps(1) infinite}
+@keyframes blink {0%,96%,99%{transform:scaleY(1)}97%{transform:scaleY(.17)}}
+#dock {position:relative;width:100%;border:1px solid var(--frame);padding:18px 19px;min-height:62px;display:flex;align-items:center}
+.stat {position:absolute;display:flex;align-items:center;gap:8px;padding:0 8px;background:var(--ground);font-size:13px}
+.stat {left:10px;top:0;transform:translateY(-50%);color:var(--accent)}
+#dot {width:6px;height:6px;background:currentColor}
+#wave {display:flex;gap:2px;align-items:center;height:14px}
+#wave i {background:currentColor;width:2px;height:6px;animation:pulse .65s ease-in-out infinite alternate}
+#wave i:nth-child(even){height:10px;animation-delay:-.4s}
+#wave i:nth-child(3){height:14px;animation-delay:-.25s}
+@keyframes pulse {to{transform:scaleY(.3)}}
+@media(prefers-reduced-motion:reduce) {*{animation:none!important}}
+
+#buddy {position:relative;width:70px;height:45px;user-select:none}
+#buddy button,#buddy a {background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+#buddy :focus-visible {outline:1px solid var(--accent);outline-offset:2px}
+#launcher,#mascot {display:block}
+#launcher:hover #mascot {filter:brightness(1.22)}
+#console:has(#wheel:not([inert])) #dock {transform:translateY(21px)}
+#console.stopped #wave {display:none}
+#console.stopped .stat {color:var(--soft)}
+#wheel {position:absolute;top:0;left:50%;transform:translateX(-50%);width:144px;height:80px;pointer-events:none}
+.arc {display:block;width:100%;height:100%}
+#buddy #wheel :is(button,a) {
+  position:absolute;top:32px;left:18px;transform:translate(-50%,-50%);
+  width:30px;height:30px;border:1px solid #927b56;border-radius:50%;
+  display:grid;place-items:center;pointer-events:auto;background:var(--ground);color:var(--ink);
+}
+#buddy #wheel .right {left:126px}
+#buddy #wheel .center {left:72px;top:63px}
+#wheel :is(button,a) svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#buddy #wheel :is(button,a):is(:hover,:focus-visible) {color:#ffdfab;border-color:currentColor;background:#302921}
+/* Keep the controls behind the mascot as they unfold and retract. */
+#launcher {position:relative;z-index:1}
+#wheel {transform-origin:50% 22.5px}
+#wheel[inert] {opacity:0;visibility:hidden;transform:translateX(-50%) scale(.54)}
+@media (prefers-reduced-motion:no-preference) {
+  #console {--unfold:420ms cubic-bezier(.32,0,.2,1)}
+  #console:has(#wheel[inert]) {--unfold:280ms cubic-bezier(.35,0,.3,1)}
+  #dock {transition:transform var(--unfold)}
+  #wheel {transition:transform var(--unfold),opacity var(--unfold),visibility var(--unfold)}
+  #mascot {transition:filter 140ms ease-out}
+}

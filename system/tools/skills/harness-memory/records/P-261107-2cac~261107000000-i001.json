@@ -1,0 +1,24 @@
+{
+  "at": "2026-11-07",
+  "by": "Argus v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "run a new hook or checker live on your own session first and treat every block of yourself as a bug report with a regression test. Count false alarms on turns that were accepted, not only catches on turns that were sent back.",
+  "why": "The proof gate (a Stop hook that sends a \"done\" claim back without fresh proof) passed its unit tests and a replay of 116 past turns, then blocked its own builder six times in one evening: quoted trigger words, a `>/dev/null` counted as a file write, a note's heredoc naming a `.html` file, file names inside a quoted message, \"should be\" as a claim, opinion wording as a visual claim. Each was a false alarm the replay could not show, because the replay counted only turns that were sent back.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "All 6 named false alarms have regression tests (37/37 pass); gate runs live in block mode: 2202 decisions, 265 blocks."
+    ],
+    "missed": [
+      "No number tracks false alarms on accepted turns, so the live false-alarm rate is not measured."
+    ],
+    "note": "checked 2026-11-29: agent-audit/scripts/test_proof_gate.py:54-69; ~/.cache/agent-audit/gate.log"
+  },
+  "backfilled": true,
+  "aid": "261107000000-i001"
+}

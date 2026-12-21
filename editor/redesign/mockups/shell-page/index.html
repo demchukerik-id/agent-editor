@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shell page and picker sections · mockup</title>
+<style>
+  :root { --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace; --bg: #161519; --line: #3d4049; --dim: #7d828c; --faint: #555a63;
+    --on: #d7d7d7; --gold: #e0a43c; --amber: #e2a23c; --green: #6fae7f; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0b0d10; color: var(--on); font: 13px var(--mono); overflow: hidden; }
+  button { font: inherit; color: inherit; }
+  .mk { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid #20262c; color: var(--dim); font-size: 12px; white-space: nowrap; }
+  .mk b { color: var(--on); font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 5px; border: 1px solid #c98e3a; border-radius: 3px; color: #f0c98a; }
+  .chip small { color: var(--dim); }
+
+  /* the group's window: one background everywhere (the agents' tab background) */
+  .win { position: absolute; top: 30px; bottom: 44px; left: 0; right: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .tabs { height: 30px; display: flex; background: #100f12; border-bottom: 1px solid #26252b; }
+  .tab { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--bg); border-top: 1px solid var(--gold); border-right: 1px solid #26252b; color: #f0c98a; }
+  .tab button { all: unset; cursor: pointer; color: var(--dim); } .tab button:hover { color: #fff; }
+  .stage { flex: 1; position: relative; min-height: 0; }
+
+  /* picker */
+  #picker { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
+  .v-picker #picker { display: flex; }
+  .boxes { position: relative; width: 600px; }
+  .box { width: 300px; border: 1px solid var(--line); padding: 8px 10px 6px; }
+  .box button { all: unset; cursor: pointer; display: flex; width: 100%; padding: 3px 0; color: var(--dim); }
+  .box button::before { content: '  '; white-space: pre; }
+  .box button.on { color: var(--on); } .box button.on::before { content: '❯ '; color: var(--gold); }
+  .box button small { margin-left: auto; font-size: 11px; color: var(--faint); }
+  .box button .go { margin-left: 8px; color: #4a4e56; }
+  .box button.on .go { color: #9aa0a9; } .box button.open .go { color: var(--gold); }
+  .box h6 { margin: 0; padding: 3px 0 2px 3px; font: inherit; font-size: 11px; color: var(--faint); white-space: pre; }
+  .box .sep { height: 1px; margin: 6px 0 4px 18px; background: #34373f; }
+  .box .hint { margin: 6px -10px 0; padding: 5px 10px 0; border-top: 1px solid #2a2d35; color: var(--faint); font-size: 11px; white-space: nowrap; }
+  #box.split { border: 0; padding: 0; } #box.split .box { padding: 6px 10px; margin-bottom: 10px; } #box.split .box.here { border-color: #7d828c; }
+  .hint2 { padding: 0 11px; color: var(--faint); font-size: 11px; white-space: nowrap; }
+  #sub, #third { position: absolute; left: 308px; top: 0; width: 260px; display: none; } .subopen #sub, .thirdopen #third { display: block; }
+  #third { left: 576px; } .boxes { width: 836px; }
+
+  /* shell page */
+  #term { position: absolute; inset: 0; display: none; flex-direction: column; padding: 0 0 10px; cursor: text; }
+  .v-term #term { display: flex; }
+  #out { flex: 1; overflow: hidden; padding: 12px 22px 0; white-space: pre-wrap; line-height: 1.5; color: #c4c8ce; }
+  .cur { display: inline-block; width: 8px; height: 15px; background: #c4c8ce; vertical-align: -2px; animation: bl 1s steps(1) infinite; } @keyframes bl { 50% { opacity: 0; } }
+  .dim { color: var(--dim); } .faint { color: var(--faint); } .gold { color: var(--gold); }
+  kbd { font: 11px var(--mono); color: #c9c1bb; border: 1px solid #453e3a; border-radius: 3px; padding: 0 6px; margin-right: 6px; }
+  /* 1 strip: the same place an agent's name strip sits */
+  .strip { display: flex; align-items: center; gap: 14px; padding: 12px 22px 11px; border-bottom: 1px solid #2a2d35; }
+  .strip svg { width: 34px; height: 34px; } .strip b { font-weight: 700; color: #ece6e1; } .strip small { color: var(--dim); margin-left: 6px; font-size: 12px; }
+  .strip .path { color: var(--dim); margin-top: 3px; } .strip .keys span, .rule span { display: inline-flex; align-items: center; gap: 5px; }
+  .strip .keys { margin-left: auto; display: flex; gap: 22px; color: var(--faint); font-size: 12px; }
+  /* 2 card: a boxed start note in the picker's look */
+  .card { position: relative; width: 430px; margin: 22px 22px 4px; border: 1px solid var(--line); padding: 12px 14px 9px; }
+  .card .lab { position: absolute; top: -9px; left: 10px; padding: 0 7px; background: var(--bg); color: #ece6e1; } .card .lab small { color: var(--dim); }
+  .card div { display: flex; align-items: center; padding: 2px 0; color: var(--dim); } .card i { font-style: normal; width: 104px; color: var(--faint); display: flex; align-items: center; gap: 4px; }
+  .card .k { padding: 3px 0; } .card kbd, .rule kbd, .strip kbd { margin: 0; color: #e6e0da; border-color: #5d554f; }
+  /* 3 line: one ruled line, nothing else */
+  .rule { display: flex; align-items: center; gap: 10px; padding: 12px 22px 0; color: var(--dim); white-space: nowrap; }
+  .rule::before { content: ''; width: 14px; height: 1px; background: #34373f; } .rule i { flex: 1; height: 1px; background: #34373f; } .rule::after { content: ''; width: 14px; height: 1px; background: #34373f; }
+  .rule b { font-weight: 400; color: #ece6e1; }
+  .tag { color: var(--bg); background: #8a8f98; padding: 0 5px; border-radius: 2px; font-size: 11px; }
+
+  /* agent page: the tab carries the agent's name, the page opens on the same card */
+  #agent { position: absolute; inset: 0; display: none; color: #c4c8ce; } .v-agent #agent { display: block; }
+
+  /* option tags */
+  .opt { position: absolute; display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 10.5px; z-index: 5; }
+  .opt em { font-style: normal; color: var(--amber); margin-right: 2px; }
+  .opt button { all: unset; cursor: pointer; background: rgba(226, 162, 60, .1); border: 1px solid rgba(226, 162, 60, .55); color: #f0c98a; border-radius: 3px; padding: 1px 7px; }
+  .opt button.on { background: var(--amber); color: #1a1408; font-weight: 600; } .opt button.pick::after { content: " •"; }
+  .notags .opt { display: none; }
+  .optW { left: 0; top: -78px; } .optP { left: 0; top: -54px; } .optS { left: 0; top: -30px; } .optD { right: 22px; bottom: 16px; }
+
+  .demo { position: absolute; bottom: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-top: 1px solid #20262c; font-size: 12px; }
+  .demo button { background: #1a2027; border: 1px solid #36404a; border-radius: 4px; padding: 5px 11px; cursor: pointer; } .demo button:hover { border-color: #7cc8ea; }
+  .demo label { margin-left: auto; color: var(--dim); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="mk"><b>Shell page and picker sections</b><span>mockup · made by</span>
+  <span class="chip" title="Nimbus v1.0 built this whole page on 2026-12-11"><svg width="14" height="12" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M1 0h5v1h1v1H0V1h1z" fill="#c98e3a"/><path d="M2 2h3v3H2z" fill="#cbbba6"/></svg>Nimbus <small>v1.0 · whole page</small></span>
+  <span id="upd"></span></div>
+
+<div class="win" id="win">
+  <div class="tabs" id="tabs"><div class="tab"><span id="tabname"></span><button id="tabx" title="Close">✕</button></div></div>
+  <div class="stage">
+    <div id="picker">
+      <div class="boxes">
+        <div class="opt optW" data-o="word"><em>word</em></div>
+        <div class="opt optP" data-o="rows"><em>first list</em></div>
+        <div class="opt optS" data-o="sep"><em>harness and console</em></div>
+        <div class="box" id="box"></div>
+        <div class="box" id="sub"></div>
+        <div class="box" id="third"></div>
+      </div>
+    </div>
+    <div id="term">
+      <div id="head"></div>
+      <div id="out"></div>
+      <div class="opt optD" data-o="page"><em>page design</em></div>
+    </div>
+    <div id="agent"></div>
+  </div>
+</div>
+
+<div class="demo">
+  <button data-d="reset">1 Picker</button><button data-d="ps">2 Open powershell</button><button data-d="wsl">3 Open wsl</button><button data-d="ls">4 Run a command</button>
+  <button data-d="back">5 Alt + ← (back)</button><button data-d="claude">6 Open claude</button><button data-d="reset">Reset</button>
+  <label><input type="checkbox" id="tags" checked> option tags</label>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const OPTS = { word: ['consoles', 'terminals', 'shells', 'command lines'], rows: ['two rows, each with a side list', 'every one is a row'], sep: ['two boxes', 'one box, a line between', 'one box'], page: ['card', 'strip', 'line'] };   // first entry = the pick (the user's)
+const ONE = ['console', 'terminal', 'shell', 'command line'];   // the same word for a single row
+const SHELLS = {
+  powershell: { ver: '5.1', path: 'C:\\Users\\alex\\project', tag: 'ps', files: 'Mode   Length  Name\n----   ------  ----\nd----          src\n-a---    1204  README.md\n-a---     311  package.json' },
+  cmd: { ver: '10.0', path: 'C:\\Users\\alex\\project', tag: 'cmd', files: ' Directory of C:\\Users\\alex\\project\n\n<DIR>          src\n         1,204 README.md\n           311 package.json' },
+  wsl: { ver: 'Ubuntu 24.04', path: '~/project', tag: 'wsl', files: 'README.md  package.json  src' },
+};
+const st = Object.assign({ word: 0, rows: 0, sep: 0, page: 0, tags: true }, JSON.parse(sessionStorage.getItem('sp4') || '{}'));
+let view = 'picker', shell = 'powershell', lines = [], typed = '', at = 0, sub = null, sat = 0, third = null, tat = 0, lastShell = 'powershell', lastHarness = 'claude';
+
+// first list: a section of shells and a section of harnesses
+// first list. Pick 1: two rows, "harness" and the consoles' word, each opening a box beside it. Pick 2: every harness and console is a row.
+const HARNESS = ['claude', 'codex'];
+const rows = () => st.rows === 0
+  ? [{ k: 'harness', small: lastHarness, more: 1 }, { k: 'shell', label: ONE[st.word], small: lastShell, more: 1 }]
+  : [{ head: 'harnesses', k: 'claude', more: 1 }, { k: 'codex', more: 1 }, { gap: true, head: OPTS.word[st.word], k: 'powershell' }, { k: 'cmd' }, { k: 'wsl', small: 'Ubuntu' }];
+const ACTS = [{ k: 'accounts', small: 'alex@gmail.com', more: 1 }, { k: 'resume', small: '5', more: 1 }];   // what a harness offers
+// second list: the harnesses, the consoles, or (pick 2) what one harness offers
+const subRows = () => sub === 'shell' ? Object.keys(SHELLS).map((k) => ({ k, small: k === 'wsl' ? 'Ubuntu' : '' }))
+  : sub === 'harness' ? HARNESS.map((k) => ({ k, more: 1 })) : ACTS;
+const html = (list, on, open) => list.map((r, i) => `${r.gap ? '<div class="sep"></div>' : ''}${r.head ? `<h6>  ${r.head}</h6>` : ''}<button data-i="${i}" class="${i === on ? 'on' : ''}${open === r.k ? ' open' : ''}">${r.label || r.k}${r.small ? `<small>${r.small}</small>` : ''}${r.more ? `<span class="go"${r.small ? '' : ' style="margin-left:auto"'}>→</span>` : ''}</button>`).join('');
+
+const prompt = () => { const s = SHELLS[shell], short = s.path.split(/[\\\\/]/).pop();
+  const page = OPTS.page[st.page];
+  return page === 'strip' ? `<span class="dim">${short}</span> <span class="gold">❯</span> `
+    : page === 'card' ? `<span class="faint">${s.path}</span>\n<span class="gold">❯</span> `
+    : `<span class="tag">${s.tag}</span> ${short} <span class="dim">›</span> `; };
+const head = () => { const s = SHELLS[shell];
+  const icon = '<svg viewBox="0 0 34 34" fill="none" stroke="#b9c2ca" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="28" height="22" rx="3"/><path d="M10 13l5 4-5 4M18 21h6"/></svg>';
+  const page = OPTS.page[st.page], back = '<kbd>Alt</kbd>+<kbd>←</kbd>';
+  return page === 'strip' ? `<div class="strip">${icon}<div><b>${shell}</b><small>${s.ver}</small><div class="path">${s.path}</div></div><div class="keys"><span>${back}picker</span><span><kbd>exit</kbd>close</span></div></div>`
+    : page === 'card' ? `<div class="card"><span class="lab">${shell} <small>${s.ver}</small></span><div><i>folder</i>${s.path}</div><div class="k"><i>${back}</i>back to the picker</div><div class="k"><i><kbd>exit</kbd><kbd>Enter</kbd></i>close this window</div></div>`
+    : `<div class="rule"><b>${shell}</b><span>${s.path}</span><i></i><span>${back} picker</span></div>`; };
+// an agent's page: the same card, with what it runs on
+const agentHead = (name) => `<div class="card"><span class="lab">${name} <small>v1.0</small></span><div><i>harness</i>${shell}</div><div><i>account</i>alex@gmail.com</div><div><i>folder</i>C:\\Users\\alex\\project</div><div class="k"><i><kbd>Esc</kbd></i>stop what it is doing</div></div>`;
+
+function paint() {
+  $('#win').className = `win v-${view}` + (sub ? ' subopen' : '') + (third ? ' thirdopen' : '') + (st.tags ? '' : ' notags');
+  $('#tags').checked = st.tags; sessionStorage.setItem('sp4', JSON.stringify(st));
+  $$('.opt').forEach((o) => o.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', st[o.dataset.o] === i)));
+  $('#tabs').style.visibility = view === 'picker' ? 'hidden' : 'visible';
+  const agent = shell === 'claude' ? 'Juniper' : 'Pike';
+  $('#tabname').textContent = view === 'agent' ? `${agent} v1.0` : shell;
+  if (view === 'picker') {
+    const list = rows(); at = Math.min(at, list.length - 1);
+    const keys = `↑ ↓ Enter · → more · Esc ${lastShell}`, split = st.rows === 0 && st.sep === 0;
+    $('#box').className = 'box' + (split ? ' split' : '');
+    // two boxes: harness and console each sit in a box of their own, the marked one with a lighter edge
+    $('#box').innerHTML = split ? list.map((r, i) => `<div class="box${i === at ? ' here' : ''}">${html([r], i === at ? 0 : -1, sub).replace('data-i="0"', `data-i="${i}"`)}</div>`).join('') + `<div class="hint2">${keys}</div>`
+      : html(st.rows === 0 && st.sep === 1 ? list.map((r, i) => i ? { ...r, gap: true } : r) : list, at, sub) + `<div class="hint">${keys}</div>`;
+    $$('#box button').forEach((b) => { const i = +b.dataset.i; b.onmouseenter = () => { if (at !== i && !sub) { at = i; paint(); } }; b.onclick = (e) => { at = i; e.target.classList.contains('go') ? right() : enter(); }; });
+    if (sub) {
+      $('#sub').innerHTML = html(subRows(), sat, third) + `<div class="hint">↑ ↓ Enter · ${sub === 'shell' ? '' : '→ more · '}← back</div>`;
+      $('#sub').style.top = $$('#box button')[at].offsetTop - (split ? 7 : 9) + 'px';
+      $$('#sub button').forEach((b) => { const i = +b.dataset.i; b.onmouseenter = () => { if (sat !== i && !third) { sat = i; paint(); } }; b.onclick = (e) => { sat = i; e.target.classList.contains('go') ? right() : enter(); }; });
+    }
+    if (third) {
+      $('#third').innerHTML = html(ACTS, tat) + '<div class="hint">↑ ↓ Enter · ← back</div>';
+      $('#third').style.top = $('#sub').offsetTop + $$('#sub button')[sat].offsetTop - 9 + 'px';
+      $$('#third button').forEach((b) => { const i = +b.dataset.i; b.onmouseenter = () => { if (tat !== i) { tat = i; paint(); } }; b.onclick = () => openAgent(third); });
+    }
+  } else if (view === 'term') {
+    $('#head').innerHTML = head();
+    $('#out').innerHTML = lines.map((l) => l.cmd !== undefined ? prompt() + l.cmd : `<span class="dim">${l.out}</span>`).join('\n') + (lines.length ? '\n' : '') + prompt() + typed.replace(/</g, '&lt;') + '<i class="cur"></i>';
+  } else $('#agent').innerHTML = agentHead(agent) + `<div style="padding: 14px 22px">&gt; <i class="cur"></i></div>`;
+}
+for (const o of $$('.opt')) OPTS[o.dataset.o].forEach((t, i) => {
+  const b = document.createElement('button'); b.textContent = `${i + 1} ${t}`; if (!i) b.className = 'pick'; b.title = i ? 'Other option' : "Nimbus's pick";
+  b.onclick = (e) => { e.stopPropagation(); st[o.dataset.o] = i; if (o.dataset.o === 'rows' || o.dataset.o === 'sep') { sub = third = null; at = 0; } paint(); }; o.appendChild(b);
+});
+const toPicker = () => { view = 'picker'; sub = third = null; at = Math.max(0, rows().findIndex((r) => r.k === 'harness' || r.k === lastHarness)); paint(); };
+const openShell = (k) => { shell = lastShell = k; view = 'term'; lines = []; typed = ''; sub = third = null; paint(); };
+const openAgent = (k) => { shell = lastHarness = k; view = 'agent'; sub = third = null; paint(); };
+// → opens the box beside the marked row, when it has one
+function right() {
+  if (sub === 'harness') { third = subRows()[sat].k; tat = 0; return paint(); }
+  if (sub) return;
+  const r = rows()[at]; if (!r.more) return;
+  sub = r.k; sat = sub === 'shell' ? Object.keys(SHELLS).indexOf(lastShell) : sub === 'harness' ? HARNESS.indexOf(lastHarness) : 0; paint();
+}
+// Enter takes the marked row: a console opens, a harness starts a new agent, "harness" and the consoles' row use the one used last
+function enter() {
+  if (third) return openAgent(third);
+  if (sub === 'shell') return openShell(subRows()[sat].k);
+  if (sub === 'harness') return openAgent(subRows()[sat].k);
+  if (sub) return openAgent(sub);
+  const k = rows()[at].k; k === 'shell' ? openShell(lastShell) : k === 'harness' ? openAgent(lastHarness) : SHELLS[k] ? openShell(k) : openAgent(k);
+}
+function run(cmd) {
+  const c = cmd.trim().toLowerCase();
+  if (c === 'back') return toPicker();
+  if (c === 'exit') return toPicker();
+  if (c === 'clear' || c === 'cls') { lines = []; typed = ''; return paint(); }
+  lines.push({ cmd });
+  if (c === 'ls' || c === 'dir') lines.push({ out: SHELLS[shell].files });
+  else if (c) lines.push({ out: `(the real ${shell} runs "${cmd.trim()}" here)` });
+  typed = ''; paint();
+}
+$('#tabx').onclick = toPicker;
+$('#tags').onchange = (e) => { st.tags = e.target.checked; paint(); };
+$$('.demo button').forEach((b) => b.onclick = () => {
+  const d = b.dataset.d;
+  if (d === 'reset') { lastShell = 'powershell'; lastHarness = 'claude'; toPicker(); } else if (d === 'ps') openShell('powershell'); else if (d === 'wsl') openShell('wsl');
+  else if (d === 'claude') openAgent('claude');
+  else if (d === 'back') toPicker();
+  else { if (view !== 'term') openShell(lastShell); run(shell === 'wsl' ? 'ls' : 'dir'); }
+  b.blur();
+});
+addEventListener('keydown', (e) => {
+  if (view === 'term' && e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); return toPicker(); }   // the key for "back"
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  const k = e.key;
+  if (view === 'term') {
+    if (k === 'Enter') run(typed); else if (k === 'Backspace') { typed = typed.slice(0, -1); paint(); } else if (k.length === 1) { typed += k; paint(); } else return;
+  } else if (view === 'picker') {
+    const d = k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0;
+    if (third) {
+      if (d) { tat = (tat + d + ACTS.length) % ACTS.length; paint(); } else if (k === 'Enter') enter(); else if (k === 'ArrowLeft' || k === 'Escape') { third = null; paint(); } else return;
+    } else if (sub) {
+      const n = subRows().length;
+      if (d) { sat = (sat + d + n) % n; paint(); } else if (k === 'Enter') enter(); else if (k === 'ArrowRight') right(); else if (k === 'ArrowLeft' || k === 'Escape') { sub = null; paint(); } else return;
+    } else if (d) { const n = rows().length; at = (at + d + n) % n; paint(); }
+    else if (k === 'ArrowRight') right(); else if (k === 'Enter') enter(); else if (k === 'Escape') openShell(lastShell); else return;
+  } else if (k === 'Escape') toPicker(); else return;
+  e.preventDefault();
+});
+const m = new Date(document.lastModified), p2 = (n) => String(n).padStart(2, '0');
+$('#upd').textContent = `· updated ${m.getMonth() + 1}-${p2(m.getDate())} ${p2(m.getHours())}:${p2(m.getMinutes())}`;
+toPicker();
+
+// live reload: the open tab reloads itself when index.version.js changes
+let seen = null;
+setInterval(() => { const s = document.createElement('script'); s.src = 'index.version.js?' + Date.now();
+  s.onload = () => { s.remove(); if (seen === null) seen = window.PAGE_VERSION; else if (window.PAGE_VERSION !== seen) location.reload(); }; s.onerror = () => s.remove(); document.head.appendChild(s); }, 1000);
+</script>
+</body>
+</html>

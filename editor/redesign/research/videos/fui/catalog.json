@@ -1,0 +1,1294 @@
+[
+  {
+    "id": "br-rings-boot",
+    "title": "Concentric rings boot and fade",
+    "source": {
+      "work": "Blade Runner 2049 / Territory Studio",
+      "video_title": "BladeRunner2049 | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=H07HumKRQKE",
+      "t_start": 0.0,
+      "t_end": 4.0
+    },
+    "kind": "boot",
+    "tags": [
+      "rings",
+      "fade",
+      "zoom",
+      "ambient",
+      "monochrome"
+    ],
+    "mechanism": "From black, a field of thin concentric rings fades up over ~400 ms while the whole set slowly scales outward. A small center glyph forms (~0.7-1.1 s). Around 2.7 s one inner ring brightens to a heavier stroke over ~440 ms and small orbit dots appear on it. The whole field fades to black in ~360 ms.",
+    "duration_ms": 400,
+    "stagger_ms": null,
+    "easing": "ease-out fade-up, then slow linear zoom",
+    "first_mover": "line",
+    "clip": "clips/br-rings-boot.mp4",
+    "poster": "clips/br-rings-boot.png",
+    "strip": "clips/br-rings-boot-strip.png",
+    "fit": 3,
+    "use_in_editor": "App launch splash only: hairline rings fade up 400 ms, one ring brightens as the 'ready' beat, fade out 360 ms. Too long for anything repeated."
+  },
+  {
+    "id": "br-sample-tags",
+    "title": "Label chips attach then truncate",
+    "source": {
+      "work": "Blade Runner 2049 / Territory Studio",
+      "video_title": "BladeRunner2049 | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=H07HumKRQKE",
+      "t_start": 63.0,
+      "t_end": 65.0
+    },
+    "kind": "text-decode",
+    "tags": [
+      "label",
+      "chip",
+      "truncate",
+      "stagger",
+      "black-box"
+    ],
+    "mechanism": "A black label chip ('SAMPLE 45-27') grows in from its anchor at the left over ~240 ms (f14-20 at 25 fps). A second chip appears 440 ms after the first. Then the first chip collapses: its text is trimmed character by character until only a small black block remains, in ~240 ms (f30-36). Hard cut follows.",
+    "duration_ms": 240,
+    "stagger_ms": 440,
+    "easing": "linear, character-stepped",
+    "first_mover": "fill",
+    "clip": "clips/br-sample-tags.mp4",
+    "poster": "clips/br-sample-tags.png",
+    "strip": "clips/br-sample-tags-strip.png",
+    "fit": 4,
+    "use_in_editor": "Inline tags on editor tabs or breadcrumbs: a chip reveals left-to-right in 240 ms, and on dismiss its text trims char by char to a block before it disappears."
+  },
+  {
+    "id": "br-chip-collapse",
+    "title": "White chip shrinks to a pivot, panel wipes in",
+    "source": {
+      "work": "Blade Runner 2049 / Territory Studio",
+      "video_title": "BladeRunner2049 | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=H07HumKRQKE",
+      "t_start": 64.0,
+      "t_end": 66.0
+    },
+    "kind": "screen-transition",
+    "tags": [
+      "chip",
+      "collapse",
+      "wipe",
+      "handoff"
+    ],
+    "mechanism": "A white label chip shrinks horizontally at a steady rate for ~600 ms (f6-21) until it is a small square, then a thin vertical bar for 2 frames. A photo panel wipes in from the right in ~80 ms (f23-25) and a new smaller chip snaps onto the panel's top-left corner.",
+    "duration_ms": 680,
+    "stagger_ms": null,
+    "easing": "linear shrink, then snap wipe",
+    "first_mover": "fill",
+    "clip": "clips/br-chip-collapse.mp4",
+    "poster": "clips/br-chip-collapse.png",
+    "strip": "clips/br-chip-collapse-strip.png",
+    "fit": 3,
+    "use_in_editor": "Command-palette to result handoff: the input chip compresses to a cursor-width bar, then the result panel wipes in in 80 ms with its label snapping to the corner."
+  },
+  {
+    "id": "br-bars-stack",
+    "title": "Bars stack one at a time",
+    "source": {
+      "work": "Blade Runner 2049 / Territory Studio",
+      "video_title": "BladeRunner2049 | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=H07HumKRQKE",
+      "t_start": 71.5,
+      "t_end": 74.0
+    },
+    "kind": "meter-fill",
+    "tags": [
+      "bars",
+      "stack",
+      "snap",
+      "meter"
+    ],
+    "mechanism": "Horizontal mint bars in a column appear one by one, each in a single frame with no tween. Gaps between new bars vary (est. 400-1000 ms). A small icon beside it toggles from 2 to 3 vertical bars over f41-47.",
+    "duration_ms": 40,
+    "stagger_ms": 600,
+    "easing": "snap (1 frame), irregular stagger",
+    "first_mover": "fill",
+    "clip": "clips/br-bars-stack.mp4",
+    "poster": "clips/br-bars-stack.png",
+    "strip": "clips/br-bars-stack-strip.png",
+    "fit": 4,
+    "use_in_editor": "Background task / build-step meter: each finished step adds one bar that snaps in with no tween. Irregular timing reads as real work."
+  },
+  {
+    "id": "br-triangle-pill",
+    "title": "Triangle glyph line-draws and settles",
+    "source": {
+      "work": "Blade Runner 2049 / Territory Studio",
+      "video_title": "BladeRunner2049 | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=H07HumKRQKE",
+      "t_start": 75.5,
+      "t_end": 79.0
+    },
+    "kind": "boot",
+    "tags": [
+      "glyph",
+      "line-draw",
+      "double-outline",
+      "pill-label"
+    ],
+    "mechanism": "A pill label snaps in within one frame next to a rotating ring. In the next shot a triangle glyph draws as two offset outlines that slide and rotate toward each other for ~1.1 s (f50-78), converging on one crisp outline. The small solid inner triangle lights last.",
+    "duration_ms": 1100,
+    "stagger_ms": null,
+    "easing": "ease-out convergence",
+    "first_mover": "line",
+    "clip": "clips/br-triangle-pill.mp4",
+    "poster": "clips/br-triangle-pill.png",
+    "strip": "clips/br-triangle-pill-strip.png",
+    "fit": 2,
+    "use_in_editor": "Logo / agent-avatar intro only: two offset outlines converge into one. 1.1 s is too long for UI chrome."
+  },
+  {
+    "id": "br-record-incomplete",
+    "title": "Error text blinks 3x, frame collapses to a line",
+    "source": {
+      "work": "Blade Runner 2049 / Territory Studio",
+      "video_title": "BladeRunner2049 | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=H07HumKRQKE",
+      "t_start": 83.55,
+      "t_end": 85.8
+    },
+    "kind": "close",
+    "tags": [
+      "error",
+      "blink",
+      "collapse",
+      "cursor"
+    ],
+    "mechanism": "The text 'RECORD INCOMPLETE' blinks inside a hairline frame. It is on 2 frames, dim 2, on 3, dim 2, on 3, dim 2 (blink period ~160 ms, three blinks), then holds. It disappears in one frame. The frame's side edges converge to a single centered vertical line in ~160 ms. The line holds ~400 ms and fades, leaving only a small cursor block.",
+    "duration_ms": 160,
+    "stagger_ms": null,
+    "easing": "stepped blink, then fast linear converge",
+    "first_mover": "text",
+    "clip": "clips/br-record-incomplete.mp4",
+    "poster": "clips/br-record-incomplete.png",
+    "strip": "clips/br-record-incomplete-strip.png",
+    "fit": 5,
+    "use_in_editor": "Failed-action toast: three 160 ms blinks, then hold. On dismiss the text cuts out, the bracket frame collapses to a center line in 160 ms and fades."
+  },
+  {
+    "id": "ma-contact-blink",
+    "title": "CONTACT overlay with soft blink",
+    "source": {
+      "work": "The Martian / Territory Studio",
+      "video_title": "The Martian | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=AnGCcL2TVd8",
+      "t_start": 14.93,
+      "t_end": 16.95
+    },
+    "kind": "notification",
+    "tags": [
+      "alert",
+      "overlay",
+      "dim-background",
+      "blink"
+    ],
+    "mechanism": "Readouts tick down (each value holds 133-200 ms). On contact an orange 'CONTACT' word fades in over ~100 ms while the data underneath dims to ~30%. The word then pulses softly: dim ~260 ms, bright ~330 ms, period ~630 ms, with each transition taking ~2 frames.",
+    "duration_ms": 100,
+    "stagger_ms": null,
+    "easing": "ease-in-out soft pulse",
+    "first_mover": "text",
+    "clip": "clips/ma-contact-blink.mp4",
+    "poster": "clips/ma-contact-blink.png",
+    "strip": "clips/ma-contact-blink-strip.png",
+    "fit": 4,
+    "use_in_editor": "Agent-finished / attention state on a panel: dim the panel to 30%, fade a status word in over 100 ms, pulse it with a ~630 ms period, at most 2 times."
+  },
+  {
+    "id": "ma-crewlog-thumbs",
+    "title": "Row slides out, next row in, thumbs light up",
+    "source": {
+      "work": "The Martian / Territory Studio",
+      "video_title": "The Martian | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=AnGCcL2TVd8",
+      "t_start": 66.5,
+      "t_end": 69.5
+    },
+    "kind": "list-reveal",
+    "tags": [
+      "list",
+      "row-slide",
+      "thumbnail",
+      "highlight",
+      "stagger"
+    ],
+    "mechanism": "The current row ('c2') slides up and out over ~230 ms (f5-12 at 30 fps). The next row ('c3') slides in from below over ~270 ms with an ease-out settle. Its thumbnails stay dim, then light one at a time from ~30% to full brightness in ~66 ms each, 700 ms apart.",
+    "duration_ms": 270,
+    "stagger_ms": 700,
+    "easing": "ease-out slide; fast brightness step",
+    "first_mover": "fill",
+    "clip": "clips/ma-crewlog-thumbs.mp4",
+    "poster": "clips/ma-crewlog-thumbs.png",
+    "strip": "clips/ma-crewlog-thumbs-strip.png",
+    "fit": 4,
+    "use_in_editor": "File-list paging and search results: the old block slides up 230 ms, the new block eases in 270 ms, and result rows brighten from 30% to 100% in 66 ms. Use a 40-60 ms stagger in the editor, not 700."
+  },
+  {
+    "id": "ma-list-highlight",
+    "title": "Soft scan band across a table",
+    "source": {
+      "work": "The Martian / Territory Studio",
+      "video_title": "The Martian | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=AnGCcL2TVd8",
+      "t_start": 74.2,
+      "t_end": 76.2
+    },
+    "kind": "loading",
+    "tags": [
+      "scan",
+      "table",
+      "band",
+      "sweep"
+    ],
+    "mechanism": "Over a dim data table, a soft lighter vertical band sweeps left to right in ~630 ms (f16-35). When it finishes, new rows of text snap in within one frame. A large index glyph flickers as a double image for 67 ms at the start.",
+    "duration_ms": 630,
+    "stagger_ms": null,
+    "easing": "linear sweep",
+    "first_mover": "fill",
+    "clip": "clips/ma-list-highlight.mp4",
+    "poster": "clips/ma-list-highlight.png",
+    "strip": "clips/ma-list-highlight-strip.png",
+    "fit": 4,
+    "use_in_editor": "Refresh of a table/list (git changes, problems panel): one faint band sweeps across in ~600 ms, then the new rows snap in."
+  },
+  {
+    "id": "ma-wind-digits",
+    "title": "Rolling digit odometer",
+    "source": {
+      "work": "The Martian / Territory Studio",
+      "video_title": "The Martian | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=AnGCcL2TVd8",
+      "t_start": 76.2,
+      "t_end": 78.6
+    },
+    "kind": "counter",
+    "tags": [
+      "odometer",
+      "digits",
+      "roll",
+      "scale"
+    ],
+    "mechanism": "A heading value rises 177 to 183 over ~1.47 s, about +1 every 200-270 ms. On the side scale the big numbers roll vertically from 220 to 230 over ~4 frames (133 ms), so each change slides instead of swapping.",
+    "duration_ms": 133,
+    "stagger_ms": null,
+    "easing": "ease-out vertical roll per digit",
+    "first_mover": "text",
+    "clip": "clips/ma-wind-digits.mp4",
+    "poster": "clips/ma-wind-digits.png",
+    "strip": "clips/ma-wind-digits-strip.png",
+    "fit": 5,
+    "use_in_editor": "Status-bar numbers (line/col, problem count, tokens): changed digits roll vertically in ~130 ms. Unchanged digits stay still."
+  },
+  {
+    "id": "ma-helmet-ring",
+    "title": "Ring arc grows with counter",
+    "source": {
+      "work": "The Martian / Territory Studio",
+      "video_title": "The Martian | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=AnGCcL2TVd8",
+      "t_start": 92.25,
+      "t_end": 94.25
+    },
+    "kind": "meter-fill",
+    "tags": [
+      "ring",
+      "arc",
+      "counter",
+      "coupled"
+    ],
+    "mechanism": "After a cut in, a numeric readout counts 13.5 to 18.9 over ~870 ms, about +0.2 per frame at 30 fps, linear. A thin orange arc around the ring grows in lockstep with the value.",
+    "duration_ms": 870,
+    "stagger_ms": null,
+    "easing": "linear",
+    "first_mover": "text",
+    "clip": "clips/ma-helmet-ring.mp4",
+    "poster": "clips/ma-helmet-ring.png",
+    "strip": "clips/ma-helmet-ring-strip.png",
+    "fit": 5,
+    "use_in_editor": "Context-window / quota ring: the arc and the number move together on the same linear tween (~800 ms), so they never disagree."
+  },
+  {
+    "id": "ma-o2-boosted",
+    "title": "Counter lands, label swaps, one blink",
+    "source": {
+      "work": "The Martian / Territory Studio",
+      "video_title": "The Martian | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=AnGCcL2TVd8",
+      "t_start": 94.33,
+      "t_end": 96.4
+    },
+    "kind": "counter",
+    "tags": [
+      "counter",
+      "status-label",
+      "confirm",
+      "blink"
+    ],
+    "mechanism": "A percentage counts 62.9 to 65.0 over ~870 ms and slows near the end (the last 0.2 takes ~6 frames). About 200 ms after it lands, the status word changes from 'BOOSTING' to 'BOOSTED' in one frame. The value and label then dim once for ~430 ms and return.",
+    "duration_ms": 870,
+    "stagger_ms": 200,
+    "easing": "ease-out counter; snap label",
+    "first_mover": "text",
+    "clip": "clips/ma-o2-boosted.mp4",
+    "poster": "clips/ma-o2-boosted.png",
+    "strip": "clips/ma-o2-boosted-strip.png",
+    "fit": 5,
+    "use_in_editor": "Long operations (install, index, deploy): the counter eases out, 200 ms later the verb snaps to past tense ('INDEXING' to 'INDEXED'), then one slow dim blink confirms."
+  },
+  {
+    "id": "ma-activated-alert",
+    "title": "Countdown hits zero, panel snaps red",
+    "source": {
+      "work": "The Martian / Territory Studio",
+      "video_title": "The Martian | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=AnGCcL2TVd8",
+      "t_start": 108.6,
+      "t_end": 110.9
+    },
+    "kind": "notification",
+    "tags": [
+      "countdown",
+      "state-change",
+      "snap",
+      "danger"
+    ],
+    "mechanism": "A timer counts down fast, from -00:00:73 to 00:00:00 in ~430 ms. On zero the whole panel's accent and the 'ACTIVATED' label switch to red in the same single frame, with no tween.",
+    "duration_ms": 33,
+    "stagger_ms": null,
+    "easing": "snap",
+    "first_mover": "fill",
+    "clip": "clips/ma-activated-alert.mp4",
+    "poster": "clips/ma-activated-alert.png",
+    "strip": "clips/ma-activated-alert-strip.png",
+    "fit": 3,
+    "use_in_editor": "Destructive-action timers (auto-close, auto-commit countdown) only: count fast, then switch state in one frame. Use the editor's warning colour, not full red."
+  },
+  {
+    "id": "ma-graph-marker",
+    "title": "Area graph slow morph",
+    "source": {
+      "work": "The Martian / Territory Studio",
+      "video_title": "The Martian | UI Reel | Territory Studio",
+      "url": "https://www.youtube.com/watch?v=AnGCcL2TVd8",
+      "t_start": 60.75,
+      "t_end": 62.75
+    },
+    "kind": "ambient",
+    "tags": [
+      "graph",
+      "morph",
+      "ambient",
+      "data"
+    ],
+    "mechanism": "Two filled area graphs morph their peaks continuously over ~1.6 s while a small marker rides one peak. There are no discrete events.",
+    "duration_ms": 1600,
+    "stagger_ms": null,
+    "easing": "continuous ease-in-out",
+    "first_mover": "fill",
+    "clip": "clips/ma-graph-marker.mp4",
+    "poster": "clips/ma-graph-marker.png",
+    "strip": "clips/ma-graph-marker-strip.png",
+    "fit": 2,
+    "use_in_editor": "Optional live-activity sparkline (CPU, agent tokens/s): continuous slow morph. Keep it out of the main editing area."
+  },
+  {
+    "id": "ob-diamond-draw",
+    "title": "Hairline draws, diamond forms, accent last",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 8.0,
+      "t_end": 10.0
+    },
+    "kind": "panel-open",
+    "tags": [
+      "hairline",
+      "line-draw",
+      "shape",
+      "accent",
+      "sequence"
+    ],
+    "mechanism": "A dot appears (272 ms), then a full-width hairline draws in a single frame (~33 ms). Tick marks appear at the top. The diamond's strokes extend from the top vertices in ~100 ms (f17-19), the outer chevrons split outward in ~170 ms, and the orange accent diamond fades in over ~67 ms. It is settled ~730 ms after the dot. Order: line, shape, split, colour.",
+    "duration_ms": 730,
+    "stagger_ms": null,
+    "easing": "snap line, ease-out shape",
+    "first_mover": "line",
+    "clip": "clips/ob-diamond-draw.mp4",
+    "poster": "clips/ob-diamond-draw.png",
+    "strip": "clips/ob-diamond-draw-strip.png",
+    "fit": 5,
+    "use_in_editor": "Panel/section open: draw the top hairline first (1-2 frames), then the brackets extend (100 ms), then content, then the single mint accent last. Total budget 250-350 ms in the editor."
+  },
+  {
+    "id": "ob-arcs-in",
+    "title": "Brackets close in while value counts",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 6.37,
+      "t_end": 8.37
+    },
+    "kind": "select-cursor",
+    "tags": [
+      "brackets",
+      "counter",
+      "arc-sweep",
+      "lock"
+    ],
+    "mechanism": "Small values count 0.5 to 1.0 over ~300 ms while two '( )' arcs close in toward center. After a brief glitch blur (~130 ms), a large circle arc sweeps around in ~300 ms and orange arc segments rotate in to lock.",
+    "duration_ms": 300,
+    "stagger_ms": null,
+    "easing": "ease-out converge",
+    "first_mover": "line",
+    "clip": "clips/ob-arcs-in.mp4",
+    "poster": "clips/ob-arcs-in.png",
+    "strip": "clips/ob-arcs-in-strip.png",
+    "fit": 4,
+    "use_in_editor": "Focus/selection lock on a panel: corner brackets close in toward the target in ~150-200 ms while the target's numbers settle."
+  },
+  {
+    "id": "ob-frame-linedraw",
+    "title": "Frame builds element by element",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 13.88,
+      "t_end": 16.2
+    },
+    "kind": "boot",
+    "tags": [
+      "line-draw",
+      "sequence",
+      "stagger",
+      "low-contrast"
+    ],
+    "mechanism": "From black: a diagonal line appears (217 ms), the A-shaped double lines draw in ~170 ms (f24-29), and a crossbar appears at 717 ms. A side icon follows at 1051 ms, a circle at 1218 ms and a crosshair at 1385 ms. Groups are 330, 167 and 167 ms apart. Each element fades from ~20% to full in 2-3 frames (67-100 ms).",
+    "duration_ms": 1170,
+    "stagger_ms": 167,
+    "easing": "short fade-ins, stepped stagger",
+    "first_mover": "line",
+    "clip": "clips/ob-frame-linedraw.mp4",
+    "poster": "clips/ob-frame-linedraw.png",
+    "strip": "clips/ob-frame-linedraw-strip.png",
+    "fit": 4,
+    "use_in_editor": "Workbench first paint: structure lines first, then panels, then icons, each fading in over 70-100 ms. Compress the stagger to 40-60 ms for the editor."
+  },
+  {
+    "id": "ob-coordinates-chip",
+    "title": "Icon to ring to label chip, and reverse close",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 22.4,
+      "t_end": 24.8
+    },
+    "kind": "panel-open",
+    "tags": [
+      "tooltip",
+      "label-slide",
+      "ring",
+      "open-close",
+      "reverse"
+    ],
+    "mechanism": "Open: a dot appears, a ring scales up from it in ~100 ms, a 'COORDINATES' label slides out of the icon in ~100 ms, and the ring stroke completes clockwise over ~330 ms. Close (f37-47): the ring shrinks to a dot and fades in ~100 ms, the label retracts into a small square, and the square fades, ~330 ms in all. The mirrored reopen runs the same order (chip first, label slides out in ~100 ms, arc ~230 ms).",
+    "duration_ms": 330,
+    "stagger_ms": 100,
+    "easing": "ease-out scale; linear stroke trace",
+    "first_mover": "line",
+    "clip": "clips/ob-coordinates-chip.mp4",
+    "poster": "clips/ob-coordinates-chip.png",
+    "strip": "clips/ob-coordinates-chip-strip.png",
+    "fit": 5,
+    "use_in_editor": "Tooltip / hover card: anchor dot, label slides out of the anchor (100 ms), hairline frame traces (150-200 ms). Close in reverse, faster: collapse to the anchor in ~100 ms."
+  },
+  {
+    "id": "ob-map-tools",
+    "title": "Map steps in, grid and toolbar populate",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 26.57,
+      "t_end": 29.4
+    },
+    "kind": "panel-open",
+    "tags": [
+      "map",
+      "dim",
+      "grid",
+      "toolbar",
+      "stagger"
+    ],
+    "mechanism": "A map appears with stepped, pixelated edges, dims from 100% to ~60% in ~170 ms, and a grid overlay fades in over ~500 ms. A side toolbar column snaps in at once, then its icons populate top-to-bottom over ~370 ms (est. ~100 ms stagger).",
+    "duration_ms": 500,
+    "stagger_ms": 100,
+    "easing": "ease-out dim and fade; stepped icon stagger",
+    "first_mover": "fill",
+    "clip": "clips/ob-map-tools.mp4",
+    "poster": "clips/ob-map-tools.png",
+    "strip": "clips/ob-map-tools-strip.png",
+    "fit": 3,
+    "use_in_editor": "Opening a large view (diff, minimap, graph): content dims to 60% so the overlay grid and tool icons can stagger in top-down."
+  },
+  {
+    "id": "ob-map-flash",
+    "title": "Selection square expands, one-frame flash, new content",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 30.6,
+      "t_end": 32.8
+    },
+    "kind": "screen-transition",
+    "tags": [
+      "select",
+      "zoom",
+      "flash",
+      "drill-down"
+    ],
+    "mechanism": "A small white square appears at the point of interest and its region highlights. The selection rectangle expands to the target bounds in ~100 ms (f14-17). There is a single-frame white flash, then the detailed content is there the next frame.",
+    "duration_ms": 133,
+    "stagger_ms": null,
+    "easing": "ease-out expand, 1-frame flash",
+    "first_mover": "fill",
+    "clip": "clips/ob-map-flash.mp4",
+    "poster": "clips/ob-map-flash.png",
+    "strip": "clips/ob-map-flash-strip.png",
+    "fit": 3,
+    "use_in_editor": "Go-to-definition / drill-down: the selection box expands to the new editor bounds in ~100 ms, then the new content. Replace the white flash with a 1-frame mint hairline flash."
+  },
+  {
+    "id": "ob-lat-counter",
+    "title": "Precision counter ease-in-out",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 33.3,
+      "t_end": 35.3
+    },
+    "kind": "counter",
+    "tags": [
+      "counter",
+      "decimals",
+      "mono",
+      "ease-in-out"
+    ],
+    "mechanism": "A 6-decimal coordinate runs from -25.72 to -69.91 over ~1.1 s. It starts slowly (-25.7 to -26.0 over the first ~10 frames), speeds up through the middle and slows again for the last 1.5 units.",
+    "duration_ms": 1100,
+    "stagger_ms": null,
+    "easing": "ease-in-out",
+    "first_mover": "text",
+    "clip": "clips/ob-lat-counter.mp4",
+    "poster": "clips/ob-lat-counter.png",
+    "strip": "clips/ob-lat-counter-strip.png",
+    "fit": 4,
+    "use_in_editor": "Large value jumps (file size, line count after a big paste): count the mono number with ease-in-out. Cap at 400-600 ms in the editor."
+  },
+  {
+    "id": "ob-meter-chevron",
+    "title": "Outline, marker, then segment meter fills",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 43.2,
+      "t_end": 45.2
+    },
+    "kind": "meter-fill",
+    "tags": [
+      "segments",
+      "meter",
+      "outline-first",
+      "sequence"
+    ],
+    "mechanism": "The panel fades in from black in ~200 ms. The pentagon outline is visible first, the small red center marker appears at ~470 ms, the segmented vertical meter lights bottom-up in ~170 ms (f18-23), and a red top tick comes last (~1040 ms).",
+    "duration_ms": 170,
+    "stagger_ms": null,
+    "easing": "stepped segment fill",
+    "first_mover": "line",
+    "clip": "clips/ob-meter-chevron.mp4",
+    "poster": "clips/ob-meter-chevron.png",
+    "strip": "clips/ob-meter-chevron-strip.png",
+    "fit": 5,
+    "use_in_editor": "Segmented progress meters (tests passed, build steps): outline first, then segments light bottom-up in ~170 ms, accent tick last."
+  },
+  {
+    "id": "ob-screen-rebuild",
+    "title": "Pixel-dissolve out, fragments rebuild",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 83.6,
+      "t_end": 85.6
+    },
+    "kind": "screen-transition",
+    "tags": [
+      "dissolve",
+      "glitch",
+      "rebuild"
+    ],
+    "mechanism": "The old graphics dissolve into scattered fragments over ~400 ms. New content appears as scattered white fragments over ~230 ms and resolves in the last ~70 ms. About 650 ms in all.",
+    "duration_ms": 650,
+    "stagger_ms": null,
+    "easing": "noisy, stepped",
+    "first_mover": "fill",
+    "clip": "clips/ob-screen-rebuild.mp4",
+    "poster": "clips/ob-screen-rebuild.png",
+    "strip": "clips/ob-screen-rebuild-strip.png",
+    "fit": 1,
+    "use_in_editor": "Avoid for everyday use (too noisy). At most a one-off reset/factory-default transition."
+  },
+  {
+    "id": "ob-terminate-frame",
+    "title": "HUD frame boots in groups, text last",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 91.9,
+      "t_end": 94.5
+    },
+    "kind": "boot",
+    "tags": [
+      "hud-frame",
+      "brackets",
+      "tick-ruler",
+      "sequence",
+      "text-last"
+    ],
+    "mechanism": "Outer arcs fade in faint (167 ms), side tick rulers at 568-668 ms, left data blocks at 668-835 ms, corner labels at ~1135 ms and center marks at ~1335 ms. The orange 'TERMINATE' word appears at ~2000 ms, its ring at ~2170 ms and its brackets at ~2500 ms. Groups are 330-500 ms apart, everything is low contrast, and the actionable text comes last.",
+    "duration_ms": 2400,
+    "stagger_ms": 400,
+    "easing": "stepped group fades",
+    "first_mover": "line",
+    "clip": "clips/ob-terminate-frame.mp4",
+    "poster": "clips/ob-terminate-frame.png",
+    "strip": "clips/ob-terminate-frame-strip.png",
+    "fit": 4,
+    "use_in_editor": "Dialog open order: frame hairlines, tick rulers, meta labels, then the primary action text last. Same order, total 250-300 ms with ~40 ms between groups."
+  },
+  {
+    "id": "ob-terminate-confirm",
+    "title": "Brackets converge, colour shifts, action word flickers",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 94.3,
+      "t_end": 96.3
+    },
+    "kind": "hold-confirm",
+    "tags": [
+      "confirm",
+      "brackets",
+      "colour-shift",
+      "danger",
+      "flicker"
+    ],
+    "mechanism": "A ring with '( )' brackets forms and the brackets close inward over ~200 ms. The whole element shifts teal to orange in ~67 ms (2 frames). The 'TERMINATE' label appears ~200 ms after the colour change and flickers dim twice (period ~270 ms) before it holds.",
+    "duration_ms": 200,
+    "stagger_ms": 200,
+    "easing": "ease-out converge; snap colour",
+    "first_mover": "line",
+    "clip": "clips/ob-terminate-confirm.mp4",
+    "poster": "clips/ob-terminate-confirm.png",
+    "strip": "clips/ob-terminate-confirm-strip.png",
+    "fit": 5,
+    "use_in_editor": "Hold-to-confirm destructive buttons (discard changes, kill agent): brackets converge on the button while held. On commit the colour snaps (67 ms), then the verb flickers once."
+  },
+  {
+    "id": "ob-table-cursor",
+    "title": "Cell cursor hops with a ghost",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 96.9,
+      "t_end": 98.9
+    },
+    "kind": "select-cursor",
+    "tags": [
+      "cursor",
+      "table",
+      "snap",
+      "ghost",
+      "resize"
+    ],
+    "mechanism": "A rectangular hairline cursor jumps between table cells in a single frame and resizes to fit each cell. For one frame a faint ghost stays at the old position. Hops come every ~270-330 ms.",
+    "duration_ms": 33,
+    "stagger_ms": null,
+    "easing": "snap, 1-frame ghost",
+    "first_mover": "line",
+    "clip": "clips/ob-table-cursor.mp4",
+    "poster": "clips/ob-table-cursor.png",
+    "strip": "clips/ob-table-cursor-strip.png",
+    "fit": 5,
+    "use_in_editor": "Keyboard selection in lists, quick-pick and tabs: the selection bracket snaps to the new row in 1 frame, leaving a 1-frame 30% ghost at the old row. No sliding."
+  },
+  {
+    "id": "ob-reticle-label",
+    "title": "Reticle label fades, ticks extend",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 123.6,
+      "t_end": 125.8
+    },
+    "kind": "hover",
+    "tags": [
+      "reticle",
+      "label",
+      "ticks",
+      "subtle"
+    ],
+    "mechanism": "On a low-contrast reticle, a small label above the center fades in over ~70 ms. The crosshair ticks extend in ~100 ms, the center circle splits into two brackets in ~100 ms, and the horizontal crosshair lines extend outward in ~100 ms. Each step is ~170-230 ms apart.",
+    "duration_ms": 100,
+    "stagger_ms": 200,
+    "easing": "ease-out",
+    "first_mover": "text",
+    "clip": "clips/ob-reticle-label.mp4",
+    "poster": "clips/ob-reticle-label.png",
+    "strip": "clips/ob-reticle-label-strip.png",
+    "fit": 4,
+    "use_in_editor": "Hover on an icon button: the label fades in (70 ms) and small tick marks extend from the button's corners (100 ms)."
+  },
+  {
+    "id": "ob-radiation-fill",
+    "title": "Arc trace, wedges fill, then sweep fill",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 128.4,
+      "t_end": 130.8
+    },
+    "kind": "meter-fill",
+    "tags": [
+      "arc-trace",
+      "fill",
+      "dots",
+      "sweep"
+    ],
+    "mechanism": "A red arc head traces clockwise around the ring in ~400 ms. The center label appears partway through (~270 ms), three wedge outlines appear, and then the wedges fill solid in ~200 ms. In the zoomed view, rows of dots light top-down in ~170 ms, then a solid fill sweeps down over them in ~330 ms with an ease-out.",
+    "duration_ms": 400,
+    "stagger_ms": null,
+    "easing": "linear trace, ease-out fill",
+    "first_mover": "line",
+    "clip": "clips/ob-radiation-fill.mp4",
+    "poster": "clips/ob-radiation-fill.png",
+    "strip": "clips/ob-radiation-fill-strip.png",
+    "fit": 4,
+    "use_in_editor": "Determinate progress: the hairline track traces first, then the fill sweeps in. Outline before fill, and the fill has an ease-out."
+  },
+  {
+    "id": "ob-fuel-low",
+    "title": "Readout crossfades to warning",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 145.65,
+      "t_end": 147.65
+    },
+    "kind": "notification",
+    "tags": [
+      "crossfade",
+      "warning",
+      "text-swap"
+    ],
+    "mechanism": "The '64 / 3' readout fades out over ~130 ms while the red 'FUEL LOW' fades in over ~130 ms, overlapping by about one frame. The new text keeps sharpening until ~535 ms.",
+    "duration_ms": 130,
+    "stagger_ms": null,
+    "easing": "linear crossfade",
+    "first_mover": "text",
+    "clip": "clips/ob-fuel-low.mp4",
+    "poster": "clips/ob-fuel-low.png",
+    "strip": "clips/ob-fuel-low-strip.png",
+    "fit": 4,
+    "use_in_editor": "Status-bar item swapping to a warning (e.g. 'unsaved', 'offline'): 130 ms crossfade with a 1-frame overlap, no movement."
+  },
+  {
+    "id": "ob-radar-sweep",
+    "title": "Radar wedge sweep with pulsing target",
+    "source": {
+      "work": "Oblivion / GMUNK (Bradley G Munkowitz)",
+      "video_title": "CGI & VFX Breakdowns: \"Oblivion: GFX UI/HUD Montage\" by GMUNK | TheCGBros",
+      "url": "https://www.youtube.com/watch?v=j3r4GE1KDtk",
+      "t_start": 148.0,
+      "t_end": 150.0
+    },
+    "kind": "ambient",
+    "tags": [
+      "radar",
+      "sweep",
+      "pulse",
+      "loading"
+    ],
+    "mechanism": "A translucent wedge rotates steadily around the dial, about 150 degrees in ~1.5 s (est. ~3.5 s per turn). A red target ring pulses between large and small with a period of est. ~1 s.",
+    "duration_ms": 3500,
+    "stagger_ms": null,
+    "easing": "linear rotation",
+    "first_mover": "fill",
+    "clip": "clips/ob-radar-sweep.mp4",
+    "poster": "clips/ob-radar-sweep.png",
+    "strip": "clips/ob-radar-sweep-strip.png",
+    "fit": 2,
+    "use_in_editor": "Indeterminate 'searching' state (workspace search running) only, scaled down to a 12 px dial. Not for idle."
+  },
+  {
+    "id": "im-flight-pwr",
+    "title": "Segment meter, readout snap, failure drain",
+    "source": {
+      "work": "Iron Man 3 / Cantina Creative",
+      "video_title": "Iron Man 3 (2013) - Cantina Creative's HUD + GFX Process Reel",
+      "url": "https://www.youtube.com/watch?v=44Og7jmmVxQ",
+      "t_start": 65.7,
+      "t_end": 69.4
+    },
+    "kind": "meter-fill",
+    "tags": [
+      "segments",
+      "readout",
+      "failure",
+      "drain"
+    ],
+    "mechanism": "A tick appears at the top of a segmented vertical meter and red X markers appear at ~470 ms. A 'FLIGHT_PWR 24%' readout box snaps in at ~930 ms and the meter base fills red at ~1260 ms. At ~1550 ms the value jumps to 85% and a 'SYSTEM FAILURE' label starts toggling grey/red (est. 80-170 ms). The value then drains linearly from 85 to 22 over ~1040 ms (~2.5 per frame) and holds.",
+    "duration_ms": 1040,
+    "stagger_ms": null,
+    "easing": "snap readouts; linear drain",
+    "first_mover": "fill",
+    "clip": "clips/im-flight-pwr.mp4",
+    "poster": "clips/im-flight-pwr.png",
+    "strip": "clips/im-flight-pwr-strip.png",
+    "fit": 3,
+    "use_in_editor": "Resource meters (memory, context left): a linear drain is fine, but drop the flashing label. Use one steady warning chip."
+  },
+  {
+    "id": "im-eject",
+    "title": "Action word decodes, chevrons pulse",
+    "source": {
+      "work": "Iron Man 3 / Cantina Creative",
+      "video_title": "Iron Man 3 (2013) - Cantina Creative's HUD + GFX Process Reel",
+      "url": "https://www.youtube.com/watch?v=44Og7jmmVxQ",
+      "t_start": 129.9,
+      "t_end": 132.0
+    },
+    "kind": "text-decode",
+    "tags": [
+      "decode",
+      "button",
+      "chevrons",
+      "pulse"
+    ],
+    "mechanism": "A ring arc starts to draw. 'EJECT' decodes letter by letter in random order over ~210 ms (5 frames at 24 fps). Red chevrons '< >' slide in from outside in ~85 ms, then pulse in and out continuously (est. ~250 ms period).",
+    "duration_ms": 210,
+    "stagger_ms": 42,
+    "easing": "stepped random-order reveal",
+    "first_mover": "text",
+    "clip": "clips/im-eject.mp4",
+    "poster": "clips/im-eject.png",
+    "strip": "clips/im-eject-strip.png",
+    "fit": 4,
+    "use_in_editor": "Primary-button label on first show: letters reveal in random order over ~200 ms. Drop the pulsing chevrons in the editor, or show them only during hover."
+  },
+  {
+    "id": "im-hex-reticle",
+    "title": "Bracket pieces add asymmetrically",
+    "source": {
+      "work": "Iron Man 3 / Cantina Creative",
+      "video_title": "Iron Man 3 (2013) - Cantina Creative's HUD + GFX Process Reel",
+      "url": "https://www.youtube.com/watch?v=44Og7jmmVxQ",
+      "t_start": 123.75,
+      "t_end": 125.75
+    },
+    "kind": "panel-open",
+    "tags": [
+      "reticle",
+      "brackets",
+      "asymmetric",
+      "flicker"
+    ],
+    "mechanism": "Around a center '< >' reticle, slash marks appear at upper right (~220 ms), a faint hexagon outline appears in one frame (~340 ms), more segments are added over the next ~300 ms, and lower-left slashes arrive later. A one-frame dropout flicker shows near the end.",
+    "duration_ms": 600,
+    "stagger_ms": 200,
+    "easing": "snap per piece",
+    "first_mover": "line",
+    "clip": "clips/im-hex-reticle.mp4",
+    "poster": "clips/im-hex-reticle.png",
+    "strip": "clips/im-hex-reticle-strip.png",
+    "fit": 3,
+    "use_in_editor": "Agent-avatar or focus badge decoration: corner pieces arrive asymmetrically over ~300 ms. Leave out the dropout flicker."
+  },
+  {
+    "id": "ca-ring-ticks",
+    "title": "Tick rings fade up, outer arc sweeps",
+    "source": {
+      "work": "Avengers: Age of Ultron / Cantina Creative",
+      "video_title": "Avengers Age of Ultron GFX Reel | Cantina Creative",
+      "url": "https://www.youtube.com/watch?v=LWvm1xHucN4",
+      "t_start": 15.25,
+      "t_end": 17.9
+    },
+    "kind": "boot",
+    "tags": [
+      "rings",
+      "ticks",
+      "arc-sweep",
+      "glow"
+    ],
+    "mechanism": "Concentric tick rings fade in over ~330 ms. An outer arc then sweeps around in ~330 ms (~0.9-1.2 s), and a warm glow builds on the second dial at ~1.7-2.1 s.",
+    "duration_ms": 330,
+    "stagger_ms": 330,
+    "easing": "ease-out fade; linear sweep",
+    "first_mover": "line",
+    "clip": "clips/ca-ring-ticks.mp4",
+    "poster": "clips/ca-ring-ticks.png",
+    "strip": "clips/ca-ring-ticks-strip.png",
+    "fit": 3,
+    "use_in_editor": "Spinner design: a tick ring with a sweeping arc head. Leave out the glow."
+  },
+  {
+    "id": "lc-grid-frame-boot",
+    "title": "Dot grid, frame outline, accents",
+    "source": {
+      "work": "Space Age UI 2 / Benedict Aji (motion designer)",
+      "video_title": "Space Age UI 2",
+      "url": "https://www.youtube.com/watch?v=vvl8e6L80fY",
+      "t_start": 0.8,
+      "t_end": 6.2
+    },
+    "kind": "boot",
+    "tags": [
+      "dot-grid",
+      "frame",
+      "slow",
+      "ambient"
+    ],
+    "mechanism": "A dim dot grid fades up very slowly over ~1 s. Nothing else happens until ~3.0 s, when an octagonal frame outline draws in over ~1.1 s. Small red corner ticks follow, and the inner sphere lights from the bottom (4.2-4.6 s).",
+    "duration_ms": 1100,
+    "stagger_ms": null,
+    "easing": "slow ease-in-out fades",
+    "first_mover": "line",
+    "clip": "clips/lc-grid-frame-boot.mp4",
+    "poster": "clips/lc-grid-frame-boot.png",
+    "strip": "clips/lc-grid-frame-boot-strip.png",
+    "fit": 3,
+    "use_in_editor": "Empty-editor / welcome background: a dot grid fades in over ~1 s. The rest is too slow for UI."
+  },
+  {
+    "id": "lc-title-decode",
+    "title": "Title reveals outside-in",
+    "source": {
+      "work": "Space Age UI 2 / Benedict Aji (motion designer)",
+      "video_title": "Space Age UI 2",
+      "url": "https://www.youtube.com/watch?v=vvl8e6L80fY",
+      "t_start": 6.3,
+      "t_end": 8.8
+    },
+    "kind": "text-decode",
+    "tags": [
+      "title",
+      "outside-in",
+      "decode",
+      "letters"
+    ],
+    "mechanism": "Letters of 'LAZARUS CRADLE' reveal from both ends inward: 'L' and 'E' at 140 ms, 'LA'/'LE' at ~410 ms, 'LAZ' at ~670 ms, 'LAZA' at ~1000 ms and 'LAZAR' at ~1540 ms. Scrambled glyphs fill the gap, and each letter fades up from low opacity. About 170-330 ms per letter pair.",
+    "duration_ms": 2000,
+    "stagger_ms": 250,
+    "easing": "stepped, outside-in",
+    "first_mover": "text",
+    "clip": "clips/lc-title-decode.mp4",
+    "poster": "clips/lc-title-decode.png",
+    "strip": "clips/lc-title-decode-strip.png",
+    "fit": 3,
+    "use_in_editor": "Window or workspace title on first open: reveal from both ends inward. Compress to ~300 ms total, ~30 ms per letter."
+  },
+  {
+    "id": "lc-collapse",
+    "title": "Aperture collapse to a dot",
+    "source": {
+      "work": "Space Age UI 2 / Benedict Aji (motion designer)",
+      "video_title": "Space Age UI 2",
+      "url": "https://www.youtube.com/watch?v=vvl8e6L80fY",
+      "t_start": 30.0,
+      "t_end": 35.0
+    },
+    "kind": "close",
+    "tags": [
+      "collapse",
+      "retract",
+      "aperture",
+      "slow"
+    ],
+    "mechanism": "The title fades out over ~330-750 ms and side wings retract. The octagon frame segments then shrink inward toward the center (~3.0-3.9 s), leaving only a small red ring and center dot.",
+    "duration_ms": 900,
+    "stagger_ms": null,
+    "easing": "ease-in retract",
+    "first_mover": "line",
+    "clip": "clips/lc-collapse.mp4",
+    "poster": "clips/lc-collapse.png",
+    "strip": "clips/lc-collapse-strip.png",
+    "fit": 3,
+    "use_in_editor": "Closing a panel or dialog: the frame retracts toward its center or anchor and ends as a dot. Run it at 150-200 ms, not 4 s."
+  },
+  {
+    "id": "hp-header-lines",
+    "title": "Header hairlines extend left to right",
+    "source": {
+      "work": "Sci-fi Interface HUD Package / TariK (After Effects HUD pack)",
+      "video_title": "Sci fi Interface HUD Package",
+      "url": "https://www.youtube.com/watch?v=NHMoMeujfHk",
+      "t_start": 69.7,
+      "t_end": 71.9
+    },
+    "kind": "panel-open",
+    "tags": [
+      "hairline",
+      "header",
+      "labels",
+      "extend"
+    ],
+    "mechanism": "After a cut to black, header hairlines extend left to right while small labels pop in (200-360 ms), and a hatched stripe block appears. The structure is set ~320 ms after the cut.",
+    "duration_ms": 320,
+    "stagger_ms": 40,
+    "easing": "ease-out extend, snap labels",
+    "first_mover": "line",
+    "clip": "clips/hp-header-lines.mp4",
+    "poster": "clips/hp-header-lines.png",
+    "strip": "clips/hp-header-lines-strip.png",
+    "fit": 5,
+    "use_in_editor": "Panel header on open: the header rule extends left to right in ~150-200 ms, the title label pops at 60%, then the hatched accent."
+  },
+  {
+    "id": "hp-frames-draw",
+    "title": "Panel outlines draw from corners",
+    "source": {
+      "work": "Sci-fi Interface HUD Package / TariK (After Effects HUD pack)",
+      "video_title": "Sci fi Interface HUD Package",
+      "url": "https://www.youtube.com/watch?v=NHMoMeujfHk",
+      "t_start": 72.72,
+      "t_end": 75.6
+    },
+    "kind": "panel-open",
+    "tags": [
+      "outline",
+      "corners",
+      "draw",
+      "brackets"
+    ],
+    "mechanism": "Corner fragments appear first at scattered positions (280-360 ms). The panel edges then extend from those corners as segments until four frames are complete (~360 ms, f10-19 at 25 fps). Small inner tabs and details fade in over the next ~400 ms.",
+    "duration_ms": 360,
+    "stagger_ms": 40,
+    "easing": "linear segment draw",
+    "first_mover": "line",
+    "clip": "clips/hp-frames-draw.mp4",
+    "poster": "clips/hp-frames-draw.png",
+    "strip": "clips/hp-frames-draw-strip.png",
+    "fit": 5,
+    "use_in_editor": "Bracket panels: corners appear first, then the edges extend between them (150-250 ms), then the inner tab labels."
+  },
+  {
+    "id": "hp-circle-loaders",
+    "title": "Ring loaders fade in by row, then spin",
+    "source": {
+      "work": "Sci-fi Interface HUD Package / TariK (After Effects HUD pack)",
+      "video_title": "Sci fi Interface HUD Package",
+      "url": "https://www.youtube.com/watch?v=NHMoMeujfHk",
+      "t_start": 75.85,
+      "t_end": 78.5
+    },
+    "kind": "loading",
+    "tags": [
+      "rings",
+      "spinner",
+      "stagger",
+      "ambient"
+    ],
+    "mechanism": "Rows of ring loaders fade in with a ~40-80 ms stagger between rows (f3, f5, f6 at 25 fps), then each ring spins continuously at its own speed.",
+    "duration_ms": 160,
+    "stagger_ms": 60,
+    "easing": "short fade, linear spin",
+    "first_mover": "line",
+    "clip": "clips/hp-circle-loaders.mp4",
+    "poster": "clips/hp-circle-loaders.png",
+    "strip": "clips/hp-circle-loaders-strip.png",
+    "fit": 3,
+    "use_in_editor": "Spinner style reference: one thin ring with a gap, linear spin. Pick one, not a field of them."
+  },
+  {
+    "id": "hp-counter-scramble",
+    "title": "Number boxes reroll while the layout builds",
+    "source": {
+      "work": "Sci-fi Interface HUD Package / TariK (After Effects HUD pack)",
+      "video_title": "Sci fi Interface HUD Package",
+      "url": "https://www.youtube.com/watch?v=NHMoMeujfHk",
+      "t_start": 78.8,
+      "t_end": 80.8
+    },
+    "kind": "counter",
+    "tags": [
+      "scramble",
+      "digits",
+      "layout-build"
+    ],
+    "mechanism": "3-digit number boxes reroll every 1-2 frames (40-80 ms) all the time. The left number column appears at 200 ms, other modules fade in at 400-640 ms, and the layout is complete at ~800 ms.",
+    "duration_ms": 800,
+    "stagger_ms": 200,
+    "easing": "random reroll",
+    "first_mover": "text",
+    "clip": "clips/hp-counter-scramble.mp4",
+    "poster": "clips/hp-counter-scramble.png",
+    "strip": "clips/hp-counter-scramble-strip.png",
+    "fit": 2,
+    "use_in_editor": "Only as a 150-250 ms scramble when a value first appears. Never reroll numbers all the time in a work UI."
+  },
+  {
+    "id": "hp-text-type",
+    "title": "Rows type in",
+    "source": {
+      "work": "Sci-fi Interface HUD Package / TariK (After Effects HUD pack)",
+      "video_title": "Sci fi Interface HUD Package",
+      "url": "https://www.youtube.com/watch?v=NHMoMeujfHk",
+      "t_start": 90.84,
+      "t_end": 93.0
+    },
+    "kind": "list-reveal",
+    "tags": [
+      "typing",
+      "rows",
+      "labels"
+    ],
+    "mechanism": "Tiny labels pop in at scattered positions (80-360 ms). Row boxes then appear with their text typing in (est. 1-2 characters per frame at 25 fps, 25-50 chars/s), and the block is complete at ~1200 ms.",
+    "duration_ms": 1200,
+    "stagger_ms": 40,
+    "easing": "stepped typing",
+    "first_mover": "text",
+    "clip": "clips/hp-text-type.mp4",
+    "poster": "clips/hp-text-type.png",
+    "strip": "clips/hp-text-type-strip.png",
+    "fit": 3,
+    "use_in_editor": "Agent message streaming: type the text in steps. For static UI labels use a 150 ms fade instead."
+  },
+  {
+    "id": "ec-analysing-build",
+    "title": "Object scales in, labels follow",
+    "source": {
+      "work": "FUI ECHO / Nawaz Alamgir (motion designer)",
+      "video_title": "FUI ECHO - Screen Graphics / Fantasy User Interface",
+      "url": "https://www.youtube.com/watch?v=eCBaLcsMCRs",
+      "t_start": 2.18,
+      "t_end": 4.6
+    },
+    "kind": "panel-open",
+    "tags": [
+      "scale-in",
+      "labels",
+      "stagger",
+      "object-first"
+    ],
+    "mechanism": "The central object scales up and rotates into place over ~520 ms with an ease-out. Labels then appear around it: top first, right, then left, est. 40-80 ms apart. Side panels come in around 820-1220 ms.",
+    "duration_ms": 520,
+    "stagger_ms": 60,
+    "easing": "ease-out scale",
+    "first_mover": "fill",
+    "clip": "clips/ec-analysing-build.mp4",
+    "poster": "clips/ec-analysing-build.png",
+    "strip": "clips/ec-analysing-build-strip.png",
+    "fit": 3,
+    "use_in_editor": "Preview/inspector panels: show the main content first (scale 0.98 to 1 in 150 ms), then the labels around it at 40-60 ms stagger."
+  },
+  {
+    "id": "ec-temp-counter",
+    "title": "Precision value ticks",
+    "source": {
+      "work": "FUI ECHO / Nawaz Alamgir (motion designer)",
+      "video_title": "FUI ECHO - Screen Graphics / Fantasy User Interface",
+      "url": "https://www.youtube.com/watch?v=eCBaLcsMCRs",
+      "t_start": 40.52,
+      "t_end": 42.6
+    },
+    "kind": "counter",
+    "tags": [
+      "counter",
+      "decimals",
+      "steady",
+      "tick"
+    ],
+    "mechanism": "A value ticks from 88.97 to 89.08, +0.01 every 2 frames (80 ms), at a steady linear rate. Bars stay still.",
+    "duration_ms": 80,
+    "stagger_ms": null,
+    "easing": "linear stepped",
+    "first_mover": "text",
+    "clip": "clips/ec-temp-counter.mp4",
+    "poster": "clips/ec-temp-counter.png",
+    "strip": "clips/ec-temp-counter-strip.png",
+    "fit": 4,
+    "use_in_editor": "Live metric readouts (timer, elapsed time, tokens): fixed-rate mono ticks, ~80 ms per step, no easing."
+  },
+  {
+    "id": "ec-bar-highlight",
+    "title": "Highlight steps down rows",
+    "source": {
+      "work": "FUI ECHO / Nawaz Alamgir (motion designer)",
+      "video_title": "FUI ECHO - Screen Graphics / Fantasy User Interface",
+      "url": "https://www.youtube.com/watch?v=eCBaLcsMCRs",
+      "t_start": 48.96,
+      "t_end": 51.5
+    },
+    "kind": "select-cursor",
+    "tags": [
+      "list",
+      "highlight",
+      "step"
+    ],
+    "mechanism": "A brighter highlight bar steps down a list of rows, one row per est. ~200 ms. Each step is a jump, not a slide.",
+    "duration_ms": 200,
+    "stagger_ms": 200,
+    "easing": "stepped",
+    "first_mover": "fill",
+    "clip": "clips/ec-bar-highlight.mp4",
+    "poster": "clips/ec-bar-highlight.png",
+    "strip": "clips/ec-bar-highlight-strip.png",
+    "fit": 4,
+    "use_in_editor": "Visual reference for 'agent is reading these files': the highlight steps down the file list, one row per ~200 ms."
+  },
+  {
+    "id": "sx-success-hex",
+    "title": "Target hexes converge to lock",
+    "source": {
+      "work": "SpaceX ISS Docking Simulator (real SpaceX web product, Dragon flight-UI style)",
+      "video_title": "SpaceX ISS Docking Simulator in 45-46 Seconds",
+      "url": "https://www.youtube.com/watch?v=zkpT93pvIZ4",
+      "t_start": 55.3,
+      "t_end": 57.76
+    },
+    "kind": "select-cursor",
+    "tags": [
+      "lock-on",
+      "converge",
+      "hexagon",
+      "real-product"
+    ],
+    "mechanism": "Large hexagon outlines fly in from outside the frame and shrink onto the target over ~560 ms with an ease-out (big moves early, small adjustments late). Concentric hexes merge into one by ~1000 ms.",
+    "duration_ms": 560,
+    "stagger_ms": null,
+    "easing": "ease-out (strong)",
+    "first_mover": "line",
+    "clip": "clips/sx-success-hex.mp4",
+    "poster": "clips/sx-success-hex.png",
+    "strip": "clips/sx-success-hex-strip.png",
+    "fit": 4,
+    "use_in_editor": "Find/'go to' result lock: hairline brackets start larger than the match and shrink onto it with a strong ease-out in 200-250 ms."
+  }
+]

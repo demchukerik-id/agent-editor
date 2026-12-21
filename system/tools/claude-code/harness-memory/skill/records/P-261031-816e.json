@@ -1,0 +1,24 @@
+{
+  "id": "P-261031-816e",
+  "name": "what made the panel go well",
+  "opened": "2026-10-31",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-10-31",
+      "by": "Oliver v5.1",
+      "model": "",
+      "domain": "project process",
+      "what": "this is the default sequence. SKILL.md follows it. ## the user's standing preferences (both projects) - Light and minimal: say the cost in numbers before he asks. - One project, one folder. List anything that must live outside it. - Clean up at the end: test files, mockups with no use left, test sessions. - Docs ready for someone with no context on his PC. Push to GitHub when asked, so his other PC gets the same system. - Short answers: \"yes or no\" first. Options as `O#`, he answers \"go ahead with O2\".",
+      "why": "Mockup with real sprites in 2 minutes, three parallel research subagents with tight briefs, measured steps (1.2 s first run, 17 ms after), the real UI rendered headless with real data, an independent checker written separately, and a throwaway agent (Kit) given work without knowing the test.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

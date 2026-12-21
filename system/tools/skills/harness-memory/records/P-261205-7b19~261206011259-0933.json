@@ -1,0 +1,26 @@
+{
+  "aid": "261206011259-0933",
+  "at": "2026-12-06",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "missed in the cleanup: ~/.claude/CLAUDE.md still imported @~/pc-link/memory/MEMORY.md, and global-rules.md + about-erik.src.md named old paths (my scan skipped the top-level .md files of ~/.claude). Fixed the 3 files, rebuilt about-erik.md and Codex AGENTS.md; pc-link's generator already writes the new path",
+  "why": "Finch found new sessions starting without the shared memory index",
+  "files": [
+    "~/agent-editor/claude/CLAUDE.md",
+    "~/agent-editor/claude/global-rules.md",
+    "~/agent-editor/claude/orient/about-erik.src.md"
+  ],
+  "predicted": [
+    "new sessions load the memory index again; verified: a fresh claude -p session saw the Memory Index with 'Bold means must-read'"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "~/.claude/CLAUDE.md imports @~/agent-editor/tools/pc-link/memory/MEMORY.md; global-rules.md names the new path; codex AGENTS.md has it (2 hits); this helper session loaded the Memory Index at start"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

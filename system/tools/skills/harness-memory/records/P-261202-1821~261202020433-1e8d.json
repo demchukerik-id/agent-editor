@@ -1,0 +1,24 @@
+{
+  "aid": "261202020433-1e8d",
+  "at": "2026-12-02",
+  "by": "Lynx v1.0",
+  "model": "",
+  "domain": "agent-voice",
+  "what": "voice-clone-server: duration budget x1.1 + 0.4 s, cut_off() check (voice in last 80 ms) with up to 2 retries at +25% time, 0.3 s pause after each sentence part",
+  "why": "user heard endings cut off; diagnosis: model ran out of time mid-word (24 dB fall in 30 ms on the last word), sentence pauses only 0.17-0.34 s",
+  "files": [
+    "~/agent-editor/tools/claude-code/agent-voice/bin/voice-clone-server"
+  ],
+  "predicted": [
+    "no part ends with a >18 dB fall; pauses after sentences 0.4-0.9 s"
+  ],
+  "observed": {
+    "at": "2026-12-02",
+    "fixed": [
+      "same reply remade: 0 abrupt endings (max fall 13 dB), 1 cut-off caught and redone, sentence pauses 0.38-0.87 s"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

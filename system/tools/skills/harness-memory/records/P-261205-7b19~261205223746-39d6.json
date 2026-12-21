@@ -1,0 +1,25 @@
+{
+  "aid": "261205223746-39d6",
+  "at": "2026-12-05",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "cleanup on Erik's word (Dec 5): 850 path references in 292 files switched to ~/agent-editor/... and ~/projects/... (originals in ~/agent-editor/backups/path-switch-originals-*.tgz), cron and the bridge watchdog vbs updated, 119 command/skill links re-pointed, 24 home links removed (list in backups/removed-home-links.txt), agent-orient roots and Codex trusted folders updated, 8.5 GB backup and the old OneDrive tools folder deleted. Kept: ~/.claude, ~/.codex, ~/.tmux.conf, ~/.config/*, ~/.local/state/pinned-buddy links (standard places) and the 3 Windows junctions the editor reads",
+  "why": "Erik: do the cleanup now instead of in a week",
+  "files": [
+    "~/agent-editor",
+    "~/projects"
+  ],
+  "predicted": [
+    "home has only agent-editor, projects, google-cloud-sdk; verified: claude -p chat, 16 commands resolve, agent board, sim, bridge server up (401), build tree, voice venv, a spawned test agent replied with pin + strip from the new path"
+  ],
+  "observed": {
+    "at": "2026-12-05",
+    "fixed": [
+      "all 9 steps + home grouping done and tested on Dec 5; everything lives in AppData\\Local\\AgentEditor (Linux disk inside)"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

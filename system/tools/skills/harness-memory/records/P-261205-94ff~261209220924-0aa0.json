@@ -1,0 +1,27 @@
+{
+  "aid": "261209220924-0aa0",
+  "at": "2026-12-09",
+  "by": "Meadow v1.0 (sonnet subagent)",
+  "model": "",
+  "domain": "",
+  "what": "agent_files.py and agent_files_tests.py: a background sonnet helper is extending the shell-command parser per FIXING.md for one file Meadow's commands wrote that the index missed; the exact command shape is not known yet (helper still running when recorded), to be added with the observed result",
+  "why": "agent-files hook on 2026-12-09 reported 1 file written by Meadow's commands missing from the Agent Files index and asked for a background sonnet helper with the FIXING.md steps",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py"
+  ],
+  "predicted": [
+    "the missed file is credited to Meadow's chat after the next index run; agent-files check stops flagging it; all indexer tests pass"
+  ],
+  "observed": {
+    "at": "2026-12-09",
+    "fixed": [
+      "as reported by the sonnet helper, not re-run by me: ReplaceTexts Assign branch now stores the longest fixed part of a one-line f-string written through a name (svg=f'...'; open().write(svg)); agent-files list Meadow lists mascot.svg.txt; agent-files check no longer lists it; 232 of 232 tests pass"
+    ],
+    "missed": [
+      "agent-files rebuild and index skipped Meadow's 8.9 MB transcript (3 MB chunks, index lock); the helper read it to the end with session_paths in a loop and guarded_build(wait=True); 3 remaining check items are time-cap items from other sessions, untouched"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

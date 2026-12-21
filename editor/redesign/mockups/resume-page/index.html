@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Resume page · mockup</title>
+<style>
+  :root { --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace; --bg: #1b1c24; --line: #3d4049; --strong: #949494; --dim: #7d828c; --faint: #555a63; --on: #d7d7d7; --gold: #e0a43c; --amber: #e2a23c; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0b0d10; color: var(--on); font: 13px/20px var(--mono); overflow: hidden; }
+  button { font: inherit; color: inherit; }
+  .mk { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid #20262c; color: var(--dim); white-space: nowrap; font-size: 12px; }
+  .mk b { color: var(--on); font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 5px; border: 1px solid #c98e3a; border-radius: 3px; color: #f0c98a; } .chip small { color: var(--dim); }
+  .win { position: absolute; top: 30px; bottom: 44px; left: 0; right: 0; background: var(--bg); display: flex; flex-direction: column; }
+  .tabs { height: 26px; background: #14151b; border-bottom: 1px solid #674a24; display: flex; align-items: flex-end; padding-left: 8px; }
+  .tab { height: 22px; padding: 0 14px; background: var(--bg); border: 1px solid #674a24; border-bottom: 0; color: var(--on); font-size: 12px; line-height: 21px; }
+  .stage { flex: 1; position: relative; padding: 46px 24px 16px; overflow: hidden; display: flex; flex-direction: column; }
+
+  /* the path: the lists already passed, faint, as in the picker */
+  .path { display: flex; gap: 14px; margin-bottom: 14px; color: var(--faint); } .nopath .path { display: none; }
+  .path div { border: 1px solid #2c2f37; padding: 2px 12px; } .path b { font-weight: 400; color: var(--dim); } .path em { font-style: normal; color: #7a5c2a; margin-right: 8px; }
+  .cont { color: var(--gold); position: absolute; left: 24px; } .nopath .cont { display: none; }
+
+  /* the list: one box, its name on the top edge, the keys inside its foot */
+  .box { position: relative; border: 1px solid var(--strong); flex: 1; min-height: 0; display: flex; flex-direction: column; margin-left: 26px; } .nopath .box { margin-left: 0; }
+  .lab { position: absolute; top: -11px; left: 12px; padding: 0 8px; background: var(--bg); color: #ece6e1; } .lab small { color: var(--dim); }
+  .count { position: absolute; top: -11px; right: 12px; padding: 0 8px; background: var(--bg); color: var(--dim); }
+  .find { position: absolute; top: -11px; left: 150px; padding: 0 8px; background: var(--bg); color: var(--dim); display: none; } .s-edge .find { display: block; }
+  .findrow { padding: 8px 14px 7px 36px; border-bottom: 1px solid var(--line); color: var(--dim); } .s-edge .findrow { display: none; }
+  .q { color: var(--on); } .caret { display: inline-block; width: 7px; height: 14px; background: var(--gold); vertical-align: -2px; animation: bl 1.1s steps(1) infinite; } @keyframes bl { 50% { opacity: 0; } }
+  .head { display: grid; grid-template-columns: 22px 170px 1fr 120px 150px 70px; padding: 9px 14px 2px; color: var(--faint); } .r-two .head { display: none; }
+  .rows { flex: 1; overflow: hidden; padding: 4px 0 6px; } .r-two .rows { padding-top: 10px; }
+  .row { display: grid; grid-template-columns: 22px 170px 1fr 120px 150px 70px; padding: 0 14px; color: var(--dim); cursor: pointer; white-space: nowrap; }
+  .row > * { overflow: hidden; text-overflow: ellipsis; } .row b { font-weight: 400; color: var(--on); } .row b small { color: var(--dim); font-size: inherit; }
+  .row i { font-style: normal; color: transparent; } .row.on i { color: var(--gold); } .row.on b { color: #fff; font-weight: 600; } .row.on .goal { color: #c9ccd2; }
+  .r-two .row { grid-template-columns: 22px 1fr; padding-bottom: 8px; } .r-two .row .goal { grid-column: 2; grid-row: 1; margin-left: 0; }
+  .r-two .row b { grid-column: 2; grid-row: 1; } .r-two .row .goal { display: none; } .r-two .row .two { display: block; grid-column: 2; }
+  .two { display: none; } .r-two .row .c { display: none; } .r-two .row b::after { content: attr(data-goal); color: var(--dim); font-weight: 400; }
+  .none { padding: 14px 36px; color: var(--dim); }
+  .foot { border-top: 1px solid var(--strong); padding: 5px 14px; color: var(--dim); } .foot kbd { font: inherit; color: #e6e0da; }
+  .flash { animation: fl .7s ease-out; } @keyframes fl { 0% { background: rgba(226, 162, 60, .28); } 100% { background: transparent; } }
+  .msg { position: absolute; left: 50px; bottom: 60px; color: var(--gold); }
+
+  /* option tags */
+  .opt { position: absolute; display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 10.5px; line-height: 16px; z-index: 5; }
+  .opt em { font-style: normal; color: var(--amber); margin-right: 2px; }
+  .opt button { all: unset; cursor: pointer; background: rgba(226, 162, 60, .1); border: 1px solid rgba(226, 162, 60, .55); color: #f0c98a; border-radius: 3px; padding: 1px 7px; }
+  .opt button.on { background: var(--amber); color: #1a1408; font-weight: 600; } .opt button.pick::after { content: " •"; }
+  .notags .opt { display: none; }
+  .oP { left: 24px; top: 14px; } .oS { left: 300px; top: 14px; } .oR { right: 24px; top: 14px; }
+  .demo { position: absolute; bottom: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-top: 1px solid #20262c; font-size: 12px; }
+  .demo button { background: #1a2027; border: 1px solid #36404a; border-radius: 4px; padding: 5px 11px; cursor: pointer; } .demo button:hover { border-color: #7cc8ea; }
+  .demo label { margin-left: auto; color: var(--dim); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="mk"><b>Resume page in the picker's style</b><span>mockup · made by</span>
+  <span class="chip" title="Nimbus v1.0 built this whole page on 2026-12-12"><svg width="14" height="12" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M1 0h5v1h1v1H0V1h1z" fill="#c98e3a"/><path d="M2 2h3v3H2z" fill="#cbbba6"/></svg>Nimbus <small>v1.0 · whole page</small></span>
+  <span>type to search · ↑ ↓ · Enter · Esc</span></div>
+
+<div class="win" id="win">
+  <div class="tabs"><div class="tab">new</div></div>
+  <div class="stage">
+    <div class="opt oP" data-o="path"><em>the lists you passed</em></div>
+    <div class="opt oS" data-o="search"><em>search</em></div>
+    <div class="opt oR" data-o="rows"><em>each chat</em></div>
+    <div class="path"><div><em>❯</em><b>harness</b></div><div><em>❯</em><b>claude</b></div><div><em>❯</em><b>resume</b></div></div>
+    <span class="cont" style="top: 96px">↳</span>
+    <div class="box">
+      <span class="lab">resume <small>claude</small></span><span class="find" id="findE"></span><span class="count" id="count"></span>
+      <div class="findrow" id="findR"></div>
+      <div class="head"><span></span><span>agent</span><span>goal</span><span>last used</span><span>folder</span><span>size</span></div>
+      <div class="rows" id="rows"></div>
+      <div class="foot"><kbd>↑ ↓</kbd> move · <kbd>Enter</kbd> resume · type to search · <kbd>←</kbd> back</div>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+
+<div class="demo">
+  <button data-d="reset">1 Open resume</button><button data-d="type">2 Search "browser"</button><button data-d="none">3 No match</button><button data-d="pick">4 Resume one</button>
+  <label><input type="checkbox" id="tags" checked> show the options</label>
+</div>
+
+<script>
+const CHATS = [
+  ['Juniper', 'v1.2', 'tab bar fixes', '2 hours ago', 'agent-editor', '3.1MB'], ['Pike', 'v1.0', 'browser pages redesign', '5 hours ago', 'tern-browser', '1.4MB'],
+  ['Verdi', 'v1.0', 'invoice export', '1 day ago', 'reports', '820KB'], ['Atlas', 'v2.0', 'file panel and browser page', '1 day ago', 'agent-editor', '6.7MB'],
+  ['Yarrow', 'v1.1', 'mascot wheel', '2 days ago', 'mascot-wheel', '2.2MB'], ['Sorrel', 'v1.0', 'voice library', '3 days ago', 'agent-editor', '940KB'],
+  ['Marlow', 'v1.3', 'browser bridge login', '4 days ago', 'bridge', '1.9MB'], ['Fen', 'v1.0', 'disk map', '1 week ago', 'disk-map', '510KB'],
+  ['Quill', 'v1.0', 'recording motion check', '1 week ago', 'agent-editor', '1.1MB'], ['Bramble', 'v1.0', 'feed filter', '2 weeks ago', 'feed-filter', '330KB'],
+];
+// the options: the pick is dotted
+const OPT = { path: [['shown', 'shown'], ['hidden', 'hidden']], search: [['edge', 'on the top edge'], ['row', 'its own row']], rows: [['one', 'one line, in columns'], ['two', 'two lines']] };
+const PICK = { path: 'shown', search: 'edge', rows: 'one' }, o = { ...PICK };
+let q = '', at = 0;
+const $ = (s) => document.querySelector(s), esc = (t) => t.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' }[c]));
+const found = () => CHATS.filter((c) => (c[0] + ' ' + c[2] + ' ' + c[4]).toLowerCase().includes(q.toLowerCase()));
+function paint() {
+  const win = $('#win'); win.className = 'win' + (o.path === 'hidden' ? ' nopath' : '') + (o.search === 'edge' ? ' s-edge' : '') + (o.rows === 'two' ? ' r-two' : '') + ($('#tags').checked ? '' : ' notags');
+  document.querySelectorAll('.opt').forEach((el) => { const k = el.dataset.o;
+    el.innerHTML = `<em>${el.querySelector('em').textContent}</em>` + OPT[k].map(([v, t]) => `<button data-v="${v}" class="${o[k] === v ? 'on' : ''}${PICK[k] === v ? ' pick' : ''}">${t}</button>`).join('');
+    el.querySelectorAll('button').forEach((b) => b.onclick = () => { o[k] = b.dataset.v; paint(); }); });
+  const list = found(); at = Math.max(0, Math.min(at, list.length - 1));
+  const find = `search: <span class="q">${esc(q)}</span><span class="caret"></span>`;
+  $('#findE').innerHTML = find; $('#findR').innerHTML = find;
+  $('#count').textContent = q ? `${list.length} of ${CHATS.length}` : `${CHATS.length} chats`;
+  $('#rows').innerHTML = list.length ? list.map((c, i) => `<div class="row${i === at ? ' on' : ''}" data-i="${i}"><i>❯</i><b data-goal=" · ${esc(c[2])}">${c[0]} <small>${c[1]}</small></b><span class="goal c">${esc(c[2])}</span><span class="c">${c[3]}</span><span class="c">${c[4]}</span><span class="c">${c[5]}</span><span class="two">${c[3]} · ${c[4]} · ${c[5]}</span></div>`).join('')
+    : `<div class="none">no chat matches "${esc(q)}"</div>`;
+  document.querySelectorAll('.row').forEach((r) => { r.onmouseenter = () => { if (at !== +r.dataset.i) { at = +r.dataset.i; paint(); } }; r.onclick = pick; });
+}
+function pick() { const c = found()[at]; if (!c) return; const r = document.querySelector('.row.on'); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); say(`resuming ${c[0]} ${c[1]} in ${c[4]}…`); }
+let t; function say(m) { $('#msg').textContent = m; clearTimeout(t); t = setTimeout(() => $('#msg').textContent = '', 1800); }
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'ArrowDown') at++; else if (e.key === 'ArrowUp') at--; else if (e.key === 'Enter') return pick();
+  else if (e.key === 'Escape' || (e.key === 'ArrowLeft' && !q)) { q = ''; say('back to the lists'); } else if (e.key === 'Backspace') { q = q.slice(0, -1); at = 0; }
+  else if (e.key.length === 1) { q += e.key; at = 0; } else return;
+  e.preventDefault(); paint();
+});
+document.querySelectorAll('.demo button').forEach((b) => b.onclick = () => { const d = b.dataset.d;
+  if (d === 'reset') { q = ''; at = 0; } else if (d === 'type') { q = 'browser'; at = 0; } else if (d === 'none') { q = 'zebra'; at = 0; }
+  if (d === 'pick') q = ''; paint(); if (d === 'pick') { at = Math.min(2, found().length - 1); paint(); pick(); } });
+$('#tags').onchange = paint; paint();
+// live reload: the open tab reloads itself when index.version.js changes
+let seen = null;
+setInterval(() => { const s = document.createElement('script'); s.src = 'index.version.js?' + Date.now();
+  s.onload = () => { s.remove(); if (seen === null) seen = window.PAGE_VERSION; else if (window.PAGE_VERSION !== seen) location.reload(); }; s.onerror = () => s.remove(); document.head.appendChild(s); }, 1000);
+</script>
+</body>
+</html>

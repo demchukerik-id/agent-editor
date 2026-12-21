@@ -1,0 +1,24 @@
+{
+  "id": "P-261105-e029",
+  "name": "a single-instance lock that let a second copy run",
+  "opened": "2026-11-05",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-05",
+      "by": "Snapper v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "keep a single-instance lock in a static field (or `GC.KeepAlive` at the end of the main loop), and test it after the process has run a while, not just at start.",
+      "why": "snapd took its named mutex in a local variable that nothing used afterwards. In an optimized .NET build the collector freed it, the lock dropped, and an editor reload started a second listener next to the first. Starting two copies by hand right away did not show it; it showed only minutes later in the log.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

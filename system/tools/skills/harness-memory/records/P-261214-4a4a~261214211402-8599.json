@@ -1,0 +1,28 @@
+{
+  "aid": "261214211402-8599",
+  "at": "2026-12-14",
+  "by": "Vale v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "hooks",
+  "what": "new plugin/bin/pinned-buddy-claim <session> <pane>: rewrites the chat's own pin with the pane and its tmux session (fresh mtime) and clears 'pane' in every other pin that names that pane; register.tsx calls it at session.start (new chat, resume) and when /resume switches session inside a running Claude; test script added",
+  "why": "Drift 2026-12-14: after Dash's restart of all sessions on Dec 13, Drift was resumed in %397 but the board and tab showed Dash (3 pins named %397: Frost, Dash, Drift) until Drift re-pinned; Erik agreed to fix",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/bin/pinned-buddy-claim",
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/hooks/register.tsx",
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/bin/test-claim.sh"
+  ],
+  "predicted": [
+    "after a restart or resume, only the session running in a pane has that pane in its pin; agent-board and the tab name show it without a manual re-pin; test-claim.sh passes"
+  ],
+  "observed": {
+    "at": "2026-12-14",
+    "fixed": [
+      "test-claim.sh 10/10 PASS (3 pins on one pane -> only the claiming chat keeps it and is newest; other panes, spawn placeholders and notes untouched); register.tsx builds with bun (host module external), type check silent; live: claim for this session on %388 -> 'claimed %388 for 193ba9da (Vale)', board unchanged"
+    ],
+    "missed": [
+      "the call at session start and on a /resume switch is not yet seen in a real restart; the Codex pin path (pinned-buddy-pin --attach) does not call the claim"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

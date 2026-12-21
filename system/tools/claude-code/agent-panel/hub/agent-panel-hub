@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# agent-panel-hub start|stop|restart|status — the only way to run the hub (single instance via flock in hub.py).
+HUB="$(dirname "$(readlink -f "$0")")/hub.py"
+LOG="$HOME/.local/state/agent-panel/hub.log"
+pid() { pgrep -f "^python3 -I $HUB\$"; }
+case "${1:-status}" in
+  start) [ -n "$(pid)" ] && { echo "running $(pid)"; exit 0; }
+         mkdir -p "$(dirname "$LOG")"
+         # keep the log small: last 2000 lines
+         [ -f "$LOG" ] && tail -n 2000 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+         # its own cgroup scope, so pausing (freezing) the pane that started it never freezes the hub
+         # (without a user systemd bus, e.g. a session started outside a login, it runs as a plain detached process)
+         if systemd-run --user --scope --quiet --collect true 2>/dev/null; then
+           setsid nohup systemd-run --user --scope --quiet --collect sh -c 'exec "$@"' sh python3 -I "$HUB" >> "$LOG" 2>&1 < /dev/null &
+         else
+           setsid nohup python3 -I "$HUB" >> "$LOG" 2>&1 < /dev/null &
+         fi
+         sleep 1; echo "started $(pid)";;
+  stop) p=$(pid); [ -n "$p" ] && kill $p && sleep 1; echo stopped;;
+  restart) "$0" stop; "$0" start;;
+  status) p=$(pid); [ -n "$p" ] && echo "running $p" || { echo "not running"; exit 1; };;
+esac

@@ -1,0 +1,1 @@
+(() => { const t = [...document.querySelectorAll('.tab')].find(t => (t.getAttribute('aria-label') || '').startsWith('Agents')); if (!t) return 'no tab'; const b = t.querySelector('.action-label'); const r = b.getBoundingClientRect(); return Math.round(r.x + r.width / 2) + ',' + Math.round(r.y + r.height / 2); })()

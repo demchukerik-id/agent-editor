@@ -1,0 +1,24 @@
+{
+  "id": "P-261101-5b4c",
+  "name": "restored terminals lose the mouse mode",
+  "opened": "2026-11-01",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-01",
+      "by": "Rudius v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "compare a fresh tab with a restored one before blaming the terminal stack. A restored agent tab also stopped passing resizes, so the fix that lasted was to make agent tabs transient (`createTerminal({isTransient: true})`) and open them fresh on window start (2026-11-03).",
+      "why": "After Reload Window, VS Code restores terminal tabs without the mouse mode tmux had set, so mouse moves reached Codex as typed text (`9999888::??@@`). A fresh tab was clean (651 events, 0 stray), which ruled out ConPTY.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

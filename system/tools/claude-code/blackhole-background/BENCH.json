@@ -1,0 +1,196 @@
+{
+  "v": 2,
+  "id": "5d63e8",
+  "host": "desktop-fpco25a",
+  "task": "Live WebGL2 black hole animation behind the Agent Canvas terminal cards, very light on the PC",
+  "said": "Live black hole animation behind the terminal cards; super light, optimized to the point where it doesn't load my computer to the max. Keep the look.",
+  "size": "8h",
+  "created": "2026-11-25T11:45:09-07:00",
+  "delivered": null,
+  "transcript": "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-blackhole-background/4a2ee91f-c46e-42d5-9f72-acef0ce273ef.jsonl",
+  "checks": [
+    {
+      "id": "B1",
+      "cat": "intent",
+      "check": "**Live** render (not a video) behind the canvas cards",
+      "verify": "standalone page + throwaway editor screenshot shows animation under cards",
+      "said": "live inside the Agent Editor, behind the terminal cards",
+      "status": "pass",
+      "evidence": "installed by Forge v2.0 in Erik's editor (cmp-verified); throwaway screenshot shows code wall dimmed behind cards (ae-canvas-test/bh-canvas.png)",
+      "history": [],
+      "at": "2026-11-25T12:39:14-07:00"
+    },
+    {
+      "id": "B2",
+      "cat": "intent",
+      "check": "**Keeps the look**: phases, colors, timing match blackhole.py",
+      "verify": "side-by-side stills at t=1.5,3,8,14,16.95,17.6,20,25,28.5 vs python --plain",
+      "said": "Keep the look",
+      "status": "pass",
+      "evidence": "13 stills 0.5-29.7 s side by side with python --plain: same phases, colors, layout (img in scratch, NP 29661 vs 29670)",
+      "history": [],
+      "at": "2026-11-25T12:17:14-07:00"
+    },
+    {
+      "id": "B3",
+      "cat": "intent",
+      "check": "**CPU** under 3% of one core while visible",
+      "verify": "Chrome trace / renderer process CPU over 60 s",
+      "said": "super light",
+      "status": "built",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-25T12:17:14-07:00"
+    },
+    {
+      "id": "B4",
+      "cat": "intent",
+      "check": "**Zero cost** when hidden, minimized or canvas closed",
+      "verify": "rAF count = 0 and GPU flat while hidden",
+      "said": "doesn't load my computer",
+      "status": "pass",
+      "evidence": "headless test: 31 frames/s visible, 0 frames while page hidden, 0 while canvas off screen, 30 after return (browser test only; editor minimize not yet tested)",
+      "history": [],
+      "at": "2026-11-25T12:17:14-07:00"
+    },
+    {
+      "id": "B5",
+      "cat": "function",
+      "check": "**Seamless loop** at 30 s, no jump",
+      "verify": "frames at t=29.95 and t=0 compared",
+      "said": null,
+      "status": "pass",
+      "evidence": "loop seam change 0.508 per pixel vs 0.451-0.486 between normal neighbouring frames (test/loop.sh)",
+      "history": [],
+      "at": "2026-11-25T12:17:14-07:00"
+    },
+    {
+      "id": "B6",
+      "cat": "edge",
+      "check": "**Resize** rebuilds without stutter or leak",
+      "verify": "resize 10x, heap and GL contexts stable",
+      "said": null,
+      "status": "pass",
+      "evidence": "10 window sizes in a row: 1 canvas, final size 1920x1080, GL context alive, JS heap change 0 MB",
+      "history": [],
+      "at": "2026-11-25T12:17:14-07:00"
+    },
+    {
+      "id": "B7",
+      "cat": "function",
+      "check": "**Toggle** on/off command and setting",
+      "verify": "toggle in throwaway editor, screenshot both",
+      "said": null,
+      "status": "user",
+      "evidence": "toggle command + setting built by Forge v2.0; Erik flips it once to confirm",
+      "history": [],
+      "at": "2026-11-25T12:55:03-07:00"
+    },
+    {
+      "id": "B8",
+      "cat": "visual",
+      "check": "**Readable** cards: dimmed ~40%",
+      "verify": "screenshot with cards over it",
+      "said": null,
+      "status": "pass",
+      "evidence": "Forge screenshot bh-canvas.png: cards over dimmed (0.4) code wall, terminal text fully readable",
+      "history": [],
+      "at": "2026-11-25T12:55:03-07:00"
+    },
+    {
+      "id": "B9",
+      "cat": "edge",
+      "check": "**Typing/dragging** cards stays smooth",
+      "verify": "motion-check recording of a drag: 0 pops",
+      "said": null,
+      "status": "pass",
+      "evidence": "Forge motion recordings x3: lift-off identical on/off (42-46 ms, 67-75 ms pre-existing), 0 pops during flights; remaining pops 0.05-0.07 are the animation under fades",
+      "history": [],
+      "at": "2026-11-25T12:54:51-07:00"
+    },
+    {
+      "id": "B10",
+      "cat": "edge",
+      "check": "**No WebGL2** falls back silently to the plain wall",
+      "verify": "force fail getContext, page shows wallpaper, no error",
+      "said": null,
+      "status": "pass",
+      "evidence": "WebGL2 forced off: mount returns null, 0 canvases added, no exception",
+      "history": [],
+      "at": "2026-11-25T12:17:14-07:00"
+    },
+    {
+      "id": "B11",
+      "cat": "persist",
+      "check": "**Survives reload** and canvas reopen, one GL context",
+      "verify": "reopen canvas 5x, context count 1",
+      "said": null,
+      "status": "pass",
+      "evidence": "5 mount/dispose cycles: every GL context released, 0 canvases left; Forge reopened canvas across 3 recorded runs",
+      "history": [],
+      "at": "2026-11-25T12:55:03-07:00"
+    },
+    {
+      "id": "B12",
+      "cat": "report",
+      "check": "**Report** + README for someone without context",
+      "verify": "README.md present, report template used",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-25T11:45:11-07:00"
+    },
+    {
+      "id": "B13",
+      "cat": "deploy",
+      "check": "**Integrated** by Forge in a tested build",
+      "verify": "Forge's fast-loop build runs it; installed with OK",
+      "said": null,
+      "status": "pass",
+      "evidence": "v1.2.0 installed by Forge v2.0, cmp-verified; throwaway recordings: 0 long tasks in 2 clean runs, lift-off hitches same as with it off, intro glyph switch gone",
+      "history": [],
+      "at": "2026-11-25T12:54:51-07:00"
+    }
+  ],
+  "rounds": [],
+  "metrics": [
+    {
+      "id": "M1",
+      "name": "**CPU** per frame on main thread",
+      "unit": "ms",
+      "better": "lower",
+      "target": 0.5,
+      "how": "performance.now around frame() averaged over 300 frames in headless chrome",
+      "desc": "JavaScript time spent each frame",
+      "measures": [
+        {
+          "value": 0.27,
+          "at": "2026-11-25T12:55:03-07:00",
+          "note": "live 1920x1080 30 fps, headless Win Chrome, median of runs 0.14-0.32 ms"
+        }
+      ],
+      "waived": "baseline is the Python renderer: 145 ms/frame CPU (Kerr's measurement), not comparable"
+    },
+    {
+      "id": "M2",
+      "name": "**GPU** time per frame at 1920x1080",
+      "unit": "ms",
+      "better": "lower",
+      "target": 2.0,
+      "how": "EXT_disjoint_timer_query_webgl2 median over 300 frames",
+      "desc": "graphics card time per frame",
+      "measures": [
+        {
+          "value": 2.6,
+          "at": "2026-11-25T12:55:03-07:00",
+          "note": "timer query median, live loop; fixed phases 0.6-2.1 ms"
+        }
+      ],
+      "waived": null
+    }
+  ],
+  "skips": {},
+  "dropped": [],
+  "page": {}
+}

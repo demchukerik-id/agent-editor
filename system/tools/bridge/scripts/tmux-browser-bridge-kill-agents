@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# tmux-browser-bridge-kill-agents — close every registered panel tab in the
+# bridge Chrome. The browser itself stays running so the operator can keep
+# using it. Panels remain registered in panels.json and show as "stale"
+# (registered but tab missing) until you re-open the chats.
+#
+# This is a thin convenience wrapper for: `browser-bridge kill-agents`.
+set -euo pipefail
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+exec python3 "$here/browser-bridge" kill-agents "$@"

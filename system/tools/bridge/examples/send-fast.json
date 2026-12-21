@@ -1,0 +1,5 @@
+{
+  "to_panel": "fedbot-research",
+  "from_pane": "virtual:caller",
+  "text": "Reply with EXACTLY: PING_OK at <HH:MM:SS>"
+}

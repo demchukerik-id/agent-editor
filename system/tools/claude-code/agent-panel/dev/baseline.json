@@ -1,0 +1,73 @@
+{
+ "round": 1,
+ "round_start": "2026-12-13T15:14",
+ "rules_v": 1,
+ "metrics": {
+  "install_s": {
+   "baseline": null,
+   "target": 30,
+   "source": "no per-install time before the round: 11 manual commands in the session",
+   "how": "ap-metrics session /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/5e61a5e1-0cd1-4646-a9d6-208c9af8b752.jsonl --to 2026-12-13T15:00"
+  },
+  "manual_installs": {
+   "baseline": 11,
+   "target": 0,
+   "source": "transcript rule manual",
+   "how": "ap-metrics session /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/5e61a5e1-0cd1-4646-a9d6-208c9af8b752.jsonl --to 2026-12-13T15:00"
+  },
+  "panel_s": {
+   "baseline": null,
+   "target": 20,
+   "source": "no panel-shot before the round (harness hand-built)",
+   "how": "ap-metrics session /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/5e61a5e1-0cd1-4646-a9d6-208c9af8b752.jsonl --to 2026-12-13T15:00"
+  },
+  "oneoff_scripts": {
+   "baseline": 19,
+   "target": 5,
+   "source": "transcript rules script, heredoc, temp; subagents included",
+   "how": "ap-metrics session /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/5e61a5e1-0cd1-4646-a9d6-208c9af8b752.jsonl --to 2026-12-13T15:00"
+  },
+  "ask_wait_min": {
+   "baseline": 17.8,
+   "target": 0,
+   "source": "browser-agent waits of 5 min or more (the unanswered asks); the hub had no ask events yet",
+   "how": "ap-metrics session /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/5e61a5e1-0cd1-4646-a9d6-208c9af8b752.jsonl --to 2026-12-13T15:00"
+  },
+  "longest_wait_min": {
+   "baseline": 8.9,
+   "target": 3,
+   "source": "transcript rule wait",
+   "how": "ap-metrics session /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/5e61a5e1-0cd1-4646-a9d6-208c9af8b752.jsonl --to 2026-12-13T15:00"
+  },
+  "tool_error_pct": {
+   "baseline": null,
+   "target": 5,
+   "source": "not measured before the round",
+   "how": "ap-metrics session /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/5e61a5e1-0cd1-4646-a9d6-208c9af8b752.jsonl --to 2026-12-13T15:00"
+  },
+  "blocked_tests": {
+   "baseline": 2,
+   "target": 0,
+   "source": "dev-speed brief T5; not readable from a transcript",
+   "how": "ap-metrics session /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/5e61a5e1-0cd1-4646-a9d6-208c9af8b752.jsonl --to 2026-12-13T15:00"
+  },
+  "flaky_checks": {
+   "baseline": null,
+   "target": 0,
+   "source": "not measured before the round",
+   "how": "ap-metrics session /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/5e61a5e1-0cd1-4646-a9d6-208c9af8b752.jsonl --to 2026-12-13T15:00"
+  },
+  "s5_pct": {
+   "baseline": 91.7,
+   "target": 90,
+   "source": "session_metrics.py, 12 turns that changed files",
+   "how": "ap-metrics session /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/5e61a5e1-0cd1-4646-a9d6-208c9af8b752.jsonl --to 2026-12-13T15:00"
+  },
+  "bugs_after_install": {
+   "baseline": 0,
+   "target": 0,
+   "source": "speed bug",
+   "how": "ap-metrics session /home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop/5e61a5e1-0cd1-4646-a9d6-208c9af8b752.jsonl --to 2026-12-13T15:00"
+  }
+ }
+}

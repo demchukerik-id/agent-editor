@@ -1,0 +1,23 @@
+{
+  "name": "chatgpt-image-wait-save",
+  "description": "Wait for a new generated image in the attached chat and save it. For recovery when a run stopped after the prompt went out.",
+  "start_url": "https://chatgpt.com/",
+  "params": [
+    "out"
+  ],
+  "private": true,
+  "scope": "form",
+  "steps": [
+    {
+      "action": "wait_until",
+      "condition": "assistant_image_any",
+      "timeout": 420,
+      "expect_after": "a generated image is shown on the page (assistant_images is not empty) and generation has finished"
+    },
+    {
+      "action": "save_image",
+      "out": "{out}",
+      "expect_after": "the new generated image is still shown on the page and no error or policy message is displayed"
+    }
+  ]
+}

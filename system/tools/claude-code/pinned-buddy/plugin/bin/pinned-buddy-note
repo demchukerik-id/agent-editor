@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""pinned-buddy-note: put a message in a chat's message box (beside its pin).
+
+  pinned-buddy-note "text"                    the chat that runs this command (its
+                                              session id from Claude Code, else its pane)
+  pinned-buddy-note --pane %N "text"          the chat in pane %N
+  pinned-buddy-note --session ID "text"       the chat with that session id
+  pinned-buddy-note --all "text"              every pinned chat
+  pinned-buddy-note [--pane/--session] --clear  remove all its messages, closed ones too
+
+A message can carry a status and buttons, shown on the box's bottom border:
+  --status TEXT              e.g. "fixing…", "fixed", "not fixed"
+  --button "Label=TARGET"    a click opens TARGET: a URL, a file or a folder
+  --run "Label=COMMAND"      a click runs COMMAND in a shell
+  --id ID                    name the message; with an ID that exists, update that
+                             message instead (status, buttons, text), and reopen it
+  --in TIME                  a reminder: 90, 90s, 3m, 1h. It shows at once with a countdown
+                             ("in 2:59"); at the time it comes back into the box with its
+                             status ("waiting on you" by default; a click on it says "done").
+                             Use this, not `sleep`: WSL's sleep runs slow (195 s for `sleep 180`)
+
+Prints the message's ID. The message waits in the chat's pin file until the user
+closes the box.
+"""
+
+import glob
+import json
+import os
+import subprocess
+import sys
+import time
+
+DIR = os.path.expanduser('~/.local/state/pinned-buddy')
+KEEP = 20
+
+
+def records(pane=None, session=None, every=False):
+    out = []
+    for path in glob.glob(os.path.join(DIR, '*.json')):
+        try:
+            with open(path) as f:
+                record = json.load(f)
+        except (OSError, ValueError):
+            continue
+        sid = os.path.basename(path)[:-5]
+        if every or (session and sid == session) or (pane and record.get('pane') == pane):
+            out.append((path, record))
+    return out
+
+
+def redraw(path):
+    # The strip for this pin file rereads it on SIGUSR1.
+    panes = subprocess.run(['tmux', 'list-panes', '-a', '-F', '#{pane_pid} #{pane_start_command}'],
+                           capture_output=True, text=True).stdout.splitlines()
+    for line in panes:
+        pid, _, cmd = line.partition(' ')
+        if 'strip.py' in cmd and path in cmd:
+            subprocess.run(['kill', '-USR1', pid])
+
+
+def seconds(spec):
+    return float(spec[:-1]) * {'s': 1, 'm': 60, 'h': 3600}[spec[-1]] if spec[-1] in 'smh' else float(spec)
+
+
+def button(spec, key):
+    label, _, target = spec.partition('=')
+    return {'label': label.strip(), key: target.strip()}
+
+
+def main(args):
+    pane = session = note_id = status = later = None
+    every = clear = False
+    words, buttons = [], []
+    while args:
+        a = args.pop(0)
+        if a == '--pane' and args:
+            pane = args.pop(0)
+        elif a == '--session' and args:
+            session = args.pop(0)
+        elif a == '--id' and args:
+            note_id = args.pop(0)
+        elif a == '--in' and args:
+            later = args.pop(0)
+        elif a == '--status' and args:
+            status = args.pop(0)
+        elif a == '--button' and args:
+            buttons.append(button(args.pop(0), 'open'))
+        elif a == '--run' and args:
+            buttons.append(button(args.pop(0), 'run'))
+        elif a == '--all':
+            every = True
+        elif a == '--clear':
+            clear = True
+        elif a in ('-h', '--help'):
+            print(__doc__.strip())
+            return 0
+        else:
+            words.append(a)
+    text = ' '.join(words).strip()
+    if not (pane or session or every):
+        session = os.environ.get('CLAUDE_CODE_SESSION_ID') or os.environ.get('CODEX_THREAD_ID')
+        pane = None if session else os.environ.get('TMUX_PANE')
+    if not (clear or text or note_id) or not (pane or session or every):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    found = records(pane, session, every)
+    if not found:
+        print(f'No pinned chat for {pane or session}.', file=sys.stderr)
+        return 1
+    note_id = note_id or f'n{int(time.time() * 1000)}'
+    due = later and time.time() + seconds(later)
+    if later and status is None:
+        status = 'waiting on you'
+    # A reminder is only its due time in the pin file: the strip counts down to it and brings
+    # the message back at that time, so no process waits, and a restart loses nothing.
+    write(found, note_id, clear, text, status, buttons, due)
+    print(note_id)
+    return 0
+
+
+def write(found, note_id, clear, text, status, buttons, due):
+    for path, record in found:
+        notes, closed = record.get('notes') or [], record.get('closed') or []
+        if clear:
+            notes, closed = [], []
+        else:
+            old = next((n for n in notes + closed if n.get('id') == note_id), None)
+            if old:
+                # An update: changed fields, and the message back in the box.
+                closed = [n for n in closed if n is not old]
+                notes = [n for n in notes if n is not old] + [old]
+            else:
+                old = {'id': note_id, 'text': text, 'at': int(time.time() * 1000)}
+                notes = notes + [old]
+            if text:
+                old['text'] = text
+            if status is not None:
+                old['status'] = status
+            if buttons:
+                old['buttons'] = buttons
+            if due:
+                old['due'] = int(due * 1000)
+            else:
+                old.pop('due', None)
+        record['notes'], record['closed'] = notes[-KEEP:], closed[-KEEP:]
+        tmp = path + '.tmp'
+        with open(tmp, 'w') as f:
+            json.dump(record, f)
+        os.replace(tmp, path)
+        redraw(path)
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

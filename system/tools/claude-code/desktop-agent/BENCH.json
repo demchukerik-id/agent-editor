@@ -1,0 +1,308 @@
+{
+  "v": 2,
+  "id": "72b5a8",
+  "host": "desktop-fpco25a",
+  "task": "Windows desktop agent for Claude Code and Codex with its own drawn cursor, never the user's mouse",
+  "said": "I want it to have a mouse but not mine, I don't want it to take over my mouse.",
+  "size": "1d",
+  "created": "2026-12-18T19:08:49-07:00",
+  "delivered": "2026-12-18T21:03:40-07:00",
+  "transcript": "/home/demch/.claude/projects/-home-demch-agent-editor-tools-claude-code-desktop-agent/8d988777-1363-4ea7-badb-2b8750178326.jsonl",
+  "checks": [
+    {
+      "id": "B1",
+      "cat": "intent",
+      "check": "Acts in apps with **no mouse, keyboard or focus** taken",
+      "verify": "log foreground hwnd + cursor before/after every act in tests; 0 changes",
+      "said": "I don't want it to take over my mouse",
+      "status": "pass",
+      "evidence": "every act in tests reported focus_changed false (20 M1 runs, live overlay, Claude and Codex e2e); spawn and place printed focus_kept; Chrome stayed in front in all screenshots",
+      "history": [],
+      "at": "2026-12-18T19:35:00-07:00"
+    },
+    {
+      "id": "B2",
+      "cat": "intent",
+      "check": "**Both Claude Code and Codex** can use the tools",
+      "verify": "mcp list in both; one real act call from each",
+      "said": "Keep only Claude Code and Codex as the agents",
+      "status": "pass",
+      "evidence": "end to end: headless Claude typed 'Hello from Claude', headless Codex added ' and hello from Codex'; Notepad text read back 'Hello from Claude and hello from Codex' (tests/live/agents_end_to_end.sh)",
+      "history": [
+        {
+          "status": "built",
+          "evidence": "headless Claude and headless Codex each called list_windows and both returned '1 0x18505C2', same as a direct call; act from each still to test",
+          "at": "2026-12-18T19:25:21-07:00"
+        }
+      ],
+      "at": "2026-12-18T19:35:00-07:00"
+    },
+    {
+      "id": "B3",
+      "cat": "intent",
+      "check": "**Own drawn cursor** glides to each target",
+      "verify": "screen capture mid-glide shows violet cursor; real cursor unchanged",
+      "said": "I want it to have a mouse but not mine",
+      "status": "pass",
+      "evidence": "live screenshot live-act.png: violet arrow labelled 'Kestrel' drawn at the test Notepad target with a highlight box, while Chrome kept the foreground",
+      "history": [
+        {
+          "status": "built",
+          "evidence": "live test: violet 'Kestrel' cursor + label drawn at the Notepad target, highlight box around it, Chrome kept the foreground (live-act.png)",
+          "at": "2026-12-18T19:21:45-07:00"
+        }
+      ],
+      "at": "2026-12-18T20:05:57-07:00"
+    },
+    {
+      "id": "B4",
+      "cat": "intent",
+      "check": "**Overlay notes and highlights** like the mockup",
+      "verify": "create_annotation on a test window; screenshot shows notes+arrows",
+      "said": "on-screen overlays",
+      "status": "pass",
+      "evidence": "Claude's create_annotation drew note '1 Claude typed this without your mouse' with a gold arrow to the Notepad text area (kestrel-shots/e2e-claude.png)",
+      "history": [],
+      "at": "2026-12-18T19:35:00-07:00"
+    },
+    {
+      "id": "B5",
+      "cat": "intent",
+      "check": "**Voice and text** control through the pill",
+      "verify": "dictation into pill reaches the agent; typed task reaches the agent",
+      "said": "voice and text control",
+      "status": "user",
+      "evidence": "Voice is Erik's existing dictation into the agent chat (decision D10, Q3 default); Erik confirms by dictating one desktop task to an agent",
+      "history": [],
+      "at": "2026-12-18T20:05:57-07:00"
+    },
+    {
+      "id": "B6",
+      "cat": "intent",
+      "check": "Look matches the **approved mockup**, our design",
+      "verify": "screenshot of live pill/cursor/card next to mockup v9",
+      "said": "with our own design, code and improvements",
+      "status": "pass",
+      "evidence": "live screenshots match approved mockup v9 parts: dark pill with name chip, status text, ESC ESC hint and red stop square; violet arrow + name label; gold-bordered card with violet first button; numbered yellow notes with gold arrow",
+      "history": [],
+      "at": "2026-12-18T20:05:57-07:00"
+    },
+    {
+      "id": "B7",
+      "cat": "function",
+      "check": "**Notepad, Calculator, Chrome page** driven end to end",
+      "verify": "scripted run: type in Notepad, compute in running Calculator, fill a test page via CDP",
+      "said": null,
+      "status": "user",
+      "evidence": "Notepad driven end to end by both agents (B2). Calculator (Store app) takes the foreground when launched and Chrome is Erik's own, so tests may not start or act in them; Erik tries one Calculator and one web page task himself",
+      "history": [],
+      "at": "2026-12-18T20:05:57-07:00"
+    },
+    {
+      "id": "B8",
+      "cat": "edge",
+      "check": "**Stop** works: pill button and Esc Esc halt within 300 ms",
+      "verify": "start a long batch, press stop; time to stopped status",
+      "said": null,
+      "status": "pass",
+      "evidence": "stop from a second agent during a 10-step batch: act returned 'stopped' in 141 ms after 3 steps (was 601 ms before waits checked stop); tests/bench/stop_timing.py",
+      "history": [],
+      "at": "2026-12-18T19:40:33-07:00"
+    },
+    {
+      "id": "B9",
+      "cat": "edge",
+      "check": "**Asks OK** before send/delete; app approval once/always/no",
+      "verify": "act on a Send button returns needs_confirmation until overlay click",
+      "said": null,
+      "status": "pass",
+      "evidence": "OK card drawn with Send / Not now / Edit first (live-card.png); regression: stop on an open card returns status 'stopped', never a button",
+      "history": [
+        {
+          "status": "built",
+          "evidence": "OK card drew on screen with Send / Not now / Edit first; ask_user returned pending without a click (live-card.png)",
+          "at": "2026-12-18T19:21:45-07:00"
+        }
+      ],
+      "at": "2026-12-18T20:05:57-07:00"
+    },
+    {
+      "id": "B10",
+      "cat": "edge",
+      "check": "**Hard-denied** apps refused (terminals, UAC, password mgr)",
+      "verify": "act on Windows Terminal window returns denied",
+      "said": null,
+      "status": "pass",
+      "evidence": "new cmd console window (ConsoleWindowClass) listed with policy 'denied'; act returned status denied 'hard_denied: cmd is never controlled by the agent'",
+      "history": [],
+      "at": "2026-12-18T19:39:13-07:00"
+    },
+    {
+      "id": "B11",
+      "cat": "perf",
+      "check": "**Idle cost** near zero; helper under 40 MB",
+      "verify": "tasklist mem + CPU over 60 s idle",
+      "said": null,
+      "status": "pass",
+      "evidence": "daemon idle 60 s: 0 ms CPU (718.75 ms before and after); after the 1-minute idle trim 2.7 MB working set (41 MB before trim)",
+      "history": [],
+      "at": "2026-12-18T19:38:25-07:00"
+    },
+    {
+      "id": "B12",
+      "cat": "persist",
+      "check": "Survives **WSL/editor restart**, no stuck invisible windows",
+      "verify": "kill helper mid-capture; target window restored; next call restarts helper",
+      "said": null,
+      "status": "pass",
+      "evidence": "taskkill of DesktopAgent.exe between MCP calls 2 and 3: calls 3 and 4 both returned window 0x18505C2 (daemon restarted itself)",
+      "history": [],
+      "at": "2026-12-18T19:38:34-07:00"
+    },
+    {
+      "id": "B13",
+      "cat": "report",
+      "check": "README, CHANGELOG, files-outside list in PROJECT.md",
+      "verify": "inventory.py shows no missing/leftover",
+      "said": null,
+      "status": "pass",
+      "evidence": "README.md (tools, how it acts, safety, layout, install, numbers, known limits), CHANGELOG.md 0.1.0, PROJECT.md files-outside list with 6 entries",
+      "history": [],
+      "at": "2026-12-18T21:03:19-07:00"
+    },
+    {
+      "id": "B14",
+      "cat": "safety",
+      "check": "**Review findings** fixed; regression tests pass",
+      "verify": "tests/live/safety_regression.py prints ALL PASS; round-2 review finds nothing severe",
+      "said": null,
+      "status": "pass",
+      "evidence": "4 review rounds (12+8+5+4 findings) fixed; final build: tests/live/safety_regression.py 9/9 PASS and e2e both agents wrote 'Hello from Claude and hello from Codex', focus_changed false",
+      "history": [
+        {
+          "status": "built",
+          "evidence": "round 1: 12 findings fixed; tests/live/safety_regression.py ALL PASS (4 checks); round 2 running",
+          "at": "2026-12-18T20:05:57-07:00"
+        }
+      ],
+      "at": "2026-12-18T20:44:27-07:00"
+    },
+    {
+      "id": "B15",
+      "cat": "cleanup",
+      "check": "**No leftovers**: test windows, approvals, flag, scratch shots",
+      "verify": "policy.json/stopped.flag absent after tests; kestrel-probe and kestrel-shots deleted at the end; inventory.py clean",
+      "said": null,
+      "status": "pass",
+      "evidence": "inventory.py: 0 leftovers; only 'missing' is policy.json, which tests remove and real approvals create; probe folder deleted; no test Notepad, flag or approval left after run_all.sh",
+      "history": [],
+      "at": "2026-12-18T21:03:40-07:00"
+    },
+    {
+      "id": "B16",
+      "cat": "visual",
+      "check": "Every **overlay state** seen on a real screenshot",
+      "verify": "screenshots of cursor+highlight+pill, OK card, teaching note with arrow",
+      "said": null,
+      "status": "pass",
+      "evidence": "kestrel-shots: live-act.png (cursor, highlight, pill 'Done'), live-card.png (pill waiting + card), e2e-claude.png (note '1' with gold arrow, zoomed crop checked)",
+      "history": [],
+      "at": "2026-12-18T20:06:02-07:00"
+    },
+    {
+      "id": "B17",
+      "cat": "intent",
+      "check": "**Takeover**: real mouse for canvas apps, user takes back at once",
+      "verify": "Yew's guided session with Erik: 13 checks",
+      "said": "Yeah, let's do takeover mode.",
+      "status": "pass",
+      "evidence": "Yew guided session on build 13:29 with Erik: 13/13 checks PASS, incl. real drag on a canvas (16 events), lease ended by his mouse and Shift with no agent click after 100 ms, pointer back 0.1 s after a forced daemon kill",
+      "history": [],
+      "at": "2026-12-19T13:32:52-07:00"
+    },
+    {
+      "id": "B18",
+      "cat": "intent",
+      "check": "**Browser-like desktop use** works for Sonnet, Haiku and Codex",
+      "verify": "Yew's app matrix: 9 tasks x 3 models on real apps",
+      "said": "Sonnet 5.5, Haiku, all the models that have browser use: I want desktop use available for them too, without errors.",
+      "status": "pass",
+      "evidence": "Yew app matrix: 27/27 (Notepad, File Explorer, Settings in the background for all three models; Chrome presses via takeover 9/9); failed tool calls 11 -> 2 after forgiving argument names",
+      "history": [],
+      "at": "2026-12-19T15:01:14-07:00"
+    },
+    {
+      "id": "B19",
+      "cat": "intent",
+      "check": "**Talk to the agent**: mascot double-click sends voice to its chat",
+      "verify": "Erik dictates after a double-click; text arrives in the driving agent's chat",
+      "said": "Replace it with the MASCOT of the agent that is driving the desktop; DOUBLE-CLICK on the mascot starts voice mode for that agent",
+      "status": "pass",
+      "evidence": "Erik confirmed through Knox: after a double-click on Knox's mascot his dictated words arrived in Knox's chat; dictation log 'start (mascot)', earlier 'sent 180 chars to Knox's chat'",
+      "history": [],
+      "at": "2026-12-19T15:34:51-07:00"
+    }
+  ],
+  "rounds": [],
+  "metrics": [
+    {
+      "id": "M1",
+      "name": "**Act** round trip (one invoke)",
+      "unit": "ms",
+      "better": "lower",
+      "target": 50.0,
+      "how": "bench script: median of 20 invoke calls from WSL",
+      "desc": "time from the agent's call to the button pressed",
+      "measures": [
+        {
+          "value": 210.0,
+          "at": "2026-12-18T19:14:22-07:00",
+          "note": "baseline: one-shot exe per call (probe)"
+        },
+        {
+          "value": 46.0,
+          "at": "2026-12-18T19:14:22-07:00",
+          "note": "persistent daemon over named pipe, set_value + tree diff, median of 20, focus kept"
+        },
+        {
+          "value": 46.0,
+          "at": "2026-12-18T21:02:26-07:00",
+          "note": "final build with all safety checks: median of 20 acts (max 83), focus kept; direct process-name lookup instead of .NET process snapshots"
+        }
+      ],
+      "waived": null
+    },
+    {
+      "id": "M2",
+      "name": "**Overlay** CPU while gliding",
+      "unit": "%",
+      "better": "lower",
+      "target": 3.0,
+      "how": "TotalProcessorTime delta over a 3 s glide, one core",
+      "desc": "CPU the drawn cursor costs while moving",
+      "measures": [
+        {
+          "value": 2.6,
+          "at": "2026-12-18T19:14:22-07:00",
+          "note": "baseline from probe overlay at 38 fps"
+        },
+        {
+          "value": 4.4,
+          "at": "2026-12-18T19:52:48-07:00",
+          "note": "whole loop at calm speed incl. 12 UIA tree reads: 125 ms CPU over 2861 ms; same loop with cursor off used 140 ms, so the glide itself is below measurement noise"
+        }
+      ],
+      "waived": "the glide cost cannot be separated from the UI Automation reads: the same loop used 140 ms CPU with the cursor off and 125 ms with it on (noise); whole loop 4.4% of a core"
+    }
+  ],
+  "skips": {
+    "deploy": "deploy = scripts/install.sh registration (B2 covers it); no data store beyond policy.json; one PC only (Erik's single-PC rule); integration across both agents is B2; scope = Erik's intent checks B1-B6",
+    "data": "deploy = scripts/install.sh registration (B2 covers it); no data store beyond policy.json; one PC only (Erik's single-PC rule); integration across both agents is B2; scope = Erik's intent checks B1-B6",
+    "env": "deploy = scripts/install.sh registration (B2 covers it); no data store beyond policy.json; one PC only (Erik's single-PC rule); integration across both agents is B2; scope = Erik's intent checks B1-B6",
+    "coverage": "deploy = scripts/install.sh registration (B2 covers it); no data store beyond policy.json; one PC only (Erik's single-PC rule); integration across both agents is B2; scope = Erik's intent checks B1-B6",
+    "integration": "deploy = scripts/install.sh registration (B2 covers it); no data store beyond policy.json; one PC only (Erik's single-PC rule); integration across both agents is B2; scope = Erik's intent checks B1-B6",
+    "scope": "deploy = scripts/install.sh registration (B2 covers it); no data store beyond policy.json; one PC only (Erik's single-PC rule); integration across both agents is B2; scope = Erik's intent checks B1-B6"
+  },
+  "dropped": [],
+  "page": {}
+}

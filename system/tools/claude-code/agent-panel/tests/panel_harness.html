@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- T4 harness: the real side panel code with chrome.* and the hub WebSocket stubbed, fed real-shaped events. -->
+<link rel="stylesheet" href="../extension/sidepanel.css">
+<script>
+history.replaceState(null, '', location.pathname + '?agent=ap1');
+const now = Date.now() / 1000;
+const PX = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/APvT/9k=';
+const events = [
+  {kind:'note', text:'connected · for claude-pane-362', t: now-90},
+  {kind:'in', from:'claude-pane-362', text:'Open the Katana sales orders page and tell me how many orders are still open.', t: now-80},
+  {kind:'tool', name:'navigate', args:{url:'https://factory.katanamrp.com/salesorders'}, tool_id:'t1'},
+  {kind:'tool_result', tool_id:'t1', content:'Katana — Sales orders — https://factory.katanamrp.com/salesorders'},
+  {kind:'tool', name:'screenshot', args:{}, tool_id:'t2'},
+  {kind:'tool_result', tool_id:'t2', content:'1280x800\n[image]'},
+  {kind:'image', mime:'image/jpeg', data: PX},
+  {kind:'tool', name:'find', args:{query:'Open filter'}, tool_id:'t3'},
+  {kind:'tool_result', tool_id:'t3', content:'button "Open" [r12]'},
+  {kind:'tool', name:'click', args:{ref:'r12', description:'Open filter'}, tool_id:'t4'},
+  {kind:'tool_result', tool_id:'t4', content:'clicked at 412,188 · Katana — Sales orders'},
+  {kind:'say', text:'There are 14 open sales orders. The oldest is SO-10422 from Oct 28.'},
+  {kind:'done', secs:18, reply:'Answer\nThere are 14 open sales orders. The oldest is SO-10422 from Oct 28.\n\nActions (3)\n1. Opened factory.katanamrp.com/salesorders', t: now-60},
+  {kind:'in', from:'claude-pane-362', text:'Close SO-10422.', t: now-30},
+  {kind:'ask', ask_id:'a1', question:'Allow on factory.katanamrp.com: click Close order SO-10422?'},
+];
+window.chrome = {
+  storage: {local: {get: async () => ({token: 'x', profile: 'Default'}), set: async () => {}}},
+  runtime: {getManifest: () => ({version: '0.1.0'})},
+};
+window.WebSocket = class {
+  constructor() { this.readyState = 1; setTimeout(() => { this.onopen?.(); this.onmessage?.({data: JSON.stringify({type:'history', agent:{from_pane:'claude-pane-362', model:'sonnet'}, events})}); }, 10); }
+  send() {}
+};
+</script>
+
+<div class="panel">
+  <div class="head">
+    <canvas id="sprite" width="22" height="12"></canvas>
+    <div>
+      <div class="name"><span id="agent-name">agent-panel</span> <span class="ver" id="agent-kind">browser agent</span></div>
+      <div id="agent-sub">connecting…</div>
+    </div>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <form class="settings" id="settings" hidden>
+    <div class="meta"><span class="star">✻</span> settings</div>
+    <label>Bridge token <input id="token" type="password" autocomplete="off" placeholder="paste from ~/.config/claude-web-bridge/token"></label>
+    <label>Chrome profile name <input id="profile" placeholder="Default"></label>
+    <button type="submit">Save</button>
+    <div class="meta" id="settings-state"></div>
+    <div class="meta"><span class="star">✻</span> browser agents</div>
+    <div id="agent-list" class="out">none</div>
+  </form>
+
+  <div class="foot" id="foot" hidden>
+    <div class="prompt"><span>❯</span><input id="input" placeholder="Type to the agent…" autocomplete="off"></div>
+    <div class="status"><span class="on" id="relay">⏵⏵ connected</span> · <span id="replies-to"></span><span class="stop" id="stop" role="button" tabindex="0">■ stop</span></div>
+  </div>
+</div>
+<script src="../extension/sidepanel.js" type="module"></script>

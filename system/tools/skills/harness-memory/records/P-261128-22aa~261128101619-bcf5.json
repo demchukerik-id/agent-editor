@@ -1,0 +1,27 @@
+{
+  "aid": "261128101619-bcf5",
+  "at": "2026-11-28",
+  "by": "Lark v2.0",
+  "model": "claude-opus-5-5",
+  "domain": "hooks",
+  "what": "agent-spawn --strip also sets tmux pane option @pb-strip; pinned-buddy-pin shows the strip when the env var or the pane option says so",
+  "why": "code review 2026-11-28 (F1)",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/bin/pinned-buddy-pin",
+    "~/agent-editor/tools/bridge/scripts/agent-spawn"
+  ],
+  "predicted": [
+    "a --strip codex keeps its strip after the first message; others get none"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "throwaway pane: no option -> 1 pane, @pb-strip 1 -> 2 panes"
+    ],
+    "missed": [
+      "not yet tried with a real codex first message"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

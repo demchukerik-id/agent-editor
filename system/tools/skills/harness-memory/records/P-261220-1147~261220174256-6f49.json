@@ -1,0 +1,28 @@
+{
+  "aid": "261220174256-6f49",
+  "at": "2026-12-20",
+  "by": "Wynn v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "agent-voice",
+  "what": "voice box: a VOICE line of only dashes (or empty) draws no box: the rest of the reply alone, or nothing; test added",
+  "why": "Erik 2026-12-21: hide the empty dash box when the agent needn't reply",
+  "files": [
+    "~/agent-editor/tools/claude-code/agent-voice/plugin/hooks/register.tsx",
+    "~/agent-editor/tools/claude-code/agent-voice/plugin/hooks/register.test.tsx"
+  ],
+  "predicted": [
+    "replies ending 'VOICE: -' show no box; normal VOICE lines keep their box; plugin tests pass"
+  ],
+  "observed": {
+    "at": "2026-12-20",
+    "fixed": [
+      "plugin render test: a reply ending 'VOICE: -' draws only the rest of the reply, no dash box; the normal box and no-VOICE tests still pass (3/3)"
+    ],
+    "missed": [
+      "not seen yet in a live chat: running chats keep the old plugin code until they restart (fresh capture still shows old dash boxes in running chats)"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "4ce2503f-a701-454a-9aa8-fb2e4f00adc0"
+}

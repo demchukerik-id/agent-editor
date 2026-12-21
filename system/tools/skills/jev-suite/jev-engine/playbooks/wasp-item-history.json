@@ -1,0 +1,111 @@
+{
+  "name": "Wasp item history",
+  "description": "Log in through 1Password if the login page appears, open Actions > History, set the Item Number filter and force the operator to Is equal to via the funnel (Enter can be swallowed by autocomplete, Escape silently clears the filter), write the pager count and Working Site to out, then request Export > CSV. That export is generated server-side from session state and is slow, minutes not seconds. Read-only apart from the grid filter. Built 2026-09-20 from the browser-agent mapping, not yet run.",
+  "start_url": "https://mymagichealer.waspinventorycloud.com/Transaction/ViewTransactionHistory",
+  "params": [
+    "item",
+    "out"
+  ],
+  "private": true,
+  "popups": true,
+  "verified": false,
+  "steps": [
+    {
+      "action": "wait_until",
+      "js": "!!document.querySelector('.k-pager-info') || !!document.querySelector('.k-grid') || !!document.querySelector('#UserName')",
+      "timeout": 90,
+      "expect_after": "Wasp settled: either the grid is up, or it redirected to the login page"
+    },
+    {
+      "action": "op_fill",
+      "field": "#UserName",
+      "password": "#UserPassword",
+      "entry": "Wasp",
+      "skip_if": "!!document.querySelector('.k-pager-info') || !!document.querySelector('.k-grid')",
+      "expect_after": "1Password filled the Wasp credentials"
+    },
+    {
+      "action": "click_js",
+      "js": "document.querySelector('#btnLogin')",
+      "real": true,
+      "optional": true,
+      "skip_if": "!!document.querySelector('.k-pager-info') || !!document.querySelector('.k-grid')",
+      "done_if": "!!document.querySelector('.k-pager-info') || !!document.querySelector('.k-grid')",
+      "done_wait": 60,
+      "expect_after": "Wasp is logging in"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const p = document.querySelector('.k-pager-info');\n   if (p && /of\\s+[\\d,]+\\s+items/.test(p.innerText)) return true;\n   return document.querySelectorAll('.k-grid tbody tr').length > 0; })()",
+      "timeout": 30,
+      "skip_if": "!!document.querySelector('.k-pager-info') || !!document.querySelector('.k-grid')",
+      "expect_after": "the grid settled: a pager count, or at least rendered rows"
+    },
+    {
+      "action": "goto",
+      "url": "https://mymagichealer.waspinventorycloud.com/Transaction/ViewTransactionHistory",
+      "skip_if": "location.pathname.toLowerCase().includes('/transaction/viewtransactionhistory')",
+      "done_if": "location.pathname.toLowerCase().includes('/transaction/viewtransactionhistory')",
+      "done_wait": 45,
+      "expect_after": "the History grid is open"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const p = document.querySelector('.k-pager-info');\n   if (p && /of\\s+[\\d,]+\\s+items/.test(p.innerText)) return true;\n   return document.querySelectorAll('.k-grid tbody tr').length > 0; })()",
+      "timeout": 30,
+      "expect_after": "the grid settled: a pager count, or at least rendered rows"
+    },
+    {
+      "action": "click_js",
+      "js": "document.querySelector('input[aria-label=\"Item Number Filter\"]')",
+      "real": true,
+      "done_if": "document.activeElement === document.querySelector('input[aria-label=\"Item Number Filter\"]')",
+      "expect_after": "the Item Number filter box has focus"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const el = document.querySelector('input[aria-label=\"Item Number Filter\"]'); if (!el) return false;\n     const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;\n     if (el.value !== '{item}') { set.call(el, ''); el.dispatchEvent(new Event('input', {bubbles: true}));\n       set.call(el, '{item}'); el.dispatchEvent(new Event('input', {bubbles: true})); }\n     return el.value === '{item}'; })()",
+      "timeout": 20,
+      "expect_after": "the filter box holds the wanted item number"
+    },
+    {
+      "action": "key",
+      "key": "Enter",
+      "done_if": "true",
+      "expect_after": "blind step: Enter applies a Kendo filter, its autocomplete can swallow the first one"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const rows = [...document.querySelectorAll('.k-grid tbody tr')].slice(0, 12);\n     if (!rows.length) return false;\n     return rows.every(r => (r.innerText || '').toUpperCase().includes('{item}'.toUpperCase())); })()",
+      "timeout": 60,
+      "expect_after": "every rendered row carries the wanted item number, so the filter really applied"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const p = document.querySelector('.k-pager-info');\n   if (p && /of\\s+[\\d,]+\\s+items/.test(p.innerText)) return true;\n   return document.querySelectorAll('.k-grid tbody tr').length > 0; })()",
+      "timeout": 30,
+      "expect_after": "the grid settled: a pager count, or at least rendered rows"
+    },
+    {
+      "action": "extract",
+      "js": "(() => { const p = document.querySelector('.k-pager-info');\n  const rows = (p && (p.innerText.match(/of\\s+([\\d,]+)\\s+items/) || [])[1]) || null;\n  const site = ([...document.querySelectorAll('a, span, button')]\n      .map(e => (e.innerText || '').replace(/\\s+/g, ' ').trim())\n      .find(t => /^Working Site \\(.{1,40}\\)$/.test(t))) || null;\n  const applied = [...document.querySelectorAll('a, span')]\n      .some(e => (e.innerText || '').trim() === 'Filter/Sorting Applied');\n  const sample = [...document.querySelectorAll('.k-grid tbody tr')].slice(0, 3)\n      .map(tr => [...tr.querySelectorAll('td')].map(td => (td.innerText || '').trim()).filter(Boolean).slice(0, 8));\n  return JSON.stringify({item: '{item}', pager: p ? p.innerText.replace(/\\s+/g, ' ').trim() : null,\n    rows_filtered: rows, working_site: site, filter_warning_shown: applied,\n    sample_rows: sample, url: location.href}); })()",
+      "expect_after": "not used, the runner reads this",
+      "out": "{out}"
+    },
+    {
+      "action": "click_js",
+      "js": "document.querySelector('#dropDownFileTypeMenu1')",
+      "real": true,
+      "done_if": "!!document.querySelector('#dropDownCSVOption') && document.querySelector('#dropDownCSVOption').getBoundingClientRect().height > 0",
+      "expect_after": "the Export menu is open with XLSX and CSV"
+    },
+    {
+      "action": "click_js",
+      "js": "document.querySelector('#dropDownCSVOption')",
+      "real": true,
+      "done_if": "true",
+      "done_wait": 3,
+      "expect_after": "the CSV export has been requested, it is generated server side and is slow"
+    }
+  ]
+}

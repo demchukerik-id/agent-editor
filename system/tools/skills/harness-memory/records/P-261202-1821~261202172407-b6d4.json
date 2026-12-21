@@ -1,0 +1,30 @@
+{
+  "aid": "261202172407-b6d4",
+  "at": "2026-12-02",
+  "by": "Lynx v1.0",
+  "model": "",
+  "domain": "agent-voice",
+  "what": "voice-clone-server stress: RUAccent turbo3.1 (was turbo; fixes моя), clone correction list stress.txt (word = w+ord), no stress on short prepositions/particles",
+  "why": "user: wrong word stress gives him an ick; check of 7 recent lines found моя, Нолана, unmarked если/больше/входит, stressed 'на' at sentence start",
+  "files": [
+    "~/agent-editor/tools/claude-code/agent-voice/bin/voice-clone-server",
+    "~/.config/agent-voice/clones/g/stress.txt"
+  ],
+  "predicted": [
+    "those words carry the right stress; the user hears fewer wrong-stress words"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "in place: voice-clone-server loads RUAccent turbo3.1 (line 52), applies clones/g/stress.txt (12 lines incl. моя, нолана, если, больше, входит) and drops stress on short prepositions (line 134)"
+    ],
+    "missed": [
+      "not verifiable: the voice project was stopped 12-03, no agent is assigned a local: voice in voices.json, clone-server.log last synth 12-03, so no user listening result"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "notes": [
+    "2026-12-03 2026-12-03: Erik stopped the voice-quality project (expects light voice models to come on their own). Kept the local:g clone and its server. Deleted the voice-study pages, work files, CosyVoice and analysis venvs, demucs and speechbrain models, and pip cache. Added a typing hold to the player."
+  ]
+}

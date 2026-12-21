@@ -1,0 +1,24 @@
+{
+  "id": "P-261107-6628",
+  "name": "the user's acceptance is not ground truth",
+  "opened": "2026-11-07",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-07",
+      "by": "Argus v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "do not tune a checker to predict the user's send-backs. Make it enforce proof on the builder's side, where it costs the user nothing, and measure the effect forward (send-back rate and bugs after done on later tasks).",
+      "why": "Replaying two builders' transcripts, no rule and no LLM judge predicted which turns the user would send back (judge flags: 23% sent back vs 20% unflagged), yet the judge's flags were mostly real gaps the user had accepted without checking.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

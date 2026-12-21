@@ -1,0 +1,18 @@
+{
+  "id": "P-261203-0727",
+  "name": "html-file pages need several rounds because agents do not learn what Erik adjusts within a page session; feedback-log holds one-line rules but no record of the rounds (what he asked, what was shown, what he changed) and no before/after examples",
+  "opened": "2026-12-03",
+  "status": "closed",
+  "domain": "",
+  "notes": [
+    "2026-12-05 closed: attempt 2 fixed, nothing missed",
+    "2026-12-21 closed: attempt 3 fixed, nothing missed",
+    "2026-12-21 closed: attempt 4 fixed, nothing missed",
+    "2026-12-21 closed: attempt 5 fixed, nothing missed",
+    "2026-12-21 closed: attempt 6 fixed, nothing missed",
+    "2026-12-21 closed: attempt 7 fixed, nothing missed",
+    "2026-12-21 closed: attempt 8 fixed, nothing missed",
+    "2026-12-21 closed: attempt 9 fixed, nothing missed",
+    "2026-12-21 closed: attempt 10 fixed, nothing missed"
+  ]
+}

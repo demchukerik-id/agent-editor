@@ -1,0 +1,321 @@
+{
+ "v": 1,
+ "tool": "agent-audit 0.1.0",
+ "agent": "Snapper v1.0",
+ "task": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/snap-dictate",
+ "audited_at": 1794115291,
+ "quick": false,
+ "full_at": 1794115291,
+ "new_asks": 0,
+ "one_time": [],
+ "bench_sig": null,
+ "checklist": "auditor",
+ "complete": 0,
+ "clean": 50,
+ "counts": [
+  0,
+  26,
+  3,
+  6
+ ],
+ "last_code_write": 1794114805,
+ "transcripts": [
+  "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-snap-dictate/135a2e7f-029f-4fc2-98ed-409bfb6253a2.jsonl"
+ ],
+ "llm_cost_usd": 0.0829,
+ "asks": [
+  {
+   "ask": "Add a custom, satisfying sound for the dictation shortcut activation",
+   "quote": "I actually want to create a custom sound for it",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Find game sounds (Dota 2, Warcraft) and put them in a page to test",
+   "quote": "get me some sounds from video games, maybe Dota 2, maybe Warcraft",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Use the coin sound, quieter",
+   "quote": "Let's try coins first and I want it to be less loud",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Research nostalgic game sounds for review, and provide new ones excluding rejected",
+   "quote": "get the sounds from different games, the most nostalgic culty sounds",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make variations of Siri and PlayStation Trophy sounds",
+   "quote": "Can we make more variations of those?",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Create in and out versions of the winning sound",
+   "quote": "it goes in both directions",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Apply the chosen sound to the system and fix slight cut-off at the end",
+   "quote": "This is the best sound so we should stick to this one. Let's apply to the system.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Build a Wispr Flow replacement inside the app, using Haiku 5.5 for sound processing",
+   "quote": "build pretty much Wispr Flow but within our system to stop paying for the subscription",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Dictations page saving today's dictations, plus center popup when the shortcut is pressed; replace Wispr Flow",
+   "quote": "have a page where today's dictations will be saved",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Use a cheap Haiku 5.5 model with existing Claude/Codex authentication",
+   "quote": "You can use whatever authentication I'm using to use Claude Code or Codex",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Popup design option B; remove Listening text, 'Claude pane 29 texts', three-dot icon, and seconds",
+   "quote": "I like option B so use that. Remove the text \"Listening\".",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make a shortcut of / + shift since snap does not work",
+   "quote": "make a shortcut which is / + shift",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Pause all background audio/video and agent speech while the user is speaking, resuming afterward (except browser agent messages)",
+   "quote": "I want all of the background noises to stop",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Popup appears smoothly from the bottom when voice mode activates",
+   "quote": "I want the pop-up to appear nicely and smoothly from the bottom",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Improve the popup animation and smooth the sound start/end",
+   "quote": "we can still make it a bit nicer, both the animation and the way the sound starts up",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make YouTube/TikTok video playback actually stop on recording and resume after",
+   "quote": "the video doesn't stop. That's an issue.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Allow activating recording while the agent is talking",
+   "quote": "whenever you were talking, I wasn't able to activate the sound recording feature",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Fix the long waiting state after clicking done and minimize the box on failure",
+   "quote": "it went into a waiting process for more than a short time",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make recording cleanup much more aggressive",
+   "quote": "I actually want this to be more aggressive over cleanup, way more aggressive",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Fall back to Codex auth with a cheap capable small model if no Claude auth",
+   "quote": "I want pretty much either Codex authentication or Claude authentication to go through",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Improve snap activation when triggered quickly",
+   "quote": "when I do it fast, it doesn't react perfectly",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Make the popup in/out sound quieter",
+   "quote": "make the sound of the popping up and in and out a bit less loud",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Improve snap sensitivity to avoid accidental activation/deactivation",
+   "quote": "I would like to improve the Snapper sensitivity",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Stop voice mode from being redirected to the last-speaking agent's tab",
+   "quote": "it sends me back to the last agent that spoke. This is an issue.",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Remove Wispr from startup",
+   "quote": "let's just remove Wispr on the startup",
+   "on_task": true,
+   "checks": []
+  },
+  {
+   "ask": "Extract the Dota card-switch sound and present in HTML; reduce echo and loudness; add it to the app",
+   "quote": "Are you able to do research to extract that sound?",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Make sidebar icon click activate sound in one step",
+   "quote": "Can we reduce it to one step only?",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Fix tab layout animation when restoring agent tabs",
+   "quote": "it doesn't have that smooth animation when it's laid out like that",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Make voice skill responses faster",
+   "quote": "I want you to maximize the speed of your response",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Add passive benchmark tracking of response speed and quality",
+   "quote": "Can we have passive tracking?",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Make session names consistent across four places and fix Snapper/Hudson naming",
+   "quote": "I want those four places to be consistent for all of the agents.",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Spin up an agent to auto-assign pinned body to new sessions",
+   "quote": "the pinned body is assigned to it automatically",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Automate closing agents fully and investigate PC freezes",
+   "quote": "I want it to be actually closed, not running in the background",
+   "on_task": false,
+   "checks": []
+  },
+  {
+   "ask": "Reduce duplicate completion updates from agents, via a skill rule",
+   "quote": "I hear the update about the issue once, not twice",
+   "on_task": false,
+   "checks": []
+  }
+ ],
+ "asks_missing": 25,
+ "checks": [
+  {
+   "id": "FINAL",
+   "cat": "report",
+   "check": "the builder's last report is proven by what it ran",
+   "verdict": "failed",
+   "why": "unproven: No output shows the skill edit applied or the speak-once rule live in messages."
+  }
+ ],
+ "cleanup": [
+  {
+   "pass": 0,
+   "name": "open items finished",
+   "verdict": "pass",
+   "why": "0 open checks, 0 open items"
+  },
+  {
+   "pass": 1,
+   "name": "test sessions removed",
+   "verdict": "na",
+   "why": "no test folders written"
+  },
+  {
+   "pass": 2,
+   "name": "no leftovers",
+   "verdict": "pass",
+   "why": "0 *.bak/*.tmp/__pycache__, 0 dead-pane state files"
+  },
+  {
+   "pass": 4,
+   "name": "docs current",
+   "verdict": "fail",
+   "why": "no README, SKILL or CHANGELOG"
+  },
+  {
+   "pass": 5,
+   "name": "code reviewed after last edit",
+   "verdict": "fail",
+   "why": "no review subagent or double-check after the last code write"
+  },
+  {
+   "pass": 6,
+   "name": "restart check after last fix",
+   "verdict": "fail",
+   "why": "no restart or reload after the last code write 11-07 22:13 (last WSL boot 11-04 20:19)"
+  },
+  {
+   "pass": 7,
+   "name": "memory reviewed",
+   "verdict": "pass",
+   "why": "2 memory or lessons files written"
+  }
+ ],
+ "failures": [
+  "FINAL failed: unproven: No output shows the skill edit applied or the speak-once rule live in messages.",
+  "ask without a check: \"I actually want to create a custom sound for it\"",
+  "ask without a check: \"get me some sounds from video games, maybe Dota 2, maybe Warcraft\"",
+  "ask without a check: \"Let's try coins first and I want it to be less loud\"",
+  "ask without a check: \"get the sounds from different games, the most nostalgic culty sounds\"",
+  "ask without a check: \"Can we make more variations of those?\"",
+  "ask without a check: \"it goes in both directions\"",
+  "ask without a check: \"This is the best sound so we should stick to this one. Let's apply to the system\"",
+  "ask without a check: \"build pretty much Wispr Flow but within our system to stop paying for the subscr\"",
+  "ask without a check: \"have a page where today's dictations will be saved\"",
+  "ask without a check: \"You can use whatever authentication I'm using to use Claude Code or Codex\"",
+  "ask without a check: \"I like option B so use that. Remove the text \"Listening\".\"",
+  "ask without a check: \"make a shortcut which is / + shift\"",
+  "ask without a check: \"I want all of the background noises to stop\"",
+  "ask without a check: \"I want the pop-up to appear nicely and smoothly from the bottom\"",
+  "ask without a check: \"we can still make it a bit nicer, both the animation and the way the sound start\"",
+  "ask without a check: \"the video doesn't stop. That's an issue.\"",
+  "ask without a check: \"whenever you were talking, I wasn't able to activate the sound recording feature\"",
+  "ask without a check: \"it went into a waiting process for more than a short time\"",
+  "ask without a check: \"I actually want this to be more aggressive over cleanup, way more aggressive\"",
+  "ask without a check: \"I want pretty much either Codex authentication or Claude authentication to go th\"",
+  "ask without a check: \"when I do it fast, it doesn't react perfectly\"",
+  "ask without a check: \"make the sound of the popping up and in and out a bit less loud\"",
+  "ask without a check: \"I would like to improve the Snapper sensitivity\"",
+  "ask without a check: \"it sends me back to the last agent that spoke. This is an issue.\"",
+  "ask without a check: \"let's just remove Wispr on the startup\"",
+  "cleanup 4 docs current: no README, SKILL or CHANGELOG",
+  "cleanup 5 code reviewed after last edit: no review subagent or double-check after the last code write",
+  "cleanup 6 restart check after last fix: no restart or reload after the last code write 11-07 22:13 (last WSL boot 11-04 20:19)"
+ ],
+ "top_failure": "Last report unproven: No output shows the skill edit applied or the s",
+ "rounds": 0,
+ "frozen": null,
+ "path": "/mnt/c/Users/demch/OneDrive/Desktop/claude code/snap-dictate/AUDIT.json"
+}

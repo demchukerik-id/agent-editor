@@ -1,0 +1,25 @@
+{
+  "aid": "261128075140-ae46",
+  "at": "2026-11-28",
+  "by": "Fjord v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "",
+  "what": "agent-spawn --resume <id>: resumed chats go through the same path as new ones (peer brief, trust answer, kickoff, index run, confirmed tab under AGENT_TAB_BELOW); agent-resume hands its resolved id to it and finds a claude id in any project folder",
+  "why": "G2: agent-resume had no brief, kickoff, index or tab confirmation, and searched only the --dir project; one launch path instead of two copies",
+  "files": [
+    "~/agent-editor/tools/bridge/scripts/agent-spawn",
+    "~/agent-editor/tools/bridge/scripts/agent-resume"
+  ],
+  "predicted": [
+    "a throwaway chat resumed by id from another folder gets its brief and kickoff log 'sent', an [ok] tab line, and its name on the tab; agent-resume --list output unchanged; agent-spawn composer/retab unchanged"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "resumed throwaway chats twice: kickoff 'sent' (second time with an old kickoff in history), [ok] tab line, tab named 'Pilot v1.0' under the asker in a PrintWindow capture; agent-resume --list identical"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

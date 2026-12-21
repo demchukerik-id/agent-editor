@@ -1,0 +1,93 @@
+diff --git a/build/next/index.ts b/build/next/index.ts
+index c439d777..8ac6b403 100644
+--- a/build/next/index.ts
++++ b/build/next/index.ts
+@@ -621,8 +621,11 @@ async function bundle(outDir: string, doMinify: boolean, doNls: boolean, doMangl
+ 
+ 				await fs.promises.writeFile(file.path, content);
+ 			} else if (file.path.endsWith('.map')) {
+-				// Defer .map processing until all .js files have been handled
+-				deferredMaps.push({ path: file.path, text: file.text, contents: file.contents });
++				// Defer .map processing until all .js files have been handled. The Agent Editor fast loop
++				// (VSCODE_BUNDLE_NO_MAPS=1) writes no maps: packaging drops them anyway.
++				if (process.env.VSCODE_BUNDLE_NO_MAPS !== '1') {
++					deferredMaps.push({ path: file.path, text: file.text, contents: file.contents });
++				}
+ 			} else {
+ 				// Write other files (assets, etc.) as-is
+ 				await fs.promises.writeFile(file.path, file.contents);
+diff --git a/build/next/nls-plugin.ts b/build/next/nls-plugin.ts
+index b74149d0..9a8483ec 100644
+--- a/build/next/nls-plugin.ts
++++ b/build/next/nls-plugin.ts
+@@ -14,6 +14,7 @@ import {
+ } from '../lib/nls-analysis.ts';
+ import { serializeNlsData } from '../lib/nlsMessages.ts';
+ import type { TextEdit } from './private-to-property.ts';
++import { createHash } from 'crypto';
+ 
+ // ============================================================================
+ // Types
+@@ -394,6 +395,43 @@ function replaceInOutput(
+ // Plugin
+ // ============================================================================
+ 
++// Agent Editor fast loop (source-build/tools/fast): the TypeScript scan in transformToPlaceholders is
++// most of the bundle time and repeats for every entry point that includes a file. Results are cached by
++// module id + content: in memory for one run, and across runs in the file VSCODE_NLS_CACHE names (only
++// the entries this run used are written back, so it never grows). VSCODE_BUNDLE_NO_MAPS=1 skips the
++// per-file NLS source maps; the bundled JS is the same either way.
++const noMaps = process.env.VSCODE_BUNDLE_NO_MAPS === '1';
++const nlsCacheFile = process.env.VSCODE_NLS_CACHE;
++type NLSTransform = { code: string; entries: NLSEntry[]; edits: NLSEdit[] };
++let nlsCache: Map<string, NLSTransform> | undefined;
++const nlsUsed = new Map<string, NLSTransform>();
++function cachedTransform(source: string, moduleId: string): NLSTransform {
++	if (!nlsCache) {
++		nlsCache = new Map();
++		if (nlsCacheFile) {
++			try {
++				nlsCache = new Map(JSON.parse(fs.readFileSync(nlsCacheFile, 'utf8')));
++			} catch {
++				// no cache yet
++			}
++			process.on('exit', () => {
++				fs.writeFileSync(nlsCacheFile + '.tmp', JSON.stringify([...nlsUsed]));
++				fs.renameSync(nlsCacheFile + '.tmp', nlsCacheFile);
++			});
++		}
++	}
++	const key = createHash('sha1').update(moduleId).update('\0').update(source).digest('base64');
++	let result = nlsUsed.get(key) ?? nlsCache.get(key);
++	if (!result) {
++		result = transformToPlaceholders(source, moduleId);
++		if (result.entries.length === 0) {
++			result = { code: '', entries: [], edits: [] };
++		}
++	}
++	nlsUsed.set(key, result);
++	return result;
++}
++
+ export function nlsPlugin(options: NLSPluginOptions): esbuild.Plugin {
+ 	const { collector } = options;
+ 
+@@ -416,7 +454,7 @@ export function nlsPlugin(options: NLSPluginOptions): esbuild.Plugin {
+ 					.replace(/\.ts$/, '');
+ 
+ 				// Transform localize() calls to placeholders
+-				const { code, entries: fileEntries, edits } = transformToPlaceholders(source, moduleId);
++				const { code, entries: fileEntries, edits } = cachedTransform(source, moduleId);
+ 
+ 				// Collect entries
+ 				for (const entry of fileEntries) {
+@@ -432,6 +470,9 @@ export function nlsPlugin(options: NLSPluginOptions): esbuild.Plugin {
+ 					// for args.path. Using the full repo-relative path here makes esbuild
+ 					// resolve it against the file's own directory, which duplicates the
+ 					// directory segments in the final bundled source map.
++					if (noMaps) {
++						return { contents: code, loader: 'ts' };
++					}
+ 					const sourceName = path.basename(args.path);
+ 					const sourcemap = generateNLSSourceMap(source, sourceName, edits);
+ 					const encodedMap = Buffer.from(sourcemap).toString('base64');

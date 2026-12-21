@@ -1,0 +1,1 @@
+d => { const card = d.querySelectorAll('.card')[0]; window.__dt = new DataTransfer(); card.dispatchEvent(new DragEvent('dragstart', { dataTransfer: window.__dt, bubbles: true })); return 'drag started' }

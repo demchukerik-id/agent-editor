@@ -1,0 +1,27 @@
+{
+  "at": "2026-11-06",
+  "by": "Cadence v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "test drag and drop with a real OS mouse drag, never only with CDP drag events, which deliver to any frame. Between two webviews, put the drop targets in the page the drag starts in.",
+  "why": "Voice Library cards were meant to drop onto agent rows in Agent Sessions, another webview. A CDP test (`Input.dispatchDragEvent` at the target) passed, but the user's real drags did nothing. Counting events during a real OS drag (SendInput) showed 39 dragover events in the source webview and none in the target: Chromium keeps a drag from a cross-origin frame inside it. The fix was a drop bar inside the source page, as Roster had done.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "rule at lessons.md:137; installed Agent Editor voice library vl.html handles the drop in the source frame (dragend -> dropOut with screen coords, lines 339-347)"
+    ],
+    "missed": [
+      "no real OS drag result or drop log to show a user drag lands on an agent row"
+    ],
+    "note": ""
+  },
+  "backfilled": true,
+  "aid": "261106000000-i001",
+  "notes": [
+    "2026-11-29 unknown from here. Drop handled in the source frame and installed, but no real OS drag result or drop log; a real mouse drag of a voice onto an agent row would tell. checked 2026-11-29: local.voice-library/vl.html:264,336-347; agent-files/extension/sessions.js:1017-1021"
+  ]
+}

@@ -1,0 +1,40 @@
+.wrap { max-width: 1240px; padding-bottom: 75vh; }
+.made { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--txt-dim); margin:0 0 10px; }
+.made svg { width:22px; height:22px; flex:none; }
+.made b { color:var(--txt); font-weight:600; }
+.scr { position:relative; border:1px solid var(--line); border-top:0; background:#000; aspect-ratio:16/9; }
+.scr video { position:absolute; inset:0; width:100%; height:100%; opacity:0; }
+.scr video.on { opacity:1; }
+.scr img, .scr canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; visibility:hidden; }
+.scr img.on, .scr canvas.on { visibility:visible; }
+.scr .none { position:absolute; inset:0; display:grid; place-items:center; color:#a1b2a8; font-size:13px; text-align:center; padding:20px; }
+.bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; border:1px solid var(--line); border-top:0; background:var(--bg-panel); padding:8px 12px; }
+.bar .btn { font-size:11px; padding:5px 11px; cursor:pointer; }
+.bar .btn.on { color:var(--on-violet); background:var(--violet); border-color:var(--violet); }
+.bar time { font-size:17px; color:var(--hi); font-variant-numeric:tabular-nums; margin-left:6px; }
+.bar .st { font-size:11px; color:var(--txt-dim); font-variant-numeric:tabular-nums; }
+.tl { position:relative; height:58px; border:1px solid var(--line); border-top:0; background:var(--bg-panel); cursor:pointer; touch-action:none; user-select:none; overflow:hidden; }
+.tl i { position:absolute; top:22px; height:14px; background:var(--lo); }
+.tl u { position:absolute; top:40px; width:3px; height:12px; margin-left:-1px; background:var(--violet); }
+.tl u.bad { background:var(--red); }
+.tl span { position:absolute; top:3px; font-size:9px; color:var(--txt-dim2); transform:translateX(-50%); }
+.tl em { position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--gold); }
+.strip { display:flex; flex-wrap:wrap; border:1px solid var(--line); border-top:0; background:var(--bg-panel); }
+.strip div { padding:7px 14px; border-right:1px solid var(--line-soft); font-size:9px; letter-spacing:.7px; text-transform:uppercase; color:var(--txt-dim2); }
+.strip b { display:block; font-size:15px; letter-spacing:0; text-transform:none; color:var(--hi); font-weight:500; }
+#calls { border:1px solid var(--line); background:var(--bg-panel); max-height:340px; overflow:auto; }
+#calls button { display:grid; grid-template-columns:76px 110px 1fr auto; gap:10px; width:100%; text-align:left; font:12px/1.5 var(--mono); color:var(--txt); background:none; border:0; border-bottom:1px solid var(--line-soft); padding:5px 12px; cursor:pointer; }
+#calls button:hover { background:var(--bg-hover); }
+#calls .bad { color:var(--red); }
+#calls p { margin:0; padding:12px; color:var(--txt-dim); }
+.cap { font-size:13px; color:var(--hi); margin:22px 0 8px; }
+#calls { overflow-x:hidden; }
+#calls button { height:auto; text-transform:none; letter-spacing:0; }
+#calls button span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:640px) {
+  .wrap { padding-left:8px; padding-right:8px; }
+  #calls button { grid-template-columns:62px 1fr auto; gap:8px; padding:5px 8px; font-size:11px; }
+  #calls button span:nth-child(2) { display:none; }
+  .bar { gap:5px; padding:7px 8px; } .bar .btn { padding:5px 7px; } .bar time { font-size:14px; margin-left:2px; }
+  .strip div { padding:6px 8px; } .tl span:nth-of-type(even) { display:none; }
+}

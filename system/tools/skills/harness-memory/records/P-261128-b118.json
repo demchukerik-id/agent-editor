@@ -1,0 +1,10 @@
+{
+  "id": "P-261128-b118",
+  "name": "a new chat's pin started without a name (shown as claude-pane-N), so agents were hard to tell apart and to say aloud",
+  "opened": "2026-11-28",
+  "status": "closed",
+  "domain": "pinned-buddy",
+  "notes": [
+    "2026-11-29 closed: attempt 1 fixed, nothing missed"
+  ]
+}

@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""agent-drop - open an agent's chat as an editor tab in the active editor group.
+
+    agent-drop [--dry-run] <chat-id> <name>
+
+Called by the Agent Sessions panel when Erik drops an agent's card onto an editor group (the
+group under the drop point is made active first). Prints one line for the panel:
+
+    tab <session>      the chat runs and already has a tab: the panel moves that tab
+    opened <session>   the chat runs without a tab: a tab was requested (agent-spawn retab)
+    resumed <id>       the chat had ended: it was resumed in a new tab (agent-resume)
+    none <reason>      nothing could be opened
+
+A running chat is found by its id: claude writes ~/.claude/sessions/<pid>.json with its
+sessionId. A codex chat, or a claude chat whose file is missing, is found by a tmux session
+named like the agent.
+"""
+import glob
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+BIN = HOME / "agent-editor/tools/bridge/scripts"
+# The tab this opens belongs where the agent was dropped: the editor's drop (agent-drop.js) moves it beside that
+# window, so the tab opener does not first move it away on its own (agent-tabs' one-agent-per-window rule).
+DROP_ENV = {**os.environ, "AGENT_TAB_DROP": "1"}
+
+
+def tmux(*args):
+    r = subprocess.run(["tmux", *args], capture_output=True, text=True)
+    return r.stdout.splitlines() if r.returncode == 0 else []
+
+
+def parents(pid):
+    """pid and its ancestors."""
+    out = []
+    while pid > 1 and len(out) < 64:
+        out.append(pid)
+        try:
+            pid = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+    return out
+
+
+def live_session(chat_id, name):
+    """(tmux session, attached) of the running chat, or None."""
+    panes = {}
+    for line in tmux("list-panes", "-a", "-F", "#{pane_pid}\t#{session_name}\t#{session_attached}"):
+        pid, session, attached = line.split("\t")
+        panes[int(pid)] = (session, attached != "0")
+    for f in (HOME / ".claude/sessions").glob("*.json"):
+        try:
+            if json.loads(f.read_text()).get("sessionId") != chat_id:
+                continue
+        except (OSError, ValueError):
+            continue
+        for p in parents(int(f.stem)):
+            if p in panes:
+                return panes[p]
+    for session, attached in panes.values():
+        if session == name:
+            return session, attached
+    return None
+
+
+def chat_dir(chat_id):
+    """The folder a claude chat ran in, from its transcript."""
+    for path in glob.glob(str(HOME / ".claude/projects/*" / f"{chat_id}.jsonl")):
+        with open(path, errors="ignore") as f:
+            for i, line in enumerate(f):
+                if i > 50:
+                    break
+                try:
+                    cwd = json.loads(line).get("cwd")
+                except ValueError:
+                    continue
+                if cwd:
+                    return cwd
+    return None
+
+
+def main():
+    args = sys.argv[1:]
+    dry = args[:1] == ["--dry-run"]   # print the decision, open nothing
+    args = args[dry:]
+    if len(args) != 2:
+        sys.exit("usage: agent-drop [--dry-run] <chat-id> <name>")
+    chat_id, name = args
+    live = live_session(chat_id, name)
+    if live and live[1]:
+        print(f"tab {live[0]}")
+    elif dry:
+        print(f"opened {live[0]}" if live else f"resumed {chat_id}" if chat_dir(chat_id) else "none chat not found")
+    elif live:
+        r = subprocess.run([str(BIN / "agent-spawn"), "retab", live[0]], capture_output=True, text=True, env=DROP_ENV)
+        print(f"opened {live[0]}" if r.returncode == 0 else f"none retab failed: {r.stderr.strip()[-200:]}")
+    elif (cwd := chat_dir(chat_id)):
+        r = subprocess.run([str(BIN / "agent-resume"), "claude", chat_id, "--dir", cwd], capture_output=True, text=True, env=DROP_ENV)
+        print(f"resumed {chat_id}" if r.returncode == 0 else f"none resume failed: {r.stderr.strip()[-200:]}")
+    else:
+        print("none chat not found")
+
+
+if __name__ == "__main__":
+    main()

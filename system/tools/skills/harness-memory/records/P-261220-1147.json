@@ -1,0 +1,7 @@
+{
+  "id": "P-261220-1147",
+  "name": "a reply whose VOICE line is '-' (nothing to speak) still draws an outlined box holding a dash; Erik wants nothing drawn then",
+  "opened": "2026-12-20",
+  "status": "open",
+  "domain": "agent-voice"
+}

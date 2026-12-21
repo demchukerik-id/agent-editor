@@ -1,0 +1,152 @@
+[
+ {
+  "task": "open",
+  "lean": false,
+  "run": 1,
+  "ok": true,
+  "startup_s": 6.1,
+  "open_s": 19.1,
+  "whole_s": 24.2,
+  "calls": 7,
+  "failed": 0,
+  "cost": 0.201,
+  "steps": [
+   [
+    9.3,
+    "list_windows",
+    "{}"
+   ],
+   [
+    11.2,
+    "get_window_state",
+    "{\"window_id\": \"0x46B0928\"}"
+   ],
+   [
+    14.1,
+    "act",
+    "{\"window_id\": \"0x46B0928\", \"actions\": [{\"action\": \"invoke\", \"element\": 37}]}"
+   ],
+   [
+    16.6,
+    "ToolSearch",
+    "{\"query\": \"select:mcp__desktop__computer\"}"
+   ],
+   [
+    18.1,
+    "computer",
+    "{\"action\": \"batch\", \"window_id\": \"0x46B0928\", \"steps\": [{\"action\": \"takeover_start\", \"reason\": \"Open the browser window over the agents\"}, {\"action\": \"left_click\", \"coordinate\": [314, 18]}, {\"action\":"
+   ],
+   [
+    21.3,
+    "computer",
+    "{\"action\": \"takeover_end\"}"
+   ],
+   [
+    21.4,
+    "computer",
+    "{\"action\": \"screenshot\"}"
+   ]
+  ],
+  "answer": "um apps need a takeover, so I used one briefly. I've released it.\n\nI did not browse to any page.\n\nVOICE: The browser is open in Agent Editor, on a new tab page."
+ },
+ {
+  "task": "open",
+  "lean": false,
+  "run": 2,
+  "ok": true,
+  "startup_s": 5.9,
+  "open_s": 21.2,
+  "whole_s": 26.3,
+  "calls": 7,
+  "failed": 0,
+  "cost": 0.116,
+  "steps": [
+   [
+    8.5,
+    "ToolSearch",
+    "{\"query\": \"select:mcp__desktop__list_windows,mcp__desktop__get_window_state,mcp__desktop__act\"}"
+   ],
+   [
+    12.1,
+    "list_windows",
+    "{\"app_name\": \"Agent Editor\"}"
+   ],
+   [
+    13.5,
+    "get_window_state",
+    "{\"window_id\": \"0x46B0928\"}"
+   ],
+   [
+    16.8,
+    "act",
+    "{\"window_id\": \"0x46B0928\", \"snapshot_id\": \"s346\", \"actions\": [{\"op\": \"invoke\", \"element\": 37, \"label\": \"Open browser window\"}]}"
+   ],
+   [
+    18.9,
+    "ToolSearch",
+    "{\"query\": \"select:mcp__desktop__computer\"}"
+   ],
+   [
+    20.3,
+    "computer",
+    "{\"action\": \"batch\", \"steps\": [{\"action\": \"takeover_start\", \"window_id\": \"0x46B0928\", \"reason\": \"Open the browser window in Agent Editor\", \"screenshot\": false}, {\"action\": \"left_click\", \"coordinate\": ["
+   ],
+   [
+    24.5,
+    "computer",
+    "{\"action\": \"takeover_end\"}"
+   ]
+  ],
+  "answer": "r the real mouse for one click. I've released it since.\n\nVOICE: The browser window is open over the agents in Agent Editor. It's empty, with no page loaded yet."
+ },
+ {
+  "task": "open",
+  "lean": false,
+  "run": 3,
+  "ok": true,
+  "startup_s": 6.7,
+  "open_s": 18.6,
+  "whole_s": 26.8,
+  "calls": 7,
+  "failed": 0,
+  "cost": 0.125,
+  "steps": [
+   [
+    8.7,
+    "ToolSearch",
+    "{\"query\": \"select:mcp__desktop__list_windows,mcp__desktop__get_window_state,mcp__desktop__act\"}"
+   ],
+   [
+    9.6,
+    "list_windows",
+    "{\"app_name\": \"Agent Editor\"}"
+   ],
+   [
+    11.4,
+    "get_window_state",
+    "{\"window_id\": \"0x46B0928\", \"max_elements\": 150}"
+   ],
+   [
+    13.9,
+    "act",
+    "{\"window_id\": \"0x46B0928\", \"snapshot_id\": \"s372\", \"actions\": [{\"op\": \"invoke\", \"element\": 37, \"label\": \"Open browser window\"}]}"
+   ],
+   [
+    16.2,
+    "ToolSearch",
+    "{\"query\": \"select:mcp__desktop__computer\"}"
+   ],
+   [
+    17.6,
+    "computer",
+    "{\"action\": \"batch\", \"steps\": [{\"action\": \"takeover_start\", \"window_id\": \"0x46B0928\", \"reason\": \"Open the browser window in Agent Editor\"}, {\"action\": \"left_click\", \"coordinate\": [314, 18]}, {\"action\":"
+   ],
+   [
+    21.7,
+    "computer",
+    "{\"action\": \"batch\", \"steps\": [{\"action\": \"takeover_end\"}, {\"action\": \"wait\", \"ms\": 3000}]}"
+   ]
+  ],
+  "answer": "t with the \"Open Browser Window Over the Agents\" button in the Agent Sessions toolbar. It needed a short takeover of the real mouse, which I've ended.\n\nVOICE: -"
+ }
+]

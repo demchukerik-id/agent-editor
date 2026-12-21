@@ -1,0 +1,22 @@
+{
+  "at": "2026-10-31",
+  "by": "Oliver v4.1",
+  "model": "",
+  "domain": "project process",
+  "what": "tests touch only what the test created. Remove test items by their own id.",
+  "why": "`pinned-buddy-note --clear` used during tests deleted the user's real messages, and restarting strips broke other agents' pins.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "pinned-buddy's test uses a mktemp HOME and kills only its own windows by pane id; no test calls --clear; colony's test kills only its own session."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: plugin/bin/test-pin.sh:3-15; colony/tests/test-colony.sh:387"
+  },
+  "backfilled": true,
+  "aid": "261031000000-i001"
+}

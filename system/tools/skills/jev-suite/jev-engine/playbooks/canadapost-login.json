@@ -1,0 +1,104 @@
+{
+  "name": "canadapost-login",
+  "description": "Canada Post sign-in for the MMH business profile, all the way to the account. Picks up wherever the tab is: (1) sign-in page: click Username, let 1Password fill the Canada Post entry from its own menu (Jev picks the entry, never sees or types the password), Sign in; (2) 'Verify your identity': Security question is selected, Continue; (3) 'Your question: ...': the runner reads the question and types the stored answer from ~/.config/api-keys/canadapost-security.env (local, git-ignored, never printed), Continue; then waits for Billing and Payments. Does nothing if the tab is already signed in. The sign-in fields are #f-username and #f-password (the hidden signinFormMobile form has #username/#password, do not use those); the answer box is #f-secretAnswer. Surveyed 2026-09-30. Run with --account erik@mymagichealer.com, alone or with --attach <tab id>. Submit clicks (Sign in, Continue) are never repeated (reclick=false): a repeated submit would send a wrong security answer twice and can lock the account.",
+  "start_url": "https://www.canadapost-postescanada.ca/fam-gcf/en/billing-and-payments/invoices",
+  "params": [],
+  "private": true,
+  "steps": [
+    {
+      "action": "wait_until",
+      "js": "location.pathname.includes('/billing-and-payments/') || (location.pathname.includes('/login') && (!!document.querySelector('#f-username') || /Verify your identity|Your question:/i.test(document.body.innerText)))",
+      "timeout": 45,
+      "expect_after": "the tab shows the Canada Post sign-in form, the Verify your identity page, the security question, or is already the signed-in Billing and Payments"
+    },
+    {
+      "action": "op_fill",
+      "field": "#f-username",
+      "password": "#f-password",
+      "entry": "Canada Post",
+      "skip_if": "!document.querySelector('#f-username')",
+      "expect_after": "1Password filled the Canada Post Username and Password"
+    },
+    {
+      "action": "wait_until",
+      "js": "!document.querySelector('#f-username') || (document.querySelector('#f-username').value.length > 0 && document.querySelector('#f-password') && document.querySelector('#f-password').value.length > 0)",
+      "timeout": 12,
+      "skip_if": "!document.querySelector('#f-username')",
+      "expect_after": "1Password filled both fields"
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('button')].find(b => /^\\s*Sign in\\s*$/i.test(b.innerText || '') && b.getBoundingClientRect().width > 0 && !b.closest('#signinFormMobile')) || null",
+      "skip_if": "!document.querySelector('#f-username')",
+      "done_if": "!document.querySelector('#f-username')",
+      "done_wait": 25,
+      "expect_after": "Canada Post accepted the password: the sign-in form is gone",
+      "reclick": false
+    },
+    {
+      "action": "wait_until",
+      "js": "location.pathname.includes('/billing-and-payments/') || /Verify your identity|Your question:/i.test(document.body.innerText)",
+      "timeout": 60,
+      "expect_after": "Canada Post moved on to Verify your identity (or straight into the account)"
+    },
+    {
+      "action": "click_js",
+      "js": "document.querySelector('input[type=radio][value=SECRET]') || null",
+      "skip_if": "!document.querySelector('input[type=radio][value=SECRET]') || document.querySelector('input[type=radio][value=SECRET]').checked",
+      "done_if": "!!document.querySelector('input[type=radio][value=SECRET]') && document.querySelector('input[type=radio][value=SECRET]').checked",
+      "done_wait": 5,
+      "expect_after": "the Security question option is selected"
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('button')].find(b => /^\\s*Continue\\s*$/i.test(b.innerText || '') && b.getBoundingClientRect().width > 0) || null",
+      "skip_if": "!document.querySelector('input[type=radio][value=SECRET]')",
+      "done_if": "!!document.querySelector('#f-secretAnswer')",
+      "done_wait": 15,
+      "expect_after": "Canada Post shows one of the security questions (Your question: ...)",
+      "reclick": false
+    },
+    {
+      "action": "secret_answer",
+      "question_js": "(() => { const m = document.body.innerText.match(/Your question:\\s*([^\\n]+)/i); return m ? m[1].trim() : ''; })()",
+      "field": "#f-secretAnswer",
+      "secrets": "canadapost-security",
+      "map": [
+        {
+          "match": "first car",
+          "var": "CP_Q1_MAKE_OF_FIRST_CAR"
+        },
+        {
+          "match": "first city",
+          "var": "CP_Q2_FIRST_CITY_VISITED"
+        },
+        {
+          "match": "oldest cousin",
+          "var": "CP_Q3_NAME_OF_OLDEST_COUSIN"
+        },
+        {
+          "match": "parents met",
+          "var": "CP_Q4_WHERE_PARENTS_MET",
+          "skip": true
+        }
+      ],
+      "skip_if": "!document.querySelector('#f-secretAnswer')",
+      "expect_after": "the answer box holds the stored answer for the question shown (the value is never printed)"
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('button')].find(b => /^\\s*Continue\\s*$/i.test(b.innerText || '') && b.getBoundingClientRect().width > 0) || null",
+      "skip_if": "!document.querySelector('#f-secretAnswer')",
+      "done_if": "!document.querySelector('#f-secretAnswer')",
+      "done_wait": 25,
+      "expect_after": "Canada Post accepted the answer: the question page is gone",
+      "reclick": false
+    },
+    {
+      "action": "wait_until",
+      "js": "location.pathname.includes('/billing-and-payments/') && !!document.querySelector('div[role=tab]')",
+      "timeout": 60,
+      "expect_after": "the account opened: Billing and Payments is showing its Unpaid and Paid tabs"
+    }
+  ]
+}

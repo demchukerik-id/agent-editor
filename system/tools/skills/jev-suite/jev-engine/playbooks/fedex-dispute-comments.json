@@ -1,0 +1,20 @@
+{
+  "_about": "Dispute comment per recipient country (FedEx 2-letter code). A country not listed is skipped, never filed. To add a country: add it under countries with an existing or new comment key. Approved by Harkirat and Erik 2026-10-02. A comment key under paused is skipped like an unlisted country, with the reason shown.",
+  "paused": {
+    "CUKTCA": "paused 2026-10-02: no origin statement yet (the text says one is on file); CUKTCA only covers Canadian-made goods (Salve, not Witch Hazel)",
+    "CETA": "paused 2026-10-02: no origin statement yet (the text says one is on file); CETA only covers Canadian-made goods (Salve, not Witch Hazel)"
+  },
+  "comments": {
+    "CUSMA": "Reason for dispute- Products are CUSMA compliant. COO is Canada. FTN CCP 10221998 / PWDBW 7702060 Database and USMCA on file.",
+    "CUKTCA": "Reason for dispute- Products qualify for preferential tariff treatment under CUKTCA (Canada-UK Trade Continuity Agreement). COO is Canada. Origin statement on file.",
+    "CETA": "Reason for dispute- Products qualify for preferential tariff treatment under CETA (Canada-EU agreement). COO is Canada. Origin statement on file."
+  },
+  "countries": {
+    "US": "CUSMA", "MX": "CUSMA",
+    "GB": "CUKTCA",
+    "AT": "CETA", "BE": "CETA", "BG": "CETA", "HR": "CETA", "CY": "CETA", "CZ": "CETA", "DK": "CETA",
+    "EE": "CETA", "FI": "CETA", "FR": "CETA", "DE": "CETA", "GR": "CETA", "HU": "CETA", "IE": "CETA",
+    "IT": "CETA", "LV": "CETA", "LT": "CETA", "LU": "CETA", "MT": "CETA", "NL": "CETA", "PL": "CETA",
+    "PT": "CETA", "RO": "CETA", "SK": "CETA", "SI": "CETA", "ES": "CETA", "SE": "CETA"
+  }
+}

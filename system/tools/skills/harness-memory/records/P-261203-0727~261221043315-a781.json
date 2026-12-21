@@ -1,0 +1,28 @@
+{
+  "aid": "261221043315-a781",
+  "at": "2026-12-21",
+  "by": "Fig",
+  "model": "gpt-6.3-astra",
+  "domain": "",
+  "what": "Save the Jarvis HTML wheel round, including its isolated dial rendering and test scope.",
+  "why": "Erik asked for the mascot wheel and reloads HTML himself. The test runs in memory without a browser.",
+  "files": [
+    "~/.agents/skills/html-file",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/log.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/report.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/shots/v5-wheel-art.png"
+  ],
+  "predicted": [
+    "The page history records which controls are local simulations and which terminal assets were reused."
+  ],
+  "observed": {
+    "at": "2026-12-21",
+    "fixed": [
+      "The review record contains the wheel request, local simulation scope, tests and SVG rendering."
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "01a2982d-3d7a-7390-9684-3695216a5c4e"
+}

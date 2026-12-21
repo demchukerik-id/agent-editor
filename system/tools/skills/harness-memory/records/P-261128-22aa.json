@@ -1,0 +1,7 @@
+{
+  "id": "P-261128-22aa",
+  "name": "codex --strip never kept its strip: Codex runs hooks under a shared app-server whose environment is not the chat's, so PINNED_BUDDY_CODEX_STRIP never reached the SessionStart hook",
+  "opened": "2026-11-28",
+  "status": "closed",
+  "domain": "hooks"
+}

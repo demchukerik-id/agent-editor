@@ -1,0 +1,28 @@
+{
+  "aid": "261218175343-1584",
+  "at": "2026-12-18",
+  "by": "Wynn v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "agent-tabs",
+  "what": "agent-tabs core.js (quiet-1): every 'Agent Tabs:' error pop-up now goes to agent-tabs.log only (notice); a below move in a background window is deferred and runs once 1 s after the window is focused again. Installed into the running editor (hot reload). Attempt 1's fix moved from the stale browser-claude-bridge copy to the live tools/bridge agent-spawn",
+  "why": "Erik 2026-12-18: tab errors should not show to the user; the move had aborted and reordered groups while he was in another app",
+  "files": [
+    "~/agent-editor/tools/bridge/windows/agent-tabs/core.js",
+    "~/agent-editor/tools/bridge/scripts/agent-spawn"
+  ],
+  "predicted": [
+    "no Agent Tabs pop-up appears for placement problems; a below move requested while the editor is in the background logs 'below defer' and places the tab under its parent when Erik returns; test-core.js passes"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "live: below request with the editor behind Chrome logged 'below defer ... window not focused', no pop-up on a fresh window capture; test-core.js and test-workgroups.js all passed"
+    ],
+    "missed": [
+      "not seen yet: the deferred move itself runs when Erik next focuses the editor (log line 'below done claude-pane-552')"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "4ce2503f-a701-454a-9aa8-fb2e4f00adc0"
+}

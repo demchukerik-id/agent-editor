@@ -1,0 +1,30 @@
+{
+  "aid": "261128095731-77ac",
+  "at": "2026-11-28",
+  "by": "Dusk v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "skills",
+  "what": "new shared skill agent-self-close (SKILL.md + scripts/agent-self-close): close self via detached agent-close after the reply ends; --in/--at reopen through a one-shot Windows scheduled task that waits for 30 s user idle and runs agent-spawn --resume with a note; list/cancel",
+  "why": "Erik 2026-11-28: 'close your session' must fully close any agent, and 'close and reopen in an hour' must work while closed",
+  "files": [
+    "~/agent-editor/tools/skills/agent-self-close/SKILL.md",
+    "~/agent-editor/tools/skills/agent-self-close/scripts/agent-self-close",
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [
+    "any Claude or Codex agent told 'close your session' runs the skill and is fully gone (no pane processes) within 15 s",
+    "a scheduled reopen fires on time, waits for user idle and resumes the same conversation, which follows its note",
+    "Codex runs it with escalated permissions on the first try once the skill loads"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "fresh Claude and Codex chats found the skill from the plain words 'close your session' / 'close yourself and reopen in 2 minutes'; closed in 5.4-10.5 s with 0 pane processes left (6 closes); 5 reopens fired on time, waited for 30 s user idle, resumed the same chat, which followed its note"
+    ],
+    "missed": [
+      "Codex first runs hit its sandbox (tmux socket blocked) until the skill said to escalate; PowerShell Register-ScheduledTask timed out (>60 s) while ten agents closed at once, fixed by schtasks.exe /XML (0.3 s); cold WSL start, PC asleep and editor-closed reopens not tested"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

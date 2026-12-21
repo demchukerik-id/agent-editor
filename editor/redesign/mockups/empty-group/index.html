@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Empty group start page · mockup</title>
+<style>
+  :root { --ui: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace; --bg: #171311; --side: #27313b; --act: #101824;
+    --line: #3b4651; --dim: #7d8791; --txt: #d6dde3; --cy: #7cc8ea; --tile: #2b2623; --tileline: #3d3733; --amber: #e2a23c; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0b0d10; color: var(--txt); font: 12px var(--ui); overflow: hidden; }
+  button { font: inherit; color: inherit; }
+
+  /* made-by line */
+  .mk { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #0b0d10; border-bottom: 1px solid #20262c; color: var(--dim); white-space: nowrap; }
+  .mk b { color: var(--txt); font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 5px; border: 1px solid #c98e3a; border-radius: 3px; color: #f0c98a; }
+  .chip small { color: var(--dim); }
+
+  /* editor window */
+  .win { position: absolute; top: 30px; bottom: 44px; left: 0; right: 0; display: flex; }
+  .act { width: 50px; background: var(--act); display: flex; flex-direction: column; align-items: center; gap: 22px; padding-top: 14px; }
+  .act i { width: 22px; height: 22px; border: 1.5px solid #4c5866; border-radius: 4px; opacity: .8; }
+  .act i.on { border-color: #d9dee3; box-shadow: -15px 0 0 -12px #e2a23c; }
+  .side { width: 336px; background: var(--side); padding: 10px 10px 0 8px; overflow: hidden; }
+  .side h4 { margin: 0 0 12px 10px; font-weight: 500; letter-spacing: .18em; color: #aab4bd; font-size: 11px; }
+  .sec { margin: 14px 0 6px; padding: 0 0 5px 10px; letter-spacing: .14em; font-size: 10.5px; color: #c3ccd4; border-bottom: 1px dashed #55616d; }
+  .grp { display: flex; align-items: center; gap: 9px; padding: 4px 10px; cursor: pointer; color: #dfe5ea; font-size: 13px; }
+  .grp::before { content: ""; width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid #8a96a2; }
+  .grp.on::before { background: var(--cy); border-color: var(--cy); }
+  .grp.on span { text-decoration: underline; text-underline-offset: 3px; color: #a9dcf2; }
+  .grp small { color: var(--dim); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 4px 10px; text-align: center; }
+  .stats div { padding: 6px 0; border-left: 1px solid #44505c; }
+  .stats div:first-child { border: 0; }
+  .stats b { display: block; color: var(--cy); font-size: 15px; font-weight: 500; margin-bottom: 8px; }
+  .stats span { font-size: 9.5px; letter-spacing: .14em; color: #b9c2ca; }
+  .ses { display: flex; align-items: center; gap: 14px; padding: 9px 6px 9px 22px; border-bottom: 1px solid #323d48; }
+  .ses.off { opacity: .5; }
+  .ses .nm b { font-weight: 600; } .ses .nm small { color: var(--dim); margin-left: 4px; }
+  .ses .bar { margin-top: 9px; width: 190px; height: 6px; background: repeating-linear-gradient(90deg, #45525e 0 15px, transparent 15px 19px); position: relative; }
+  .ses .bar::before { content: ""; position: absolute; inset: 0; width: var(--w, 15px); background: repeating-linear-gradient(90deg, var(--cy) 0 15px, transparent 15px 19px); }
+  .ses.new { animation: none; background: rgba(124, 200, 234, .07); }
+
+  .main { flex: 1; background: var(--bg); position: relative; min-width: 0; display: flex; flex-direction: column; }
+  .tabs { height: 30px; display: none; background: #100d0c; border-bottom: 1px solid #2a2421; }
+  .main.has .tabs { display: flex; }
+  .tab { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--bg); border-top: 1px solid var(--amber); border-right: 1px solid #2a2421; color: #f0c98a; }
+  .tab button { background: none; border: 0; color: var(--dim); cursor: pointer; padding: 0 2px; }
+  .tab button:hover { color: #fff; }
+  .pane { flex: 1; display: none; padding: 18px 26px; white-space: pre; line-height: 1.55; font-size: 13px; color: #cfd5da; overflow: hidden; }
+  .main.has .pane { display: block; }
+  .pane .wb { display: inline-block; border: 1px solid #6b635d; border-radius: 6px; padding: 8px 60px 8px 14px; margin: 14px 0 18px; color: #b9b1ab; }
+  .pane .wb b { color: #ece6e1; font-weight: 500; }
+  .pane .cur { display: inline-block; width: 8px; height: 15px; background: #cfd5da; vertical-align: -2px; animation: bl 1s steps(1) infinite; }
+  @keyframes bl { 50% { opacity: 0; } }
+
+  /* empty state: the editor's own new-window picker, in the middle */
+  .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 46px; }
+  .main.has .empty { display: none; }
+  .pickwrap { position: relative; }
+  .boxes { position: relative; font: 13px "Cascadia Mono", Consolas, monospace; }
+  .siz2 .boxes { zoom: 1.4; }
+  .box { width: 220px; border: 1px solid #3d4049; padding: 8px 10px 6px; }   /* no fill: the page's one background */
+  .box button { all: unset; cursor: pointer; display: flex; width: 100%; padding: 3px 0; color: #7d828c; }
+  .box button::before { content: '  '; white-space: pre; }
+  .box button.on { color: #d7d7d7; }
+  .box button.on::before { content: '❯ '; color: #e0a43c; }
+  .box button small { margin-left: auto; font-size: 11px; color: #5d626b; display: flex; align-items: center; gap: 7px; }
+  .box .ic { width: 12px; height: 12px; }
+  .box button .go { margin-left: auto; padding: 0 4px; color: #4a4e56; }   /* every row with a deeper list shows its arrow */
+  .box button.on .go { color: #9aa0a9; } .box button .go:hover, .box button.open .go { color: #e0a43c; }
+  .box h6 { margin: 0; padding: 3px 0 2px 3px; font: inherit; font-size: 11px; color: #5d626b; white-space: pre; }
+  .box .sep { height: 1px; margin: 6px 0 4px 18px; background: #34373f; }
+  .box .hint { margin: 6px -10px 0; padding: 5px 10px 0; border-top: 1px solid #2a2d35; color: #5d626b; font-size: 11px; white-space: nowrap; }
+  #box { width: 272px; }
+  /* option 1: the first list keeps its place and the row has room for all three, so nothing moves when a list opens */
+  .acc1 .boxes { width: 838px; }
+  #sub, #third { position: absolute; left: 280px; top: 0; display: none; }
+  #sub { width: 250px; } #third { width: 300px; }
+  .subopen #sub, .thirdopen #third { display: block; }
+  /* option 2: one box at a time, the deepest list replaces the one before */
+  .acc2 #sub, .acc2 #third { position: static; } .acc2.subopen #box, .acc2.thirdopen #sub { display: none; }
+  .hints { position: relative; display: grid; grid-template-columns: auto auto; gap: 9px 34px; color: #77706b; font-size: 12px; }
+  .hints div:nth-child(even) { text-align: right; }
+  kbd { font: 10.5px var(--ui); color: #b9b1ab; background: #26211f; border: 1px solid #453e3a; border-radius: 3px; padding: 1px 6px; }
+  .hin1 .hints > div, .subopen .hints > div { visibility: hidden; }   /* the side list may reach down over it */
+
+  /* resume screen: fills the group's whole window, the same for Claude and Codex sessions */
+  .resume { flex: 1; display: none; flex-direction: column; min-height: 0; padding: 22px 32px 14px; font: 13px "Cascadia Mono", Consolas, monospace; }
+  .main.rs .resume { display: flex; } .main.rs .empty { display: none; }
+  .resume h3 { margin: 0 0 12px; font: inherit; font-weight: 700; color: #e6e6e6; display: flex; align-items: center; gap: 14px; }
+  #rback { all: unset; cursor: pointer; font-weight: 400; color: #7d828c; border: 1px solid #3d4049; border-radius: 4px; padding: 2px 9px; } #rback:hover { color: #e6e6e6; border-color: #7d828c; }
+  .resume label { display: flex; align-items: center; gap: 8px; border: 1px solid #5a5f69; border-radius: 4px; padding: 8px 10px; color: #7d828c; }
+  .resume input { all: unset; flex: 1; color: #e6e6e6; } .resume input::placeholder { color: #7d828c; }
+  .rlist { flex: 1; overflow: auto; margin-top: 8px; }
+  .rlist h6 { margin: 10px 0 4px 14px; font: inherit; color: #7d828c; }
+  .rlist button { all: unset; display: block; cursor: pointer; padding: 9px 0 9px 14px; width: calc(100% - 14px); position: relative; }
+  .rlist button b { display: block; font-weight: 700; color: #e6e6e6; margin-bottom: 4px; } .rlist button span { color: #7d828c; }
+  .rlist button.on b { color: #a9d4ff; } .rlist button.on::before { content: '❯'; position: absolute; left: 0; color: #a9d4ff; }
+  .rlist p { margin: 18px 14px; color: #7d828c; }
+  .rfoot { color: #7d828c; padding-top: 10px; }
+
+  /* option tags */
+  .opt { position: absolute; display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 10.5px; z-index: 5; }
+  .opt em { font-style: normal; color: var(--amber); margin-right: 2px; }
+  .opt button { background: rgba(226, 162, 60, .1); border: 1px solid rgba(226, 162, 60, .55); color: #f0c98a; border-radius: 3px; padding: 1px 7px; cursor: pointer; }
+  .opt button.on { background: var(--amber); color: #1a1408; font-weight: 600; }
+  .opt button.pick::after { content: " •"; }
+  .notags .opt { display: none; }
+  .optA { left: 0; top: -34px; }
+  .optB { left: 280px; top: -34px; } .siz2 .optB { left: 392px; }
+  .optC { left: 0; bottom: -30px; }
+
+  /* demo bar */
+  .demo { position: absolute; bottom: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #0b0d10; border-top: 1px solid #20262c; }
+  .demo button { background: #1a2027; border: 1px solid #36404a; border-radius: 4px; padding: 5px 11px; cursor: pointer; }
+  .demo button:hover { border-color: var(--cy); }
+  .demo label { margin-left: auto; color: var(--dim); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="mk"><b>Empty group start page</b><span>mockup · made by</span>
+  <span class="chip" title="Nimbus v1.0 built this whole page on 2026-12-09"><svg width="14" height="12" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M1 0h5v1h1v1H0V1h1z" fill="#c98e3a"/><path d="M2 2h3v3H2z" fill="#cbbba6"/><path d="M2 3h1v1H2zM4 3h1v1H4z" fill="#15110f"/></svg>Nimbus <small>v1.0 · whole page</small></span>
+  <span id="upd"></span></div>
+
+<div class="win" id="win">
+  <div class="act"><i></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
+  <div class="side">
+    <h4>AGENT SESSIONS</h4>
+    <div class="sec">GROUPS</div>
+    <div class="grp" data-g="1"><span>group-01</span><small>1</small></div>
+    <div class="grp on" data-g="2"><span>group-02</span><small id="g2n">0</small></div>
+    <div class="sec" style="margin-top:96px">SESSIONS</div>
+    <div class="stats"><div><b id="scount">2</b><span>SESSIONS</span></div><div><b>22m</b><span>WORKED</span></div><div><b>86k</b><span>TOKENS</span></div></div>
+    <div id="rows">
+      <div class="ses"><svg width="42" height="36" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M1 0h5v1h1v1H0V1h1z" fill="#c98e3a"/><path d="M2 2h3v3H2z" fill="#cbbba6"/><path d="M2 3h1v1H2zM4 3h1v1H4z" fill="#15110f"/></svg><div class="nm"><b>Nimbus</b><small>v1.0</small><div class="bar"></div></div></div>
+      <div class="ses off" id="scoutrow"><svg width="42" height="36" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M2 0h3v1h1v1H1V1h1z" fill="#b6a35c"/><path d="M2 2h3v3H2z" fill="#cbbba6"/><path d="M2 3h1v1H2zM4 3h1v1H4z" fill="#15110f"/></svg><div class="nm"><b>Scout</b><small>v3.0</small><div class="bar" style="--w:34px"></div></div></div>
+    </div>
+  </div>
+
+  <div class="main" id="main">
+    <div class="tabs"><div class="tab"><span id="tabname"></span><button id="tabx" title="Close">✕</button></div></div>
+    <div class="pane" id="pane"></div>
+    <div class="resume" id="resume">
+      <h3><button id="rback" title="Back to the picker (Esc)">← back</button>Resume session</h3>
+      <label>⌕<input id="rq" placeholder="Search…" spellcheck="false"></label>
+      <div class="rlist" id="rlist"></div>
+      <div class="rfoot">Type to search · ↑ ↓ · Enter to resume · Esc or ← to go back</div>
+    </div>
+    <div class="empty" id="empty">
+      <div class="pickwrap">
+        <div class="opt optA" data-o="siz"><em>size</em></div>
+        <div class="opt optB" data-o="acc"><em>next lists</em></div>
+        <div class="opt optC" data-o="hin"><em>shortcut list</em></div>
+        <div class="boxes">
+          <div class="box" id="box">
+            <button data-k="terminal">terminal</button>
+            <div class="sep"></div>
+            <button data-k="claude" data-sub="1">claude<span class="go" title="Pick an account or resume a session">→</span></button>
+            <button data-k="codex" data-sub="1">codex<span class="go" title="Pick an account or resume a session">→</span></button>
+            <div class="hint">↑ ↓ Enter · → more · Esc terminal</div>
+          </div>
+          <div class="box" id="sub"></div>
+          <div class="box" id="third"></div>
+        </div>
+      </div>
+      <div class="hints">
+        <div>Show All Commands</div><div><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd></div>
+        <div>Toggle Terminal</div><div><kbd>Ctrl</kbd> + <kbd>`</kbd></div>
+        <div>Go to File</div><div><kbd>Ctrl</kbd> + <kbd>P</kbd></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="demo">
+  <button data-d="reset">1 Empty group</button><button data-d="down">2 Arrow down</button><button data-d="enter">3 Enter</button>
+  <button data-d="right">4 → second list</button><button data-d="accounts">5 → accounts</button><button data-d="work">6 Pick the second account</button><button data-d="rlist">7 Resume screen</button><button data-d="search">8 Type to search</button><button data-d="scout">9 Enter = resume</button>
+  <button data-d="esc">Esc = terminal</button><button data-d="close">Close the tab</button><button data-d="g1">Go to group-01</button><button data-d="reset">Reset</button>
+  <label><input type="checkbox" id="tags" checked> option tags</label>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const OPTS = { siz: ['same as today', 'bigger'], acc: ['open beside', 'replace the list'], hin: ['hide', 'keep'] };   // first entry = Nimbus's pick
+const TOOL = { claude: { tab: 'claude-pane-174', name: 'Juniper', cap: '#b65a5a', title: '✻ Welcome to Claude Code', prompt: '&gt; ' },
+  codex: { tab: 'codex-pane-176', name: 'Pike', cap: '#5f9a84', title: '&gt;_ OpenAI Codex', prompt: '› ' } };
+const ACC = ['alex@gmail.com', 'alex@company.com'], last = { claude: 0, codex: 0 };   // both accounts stay signed in; Enter uses the one used last
+const RECENT = [   // newest first; the resume screen shows one tool's sessions in this order
+  { name: 'Scout', ver: 'v3.0', tool: 'claude', what: 'living figures for agents', age: '1 hour ago', dir: 'mascot-worlds', size: '31.8MB' },
+  { name: 'Cairn', ver: 'v1.0', tool: 'claude', what: 'disk space map', age: '2 days ago', dir: 'Desktop', size: '2.1MB', cap: '#c98e3a' },
+  { name: 'Thistle', ver: 'v1.0', tool: 'claude', what: 'low-poly character style', age: '3 days ago', dir: 'mascot-worlds', size: '16.6MB', cap: '#7a6f9a' },
+  { name: 'Hopper', ver: 'v1.0', tool: 'claude', what: 'screen tool demo', age: '5 days ago', dir: 'agent-editor', size: '4.4MB', cap: '#8a9a5b' },
+  { name: 'Finch', ver: 'v1.0', tool: 'claude', what: 'file windows for agents', age: '6 days ago', dir: 'agent-editor', size: '9.7MB', cap: '#d0a24c' },
+  { name: 'Bramble', ver: 'v1.0', tool: 'codex', what: 'character art', age: '1 day ago', dir: 'mascot-worlds', size: '341.8MB', cap: '#a9864a' },
+  { name: 'Castor', ver: 'v2.0', tool: 'codex', what: 'setup tests on both PCs', age: '6 days ago', dir: 'Desktop', size: '0.7MB', cap: '#6f8fb0' },
+  { name: 'Wren', ver: 'v1.0', tool: 'codex', what: 'sidebar numbers', age: '1 week ago', dir: 'agent-editor', size: '12.3MB', cap: '#b07a8c' },
+];
+const st = Object.assign({ siz: 0, acc: 0, hin: 0, tags: true }, JSON.parse(sessionStorage.getItem('eg3') || '{}'));
+const items = $$('#box button');
+// open2: the session open in group-02. The three lists: at = row in the first, sub = the tool whose second list is open (sat = its row),
+// third = 'new' or 'resume' when the third list is open (tat = its row)
+let group = 2, open2 = null, at = 1, sub = null, sat = 0, third = null, tat = 0;
+let rs = false, rq = '', rat = 0;   // the resume screen: open, its search text, its marked row
+
+const sessions = () => RECENT.filter((r) => r.tool === sub);
+// second list: what to do with the tool
+const subRows = () => [{ k: 'new', label: 'accounts', small: ACC[last[sub]] }, { k: 'resume', label: 'resume', small: String(sessions().length) }];
+// the mark beside an account, an icon with a tooltip: a check = signed in
+const svg = (title, color, d) => `<svg class="ic" viewBox="0 0 12 12" fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><title>${title}</title>${d}</svg>`;
+const ICON = { signed: svg('Signed in', '#6fae7f', '<path d="M2.4 6.4l2.4 2.4 4.8-5.4"/>') };
+// third list: the tool's accounts. Resume has no third list: it opens the resume screen over the whole window.
+const thirdRows = () => [...ACC.map((a, i) => ({ label: a, small: ICON.signed, run: () => start(sub, i) })), { gap: true, label: 'add account…', run: () => start(sub, -1) }];
+const found = () => sessions().filter((r) => `${r.name} ${r.ver} ${r.what} ${r.dir}`.toLowerCase().includes(rq.trim().toLowerCase()));
+const rowsHtml = (rows, on, arrow) => rows.map((r, i) => `${r.gap ? '<div class="sep"></div>' : ''}<button data-i="${i}" class="${i === on ? 'on' : ''}${arrow && third === r.k ? ' open' : ''}">${r.label}${r.small ? `<small>${r.small}</small>` : ''}${arrow ? '<span class="go" style="margin-left:6px">→</span>' : ''}</button>`).join('');
+
+function paint() {
+  $('#win').className = `win siz${st.siz + 1} acc${st.acc + 1} hin${st.hin + 1}` + (st.tags ? '' : ' notags') + (sub ? ' subopen' : '') + (third ? ' thirdopen' : '');
+  $('#tags').checked = st.tags;
+  $$('.opt').forEach((o) => o.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', st[o.dataset.o] === i)));
+  sessionStorage.setItem('eg3', JSON.stringify(st));
+  items.forEach((b, i) => { b.classList.toggle('on', i === at); b.classList.toggle('open', sub === b.dataset.k); });
+  const S = $('#sub'), T = $('#third');
+  if (sub) {
+    S.innerHTML = rowsHtml(subRows(), sat, true) + '<div class="hint">↑ ↓ Enter · → more · ← back</div>';
+    S.querySelectorAll('button').forEach((b) => { const i = +b.dataset.i;
+      b.onmouseenter = () => { if (sat !== i && !third) { sat = i; paint(); } };
+      b.onclick = (e) => { sat = i; e.target.classList.contains('go') || subRows()[i].k === 'resume' ? openThird() : start(sub); }; });
+    // beside: each list opens level with the row it belongs to
+    S.style.top = st.acc ? '' : items[at].offsetTop - 9 + 'px';
+  }
+  if (third) {
+    T.innerHTML = rowsHtml(thirdRows(), tat, false) + '<div class="hint">↑ ↓ Enter · ← back</div>';
+    T.querySelectorAll('button').forEach((b) => { const i = +b.dataset.i; b.onmouseenter = () => { if (tat !== i) { tat = i; paint(); } }; b.onclick = () => thirdRows()[i].run(); });
+    T.style.left = st.acc ? '' : S.offsetLeft + S.offsetWidth + 8 + 'px';
+    T.style.top = st.acc ? '' : S.offsetTop + S.querySelectorAll('button')[sat].offsetTop - 9 + 'px';
+  }
+  $('#main').classList.toggle('rs', rs && group === 2);
+  if (rs) {
+    const list = found();   // newest first, one flat list
+    $('#rlist').innerHTML = list.length ? list.map((r, i) => `<button data-i="${i}" class="${i === rat ? 'on' : ''}"><b>${r.name} ${r.ver} · ${r.what}</b><span>${r.age} · ${r.dir} · ${r.size}</span></button>`).join('') : '<p>No session matches.</p>';
+    $$('#rlist button').forEach((b) => { const i = +b.dataset.i; b.onmouseenter = () => { if (rat !== i) { rat = i; paint(); } }; b.onclick = () => resume(found()[i]); });
+  }
+  $$('.grp').forEach((g) => g.classList.toggle('on', +g.dataset.g === group));
+  $('#g2n').textContent = open2 ? 1 : 0;
+  const k = group === 1 ? { tab: 'claude-pane-172', text: 'Nimbus v1.0\nempty group start page · agent-editor\n\n&gt; ' } : open2;
+  $('#main').classList.toggle('has', !!k);
+  if (k) { $('#tabname').textContent = k.tab; $('#pane').innerHTML = k.text + '<i class="cur"></i>'; }
+  $('#tabx').style.visibility = group === 2 ? 'visible' : 'hidden';
+  const old = $('.ses.new'); if (old) old.remove();
+  const scout = open2 && open2.name === 'Scout', fresh = open2 && open2.name && !scout;
+  $('#scoutrow').classList.toggle('off', !scout);
+  if (fresh) $('#rows').insertAdjacentHTML('afterbegin', `<div class="ses new"><svg width="42" height="36" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M1 0h5v1h1v1H0V1h1z" fill="${open2.cap}"/><path d="M2 2h3v3H2z" fill="#cbbba6"/><path d="M2 3h1v1H2zM4 3h1v1H4z" fill="#15110f"/></svg><div class="nm"><b>${open2.name}</b><small>${open2.ver} · ${open2.note}</small><div class="bar" style="--w:0px"></div></div></div>`);
+  $('#scount').textContent = fresh ? 3 : 2;
+}
+for (const o of $$('.opt')) OPTS[o.dataset.o].forEach((t, i) => {
+  const b = document.createElement('button'); b.textContent = `${i + 1} ${t}`; if (!i) b.className = 'pick'; b.title = i ? 'Other option' : "Nimbus's pick";
+  b.onclick = (e) => { e.stopPropagation(); st[o.dataset.o] = i; paint(); }; o.appendChild(b);
+});
+const reset = () => { group = 2; open2 = null; at = 1; sub = null; third = null; rs = false; };
+const show = (session) => { reset(); open2 = session; paint(); };
+const box = (t, title, line) => `<div class="wb"><b>${title}</b>\n  ${line}</div>\n${t.prompt}`;
+const terminal = () => show({ tab: 'bash', text: 'user@desktop:~/project$ ' });
+// a new agent: account i, the one used last when left out, or -1 for a new sign-in
+function start(k, i) {
+  const t = TOOL[k]; if (i >= 0) last[k] = i;
+  const note = i === -1 ? 'new account' : ACC[last[k]];
+  show({ tab: t.tab, name: t.name, ver: 'v1.0', cap: t.cap, note, text: `${t.name} v1.0 · ${note}\n` + box(t, t.title, i === -1 ? 'the sign-in page opens in the browser' : `signed in: ${note}`) });
+}
+function resume(r) {
+  const t = TOOL[r.tool];
+  show({ tab: `${r.tool}-pane-178`, name: r.name, ver: r.ver, cap: r.cap, note: 'resumed', text: `${r.name} ${r.ver} · ${r.what}\n` + box(t, 'Conversation resumed', `last active ${r.age}`) });
+}
+const mark = (i) => { at = (i + items.length) % items.length; sub = null; third = null; paint(); };
+const openSub = (k, row = 0) => { at = items.findIndex((b) => b.dataset.k === k); sub = k; sat = row; third = null; paint(); };
+const openResume = () => { rs = true; rq = ''; rat = 0; third = null; $('#rq').value = ''; paint(); $('#rq').focus(); };
+const openThird = () => { if (subRows()[sat].k === 'resume') return openResume(); third = 'new'; tat = last[sub]; paint(); };
+const closeResume = () => { rs = false; paint(); $('#rq').blur(); };   // back to the picker, resume still marked
+$('#rback').onclick = closeResume;
+$('#rq').oninput = (e) => { rq = e.target.value; rat = 0; paint(); };
+// Enter starts at once where there is a default: a terminal, or a new session on the account used last. Resume has none, so it opens its list.
+const take = (k) => k === 'terminal' ? terminal() : start(k);
+const empty = () => group === 2 && !open2;
+items.forEach((b, i) => {
+  b.onmouseenter = () => { if (at !== i && !sub) mark(i); };
+  b.onclick = (e) => e.target.classList.contains('go') ? openSub(b.dataset.k) : take(b.dataset.k);
+});
+$$('.grp').forEach((g) => g.onclick = () => { group = +g.dataset.g; paint(); });
+$('#tabx').onclick = () => { reset(); paint(); };
+$('#tags').onchange = (e) => { st.tags = e.target.checked; paint(); };
+$$('.demo button').forEach((b) => b.onclick = () => {
+  const d = b.dataset.d, a = at, was = empty(), tool = was && TOOL[sub] ? sub : was && TOOL[items[a].dataset.k] ? items[a].dataset.k : 'claude';
+  if (d === 'g1') { group = 1; paint(); }
+  else if (d === 'reset' || d === 'close') { reset(); paint(); }
+  else if (d === 'down') { reset(); mark(was ? a + 1 : 2); }
+  else if (d === 'enter') take(was ? items[a].dataset.k : 'claude');
+  else if (d === 'right') { reset(); openSub(tool); }
+  else if (d === 'accounts') { reset(); openSub(tool, 0); openThird(); }
+  else if (d === 'work') start(tool, 1);
+  else if (d === 'rlist') { reset(); openSub(tool, 1); openResume(); }
+  else if (d === 'search') { const t = was && rs ? sub : tool; reset(); openSub(t, 1); openResume(); $('#rq').value = rq = t === 'claude' ? 'agent-editor' : 'art'; paint(); }
+  else if (d === 'scout') { if (!(was && rs)) { reset(); openSub(tool, 1); openResume(); } if (found()[rat]) resume(found()[rat]); }
+  else if (d === 'esc') terminal();
+  b.blur();
+});
+addEventListener('keydown', (e) => {
+  if (!empty() || e.ctrlKey || e.altKey || e.metaKey) return;
+  const k = e.key, back = k === 'ArrowLeft' || k === 'Escape', step = k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0;
+  if (rs) {
+    const n = found().length;
+    if (step && n) { rat = (rat + step + n) % n; paint(); $('#rlist button.on')?.scrollIntoView({ block: 'nearest' }); }
+    else if (k === 'Enter') { if (found()[rat]) resume(found()[rat]); } else if (k === 'Escape' || (k === 'ArrowLeft' && !$('#rq').value)) closeResume(); else return;   // other keys type into the search; ← goes back only while the search is empty
+  } else if (third) {
+    const n = thirdRows().length;
+    if (step) { tat = (tat + step + n) % n; paint(); } else if (k === 'Enter') thirdRows()[tat].run(); else if (back) { third = null; paint(); } else return;
+  } else if (sub) {
+    if (step) { sat = (sat + step + 2) % 2; paint(); } else if (k === 'ArrowRight' || (k === 'Enter' && subRows()[sat].k === 'resume')) openThird();
+    else if (k === 'Enter') start(sub); else if (back) { sub = null; paint(); } else return;
+  } else if (step) mark(at + step);
+  else if (k === 'ArrowRight' && items[at].dataset.sub) openSub(items[at].dataset.k);
+  else if (k === 'Enter') take(items[at].dataset.k); else if (k === 'Escape') terminal(); else return;
+  e.preventDefault();
+});
+const m = new Date(document.lastModified), p2 = (n) => String(n).padStart(2, '0');
+$('#upd').textContent = `· updated ${m.getMonth() + 1}-${p2(m.getDate())} ${p2(m.getHours())}:${p2(m.getMinutes())}`;
+paint();
+
+// live reload: the open tab reloads itself when index.version.js changes
+let seen = null;
+setInterval(() => { const s = document.createElement('script'); s.src = 'index.version.js?' + Date.now();
+  s.onload = () => { s.remove(); if (seen === null) seen = window.PAGE_VERSION; else if (window.PAGE_VERSION !== seen) location.reload(); }; s.onerror = () => s.remove(); document.head.appendChild(s); }, 1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+[["down", "m", 0, 0], ["move", "m", -8, 0], ["move", "m", -90, 0], ["up", "m", -90, 0], ["wait", 900], ["shot", "1-rename"], ["clickel", ".mw-tag .roll"], ["wait", 1500], ["clickel", ".mw-tag .vtok .ar:last-child"], ["wait", 300], ["shot", "2-v2"], ["key", "Enter"], ["wait", 2500], ["shot", "3-saved"]]

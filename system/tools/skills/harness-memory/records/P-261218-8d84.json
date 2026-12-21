@@ -1,0 +1,10 @@
+{
+  "id": "P-261218-8d84",
+  "name": "agents (Claude Code, Codex) have no tool to act in Windows apps without the user's mouse/foreground",
+  "opened": "2026-12-18",
+  "status": "closed",
+  "domain": "",
+  "notes": [
+    "2026-12-18 closed: attempt 1 fixed, nothing missed"
+  ]
+}

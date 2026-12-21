@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""chatgpt-tabs: open N ChatGPT tabs in one new window of one chrome-debug Chrome profile.
+
+  chatgpt-tabs --profile <alias>|<email>|"Profile 3" [--tabs N] [--url URL] [--json] [--pool]
+
+Works the same whether the debug Chrome is down, up with the other profile, or up
+with this profile already open: every run asks Chrome (chrome.exe through WSL interop)
+for a NEW window of the named profile, so existing tabs are never touched.
+  - Chrome down: that call starts it with only this profile and --remote-debugging-port.
+  - Chrome up:   the running Chrome takes the args and opens the window in that profile.
+The window's first tab is a marker (file:///...chrome-debug/chatgpt-tabs-marker.html?<nonce>;
+Chrome drops about:blank and data: URLs from the command line) and --new-window stops a running Chrome adding the tabs to an old window. Its window id finds
+the sibling tabs exactly, then the marker tab is closed.
+
+Prints per tab: target id, URL, ChatGPT email or LOGGED OUT.
+Exit 0 all logged in, 2 login needed, 1 any other failure.
+--pool hands the tab ids to $CHATGPT_POOL adopt (slots 1..N).
+
+cmd.exe /c start from WSL hung 60 s on the quoting (2026-10-23). PowerShell Start-Process
+works but takes 8 to 17 s to start. Direct exec takes under 1 s.
+"""
+import argparse, json, os, socket, subprocess, sys, threading, time, urllib.request, uuid
+
+REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "daemon"))
+import cdp  # noqa: E402
+
+WSL_PORT = 9334
+CHROME_PORT = 9333
+CHROME_WSL = "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"
+try:
+    with open(os.path.expanduser("~/.config/claude-web-bridge/accounts.json")) as f:
+        ACCOUNTS = json.load(f)
+except (OSError, ValueError):
+    ACCOUNTS = {}
+ALIASES = ACCOUNTS.get("aliases", {})  # short --profile names, e.g. {"work": "me@work.com"}
+POOL = os.environ.get("CHATGPT_POOL") or ACCOUNTS.get("chatgpt_pool", "")  # used by --pool
+T0 = time.time()
+
+
+def die(msg, code=1):
+    print(f"chatgpt-tabs: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def winvar(name):
+    v = os.environ.get(f"BRIDGE_WIN_{name}")
+    if v:
+        return v
+    r = subprocess.run(["cmd.exe", "/c", f"echo %{name}%"], cwd="/mnt/c", capture_output=True, text=True)
+    return r.stdout.strip().splitlines()[-1]
+
+
+def gateway():
+    out = subprocess.run(["ip", "route", "show", "default"], capture_output=True, text=True).stdout.split()
+    return out[2] if len(out) > 2 else "127.0.0.1"
+
+
+GW = gateway()
+
+
+def port_open(port=WSL_PORT):
+    try:
+        socket.create_connection((GW, port), 1.5).close()
+        return True
+    except OSError:
+        return False
+
+
+def chrome_up():
+    try:
+        return "Browser" in json.loads(urllib.request.urlopen(f"http://{GW}:{WSL_PORT}/json/version", timeout=2).read())
+    except Exception:
+        return False
+
+
+def pages():
+    for i in range(5):
+        try:
+            return [t for t in cdp.list_targets(GW, WSL_PORT) if t.get("type") == "page"]
+        except Exception:
+            if i == 4:
+                raise
+            time.sleep(0.5 + i)
+
+
+def browser(method, params=None, tries=5):
+    for i in range(tries):
+        try:
+            return _browser(method, params)
+        except Exception:
+            if i == tries - 1:
+                raise
+            time.sleep(0.5 + i)
+
+
+def _browser(method, params=None):
+    v = json.loads(urllib.request.urlopen(f"http://{GW}:{WSL_PORT}/json/version", timeout=5).read())
+    c = cdp.CDPClient(v["webSocketDebuggerUrl"]); c.connect()
+    try:
+        r = c.send_command(method, params or {}, timeout=15)
+    finally:
+        c.close()
+    if "error" in r:
+        raise RuntimeError(r["error"])
+    return r.get("result", {})
+
+
+def tab_call(tab_ws, method, params=None, timeout=20, tries=5):
+    """One short connection per call, retried: a socket through the 9334 forwarder
+    drops when other agents load it (same rule as chatgpt_pool.py)."""
+    err = None
+    for i in range(tries):
+        c = None
+        try:
+            c = cdp.CDPClient(tab_ws); c.connect()
+            r = c.send_command(method, params or {}, timeout=timeout)
+            if "error" in r:
+                raise RuntimeError(r["error"])
+            return r.get("result", {})
+        except Exception as e:
+            err = e
+            time.sleep(0.5 + i)
+        finally:
+            if c:
+                try: c.close()
+                except Exception: pass
+    raise RuntimeError(f"{method} failed after {tries} tries: {err}")
+
+
+def ev(tab_ws, expr, aw=False, timeout=20):
+    r = tab_call(tab_ws, "Runtime.evaluate", {"expression": expr, "returnByValue": True, "awaitPromise": aw}, timeout)
+    return r.get("result", {}).get("value")
+
+
+# ---------- profile ----------
+
+def profiles(udd_wsl):
+    try:
+        d = json.load(open(os.path.join(udd_wsl, "Local State"), encoding="utf-8"))
+    except Exception as e:
+        die(f"cannot read Local State in {udd_wsl}: {e}")
+    return {k: (v.get("user_name") or "") for k, v in d["profile"]["info_cache"].items()}
+
+
+def resolve_profile(arg, profs):
+    if arg in profs:
+        return arg, profs[arg]
+    want = ALIASES.get(arg.lower(), arg).lower()
+    signed = {k: e for k, e in profs.items() if e}
+    for test in (lambda e: e.lower() == want, lambda e: e.lower().startswith(want), lambda e: want in e.lower()):
+        m = [(k, e) for k, e in signed.items() if test(e)]
+        if len(m) == 1:
+            return m[0]
+        if len(m) > 1:
+            die(f"--profile {arg!r} matches several profiles: {m}")
+    die(f"--profile {arg!r} matches no signed-in profile. Known: " + ", ".join(f"{k}={e or 'not signed in'}" for k, e in profs.items()))
+
+
+def window_name(email, pdir):
+    if email in ACCOUNTS.get("window_names", {}):
+        return ACCOUNTS["window_names"][email]
+    if email:
+        return email.split("@")[0] + "@ - bridge pfl"
+    return f"{pdir} - bridge pfl"
+
+
+# ---------- launch ----------
+
+def launch(udd_win, pdir, wname, urls):
+    """Run chrome.exe straight through WSL interop: WSL builds the Windows command
+    line from argv, so no shell quoting is involved. powershell.exe Start-Process
+    also works but costs 8 to 17 s of PowerShell startup on this PC."""
+    args = [CHROME_WSL, f"--user-data-dir={udd_win}", f"--profile-directory={pdir}",
+            f"--remote-debugging-port={CHROME_PORT}",
+            "--disable-features=CalculateNativeWinOcclusion", "--disable-backgrounding-occluded-windows",
+            f"--window-name={wname}", "--no-first-run", "--no-default-browser-check", "--new-window"] + urls
+    # A cold start leaves this process running as Chrome's interop proxy; it is
+    # detached so it outlives this script.
+    subprocess.Popen(args, cwd="/mnt/c", stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def ensure_forwarder():
+    if port_open():
+        return
+    subprocess.run([os.path.join(REPO, "scripts", "bridge-watchdog"), "--quiet"], timeout=60)
+    if not port_open():
+        die(f"CDP forwarder {GW}:{WSL_PORT} is down and bridge-watchdog could not start it")
+
+
+class Timeout(Exception):
+    pass
+
+
+def wait_for(fn, timeout, what):
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            v = fn()
+            if v:
+                return v
+        except Exception:
+            pass
+        time.sleep(0.25)
+    raise Timeout(f"timed out after {timeout}s waiting for {what}")
+
+
+# ---------- per tab ----------
+
+def check_tab(t, url, out):
+    ws = t["webSocketDebuggerUrl"]
+    host = urllib.request.urlparse(url).hostname
+    try:
+        wait_for(lambda: ev(ws, f"document.readyState==='complete' && location.hostname==={json.dumps(host)}"), 30,
+                 f"tab {t['id']} to load")
+        email = None
+        for _ in range(3):   # the session endpoint answers {} for a few hundred ms on a cold load
+            email = ev(ws, "fetch('/api/auth/session',{credentials:'include'}).then(r=>r.json())"
+                           ".then(j=>(j&&j.user&&j.user.email)||'').catch(e=>'ERR '+e)", aw=True)
+            if email:
+                break
+            time.sleep(1)
+        out[t["id"]] = {"tab": t["id"], "url": ev(ws, "location.href"), "email": email or None}
+    except Exception as e:
+        out[t["id"]] = {"tab": t["id"], "url": t.get("url"), "email": None, "error": str(e)}
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Open N ChatGPT tabs in one new window of a chrome-debug profile.")
+    ap.add_argument("--profile", required=True, help="an alias from accounts.json, an email, or a profile dir such as 'Profile 3'")
+    ap.add_argument("--tabs", type=int, default=3)
+    ap.add_argument("--url", default="https://chatgpt.com/")
+    ap.add_argument("--json", action="store_true", help="print one JSON object instead of the table")
+    ap.add_argument("--pool", action="store_true", help="adopt the tabs as chatgpt_pool.py slots 1..N")
+    a = ap.parse_args()
+    if a.tabs < 1:
+        die("--tabs must be >= 1")
+
+    udd_win = winvar("LOCALAPPDATA") + r"\chrome-debug"
+    udd_wsl = subprocess.run(["wslpath", "-u", udd_win], capture_output=True, text=True).stdout.strip()
+    pdir, email = resolve_profile(a.profile, profiles(udd_wsl))
+    wname = window_name(email, pdir)
+
+    ensure_forwarder()
+    cold = not chrome_up()
+    before = set() if cold else {t["id"] for t in pages()}
+    mfile = os.path.join(udd_wsl, "chatgpt-tabs-marker.html")
+    if not os.path.exists(mfile):
+        open(mfile, "w").write("<title>chatgpt-tabs</title>")
+    marker = "file:///" + (udd_win + r"\chatgpt-tabs-marker.html").replace("\\", "/") + f"?{uuid.uuid4().hex[:12]}"
+    launch(udd_win, pdir, wname, [marker] + [a.url] * a.tabs)
+
+    m = wait_for(lambda: next((t for t in pages() if t.get("url") == marker), None), 25 if cold else 15,
+                 "the new window to appear on CDP")
+    win = browser("Browser.getWindowForTarget", {"targetId": m["id"]})["windowId"]
+
+    def siblings():
+        got = [t for t in pages() if t["id"] not in before and t["id"] != m["id"]
+               and browser("Browser.getWindowForTarget", {"targetId": t["id"]})["windowId"] == win]
+        return got if len(got) >= a.tabs else None
+    tabs = wait_for(siblings, 15, f"{a.tabs} tabs in the new window")
+    urllib.request.urlopen(f"http://{GW}:{WSL_PORT}/json/close/{m['id']}", timeout=5).read()
+
+    res = {}
+    th = [threading.Thread(target=check_tab, args=(t, a.url, res)) for t in tabs]
+    [x.start() for x in th]; [x.join() for x in th]
+    rows = [res[t["id"]] for t in tabs]
+    out_ = [r for r in rows if not r["email"]]
+    elapsed = time.time() - T0
+
+    if a.json:
+        print(json.dumps({"profile": pdir, "account": email, "window": win, "cold_start": cold,
+                          "seconds": round(elapsed, 1), "tabs": rows}, indent=1))
+    else:
+        print(f"profile {pdir} ({email}) window {win} '{wname}' {'cold start' if cold else 'chrome was up'} {elapsed:.1f}s")
+        for r in rows:
+            print(f"{r['tab']}  {r['url']}  {r['email'] or 'LOGGED OUT'}" + (f"  ({r['error']})" if r.get("error") else ""))
+
+    other = sorted({r["email"] for r in rows if r["email"] and r["email"].lower() != (email or "").lower()})
+    if other:
+        print(f"note: ChatGPT in this profile is signed in as {', '.join(other)}, not the Chrome account {email}", file=sys.stderr)
+    if a.pool and not out_:
+        if not POOL:
+            die("--pool needs CHATGPT_POOL or \"chatgpt_pool\" in accounts.json")
+        subprocess.run([sys.executable, POOL, "adopt"] + [r["tab"] for r in rows], check=False)
+    errs = [r for r in rows if r.get("error")]
+    if errs:
+        die(f"{len(errs)} tab(s) failed to load: {errs[0]['error']}")
+    if out_:
+        die(f"LOGIN NEEDED: {len(out_)}/{len(rows)} tab(s) are logged out of ChatGPT in profile {pdir} ({email}). "
+            f"Sign in in window '{wname}', then re-run.", 2)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Timeout as e:
+        die(str(e))

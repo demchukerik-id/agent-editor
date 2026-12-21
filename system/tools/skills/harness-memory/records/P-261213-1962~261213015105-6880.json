@@ -1,0 +1,29 @@
+{
+  "aid": "261213015105-6880",
+  "at": "2026-12-13",
+  "by": "Vale v1.0",
+  "model": "claude-fable-5-2",
+  "domain": "hooks",
+  "what": "test_sim.py: 13 leftover agent-skills paths switched to agent-editor/tools/skills; hook.sh fast-path keyword agent-skills switched the same way; record file lists re-pointed from the 5 pre-move folders to the new ones (138 paths in 78 attempts, 4 multi-path entries split; backup ~/agent-editor/backups/harness-memory-records-2026-12-13.tgz)",
+  "why": "Dec 5 path switch missed H + '/agent-skills' forms and never touched the records, so tests stopped at t_review and sim list --match on a moved file found almost none of its history",
+  "files": [
+    "~/agent-editor/tools/skills/harness-memory/scripts/test_sim.py",
+    "~/agent-editor/tools/skills/harness-memory/scripts/hook.sh",
+    "~/agent-editor/tools/skills/harness-memory/records",
+    "~/agent-editor/tools/skills"
+  ],
+  "predicted": [
+    "test_sim.py ends with a PASS line",
+    "sim list --match on a moved skill or tool file shows its earlier problems first; 0 record paths name a pre-move folder"
+  ],
+  "observed": {
+    "at": "2026-12-13",
+    "fixed": [
+      "test_sim.py: PASS, 0 failed",
+      "0 record paths name a pre-move folder; a moved file now matches 2 to 4 problems (project-run, html-file, agent-voice, bridge) where project-run matched 1 before"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File popup · round 2 mockup</title>
+<style>
+:root{--bg:#0d1017;--ed:#12161f;--bar:#181d27;--line:#2a3340;--tx:#c4ccd1;--hi:#e6edf2;--dim:#7d8890;--acc:#7cc8ea;--grp:#e0912f;
+  --Violet:#C08A8A;--Cinder:#C98E3A;--Gully:#7FA08A;--Finch:#6E86A0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:13px/1.5 'Segoe UI',system-ui,sans-serif;overflow:hidden}
+canvas.m{image-rendering:pixelated;display:inline-block;vertical-align:middle}
+
+/* made-by line and controls */
+.top{display:flex;align-items:center;gap:14px;padding:7px 14px;border-bottom:1px solid var(--line);background:#10141c;flex-wrap:wrap}
+.top h1{font-size:14px;margin:0;color:var(--hi);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px 2px 5px;border:1px solid #33404d;background:#151a23;color:var(--hi);font-size:12px}
+.chip small{color:var(--dim)}
+.top .upd{color:var(--dim);font-size:12px;margin-left:auto}
+/* options: amber tags next to the part they change; the dot marks my pick */
+.opt{position:absolute;z-index:8;display:flex;align-items:center;gap:2px;pointer-events:auto;white-space:nowrap;font:11px 'Segoe UI',sans-serif}
+.opt .l{color:#d9b56a;font-size:10px;letter-spacing:.06em;text-transform:uppercase;margin-right:5px}
+.opt button{font:11px 'Segoe UI',sans-serif;color:#d9c9a0;background:#2a2416;border:0;padding:3px 8px;cursor:pointer}
+.opt button:hover{background:#3a3220}
+.opt button.on{background:#d9b56a;color:#1a1508}
+.opt button.pick::before{content:'';display:inline-block;width:5px;height:5px;background:currentColor;margin-right:5px;vertical-align:1px}
+.opt.v{flex-direction:column;align-items:stretch}.opt.v .l{margin:0 0 3px}
+.try .optsw{margin-left:auto;font:12px 'Segoe UI',sans-serif;color:#d9b56a;background:#2a2416;border:0;padding:3px 10px;cursor:pointer}
+.try .optsw:hover{background:#3a3220;color:#f0d08a}
+.try .keys{color:var(--dim);font-size:12px;margin-left:8px}
+body.noopts .opt{display:none}
+.try{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 14px;border-bottom:1px solid var(--line)}
+.try>span{color:var(--dim);font-size:12px;margin-right:4px}
+.try button{font:12px 'Segoe UI',sans-serif;color:var(--hi);background:transparent;border:1px solid #3a4756;padding:3px 9px;cursor:pointer}
+.try button:hover{border-color:var(--acc);color:var(--acc)}
+.try button i{font-style:normal;color:var(--acc);margin-right:5px}
+
+/* the fake editor: two editor groups */
+.stage{position:relative;height:calc(100vh - var(--chrome,140px));display:flex;gap:4px;padding:4px;background:#0b0e14}
+.grp{position:relative;flex:1 1 0;min-width:0;background:var(--ed);border:1px solid #232b37;display:flex;flex-direction:column;overflow:hidden}
+.grp.a{flex:1.8 1 0;border-color:var(--grp)}
+.tabrow{height:28px;display:flex;align-items:stretch;background:#0f131a;border-bottom:1px solid #232b37}
+.tab{display:flex;align-items:center;gap:6px;padding:0 12px;font:12px Consolas,monospace;color:var(--hi);background:var(--ed);border-right:1px solid #232b37}
+.tab small{color:var(--dim)}
+.pinstrip{display:flex;gap:14px;align-items:center;padding:8px 14px;border-bottom:1px solid #1d2430}
+.pinstrip .nm{font:12px Consolas,monospace;color:var(--hi)}
+.pinstrip .nm small{display:block;color:var(--dim)}
+.pinstrip .note{flex:1;border:1px solid #3a4452;padding:5px 9px;font:12px Consolas,monospace;color:#b9c2c8}
+.term{flex:1;overflow:hidden;padding:10px 14px;font:13px/1.65 Consolas,monospace;color:#b9c2c8;white-space:pre}
+.term .dot{color:#7fbf7f}.term .sub{color:#7d8890}.term .usr{color:var(--hi);background:#1b212b;display:block;padding:0 6px}
+.fl{cursor:pointer;color:inherit}
+.fl:hover{text-decoration:underline;color:var(--acc)}
+.empty{flex:1;display:grid;place-items:center;color:#4c5762;font-size:13px}
+.opened{position:absolute;background:var(--ed);border-left:1px solid #2c3643;display:flex;flex-direction:column;overflow:hidden}
+.drop{--c:#e9c48f;position:absolute;pointer-events:none;opacity:0;background:color-mix(in srgb,var(--c) 8%,transparent);
+  box-shadow:inset 0 0 0 1.5px var(--c),inset 0 0 18px color-mix(in srgb,var(--c) 15%,transparent),0 0 14px color-mix(in srgb,var(--c) 18%,transparent);
+  transition:left .32s cubic-bezier(.16,1,.3,1),top .32s cubic-bezier(.16,1,.3,1),width .32s cubic-bezier(.16,1,.3,1),height .32s cubic-bezier(.16,1,.3,1),opacity .16s;z-index:2}
+.drop.on{opacity:1}
+.drop.hold{animation:drop-hold 1.6s ease-in-out infinite}
+@keyframes drop-hold{50%{box-shadow:inset 0 0 0 1.5px var(--c),inset 0 0 26px color-mix(in srgb,var(--c) 23%,transparent),0 0 18px color-mix(in srgb,var(--c) 25%,transparent)}}
+.drop span{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);font:12px Consolas,monospace;color:var(--c);white-space:nowrap;letter-spacing:.02em;opacity:.9}
+.tip{position:fixed;z-index:60;background:#1b212b;border:1px solid #3a4452;color:var(--hi);font-size:12px;padding:3px 8px;pointer-events:none;opacity:0;transition:opacity .1s}
+
+/* the file card */
+.layer{position:absolute;inset:0;pointer-events:none;z-index:5}
+.card{position:absolute;pointer-events:auto;display:flex;flex-direction:column;background:var(--ed);border:1px solid #3a4756;box-shadow:0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.4)}
+.card.max{box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.4)}
+.cbar{height:32px;flex:none;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;background:var(--bar);border-bottom:1px solid var(--line);cursor:grab;user-select:none}
+.cbar .t{font:600 13px 'Segoe UI',sans-serif;color:var(--hi);white-space:nowrap}
+.cbar .p{font:12px Consolas,monospace;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.cbar .k{font:10px Consolas,monospace;color:var(--acc);border:1px solid #2f5366;padding:0 5px;text-transform:uppercase}
+.cbar .b{width:26px;height:24px;display:grid;place-items:center;color:#9aa6ac;cursor:pointer}
+.cbar .b:hover{background:#263040;color:var(--hi)}
+.cbar .b.x:hover{background:#7a2b2b}
+.cbar svg{width:14px;height:14px}
+.cbody{flex:1;min-height:0;overflow:auto;container-type:inline-size;position:relative}
+.card.anim .cbody{overflow:hidden}
+.edge{position:absolute;z-index:3}
+.edge.n,.edge.s{left:6px;right:6px;height:7px;cursor:ns-resize}.edge.n{top:-4px}.edge.s{bottom:-4px}
+.edge.e,.edge.w{top:6px;bottom:6px;width:7px;cursor:ew-resize}.edge.e{right:-4px}.edge.w{left:-4px}
+.edge.ne,.edge.nw,.edge.se,.edge.sw{width:12px;height:12px}
+.edge.ne{top:-5px;right:-5px;cursor:nesw-resize}.edge.sw{bottom:-5px;left:-5px;cursor:nesw-resize}
+.edge.nw{top:-5px;left:-5px;cursor:nwse-resize}.edge.se{bottom:-5px;right:-5px;cursor:nwse-resize}
+.sz{position:absolute;right:10px;bottom:10px;z-index:4;font:11px Consolas,monospace;color:var(--hi);background:rgba(15,19,26,.92);border:1px solid #3a4756;padding:2px 7px;opacity:0;transition:opacity .25s;pointer-events:none}
+.sz.on{opacity:1;transition-duration:.05s}
+.catch{position:fixed;inset:0;z-index:100}
+
+/* scrollers (switch: scroller) */
+.stage[data-scroll=square] .cbody::-webkit-scrollbar{width:10px;height:10px}
+.stage[data-scroll=square] .cbody::-webkit-scrollbar-track{background:#10141c;border-left:1px solid #1f2733}
+.stage[data-scroll=square] .cbody::-webkit-scrollbar-thumb{background:#3b4754;border-radius:0}
+.stage[data-scroll=square] .cbody::-webkit-scrollbar-thumb:hover{background:#5d7385}
+.stage[data-scroll=square] .cbody::-webkit-scrollbar-thumb:active{background:var(--acc)}
+.stage[data-scroll=hair] .cbody::-webkit-scrollbar{width:5px;height:5px}
+.stage[data-scroll=hair] .cbody::-webkit-scrollbar-track{background:transparent}
+.stage[data-scroll=hair] .cbody::-webkit-scrollbar-thumb{background:#4a5866;border-radius:0}
+.stage[data-scroll=hair] .cbody::-webkit-scrollbar-thumb:hover{background:var(--acc)}
+.stage[data-scroll=block] .cbody::-webkit-scrollbar{width:14px;height:14px}
+.stage[data-scroll=block] .cbody::-webkit-scrollbar-track{background:#0e1219;border-left:1px solid #2a3340}
+.stage[data-scroll=block] .cbody::-webkit-scrollbar-thumb{background:#2a3542;border:1px solid #4e5f70;border-radius:0}
+.stage[data-scroll=block] .cbody::-webkit-scrollbar-thumb:hover{background:#344354;border-color:var(--acc)}
+.stage[data-scroll=today] .cbody::-webkit-scrollbar{width:12px}
+.stage[data-scroll=today] .cbody::-webkit-scrollbar-track{background:transparent}
+.stage[data-scroll=today] .cbody::-webkit-scrollbar-thumb{background:#5b6570;border-radius:6px;border:3px solid var(--ed)}
+.cbody::-webkit-scrollbar-corner{background:#10141c}
+
+/* reading look; text size (switch: text) */
+.doc{padding:18px clamp(14px, 4.5cqi, 30px) 48px;max-width:46em;color:#c4ccd1;line-height:calc(1.4 + .2 / var(--z, 1));overflow-wrap:break-word;text-wrap:pretty}
+.stage[data-text=scale] .doc{font-size:calc(clamp(15px, calc(12px + .75cqi), 19px) * var(--z, 1))}
+.stage[data-text=fixed] .doc{font-size:calc(15px * var(--z, 1))}
+.stage[data-text=today] .doc{font-size:calc(13px * var(--z, 1))}
+.doc h1{font-size:calc(1.55em - (var(--z, 1) - 1) * .3em);text-wrap:balance;line-height:1.25;color:var(--hi);margin:.2em 0 .5em;font-weight:600}
+.doc h2{font-size:1.08em;color:#aeb9bf;margin:1.4em 0 .5em;font-weight:600;letter-spacing:.03em;text-transform:uppercase}
+.doc p{margin:.55em 0}.doc ul{padding-left:1.3em;margin:.4em 0}.doc li{margin:.3em 0}
+.doc strong{color:var(--hi)}
+.doc code{font:.88em Consolas,monospace;background:#1c2330;color:#9fd3ea;padding:1px 5px}
+.fm{display:grid;grid-template-columns:minmax(0,auto) 1fr;gap:.25em 1em;font-size:.86em;background:#0f131b;padding:.7em 1em;margin:0 0 1.2em}
+.fm dt{color:var(--dim);font-family:Consolas,monospace}.fm dd{margin:0;color:#b9c2c8}
+.card.max .doc{max-width:none}
+.card.narrow .fm{grid-template-columns:1fr;gap:0}.card.narrow .fm dt{font-size:.85em;margin-top:.45em}.card.narrow .fm dt:first-child{margin-top:0}
+@property --z{syntax:'<number>';inherits:true;initial-value:1}
+.card.zsmooth{transition:--z .16s cubic-bezier(.2,.8,.3,1)}
+/* code */
+.code{font:13px/1.65 Consolas,monospace;padding:10px 0 30px;min-width:max-content}
+.stage[data-text=scale] .code{font-size:calc(clamp(13px, calc(10.5px + .5cqi), 16px) * var(--z, 1))}
+.stage[data-text=fixed] .code{font-size:calc(13.5px * var(--z, 1))}
+.stage[data-text=today] .code{font-size:calc(12px * var(--z, 1))}
+.row{display:flex;white-space:pre;padding-right:20px}
+.row .ln{width:3.6em;flex:none;text-align:right;padding-right:1em;color:#4f5a62;user-select:none}
+.row .src{color:#c4ccd1}
+.tk{color:#c792ea}.ts{color:#c3e88d}.tc{color:#5f6878;font-style:italic}.tn{color:#f78c6c}.tf{color:#82aaff}
+/* picture */
+.pic{min-width:100%;min-height:100%;width:max-content;display:grid;place-items:center;padding:10px;background:conic-gradient(#171c26 25%,#12161f 0 50%,#171c26 0 75%,#12161f 0) 0 0/16px 16px}
+.pic img{display:block;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+/* page (HTML file) */
+.addr{display:flex;align-items:center;height:27px;flex:none;padding:0 6px;background:#0f131a;font:12px Consolas,monospace;color:#8b969e;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none}
+.addr::-webkit-scrollbar{display:none}
+.addr.cut{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 28px)}
+.addr .more{padding:2px 6px;cursor:pointer;color:#9aa6ae}.addr .more:hover{background:#1f2733;color:var(--hi)}
+.addr .part[hidden]{display:none}
+.optcol{position:absolute;right:calc(100% + 8px);top:0;display:flex;flex-direction:column;align-items:stretch;gap:9px;z-index:8;pointer-events:none}
+.optcol .opt{position:static;pointer-events:auto}
+body.noopts .optcol{display:none}
+.addr .seg{padding:2px 5px;cursor:pointer;color:#9aa6ae}
+.addr .seg:hover{background:#1f2733;color:var(--hi)}
+.addr i{font-style:normal;color:#4d5864;padding:0 1px}
+.addr b{color:var(--hi);font-weight:400;padding:2px 5px}
+/* a stand-in for Windows File Explorer, opened from a folder in the path */
+.exp{position:absolute;pointer-events:auto;width:560px;height:360px;background:#fff;color:#1b1b1b;font:12.5px 'Segoe UI',sans-serif;box-shadow:0 14px 40px rgba(0,0,0,.55);display:flex;flex-direction:column}
+.exp .eb{height:32px;display:flex;align-items:center;gap:8px;padding:0 4px 0 12px;cursor:grab;user-select:none}
+.exp .eb .x{margin-left:auto;width:40px;height:30px;display:grid;place-items:center;cursor:pointer}.exp .eb .x:hover{background:#e81123;color:#fff}
+.exp .ea{margin:0 10px 6px;height:26px;display:flex;align-items:center;padding:0 6px;background:#f3f3f3;white-space:nowrap;overflow:hidden}
+.exp .ea span{padding:2px 4px;cursor:pointer}.exp .ea span:hover{background:#dbe9f7}.exp .ea i{font-style:normal;color:#888;padding:0 2px}
+.exp .el{flex:1;overflow:auto;padding:0 10px 8px}
+.exp .er{display:grid;grid-template-columns:22px 1fr 120px;align-items:center;height:26px;padding:0 6px;cursor:default}
+.exp .er:hover{background:#e5f3ff}.exp .er.f{cursor:pointer}
+.exp .er small{color:#6d6d6d}
+.exp .opt{position:absolute;right:0;bottom:-27px}
+
+/* who wrote it: marks and the hover card */
+.mk{--c:var(--Violet);position:relative;background:color-mix(in srgb,var(--c) 10%,transparent);transition:background .18s ease-out}
+.doc .mk{margin-left:-.5em;padding-left:.5em;padding-right:.3em}
+.mk.hot{background:color-mix(in srgb,var(--c) 21%,transparent)}
+.stage[data-when=text] .mk.hot::after{content:attr(data-when);position:absolute;right:.5em;top:.25em;font:11px 'Segoe UI',sans-serif;color:var(--c);background:#12161f;padding:0 5px}
+.mk[data-agent=Cinder]{--c:var(--Cinder)}.mk[data-agent=Gully]{--c:var(--Gully)}.mk[data-agent=Finch]{--c:var(--Finch)}
+.hc{position:fixed;left:0;top:0;z-index:70;background:#171c25;box-shadow:0 10px 28px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.06);padding:3px 7px 3px 5px;opacity:0;pointer-events:none;
+  scale:.94;translate:0 4px;transform-origin:20px 100%;transition:opacity .18s ease-out,scale .2s cubic-bezier(.2,.9,.3,1),translate .2s cubic-bezier(.2,.9,.3,1);cursor:grab;user-select:none;will-change:transform}
+.hc.on{opacity:1;scale:1;translate:0 0;pointer-events:auto}
+.hc,.hc.on{translate:none;scale:none;pointer-events:none!important;transition:opacity .14s ease-out,background .3s}
+.hc.on{transition:opacity .12s ease-out,background .3s}
+.hc .rest{display:inline-flex;align-items:center;gap:6px;margin-left:7px;max-width:320px;overflow:hidden;white-space:nowrap;transition:max-width .24s cubic-bezier(.2,.8,.3,1),opacity .18s,margin .24s}
+.hc.mini .rest{max-width:0;opacity:0;margin-left:0}
+.bubble{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(circle var(--br) at var(--bx) var(--by),color-mix(in srgb,var(--c) 10%,transparent) 0%,color-mix(in srgb,var(--c) 18%,transparent) 62%,color-mix(in srgb,var(--c) 36%,transparent) 88%,color-mix(in srgb,var(--c) 55%,transparent) 96%,transparent 100%)}
+@property --br{syntax:'<length>';inherits:false;initial-value:0px}
+.tagfill{position:absolute;inset:0;pointer-events:none;background:color-mix(in srgb,var(--c) 42%,transparent);transform-origin:0 50%;transform:scaleX(0)}
+.hc .who{position:relative;z-index:1}
+.hc .who{display:flex;align-items:center}
+.hc b{color:var(--hi);font-size:12.5px;font-weight:600;line-height:1.2}
+.hc b small{color:var(--dim);font-weight:400;font-size:11px}
+.hc .tm{color:var(--dim);font-size:11px}
+.hc .tm.inline{margin-left:2px}
+.hc .tm.under{display:block;margin-top:1px}
+.hc .tm.ago{margin-left:0;background:color-mix(in srgb,var(--c) 22%,#171c25);color:#e3d6d6;padding:0 5px}
+#hcopts{position:fixed;left:0;top:0;z-index:71;display:flex;flex-direction:column;align-items:flex-end;gap:3px;opacity:0;pointer-events:none;transition:opacity .18s}
+#hcopts.on{opacity:1;pointer-events:auto}
+#hcopts .opt{position:static}
+.fx{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:95;pointer-events:none}
+.carry-name{position:fixed;left:0;top:0;z-index:96;pointer-events:none;font:12px Consolas,monospace;color:var(--hi);background:rgba(13,16,23,.85);border:1px solid color-mix(in srgb,var(--c) 60%,transparent);padding:1px 7px;white-space:nowrap;opacity:0;transition:opacity .16s}
+.carry-name small{color:var(--hi);font-size:12px}
+.carry-name.on{opacity:1}
+
+.badge{position:fixed;right:10px;bottom:8px;z-index:80;display:flex;align-items:center;gap:6px;font:11px Consolas,monospace;color:#8b969e;background:rgba(13,16,23,.9);border:1px solid #29323e;padding:2px 8px 2px 5px}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>File popup · round 2 mockup</h1>
+  <span class="chip" title="Made by Gully v1.0, the agent that built the file popup"><canvas class="m" data-m="Gully" data-s="2"></canvas>Gully v1.0 <small>file popup · this whole page</small></span>
+  <span class="upd" id="upd"></span>
+</div>
+<div class="try"><span>Try it, or press:</span>
+  <button data-demo="md"><i>1</i>Markdown file</button>
+  <button data-demo="expand"><i>2</i>Expand</button>
+  <button data-demo="grow"><i>3</i>Resize, text grows</button>
+  <button data-demo="html"><i>4</i>HTML page</button>
+  <button data-demo="code"><i>5</i>Code file</button>
+  <button data-demo="hover"><i>6</i>Who wrote this</button>
+  <button data-demo="grab"><i>7</i>Grab the agent</button>
+  <button data-demo="reset">Reset</button>
+  <span class="keys">Middle mouse: drag to move around · Alt + wheel: text size (pictures zoom)</span>
+  <button class="optsw" id="optsw" data-reason="my pick in each option tag is the dotted one" title="Options are the amber tags beside each part; the dotted one is my pick">Hide options</button>
+</div>
+
+<div class="stage" id="stage" data-scroll="square" data-expand="smooth" data-text="scale" data-when="ago" data-follow="badge" data-zoom="reflow" data-open="hold" data-hold="600" data-holdlook="fill" data-pickup="bubble" data-default="square, smooth, grows with window, minutes ago, badge on the cursor, hold 0.6 s (highlight fills), bubble pops and the text gathers, smooth re-wrap">
+  <div class="grp a" id="ga">
+    <div class="tabrow"><div class="tab"><canvas class="m" data-m="Violet" data-s="1"></canvas>Violet <small>v1.0</small></div></div>
+    <div class="pinstrip"><canvas class="m" data-m="Violet" data-s="3"></canvas><div class="nm">Violet v1.0<small>agent logins &amp; API keys · agent-logins</small></div><div class="note">Agent drag animation handed to Finch. Memory rule saved.</div></div>
+    <div class="term" id="term"><span class="usr">&gt; save that as a memory, and check the drag plan</span>
+<span class="dot">●</span> Read(<span class="fl" data-open="code">src/vs/workbench/contrib/agentEditor/browser/filePanel.ts</span>)
+<span class="sub">  ⎿  Read 501 lines</span>
+
+<span class="dot">●</span> Write(<span class="fl" data-open="md">~/agent-editor/tools/pc-link/memory/recording-to-feature-owner.md</span>)
+<span class="sub">  ⎿  Wrote 16 lines to ~/agent-editor/tools/pc-link/memory/recording-to-feature-owner.md</span>
+
+<span class="dot">●</span> Update(<span class="fl" data-open="html">docs/drag-plan.html</span>)
+<span class="sub">  ⎿  Updated docs/drag-plan.html with 12 additions and 3 removals</span>
+
+<span class="dot">●</span> Saved the drop zones sketch to <span class="fl" data-open="img">docs/drop-zones.png</span>.
+
+<span class="dot">●</span> Saved it as <span class="fl" data-open="md">recording-to-feature-owner.md</span>, as you asked. The drag
+  plan now says who checks the drop zones.
+</div>
+  </div>
+  <div class="grp b" id="gb">
+    <div class="tabrow"></div>
+    <div class="empty">Empty window. Drop an agent here.</div>
+  </div>
+  <div class="drop" id="drop"><span></span></div>
+  <div class="layer" id="layer"></div>
+</div>
+<div class="hc" id="hc"></div><div id="hcopts"></div>
+<div class="tip" id="tip">Open in the file panel (Ctrl + click)</div>
+<div class="badge" title="Made by Gully v1.0 (file popup)"><canvas class="m" data-m="Gully" data-s="1"></canvas>Gully v1.0 · file popup mockup</div>
+
+<script>
+window.MASCOTS={"Gully":[[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null],[null,null,"#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#000000","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],[null,null,"#53685a","#53685a","#53685a","#53685a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#53685a","#53685a","#53685a","#53685a",null,null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a",null,null],[null,null,"#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a","#53685a",null,null,null,null]],"Violet":[[null,null,null,null,"#7d5a5a","#7d5a5a",null,null,null,null],[null,null,null,"#7d5a5a","#c08a8a","#c08a8a","#7d5a5a",null,null,null],[null,null,"#c08a8a","#c08a8a","#7d5a5a","#c08a8a","#c08a8a","#c08a8a",null,null],[null,"#7d5a5a","#c08a8a","#000000","#c08a8a","#c08a8a","#000000","#c08a8a","#7d5a5a",null],["#7d5a5a","#7d5a5a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#7d5a5a","#7d5a5a"],[null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null]],"Cinder":[[null,null,null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null,null,null],[null,null,null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null,null,null],[null,"#c98e3a","#c98e3a","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#000000","#c98e3a","#c98e3a","#c98e3a","#c98e3a",null],["#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a","#c98e3a"],["#281c0c",null,"#281c0c",null,"#281c0c",null,"#e1c193","#e1c193",null,"#281c0c",null,"#281c0c",null,"#281c0c"],[null,null,null,null,null,null,"#e1c193","#e1c193",null,null,null,null,null,null]],"Finch":[[null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null,null],[null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#485768","#6e86a0","#6e86a0","#6e86a0",null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],[null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null],[null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null,null]]};
+
+const AGENTS = {
+  Violet: { v: 'v1.0', sub: 'agent logins & API keys', day: 'today', time: '17:42', ago: '18 min ago' },
+  Cinder: { v: 'v1.0', sub: 'Tern browser & agent onboarding', day: 'Nov 29', time: '14:04', ago: '2 days ago' },
+  Gully: { v: 'v1.0', sub: 'file popup', day: 'Nov 28', time: '08:15', ago: '3 days ago' },
+  Finch: { v: 'v1.0', sub: 'agent drag handover', day: 'today', time: '17:30', ago: '30 min ago' },
+};
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const stage = $('#stage'), layer = $('#layer');
+let hot = null, panning = false, lastMove = 0;   // the agent-written text under the pointer; a middle-button pan running
+document.getElementById('upd').textContent = 'updated ' + new Date(document.lastModified).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+
+function mascot(name, s = 2, el = document.createElement('canvas')) {
+  const px = MASCOTS[name]; if (!px) return el;
+  el.className = 'm'; el.width = px[0].length; el.height = px.length * 2;
+  el.style.width = px[0].length * s + 'px'; el.style.height = px.length * 2 * s + 'px';
+  const g = el.getContext('2d');
+  px.forEach((row, y) => row.forEach((c, x) => { if (c) { g.fillStyle = c; g.fillRect(x, y * 2, 1, 2); } }));
+  return el;
+}
+$$('canvas[data-m]').forEach(c => mascot(c.dataset.m, +c.dataset.s, c));
+
+// ---- options: each set is a small amber tag placed next to the part it changes -------------------------------
+const OPTS = {
+  expand: ['Expand', [['smooth', 'Smooth'], ['spring', 'Spring'], ['today', 'Jump (today)']], 'smooth'],
+  scroll: ['Scroller', [['square', 'Square'], ['hair', 'Hairline'], ['block', 'Block'], ['today', 'Round (today)']], 'square'],
+  text: ['Text size', [['scale', 'Grows with window'], ['fixed', 'Fixed 15 px'], ['today', 'Today 13 px']], 'scale'],
+  when: ['Time', [['inline', 'Beside name'], ['under', 'Under name'], ['ago', 'Minutes ago'], ['text', 'On the text']], 'ago'],
+  follow: ['Card', [['badge', 'Badge on the cursor'], ['mascot', 'Mascot, name when you pause'], ['above', 'Above the cursor']], 'badge'],
+  open: ['Open the agent', [['hold', 'Hold, then drag'], ['ctrl', 'Ctrl + click'], ['dbl', 'Double-click']], 'hold'],
+  hold: ['Hold for', [['400', '0.4 s'], ['600', '0.6 s'], ['900', '0.9 s']], '600'],
+  holdlook: ['While holding', [['fill', 'Highlight fills from the press'], ['tag', 'Name tag fills']], 'fill'],
+  pickup: ['Pick-up', [['bubble', 'Bubble pops, text gathers'], ['text', 'Gathers from the text'], ['tag', 'Pixels leave the tag'], ['pop', 'Pop and burst']], 'bubble'],
+  zoom: ['Zoom', [['reflow', 'Re-wrap, smooth'], ['step', 'Re-wrap, instant'], ['magnify', 'Magnify']], 'reflow'],
+};
+const optEls = {};
+for (const [k, [label, vals, pick]] of Object.entries(OPTS)) {
+  const o = document.createElement('div'); o.className = 'opt'; o.dataset.switch = k; o.dataset.default = pick;
+  o.innerHTML = `<span class="l">${label}</span>` + vals.map(([v, t]) => `<button data-v="${v}" class="${v === pick ? 'pick' : ''}">${t}</button>`).join('');
+  o.addEventListener('pointerdown', e => e.stopPropagation());
+  o.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setOpt(k, b.dataset.v); });
+  optEls[k] = o;
+}
+function setOpt(k, v) {
+  stage.dataset[k] = v; $$('button', optEls[k]).forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (k === 'when' && hot) showCard(hot);
+}
+Object.entries(OPTS).forEach(([k, o]) => setOpt(k, o[2]));
+$('#optsw').addEventListener('click', e => { const off = document.body.classList.toggle('noopts'); e.target.textContent = off ? 'Show options' : 'Hide options'; });
+// expand sits over the expand button, text size under the text, the scroller beside the scrollbar (inside when the
+// card touches the right edge). They go with the card you last touched.
+function placeOpts(card) {
+  if (!card) return;
+  const el = card.el, e = optEls.expand, t = optEls.text, sc = optEls.scroll;
+  el.append(e, t, sc);
+  t.hidden = sc.hidden = card.kind === 'img';   // a picture has no text and rarely a scrollbar
+  Object.assign(e.style, card.max ? { right: '64px', top: '4px', left: '', bottom: '' } : { right: '0', top: '-27px', left: '', bottom: '' });
+  Object.assign(t.style, { left: '0', bottom: '-27px', right: '', top: '' });
+  const zo = optEls.zoom; el.append(zo); zo.hidden = card.kind === 'img'; Object.assign(zo.style, { left: '0', bottom: '-54px' });
+  const outside = el.getBoundingClientRect().right + 120 < innerWidth;
+  sc.classList.add('v');
+  // the who-wrote-it options: one column left of the file window, stacked so they never overlap
+  let col = $('.optcol', el); if (!col) { col = document.createElement('div'); col.className = 'optcol'; el.appendChild(col); }
+  for (const k of ['follow', 'when', 'open', 'hold', 'holdlook', 'pickup']) { const o = optEls[k]; o.classList.add('v'); Object.assign(o.style, { left: '', right: '', top: '', bottom: '' }); col.appendChild(o); }
+  col.hidden = card.kind === 'img';
+  Object.assign(sc.style, outside ? { left: 'calc(100% + 8px)', right: '', top: '40px' } : { left: '', right: '18px', top: '44px' });
+}
+const setChrome = () => stage.style.setProperty('--chrome', stage.getBoundingClientRect().top + 'px');
+addEventListener('resize', setChrome); setChrome();
+
+// ---- the files ---------------------------------------------------------------------------------------------
+const mk = (agent, html, tag = 'div') => `<${tag} class="mk" data-agent="${agent}">${html}</${tag}>`;
+const FILES = {
+  md: { name: 'recording-to-feature-owner.md', path: ['\\\\wsl.localhost', 'Ubuntu', 'home', 'demch', 'pc-link', 'memory'], kind: 'md', body: () => `<div class="doc">
+    ${mk('Violet', `<dl class="fm"><dt>name</dt><dd>recording-to-feature-owner</dd><dt>description</dt><dd>when Erik records or shows a bug and asks to hand it off, send the raw recording straight to the agent that built that feature (the one he names, else the last builder); don't analyze it yourself first or spawn a new session</dd><dt>type</dt><dd>feedback</dd></dl>`)}
+    <h1>Send recordings to the feature's owner</h1>
+    ${mk('Violet', `<p>Erik, 2026-12-01 (Violet recorded his silent demo of a drag-animation bug, analyzed the video herself, then started a new fixer session): "I actually wanted you to use a session that previously worked on this feature, because it will identify the issue more easily by looking at it. It would have been more efficient if you had just given it to him, the one who worked on the system previously, Finch, to watch the video, instead of you watching the video."</p>`)}
+    <p><strong>Why:</strong> the agent that built the feature knows the intended behaviour and the code, so it reads the video faster and better. A middleman's analysis costs time, and a new session has to relearn everything.</p>
+    <h2>How to apply</h2>
+    <ul>
+      <li>Recording or screenshot of a bug plus "send it to the agent responsible": first find who built that feature. Use the agent Erik names. Otherwise take the agent whose subline or project covers that feature, checked on the board or with agent-dispatch's cards.</li>
+      ${mk('Cinder', `Send that agent the recording path and Erik's words right away, and let it watch and diagnose. Add your own frame notes only if it asks.`, 'li')}
+      <li>If that agent is closed, resume it (<code>agent-resume</code>) instead of starting a new one.</li>
+    </ul>
+    <h2>Related</h2>
+    <p>[[agent-dispatch]] · [[efficient-debugging]] · [[agent-naming]]</p>
+    ${mk('Violet', `<p>Erik also said the same goes for screenshots: the agent that built the screen reads it faster than anyone it is relayed through.</p>`)}
+  </div>` },
+  html: { name: 'drag-plan.html', path: ['C:', 'Users', 'demch', 'OneDrive', 'Desktop', 'agent-editor', 'docs'], kind: 'html' },
+  code: { name: 'filePanel.ts', path: ['\\\\wsl.localhost', 'Ubuntu', 'home', 'demch', 'agent-editor-build', 'work', 'vscodium', 'vscode', 'src', 'vs', 'workbench', 'contrib', 'agentEditor', 'browser'], kind: 'code' },
+  img: { name: 'drop-zones.png', path: ['C:', 'Users', 'demch', 'OneDrive', 'Desktop', 'agent-editor', 'docs'], kind: 'img' },
+};
+
+const CODE = [
+  ['C', '\tprivate toggleExpand(card: Card): void {'],
+  ['C', '\t\tconst { el } = card;'],
+  ['C', "\t\tconst btn = el.querySelector('[data-act=expand]') as HTMLElement;"],
+  ['C', '\t\tif (card.max) {'],
+  ['C', '\t\t\tconst m = card.max;'],
+  ['C', '\t\t\tcard.max = undefined;'],
+  ['G', "\t\t\t// grow back from the expanded box: the text keeps its final size, the frame moves"],
+  ['G', '\t\t\tthis.animateTo(el, m.docked ? this.dockRect(m.docked.session) : m);'],
+  ['C', '\t\t\tcard.docked = m.docked;'],
+  ['C', '\t\t\tsetIcon(btn, ICON.expand);'],
+  ['C', '\t\t} else {'],
+  ['C', '\t\t\tcard.max = { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight, docked: card.docked };'],
+  ['C', '\t\t\tcard.docked = undefined;'],
+  ['C', '\t\t\tel.style.zIndex = String(++this.zTop);'],
+  ['C', '\t\t\tconst r = this.editorRect();'],
+  ['G', '\t\t\tthis.animateTo(el, { left: r.left + 10, top: r.top + 10, width: r.width - 20, height: r.height - 20 });'],
+  ['C', '\t\t\tsetIcon(btn, ICON.restore);'],
+  ['C', '\t\t}'],
+  ['C', '\t}'],
+  ['', ''],
+  ['G', '\t// 260 ms, ease-out; the page inside is laid out once at the end size, so no line re-wraps per frame'],
+  ['G', '\tprivate animateTo(el: HTMLElement, r: Rect): void {'],
+  ['G', "\t\tconst from = { left: el.offsetLeft + 'px', top: el.offsetTop + 'px', width: el.offsetWidth + 'px', height: el.offsetHeight + 'px' };"],
+  ['G', '\t\tthis.place(el, r);'],
+  ['G', "\t\tel.animate([from, {}], { duration: 260, easing: 'cubic-bezier(.22,.9,.3,1)' });"],
+  ['G', '\t}'],
+  ['', ''],
+  ['C', '\tprivate close(key: string): void {'],
+  ['C', '\t\tconst card = this.cards.get(key);'],
+  ['C', '\t\tif (card) {'],
+  ['C', '\t\t\tthis.cards.delete(key);'],
+  ['C', '\t\t\tcard.store.dispose();'],
+  ['C', '\t\t\tcard.el.remove();'],
+  ['C', '\t\t}'],
+  ['C', '\t}'],
+];
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const KW = /^(private|const|if|else|return|void|this|as|new|undefined|String|let)$/;
+function hl(line) {
+  return esc(line).replace(/(\/\/.*$)|(&#39;[^&]*?&#39;|'[^']*')|\b(\d+)\b|\b([A-Za-z_]\w*)(?=\()|\b([A-Za-z_]\w*)\b/g, (w, c, s, n, f, id) =>
+    c ? `<span class="tc">${w}</span>` : s ? `<span class="ts">${w}</span>` : n ? `<span class="tn">${w}</span>` : f ? `<span class="tf">${w}</span>` : KW.test(id) ? `<span class="tk">${w}</span>` : w);
+}
+const NAMES = { C: 'Cinder', G: 'Gully' };
+FILES.code.body = () => '<div class="code">' + CODE.map(([a, l], i) =>
+  `<div class="row${a ? ' mk' : ''}"${a ? ` data-agent="${NAMES[a]}"` : ''}><span class="ln">${i + 381}</span><span class="src">${hl(l.replace(/\t/g, '    ')) || ' '}</span></div>`).join('') + '</div>';
+
+const PIC = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="520" height="320" viewBox="0 0 520 320" font-family="Segoe UI" font-size="13">
+<rect width="520" height="320" fill="#141922"/><rect x="20" y="20" width="300" height="280" fill="#1b212b" stroke="#e0912f" stroke-width="2"/>
+<rect x="330" y="20" width="170" height="280" fill="#1b212b" stroke="#3a4452"/><rect x="172" y="22" width="146" height="276" fill="rgba(124,200,234,.18)" stroke="#7cc8ea" stroke-width="2"/>
+<rect x="332" y="22" width="166" height="276" fill="rgba(124,200,234,.10)" stroke="#7cc8ea" stroke-dasharray="6 4"/>
+<text x="36" y="48" fill="#e6edf2">agent window</text><text x="182" y="160" fill="#e6edf2">split right</text><text x="352" y="160" fill="#e6edf2">whole window</text>
+<path d="M120 250 C 170 220, 200 200, 238 170" stroke="#c4ccd1" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c4ccd1"/></marker></defs>
+<text x="40" y="278" fill="#7d8890">drag from the hover card</text></svg>`);
+FILES.img.body = () => `<div class="pic"><img src="${PIC}" alt="drop zones sketch"></div>`;
+
+// The HTML file renders as a page (its own styles, in a shadow root here; a webview in the editor).
+const PAGE = `<style>
+:host{all:initial;display:block;background:#f6f4ef;color:#24292f;font:15px/1.55 Georgia,'Times New Roman',serif;min-height:100%}
+.p{padding:26px 34px 40px;max-width:760px}
+h1{font:700 26px/1.2 'Segoe UI',sans-serif;margin:0 0 4px;color:#1d2430}
+.sub{font:13px 'Segoe UI',sans-serif;color:#6a737d;margin-bottom:18px}
+h2{font:600 15px 'Segoe UI',sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#47525e;margin:22px 0 8px}
+table{border-collapse:collapse;font:13.5px 'Segoe UI',sans-serif;width:100%}
+td,th{border:1px solid #d8d4cc;padding:6px 10px;text-align:left}th{background:#ebe7df}
+.tag{display:inline-block;font:11px 'Segoe UI',sans-serif;padding:1px 7px;background:#2f6f8f;color:#fff}
+button{font:13px 'Segoe UI',sans-serif;padding:6px 14px;background:#1d2430;color:#fff;border:0;cursor:pointer;margin-top:14px}
+.mk{position:relative;background:color-mix(in srgb,var(--c) 13%,transparent);margin-left:-12px;padding-left:12px;transition:background .18s ease-out}
+.mk.hot{background:color-mix(in srgb,var(--c) 25%,transparent)}
+.mk{--c:#C08A8A}.mk[data-agent=Finch]{--c:#6E86A0}
+</style><div class="p">
+<h1>Agent drag: plan</h1><div class="sub">agent-editor · <span class="tag">in progress</span></div>
+<div class="mk" data-agent="Finch"><p>Pick up an agent in the Agent Sessions list and drop it on any window. The window shows where it will land (whole window, or split left or right) before you let go.</p></div>
+<h2>Drop zones</h2>
+<table><tr><th>Where</th><th>Result</th></tr><tr><td>Middle of a window</td><td>Opens the chat in that window</td></tr>
+<tr class="mk" data-agent="Finch"><td>Right third</td><td>Splits the window, chat on the right</td></tr><tr><td>Outside every window</td><td>Cancels; the card flies back</td></tr></table>
+<h2>Checks</h2>
+<div class="mk" data-agent="Violet"><p>Erik's recording of the old drag goes to Finch first (memory rule recording-to-feature-owner).</p></div>
+<p>Every drag is recorded with motion-check before it is called done.</p>
+<button>Open the recording</button></div>`;
+FILES.html.body = () => `<div class="page"></div>`;
+
+// ---- cards -------------------------------------------------------------------------------------------------
+const ICONS = {
+  expand: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.7" y="2.7" width="10.6" height="10.6"/></svg>',
+  restore: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.7" y="5.3" width="8" height="8"/><path d="M5.3 5.3V2.7h8v8h-2.6"/></svg>',
+  close: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
+};
+const cards = new Map(); let zTop = 10, last = { x: 300, y: 300 };
+addEventListener('pointerdown', e => { last = { x: e.clientX, y: e.clientY }; }, true);
+const S = () => stage.getBoundingClientRect();
+const place = (el, r) => Object.assign(el.style, { left: Math.round(r.left) + 'px', top: Math.round(r.top) + 'px', width: Math.round(r.width) + 'px', height: Math.round(r.height) + 'px' });
+const rectOf = el => ({ left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
+function dockRect(n) {   // under the agent's pin note, right 40% of its window (as today); later cards step down
+  const a = $('#ga'), s = S(), r = a.getBoundingClientRect(), strip = $('.pinstrip', a).getBoundingClientRect();
+  const w = Math.round(r.width * 0.46), off = n * 26;
+  return { left: r.right - s.left - w - 12 - off, top: strip.bottom - s.top + 8 + off, width: w, height: r.bottom - strip.bottom - 22 - off };
+}
+
+function openFile(id) {
+  const f = FILES[id];
+  if (cards.has(id)) { const c = cards.get(id); c.el.style.zIndex = ++zTop; c.el.animate([{ outlineColor: '#7cc8ea', outline: '2px solid #7cc8ea' }, { outline: '2px solid transparent' }], 500); return c; }
+  const el = document.createElement('div');
+  el.className = 'card'; el.dataset.kind = f.kind;
+  el.innerHTML = `<div class="cbar"><span class="t">${f.name}</span><span class="p"></span>
+    <span class="b" data-act="expand" title="Expand (or double-click the bar)">${ICONS.expand}</span><span class="b x" data-act="close" title="Close">${ICONS.close}</span></div>
+    <div class="addr">${f.path.map((p, i) => `<span class="part" data-i="${i}"><span class="seg" data-i="${i}" title="Open this folder">${p}</span><i>›</i></span>${i === 0 ? '<span class="part dots" hidden><span class="more" title="Show the whole path">…</span><i>›</i></span>' : ''}`).join('')}<b>${f.name}</b></div>
+    <div class="cbody">${f.body()}</div><div class="sz"></div>` + ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map(d => `<i class="edge ${d}" data-edge="${d}"></i>`).join('');
+  layer.appendChild(el);
+  el.style.zIndex = ++zTop;
+  if (f.kind === 'html') { const host = $('.page', el); host.attachShadow({ mode: 'open' }).innerHTML = PAGE; watchMarks(host.shadowRoot); }
+  watchMarks(el); pannable($('.cbody', el));
+  if (f.kind === 'img') {
+    const s = S(); const w = 420, h = 300;
+    place(el, { left: Math.min(s.width - w - 10, Math.max(10, last.x - s.left + 14)), top: Math.min(s.height - h - 10, Math.max(10, last.y - s.top + 14)), width: w, height: h });
+  } else place(el, dockRect([...cards.values()].filter(c => c.kind !== 'img').length));
+  const card = { el, kind: f.kind, max: null, z: 1 };
+  cards.set(id, card); zoomable($('.cbody', el), card);
+  const addr = $('.addr', el), cut = () => addr.classList.toggle('cut', addr.scrollLeft > 2);   // the file end of a long path shows first; the wheel slides it
+  const fit = () => {   // fold folders from the second one on until the path fits; keep the last two folders
+    if (addr.classList.contains('full')) return;
+    const parts = $$('.part:not(.dots)', addr), dots = $('.dots', addr); parts.forEach(q => (q.hidden = false)); dots.hidden = true;
+    for (let k = 1; k < parts.length - 2 && addr.scrollWidth > addr.clientWidth; k++) { parts[k].hidden = true; dots.hidden = false; }
+    addr.scrollLeft = addr.scrollWidth; cut();
+  };
+  fit(); new ResizeObserver(fit).observe(addr); addr.addEventListener('scroll', cut);
+  addr.addEventListener('click', e => { if (e.target.closest('.more')) { addr.classList.add('full'); $$('.part', addr).forEach(q => (q.hidden = false)); $('.dots', addr).hidden = true; addr.scrollLeft = 0; } });
+  addr.addEventListener('wheel', e => { e.preventDefault(); addr.scrollLeft += e.deltaY || e.deltaX; }, { passive: false });
+  addr.addEventListener('click', e => { const sg = e.target.closest('.seg'); if (sg) openExplorer(f.path.slice(0, +sg.dataset.i + 1)); });
+  el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 160, easing: 'ease-out' });
+  wire(id, card); placeOpts(card);
+  return card;
+}
+
+function textSize(w, z = 1) {   // the reading size each switch gives a body this wide (matches the CSS)
+  const t = stage.dataset.text; return z * (t === 'scale' ? Math.min(19, Math.max(15, 12 + 0.0075 * w)) : t === 'fixed' ? 15 : 13);
+}
+function showSize(card) {
+  const b = $('.cbody', card.el), sz = $('.sz', card.el);
+  sz.textContent = `${card.el.offsetWidth} × ${card.el.offsetHeight}` + (card.kind === 'img' ? ` · ${Math.round((card.zImg || 1) * 100)}%` : (card.zm > 1 ? ` · magnified ${Math.round(card.zm * 100)}%` : ` · text ${textSize(b.clientWidth, card.z).toFixed(1)} px · ${Math.round(card.z * 100)}%`));
+  sz.classList.add('on'); clearTimeout(sz.t); sz.t = setTimeout(() => sz.classList.remove('on'), 900);
+}
+
+// Expand / restore. Smooth: the content is laid out once at the end width (and end text size), the frame animates
+// over it, so no line re-wraps per frame.
+// Expand / restore. Smooth: the text dims for 80 ms, is laid out once at the end width while dim, then the frame
+// grows over it (0.44 s, a long soft settle) as the text comes back, so no line visibly re-wraps and nothing snaps.
+async function animateTo(card, to) {
+  const el = card.el, mode = stage.dataset.expand, from = rectOf(el);
+  if (mode === 'today') { place(el, to); placeOpts(card); return; }
+  const body = $('.cbody', el), inner = body.firstElementChild, sbw = body.offsetWidth - body.clientWidth, text = inner && card.kind !== 'img';
+  const spring = mode === 'spring', dur = spring ? 480 : 440;
+  if (text) await inner.animate([{ opacity: 1 }, { opacity: 0.25 }], { duration: 80, easing: 'ease-in', fill: 'forwards' }).finished;
+  const endW = to.width - 2 - sbw;
+  el.classList.add('anim');
+  if (text) { inner.style.width = endW + 'px'; if (inner.classList.contains('doc')) inner.style.fontSize = textSize(endW, card.z) + 'px'; }
+  place(el, to);
+  if (text) inner.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: dur * 0.7, easing: 'ease-out', fill: 'forwards' }).finished.then(a => a?.cancel?.());
+  el.animate([{ boxShadow: getComputedStyle(el).boxShadow }, { boxShadow: card.max ? '0 18px 50px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.4)' : '0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.4)' }], { duration: dur, easing: 'ease-out' });
+  const a = el.animate([{ left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' }, { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px' }],
+    { duration: dur, easing: spring ? 'cubic-bezier(.3,1.32,.45,1)' : 'cubic-bezier(.32,.72,0,1)' });
+  await a.finished;
+  placeOpts(card); el.classList.remove('anim'); if (inner) { inner.style.width = ''; inner.style.fontSize = ''; inner.getAnimations().forEach(x => x.cancel()); }
+}
+function toggleExpand(card) {
+  const btn = $('[data-act=expand]', card.el);
+  if (card.max) { const m = card.max; card.max = null; card.el.classList.remove('max'); btn.innerHTML = ICONS.expand; placeOpts(card); return animateTo(card, m); }
+  card.max = rectOf(card.el); card.el.style.zIndex = ++zTop; card.el.classList.add('max'); btn.innerHTML = ICONS.restore; placeOpts(card);
+  const s = S(); return animateTo(card, { left: 10, top: 10, width: s.width - 20, height: s.height - 20 });
+}
+
+function drag(e, onMove, onEnd) {
+  const sx = e.clientX, sy = e.clientY, c = document.createElement('div');
+  c.className = 'catch'; c.style.cursor = getComputedStyle(e.target).cursor === 'grab' ? 'grabbing' : getComputedStyle(e.target).cursor; document.body.appendChild(c);
+  const mv = m => onMove(m.clientX - sx, m.clientY - sy, m), up = m => { c.remove(); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); onEnd && onEnd(m); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+function wire(id, card) {
+  const el = card.el;
+  el.addEventListener('pointerdown', e => {
+    el.style.zIndex = ++zTop; placeOpts(card);
+    if (e.button !== 0 || e.target.closest('[data-act]')) return;
+    const edge = e.target.closest('[data-edge]')?.dataset.edge, s = S();
+    if (edge) {
+      e.preventDefault(); card.max = null; el.classList.remove('max');
+      const { left: x0, top: y0, width: w0, height: h0 } = rectOf(el);
+      drag(e, (dx, dy) => {
+        let x = x0, y = y0, w = w0, h = h0;
+        if (edge.includes('e')) w = Math.min(s.width - x0, Math.max(240, w0 + dx));
+        if (edge.includes('s')) h = Math.min(s.height - y0, Math.max(140, h0 + dy));
+        if (edge.includes('w')) { w = Math.max(240, Math.min(w0 - dx, x0 + w0)); x = x0 + w0 - w; }
+        if (edge.includes('n')) { h = Math.max(140, Math.min(h0 - dy, y0 + h0)); y = y0 + h0 - h; }
+        place(el, { left: x, top: y, width: w, height: h }); showSize(card);
+      }, () => placeOpts(card));
+      return;
+    }
+    if (e.target.closest('.cbar')) {
+      e.preventDefault();
+      const ox = el.offsetLeft, oy = el.offsetTop;
+      panelDrag = true;
+      drag(e, (dx, dy) => { el.style.left = Math.max(0, Math.min(ox + dx, s.width - el.offsetWidth)) + 'px'; el.style.top = Math.max(0, Math.min(oy + dy, s.height - 32)) + 'px'; if (card.max) { card.max = null; el.classList.remove('max'); $('[data-act=expand]', el).innerHTML = ICONS.expand; } }, () => { panelDrag = false; placeOpts(card); maybeHide(); });
+    }
+  });
+  el.addEventListener('click', e => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'close') { cards.delete(id); el.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.985)' }], { duration: 120 }).finished.then(() => el.remove()); }
+    if (act === 'expand') toggleExpand(card);
+  });
+  $('.cbar', el).addEventListener('dblclick', e => { if (!e.target.closest('[data-act]')) toggleExpand(card); });
+}
+
+// ---- file names in the chat ---------------------------------------------------------------------------------
+const tip = $('#tip');
+$('#term').addEventListener('pointerover', e => { const f = e.target.closest('.fl'); if (!f) return; const r = f.getBoundingClientRect(); Object.assign(tip.style, { left: r.left + 'px', top: r.top - 26 + 'px', opacity: 1 }); });
+$('#term').addEventListener('pointerout', e => { if (e.target.closest('.fl')) tip.style.opacity = 0; });
+$('#term').addEventListener('click', e => { const f = e.target.closest('.fl'); if (f) openFile(f.dataset.open); });
+
+// ---- who wrote this: hover card and grab ---------------------------------------------------------------------
+const hc = $('#hc'), hco = $('#hcopts'); let showT, hideT, anchorDx = 0, follow = 0, panelDrag = false;
+// The card sits above the text, small: mascot, name, and the time in the chosen style. It stays attached to the
+// text: moving the window, resizing it or scrolling the file carries it along (one position update per frame).
+function showCard(m) {
+  const a = m.dataset.agent, info = AGENTS[a], w = stage.dataset.when;
+  m.dataset.when = `${info.day} ${info.time}`;
+  hc.style.setProperty('--c', getComputedStyle(document.documentElement).getPropertyValue('--' + a));
+  hc.title = `Drag to open ${a}'s chat in a window`;
+  const name = `<b>${a} <small>${info.v}</small></b>`;
+  const tm = w === 'inline' ? `<span class="tm inline">${info.day} ${info.time}</span>` : w === 'ago' ? `<span class="tm ago">${info.ago}</span>` : '';
+  hc.innerHTML = w === 'under' ? `<div class="who"><span class="mm"></span><span class="rest"><span>${name}<span class="tm under">wrote this ${info.day}, ${info.time}</span></span></span></div>`
+    : `<div class="who"><span class="mm"></span><span class="rest">${name}${tm}</span></div>`;
+  $('.mm', hc).appendChild(mascot(a, 2));
+  const r = m.getBoundingClientRect();
+  anchorDx = (m._px ?? r.left + 50) - r.left - 30;
+  if (!hc.classList.contains('on')) { if (performance.now() > fadeEnd) track(true); hc.classList.add('on'); }
+  if (!follow) follow = requestAnimationFrame(() => track());
+}
+// The tag rides the pointer everywhere, also while it fades out after the pointer leaves the text, so it never
+// stops in mid-air. Badge and mascot: at the arrow's lower right; above: over the arrow. ~2 frames behind.
+const glide = { x: { x: 0, v: 0 }, y: { x: 0, v: 0 }, last: 0 };
+const ptr = { x: 0, y: 0 }; let fadeEnd = 0;
+addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; lastMove = performance.now(); }, true);
+function track(once) {
+  const now = performance.now(), on = hc.classList.contains('on');
+  if (!once && !on && now > fadeEnd) { follow = 0; glide.last = 0; return; }
+  if (hot && on) {   // the text scrolled out of sight: let go
+    const r = hot.getBoundingClientRect(), box = (hot.getRootNode().host || hot).closest('.cbody')?.getBoundingClientRect();
+    if (!hot.isConnected || (box && (r.bottom < box.top + 6 || r.top > box.bottom - 6))) hideCard();
+  }
+  const W = hc.offsetWidth, h = hc.offsetHeight, mode = stage.dataset.follow;
+  let tx, ty;
+  if (mode === 'above') { tx = ptr.x - 14; ty = ptr.y - h - 6; }
+  else { tx = ptr.x + 14; ty = ptr.y + 18; if (tx + W > innerWidth - 8) tx = ptr.x - W - 6; if (ty + h > innerHeight - 6) ty = ptr.y - h - 8; }
+  hc.classList.toggle('mini', mode === 'mascot' && now - lastMove < 450);
+  const dt = Math.min(0.033, (now - (glide.last || now)) / 1000); glide.last = now;
+  if (once) { glide.x.x = tx; glide.y.x = ty; glide.x.v = glide.y.v = 0; }
+  else for (let k = dt; k > 1e-6; k -= 1 / 240) { const st = Math.min(1 / 240, k); spring(glide.x, tx, 0.06, 1, st); spring(glide.y, ty, 0.06, 1, st); }
+  hc.style.transform = `translate(${glide.x.x.toFixed(1)}px,${glide.y.x.toFixed(1)}px)`;
+  if (!once) follow = requestAnimationFrame(() => track());
+}
+function hideCard() { if (hc.classList.contains('on')) fadeEnd = performance.now() + 180; hc.classList.remove('on'); hot?.classList.remove('hot'); hot = null; }
+// leaving the text: fade at once (a frame's grace, so stepping straight into another agent's text just swaps the tag)
+const maybeHide = () => { clearTimeout(hideT); hideT = setTimeout(() => { if (!hot?.matches(':hover') && !grabbing && !panelDrag) hideCard(); }, 30); };
+function watchMarks(root) {
+  root.addEventListener('pointerover', e => {
+    const m = e.target.closest?.('.mk'); if (!m || m === hot || grabbing || panelDrag || panning) return;
+    clearTimeout(hideT); clearTimeout(showT); hot?.classList.remove('hot'); hot = m; m.classList.add('hot'); m._px = e.clientX; m._py = e.clientY; ptr.x = e.clientX; ptr.y = e.clientY;
+    if (hc.classList.contains('on')) showCard(m); else showT = setTimeout(() => hot === m && showCard(m), 260);
+  });
+  root.addEventListener('pointermove', e => { if (hot && !panning) { const m = e.target.closest?.('.mk'); if (m === hot) { hot._px = e.clientX; hot._py = e.clientY; lastMove = performance.now(); } } });
+  // Press and hold on the highlighted text (0.3 s, without moving): the agent lifts off the badge and you drag it to a
+  // window. A press that moves selects text as usual.
+  root.addEventListener('pointerdown', e => {
+    const m = e.button === 0 && e.target.closest?.('.mk'); if (!m || m !== hot || !hc.classList.contains('on')) return;
+    if (stage.dataset.open === 'ctrl' && e.ctrlKey) { e.preventDefault(); getSelection()?.removeAllRanges(); return pickUp(m, e.clientX, e.clientY, true); }
+    if (stage.dataset.open !== 'hold') return;
+    const sx = e.clientX, sy = e.clientY, h = holdStart(m, sx, sy);
+    const stop = () => { h.cancel(); off(); }, off = () => { removeEventListener('pointermove', mv, true); removeEventListener('pointerup', stop, true); };
+    const mv = ev => { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) stop(); };
+    h.done.then(ok => { off(); if (ok) { getSelection()?.removeAllRanges(); document.body.style.userSelect = 'none'; pickUp(m, sx, sy, false); } });
+    addEventListener('pointermove', mv, true); addEventListener('pointerup', stop, true);
+  });
+  root.addEventListener('dblclick', e => {
+    const m = e.target.closest?.('.mk'); if (!m || stage.dataset.open !== 'dbl') return;
+    getSelection()?.removeAllRanges(); pickUp(m, e.clientX, e.clientY, true);
+  });
+  root.addEventListener('pointerout', e => {
+    const m = e.target.closest?.('.mk'); if (!m || (e.relatedTarget && m.contains(e.relatedTarget))) return;
+    clearTimeout(showT); if (!hc.classList.contains('on')) { m.classList.remove('hot'); if (hot === m) hot = null; return; } maybeHide();
+  });
+}
+hc.addEventListener('pointerenter', () => clearTimeout(hideT));
+
+
+// Middle mouse button held: the file follows the hand (like panning a strategy game's map, as the editor's columns
+// already do), and glides on a little after the release. Works in every file kind.
+function pannable(body) {
+  let glide = 0;
+  body.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });   // no autoscroll circle
+  body.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
+  body.addEventListener('pointerdown', e => {
+    if (e.button !== 1) return;
+    e.preventDefault(); e.stopPropagation(); cancelAnimationFrame(glide); panning = true; clearTimeout(showT); hideCard();
+    const sx = e.clientX, sy = e.clientY, l0 = body.scrollLeft, t0 = body.scrollTop, seen = [];
+    const c = document.createElement('div'); c.className = 'catch'; c.style.cursor = 'grabbing'; document.body.appendChild(c);
+    const mv = m => { body.scrollLeft = l0 - (m.clientX - sx); body.scrollTop = t0 - (m.clientY - sy); seen.push([m.timeStamp, m.clientX, m.clientY]); while (seen.length && m.timeStamp - seen[0][0] > 90) seen.shift(); };
+    const up = m => {
+      c.remove(); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); panning = false;
+      if (seen.length < 2 || m.timeStamp - seen[seen.length - 1][0] > 60) return;
+      const [a, b] = [seen[0], seen[seen.length - 1]], dt = Math.max(8, b[0] - a[0]);
+      let vx = -(b[1] - a[1]) / dt, vy = -(b[2] - a[2]) / dt, last = performance.now();   // px per ms
+      const step = now => { const d = now - last; last = now; body.scrollLeft += vx * d; body.scrollTop += vy * d; const k = Math.exp(-d / 170); vx *= k; vy *= k;
+        if (Math.abs(vx) + Math.abs(vy) > 0.02) glide = requestAnimationFrame(step); };
+      glide = requestAnimationFrame(step);
+    };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  });
+}
+function narrow(card) {
+  const d = $('.doc', card.el); if (!d) return;
+  const fs = parseFloat(getComputedStyle(d).fontSize); card.el.classList.toggle('narrow', d.clientWidth / (fs * 0.5) < 88);
+}
+// Alt + wheel: text size in a text file or page (the line under the pointer stays put), zoom in a picture.
+// Ctrl + plus / minus / 0 does the same for the file under the pointer.
+let overCard = null;
+function zoomable(body, card) {
+  const img = $('img', body), host = $('.page', body);
+  card.el.addEventListener('pointerenter', () => (overCard = { body, card, step }));
+  function step(dir, y = body.clientHeight / 2, x = body.clientWidth / 2) {
+    if (img) {
+      const z = card.zImg || 1, base = Math.min(body.clientWidth - 20, (body.clientHeight - 20) * img.naturalWidth / img.naturalHeight);
+      const nz = dir === 0 ? 1 : Math.min(4, Math.max(1, Math.round((z + dir * 0.25) * 100) / 100)); if (nz === z) return;
+      const fx = (body.scrollLeft + x) / z, fy = (body.scrollTop + y) / z;
+      card.zImg = nz; img.style.width = base * nz + 'px'; body.scrollLeft = fx * nz - x; body.scrollTop = fy * nz - y;
+    } else {
+      const mode = stage.dataset.zoom, inner = host || body.firstElementChild;
+      // the line under the pointer stays under the pointer, whatever the text does
+      const blocks = (host ? [...host.shadowRoot.querySelectorAll('p,li,h1,h2,td,th,div')] : [...inner.querySelectorAll('p,li,h1,h2,dt,dd,.row')]);
+      const br = body.getBoundingClientRect(), py = br.top + y, px = br.left + x;
+      const a = blocks.filter(b => { const q = b.getBoundingClientRect(); return q.top <= py && q.bottom >= py; }).pop();
+      const q0 = a?.getBoundingClientRect(), rel = q0 ? (py - q0.top) / Math.max(1, q0.height) : 0;
+      const keep = () => { if (!a) return; const q = a.getBoundingClientRect(); body.scrollTop += q.top + rel * q.height - py; };
+      if (mode === 'magnify') {   // the page as laid out now, scaled like a picture; move around with the middle mouse
+        const z = card.zm || 1, nz = dir === 0 ? 1 : Math.min(3, Math.max(1, Math.round((z + dir * 0.15) * 100) / 100)); if (nz === z) return;
+        if (!card.zm || card.zm === 1) inner.style.width = (inner.offsetWidth) + 'px';
+        const fx = (body.scrollLeft + x) / z, fy = (body.scrollTop + y) / z;
+        card.zm = nz; inner.style.zoom = nz; if (nz === 1) inner.style.width = '';
+        body.scrollLeft = fx * nz - x; body.scrollTop = fy * nz - y;
+      } else {
+        if (card.zm && card.zm !== 1) { card.zm = 1; inner.style.zoom = ''; inner.style.width = ''; }
+        const z = card.z, nz = dir === 0 ? 1 : Math.min(2.2, Math.max(0.7, Math.round((z + dir * 0.1) * 10) / 10)); if (nz === z) return;
+        card.z = nz;
+        if (host) host.style.zoom = nz;
+        if (mode === 'reflow' && !host) {   // the size eases over 0.16 s; each frame the anchored line is put back
+          card.el.classList.add('zsmooth'); card.el.style.setProperty('--z', nz);
+          const t0 = performance.now(); cancelAnimationFrame(card.zr);
+          const tick = t => { keep(); narrow(card); if (t - t0 < 200) card.zr = requestAnimationFrame(tick); else card.el.classList.remove('zsmooth'); };
+          card.zr = requestAnimationFrame(tick);
+        } else card.el.style.setProperty('--z', nz);
+        narrow(card); keep();
+      }
+    }
+    showSize(card);
+  }
+  body.addEventListener('wheel', e => {
+    if (!e.altKey) return; e.preventDefault();
+    const r = body.getBoundingClientRect(); step(e.deltaY < 0 ? 1 : -1, e.clientY - r.top, e.clientX - r.left);
+  }, { passive: false });
+  if (!img) new ResizeObserver(() => narrow(card)).observe(body);
+  if (img) { const fit = () => { if ((card.zImg || 1) === 1) img.style.width = Math.min(body.clientWidth - 20, (body.clientHeight - 20) * img.naturalWidth / img.naturalHeight) + 'px'; };
+    img.complete ? fit() : img.addEventListener('load', fit); new ResizeObserver(fit).observe(body); }
+}
+addEventListener('keydown', e => {
+  if (!e.ctrlKey || !overCard || !overCard.card.el.isConnected || !['=', '+', '-', '0'].includes(e.key)) return;
+  e.preventDefault(); overCard.step(e.key === '-' ? -1 : e.key === '0' ? 0 : 1);
+});
+layer.addEventListener('pointerleave', () => (overCard = null));
+
+// ---- a folder in the path opens it (in the editor: Windows File Explorer at that folder; here a stand-in) ----
+const EXTRA = { memory: ['MEMORY.md', 'efficient-debugging.md', 'agent-naming.md'], docs: ['README.md', 'mockups'], browser: ['agentCanvas.ts', 'columnsPan.ts', 'maximizePages.ts'] };
+const FOLDER_SVG = '<svg width="16" height="14" viewBox="0 0 16 14"><path d="M0 2h6l2 2h8v10H0z" fill="#e8b84a"/></svg>';
+const FILE_SVG = '<svg width="14" height="16" viewBox="0 0 14 16"><path d="M1 0h8l4 4v12H1z" fill="#fff" stroke="#8a8a8a"/></svg>';
+function openExplorer(dir) {
+  $('.exp', layer)?.remove();
+  const key = dir.join('/'), kids = new Map();
+  for (const [id, f] of Object.entries(FILES)) {
+    if (f.path.join('/') === key) kids.set(f.name, { file: id });
+    else if (f.path.join('/').startsWith(key + '/')) kids.set(f.path[dir.length], { folder: f.path.slice(0, dir.length + 1) });
+  }
+  for (const n of EXTRA[dir[dir.length - 1]] || []) if (!kids.has(n)) kids.set(n, /\./.test(n) ? {} : { folder: [...dir, n] });
+  const x = document.createElement('div'); x.className = 'exp';
+  x.innerHTML = `<div class="eb">${FOLDER_SVG}<span>${dir[dir.length - 1]}</span><span class="x" title="Close">✕</span></div>
+    <div class="ea">${dir.map((d, i) => `<span data-i="${i}">${d}</span>`).join('<i>›</i>')}</div>
+    <div class="el">${[...kids].sort((a, b) => !!b[1].folder - !!a[1].folder).map(([n, k]) => `<div class="er${k.file || k.folder ? ' f' : ''}" data-n="${n}">${k.folder ? FOLDER_SVG : FILE_SVG}<span>${n}</span><small>${k.folder ? 'File folder' : n.split('.').pop().toUpperCase() + ' file'}</small></div>`).join('')}</div>
+    <div class="opt"><span class="l">In the editor</span><button class="on">opens File Explorer here</button></div>`;
+  layer.appendChild(x);
+  const s = S(); place(x, { left: (s.width - 560) / 2, top: Math.max(10, (s.height - 360) / 2 - 20), width: 560, height: 360 }); x.style.zIndex = ++zTop;
+  x.animate([{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 150, easing: 'ease-out' });
+  x.addEventListener('click', e => {
+    if (e.target.closest('.x')) return x.remove();
+    const a = e.target.closest('.ea span'); if (a) return openExplorer(dir.slice(0, +a.dataset.i + 1));
+    const r = e.target.closest('.er'); if (!r) return; const k = kids.get(r.dataset.n);
+    if (k.folder) openExplorer(k.folder); else if (k.file) openFile(k.file);
+  });
+  $('.eb', x).addEventListener('pointerdown', e => { if (e.target.closest('.x')) return; e.preventDefault(); const ox = x.offsetLeft, oy = x.offsetTop; x.style.zIndex = ++zTop; drag(e, (dx, dy) => { x.style.left = ox + dx + 'px'; x.style.top = oy + dy + 'px'; }); });
+}
+
+// ---- picking up an agent: the same family as Finch's carry from Agent Sessions ----------------------------------
+// The agent's own mascot, drawn pixel by pixel on a canvas over the window. Every pixel is on a spring, so the body
+// forms, trails 26 px above the pointer (response 0.3 s, damping 0.9) with a slow bob and a soft shadow, and its name
+// rides under it. The window under the pointer gets Finch's amber light on the part the chat would take. On release
+// the body drifts down there, the light holds with "opening <name>…", the chat opens, the light moves onto it and
+// fades, and the pixels stream into the new tab's icon. Released anywhere else (or Esc), the pixels scatter and fade.
+// How the pick-up starts is the Pick-up option: the highlight drains into the pixels, the tag's pixels fly out, or a
+// pop with a burst of pixels.
+let grabbing = null;
+const PW = 4, PH = 8, AMBER = '#e9c48f';
+const fx = document.createElement('canvas'); fx.className = 'fx'; document.body.appendChild(fx);
+const g2 = fx.getContext('2d');
+const fxSize = () => { const d = devicePixelRatio || 1; fx.width = innerWidth * d; fx.height = innerHeight * d; g2.setTransform(d, 0, 0, d, 0, 0); };
+fxSize(); addEventListener('resize', fxSize);
+const parts = []; let fxRun = false, fxLast = 0;
+const ZONES = () => {
+  const s = S(), a = $('#ga').getBoundingClientRect(), b = $('#gb').getBoundingClientRect(), bFull = !!$('#gb .opened');
+  return [{ g: '#gb', label: 'open %s here', r: { left: b.left - s.left, top: b.top - s.top, width: b.width, height: b.height }, hit: b, full: bFull },
+          { g: '#ga', label: 'split: %s goes right', r: { left: a.left - s.left + a.width / 2, top: a.top - s.top, width: a.width / 2, height: a.height }, hit: a }];
+};
+function spring(s, target, r, z, dt) { const k = (2 * Math.PI / r) ** 2, c = 4 * Math.PI * z / r; s.v += (-k * (s.x - target) - c * s.v) * dt; s.x += s.v * dt; }
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+// The hold shows how long is left: the highlight fills from the press point outward (a circle clipped to the text) or
+// the name tag fills left to right; both reach full exactly when the agent lifts. Letting go or moving early drains it.
+function holdStart(m, x, y) {
+  const ms = +stage.dataset.hold, col = getComputedStyle(document.documentElement).getPropertyValue('--' + m.dataset.agent).trim();
+  let anim, el, wrap, settle, cancelled = false;
+  const done = new Promise(r => (settle = r));
+  if (stage.dataset.holdlook === 'tag' && hc.classList.contains('on')) {
+    el = wrap = document.createElement('i'); el.className = 'tagfill'; hc.style.setProperty('--c', col); hc.appendChild(el);
+    anim = el.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+  } else {
+    // a bubble swells from the press point (fast at first, slowing as it fills the text, with a slight breath),
+    // and is full exactly when the agent lifts; then it pops
+    const r = m.getBoundingClientRect(), ox = x - r.left, oy = y - r.top, R = Math.hypot(Math.max(ox, r.width - ox), Math.max(oy, r.height - oy)) * 1.04;
+    // drawn as a gradient whose radius grows (only the text block repaints, no big layer)
+    el = wrap = document.createElement('i'); el.className = 'bubble'; el.style.setProperty('--c', col);
+    el.style.setProperty('--bx', ox + 'px'); el.style.setProperty('--by', oy + 'px'); el.R = R; m.appendChild(el);
+    anim = el.animate([{ '--br': '1px', opacity: 0.6 }, { '--br': R * 0.5 + 'px', opacity: 1, offset: 0.45 }, { '--br': R * 0.86 + 'px', offset: 0.8 }, { '--br': R + 'px', opacity: 1 }],
+      { duration: ms, easing: 'cubic-bezier(.25,.6,.4,1)', fill: 'forwards' });
+  }
+  anim.finished.then(() => {
+    if (cancelled) return;
+    if (el.classList.contains('bubble')) el.animate([{ '--br': el.R + 'px', opacity: 1 }, { '--br': el.R * 1.06 + 'px', opacity: 0.9, offset: 0.3 }, { '--br': el.R * 1.14 + 'px', opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' }).finished.then(() => wrap.remove());
+    else el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }).finished.then(() => wrap.remove());
+    settle(true);
+  }, () => {});
+  return { done, x, y, cancel() {   // let go early: the bubble shrinks back to the press point
+    if (cancelled) return; cancelled = true; anim.pause();
+    (el.classList.contains('bubble') ? el.animate([{ '--br': getComputedStyle(el).getPropertyValue('--br'), opacity: 1 }, { '--br': '0px', opacity: 0 }], { duration: 220, easing: 'cubic-bezier(.4,0,.7,.2)', fill: 'forwards' })
+      : el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out' })).finished.then(() => wrap.remove());
+    settle(false);
+  } };
+}
+function pickUp(m, x, y, auto) {
+  if (grabbing) return;
+  const agent = m.dataset.agent, px = MASCOTS[agent], col = getComputedStyle(document.documentElement).getPropertyValue('--' + agent).trim();
+  const rows = px.length, cols = px[0].length, mode = stage.dataset.pickup;
+  const badge = $('.mm canvas', hc)?.getBoundingClientRect(), block = m.getBoundingClientRect();
+  hideCard(); fadeEnd = 0;
+  const C = { agent, col, auto, A: { X: { x, v: 0 }, Y: { x: y - 26, v: 0 } }, ptr: { x, y }, t: 0, phase: 'carry', zone: null, pix: [], block: m };
+  px.forEach((row, ry) => row.forEach((c, rx) => { if (!c) return;
+    const ox = (rx - cols / 2 + 0.5) * PW, oy = (ry - rows) * PH;   // the body stands on the anchor
+    let sx = x + ox * 0.3, sy = y - 26 + oy * 0.3, wait = 0;
+    if (mode === 'text' || mode === 'bubble') { sx = rnd(block.left + 6, block.right - 6); sy = rnd(block.top + 4, block.bottom - 4); wait = rnd(0, 0.16); }
+    else if (mode === 'tag' && badge) { sx = badge.left + (rx + 0.5) * badge.width / cols; sy = badge.top + (ry + 0.5) * badge.height / rows; wait = rnd(0, 0.06); }
+    // gathering: each pixel flies on its own spring; once formed, upper rows answer a little later than lower ones,
+    // so the body sways softly behind the pointer instead of moving as one block
+    C.pix.push({ c, ox, oy, X: { x: sx, v: rnd(-140, 140) }, Y: { x: sy, v: rnd(-220, -60) }, r: rnd(0.2, 0.34), body: 0.1 + (rows - ry) * 0.018, wait, w: mode === 'tag' ? 1.5 : 2.5, h: mode === 'tag' ? 3 : 2.5 });
+  }));
+  if (mode === 'text' || mode === 'bubble') {   // the highlight brightens and drains: sparks curve from the text into the body
+    m.animate([{ backgroundColor: `color-mix(in srgb, ${col} 34%, transparent)` }, { backgroundColor: `color-mix(in srgb, ${col} 10%, transparent)` }], { duration: 520, easing: 'ease-out' });
+    for (let i = 0; i < 34; i++) { const sx = rnd(block.left, block.right), sy = rnd(block.top, block.bottom);
+      parts.push({ x: sx, y: sy, tx: x, ty: y - 46, mx: (sx + x) / 2 + rnd(-90, 90), my: Math.min(sy, y) - rnd(30, 110), life: -rnd(0, 0.15), max: rnd(0.32, 0.55), color: i % 5 ? col : AMBER, seek: true }); }
+  }
+  if (mode === 'bubble') {   // the bubble's pop: a ring of pixels from the press point
+    for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2 + rnd(-0.1, 0.1), sp = rnd(170, 260); parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: rnd(0.3, 0.5), color: i % 3 ? col : AMBER, drag: 4.5, tw: true }); }
+  } else if (mode === 'pop') {   // a pop: the body overshoots from small, and a ring of pixels bursts out
+    C.pix.forEach(p => { p.r = 0.22; });
+    for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; parts.push({ x, y: y - 40, vx: Math.cos(a) * rnd(160, 230), vy: Math.sin(a) * rnd(160, 230), life: 0, max: rnd(0.35, 0.55), color: i % 2 ? col : AMBER, drag: 4 }); }
+  }
+  const nm = document.createElement('div'); nm.className = 'carry-name'; nm.style.setProperty('--c', col); nm.innerHTML = `${agent} <small>${AGENTS[agent].v}</small>`; document.body.appendChild(nm); C.nm = nm;
+  requestAnimationFrame(() => nm.classList.add('on'));
+  grabbing = C; kickFx();
+  if (auto) {   // a click opens it: the agent rises, then flies to the free window (or splits this one) by itself
+    const z = ZONES().find(z => z.g === '#gb' && !z.full) || ZONES()[1];
+    setTimeout(() => { showZone(z); C.zone = z; C.ptr = { x: z.hit.left + z.hit.width / 2, y: z.hit.top + z.hit.height * 0.45 }; }, 380);
+    setTimeout(() => dropCarry(), 1100);
+  } else {
+    const mv = e => moveCarry(e.clientX, e.clientY), up = () => { off(); dropCarry(); }, key = e => { if (e.key === 'Escape') { C.zone = null; off(); dropCarry(); } };
+    const off = () => { removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); removeEventListener('keydown', key); };
+    addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true); addEventListener('keydown', key);
+    document.body.style.cursor = 'grabbing';
+  }
+  return C;
+}
+function showZone(z) {
+  const d = $('#drop'); d.style.setProperty('--c', AMBER);
+  if (!z) { d.classList.remove('on', 'hold'); return; }
+  if (!d.classList.contains('on')) { d.style.transition = 'opacity .24s'; place(d, z.r); requestAnimationFrame(() => (d.style.transition = '')); } else place(d, z.r);
+  $('span', d).textContent = z.label.replace('%s', grabbing.agent); d.classList.add('on');
+}
+function moveCarry(x, y) {
+  const C = grabbing; if (!C || C.phase !== 'carry' || C.auto) return;
+  C.ptr = { x, y };
+  const z = ZONES().find(z => x >= z.hit.left && x <= z.hit.right && y >= z.hit.top && y <= z.hit.bottom && !(z.g === '#ga' && x < z.hit.left + z.hit.width * 0.45));
+  if (z !== C.zone) { C.zone = z; showZone(z); }
+}
+function dropCarry() {
+  const C = grabbing; if (!C || C.phase !== 'carry') return;
+  document.body.style.cursor = ''; document.body.style.userSelect = '';
+  const d = $('#drop');
+  if (!C.zone) {   // nowhere to go: the pixels scatter and fade
+    showZone(null); C.nm.classList.remove('on');
+    for (const p of C.pix) { const a = Math.atan2(p.Y.x - C.A.Y.x, p.X.x - C.A.X.x) + rnd(-0.6, 0.6), sp = rnd(60, 160);
+      parts.push({ x: p.X.x, y: p.Y.x, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, life: 0, max: rnd(0.7, 1.4), color: p.c, w: PW, h: PH, drag: 1.6 }); }
+    C.pix = []; C.phase = 'gone'; setTimeout(() => { C.nm.remove(); grabbing = null; }, 200); return;
+  }
+  // land: drift down onto the spot, the light holds while the chat opens
+  const z = C.zone, s = S(); C.phase = 'land'; C.landT = C.t;
+  C.ptr = { x: z.r.left + s.left + z.r.width / 2, y: z.r.top + s.top + z.r.height * 0.5 + 26 };
+  $('span', d).textContent = `opening ${C.agent}…`; d.classList.add('hold');
+  setTimeout(() => {
+    const o = openChat(C.agent, z), icon = $('.tab canvas', o); icon.style.opacity = 0;
+    const ir = icon.getBoundingClientRect(), cols = MASCOTS[C.agent][0].length, rows = MASCOTS[C.agent].length;
+    // the light glides onto the opened chat and fades, the pixels stream into the tab's icon
+    const orr = o.getBoundingClientRect(); d.classList.remove('hold'); place(d, { left: orr.left - s.left, top: orr.top - s.top, width: orr.width, height: orr.height });
+    setTimeout(() => d.classList.remove('on'), 300);
+    C.nm.classList.remove('on');
+    C.pix.forEach((p, i) => { const rx = Math.round(p.ox / PW + cols / 2 - 0.5), ry = Math.round(p.oy / PH + rows);
+      p.T = { x: ir.left + (rx + 0.5) * ir.width / cols, y: ir.top + (ry + 0.5) * ir.height / rows }; p.wait = C.t + rnd(0, 0.25); p.r = rnd(0.2, 0.32); });
+    C.phase = 'stream'; C.icon = icon; C.streamT = C.t;
+  }, 520);
+}
+// sparks aim at the forming body, wherever it has moved to
+const C_TX = p => grabbing ? grabbing.A.X.x : p.tx, C_TY = p => grabbing ? grabbing.A.Y.x - 20 : p.ty;
+function kickFx() { if (!fxRun) { fxRun = true; fxLast = 0; requestAnimationFrame(fxFrame); } }
+function fxFrame(now) {
+  const dt = Math.min(0.033, (now - (fxLast || now)) / 1000); fxLast = now;
+  g2.clearRect(0, 0, innerWidth, innerHeight);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.life += dt; if (p.life >= p.max) { parts.splice(i, 1); continue; }
+    const u = p.life / p.max;
+    if (p.life < 0) continue;
+    if (p.seek) { const k = 1 - Math.pow(1 - u, 2.2), a = 1 - k; p.cx = a * a * p.x + 2 * a * k * (p.mx ?? p.x) + k * k * C_TX(p); p.cy = a * a * p.y + 2 * a * k * (p.my ?? p.y) + k * k * C_TY(p); }
+    else { const k = Math.exp(-(p.drag || 1) * dt); p.vx *= k; p.vy *= k; p.x += p.vx * dt; p.y += p.vy * dt; p.cx = p.x; p.cy = p.y; }
+    g2.globalAlpha = Math.pow(1 - u, 1.3) * (p.tw ? 0.65 + 0.35 * Math.sin(p.life * 40) : 1); g2.fillStyle = p.color;
+    const w = p.w ? p.w * (1 - u * 0.7) : 2, h = p.h ? p.h * (1 - u * 0.7) : 2; g2.fillRect(p.cx - w / 2, p.cy - h / 2, w, h);
+  }
+  g2.globalAlpha = 1;
+  const C = grabbing;
+  if (C && C.pix.length) {
+    C.t += dt;
+    const bob = C.phase === 'carry' ? Math.sin(C.t * 2 * Math.PI * 0.7) * 2.4 : 0;
+    for (let k = dt; k > 1e-6; k -= 1 / 240) { const st = Math.min(1 / 240, k), land = C.phase !== 'carry';
+      spring(C.A.X, C.ptr.x, land ? 0.62 : 0.3, land ? 0.92 : 0.9, st); spring(C.A.Y, C.ptr.y - 26 + bob, land ? 0.62 : 0.3, land ? 0.92 : 0.9, st); }
+    const ax = C.A.X.x, ay = C.A.Y.x;
+    // a faint shadow under the body while it is carried
+    if (C.phase === 'carry' || C.phase === 'land') { g2.globalAlpha = 0.18; g2.fillStyle = '#000'; g2.beginPath(); g2.ellipse(ax, ay + 30, 22, 5, 0, 0, Math.PI * 2); g2.fill(); g2.globalAlpha = 1; }
+    let done = C.phase === 'stream';
+    for (const p of C.pix) {
+      const stream = C.phase === 'stream', tx = stream ? p.T.x : ax + p.ox, ty = stream ? p.T.y : ay + p.oy;
+      const pr = C.phase === 'carry' && C.t > 0.65 ? p.body : p.r, pz = C.phase === 'carry' && C.t > 0.65 ? 0.62 : 0.8;
+      if (C.t > p.wait) for (let k = dt; k > 1e-6; k -= 1 / 240) { const st = Math.min(1 / 240, k); spring(p.X, tx, pr, pz, st); spring(p.Y, ty, pr, pz, st); }
+      const dist = Math.hypot(p.X.x - tx, p.Y.x - ty);
+      if (stream && (dist > 0.8 || C.t <= p.wait)) done = false;
+      const near = Math.max(0, Math.min(1, 1 - dist / 60));   // grows from a speck to a full pixel as it arrives
+      const tw = stream ? 1 + (PW - 1) * (1 - near) : p.w + (PW - p.w) * near, th = stream ? 2 + (PH - 2) * (1 - near) : p.h + (PH - p.h) * near;
+      g2.fillStyle = p.c; g2.fillRect(p.X.x - tw / 2, p.Y.x - th / 2, tw, th + 0.5);
+    }
+    if (C.phase === 'carry' || C.phase === 'land') C.nm.style.transform = `translate(${Math.round(ax - C.nm.offsetWidth / 2)}px,${Math.round(ay + 10)}px)`;
+    if (done || (C.phase === 'stream' && C.t - C.streamT > 1.6)) { C.icon.style.opacity = 1; C.icon.animate([{ opacity: 0.3 }, { opacity: 1 }], 160); C.nm.remove(); grabbing = null; }
+  }
+  if (grabbing || parts.length) requestAnimationFrame(fxFrame); else { fxRun = false; g2.clearRect(0, 0, innerWidth, innerHeight); }
+}
+function openChat(agent, z) {
+  const grp = $(z.g), gr = grp.getBoundingClientRect(), s = S();
+  const o = document.createElement('div'); o.className = 'opened';
+  place(o, { left: z.r.left + s.left - gr.left, top: 0, width: z.r.width - (z.g === '#gb' ? 2 : 1), height: gr.height - 2 });
+  o.innerHTML = `<div class="tabrow"><div class="tab"><span></span>${agent} <small>${AGENTS[agent].v}</small></div></div>
+    <div class="pinstrip"><span class="mm"></span><div class="nm">${agent} ${AGENTS[agent].v}<small>${AGENTS[agent].sub}</small></div></div>
+    <div class="term"><span class="usr">&gt; </span></div>`;
+  $('.tab span', o).appendChild(mascot(agent, 1)); $('.mm', o).appendChild(mascot(agent, 3));
+  grp.appendChild(o);
+  o.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  return o;
+}
+
+// ---- demos (also what the motion recording drives) ---------------------------------------------------------
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const frames = (ms, f) => new Promise(r => { const t0 = performance.now(); const step = t => { const k = Math.min(1, (t - t0) / ms); f(k); k < 1 ? requestAnimationFrame(step) : r(); }; requestAnimationFrame(step); });
+const ease = k => 1 - Math.pow(1 - k, 3);
+function reset() { for (const [, c] of cards) c.el.remove(); cards.clear(); $('.exp', layer)?.remove(); $$('.opened').forEach(o => o.remove()); hideCard(); }
+const DEMOS = {
+  md: () => { openFile('md'); },
+  expand: async () => { const c = cards.get('md') || openFile('md'); await wait(250); await toggleExpand(c); await wait(900); await toggleExpand(c); },
+  grow: async () => {
+    const c = cards.get('md') || openFile('md'); if (c.max) await toggleExpand(c);
+    const r0 = rectOf(c.el), s = S(), w1 = Math.min(s.width - r0.left + r0.width - 20, 1100);
+    await frames(1400, k => { const w = r0.width + (w1 - r0.width) * ease(k); place(c.el, { ...r0, left: r0.left + r0.width - w, width: w }); showSize(c); });
+    await wait(700);
+    await frames(900, k => { const w = w1 + (r0.width - w1) * ease(k); place(c.el, { ...r0, left: r0.left + r0.width - w, width: w }); showSize(c); });
+  },
+  html: () => { openFile('html'); },
+  code: () => { openFile('code'); },
+  img: () => { openFile('img'); },
+  hover: async () => {
+    const c = cards.get('md') || openFile('md'); c.el.style.zIndex = ++zTop; await wait(200);
+    const m = $$('.mk', c.el)[1]; m.scrollIntoView({ block: 'center' }); await wait(100);
+    const r = m.getBoundingClientRect(); m._px = r.left + 60;
+    m.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: r.left + 60, clientY: r.top + 10 }));
+    await wait(450);
+  },
+  grab: async () => {
+    if (!hc.classList.contains('on')) await DEMOS.hover();
+    const m = hot, r = m.getBoundingClientRect(), px = r.left + 120, py = r.top + 30;
+    if (!(await holdStart(m, px, py).done)) return;
+    pickUp(m, px, py, false); await wait(450);
+    const b = $('#gb').getBoundingClientRect(), tx = b.left + b.width / 2, ty = b.top + b.height * 0.45;
+    await frames(1200, k => { const e = ease(k); moveCarry(px + (tx - px) * e, py + (ty - py) * e - Math.sin(k * Math.PI) * 60); });
+    await wait(500); dropCarry(); await wait(2400);
+  },
+  max: () => toggleExpand(cards.get('md') || openFile('md')),
+  reset,
+};
+$('.try').addEventListener('click', e => { const b = e.target.closest('[data-demo]'); if (b) DEMOS[b.dataset.demo](); });
+window.DEMOS = DEMOS;
+// Live reload in the same tab: when the agent updates this page it rewrites file-popup-round2.version.js; the page
+// notices within a second and reloads itself, keeping the options you set and the files you had open.
+const KEEP = 'file-popup-round2';
+let restored = null; try { restored = JSON.parse(sessionStorage.getItem(KEEP) || 'null'); sessionStorage.removeItem(KEEP); } catch {}
+if (restored) {
+  for (const [k, v] of Object.entries(restored.opts || {})) if (OPTS[k]) setOpt(k, v);
+  if (restored.noopts) $('#optsw').click();
+  for (const [id, r] of restored.files || []) { const c = openFile(id); place(c.el, r); placeOpts(c); }
+} else openFile('md');
+(() => {
+  let ver;
+  const check = () => {
+    const sc = document.createElement('script'); sc.src = 'file-popup-round2.version.js?' + Date.now();
+    sc.onload = sc.onerror = () => {
+      sc.remove();
+      if (ver === undefined) ver = window.PAGE_VERSION ?? null;
+      else if ((window.PAGE_VERSION ?? null) !== ver) {
+        try { sessionStorage.setItem(KEEP, JSON.stringify({ opts: Object.fromEntries(Object.keys(OPTS).map(k => [k, stage.dataset[k]])), noopts: document.body.classList.contains('noopts'),
+          files: [...cards].map(([id, c]) => [id, rectOf(c.el)]) })); } catch {}
+        location.reload();
+      }
+    };
+    document.head.appendChild(sc);
+  };
+  check(); setInterval(check, 1000);
+})();
+// #grow,hover ... runs those demos in order (for screenshots)
+(async () => { for (const d of location.hash.slice(1).split(',').filter(Boolean)) { const [n, arg] = d.split(':'); if (n === 'wait') await wait(+arg); else if (n === 'open') openFile(arg); else if (n === 'exp') openExplorer(FILES[arg].path); else if (n === 'zoom') { const c = cards.get(arg); for (let i = 0; i < 3; i++) overCard = null, c && c.el.dispatchEvent(new PointerEvent('pointerenter')), overCard?.step(1); } else if (n === 'switch') { const [k, v] = arg.split('='); setOpt(k, v); } else await DEMOS[n](); } })();
+</script>
+</body>
+</html>

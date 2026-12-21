@@ -1,0 +1,453 @@
+#!/usr/bin/env python3
+"""agent-self-close: an agent (Claude Code or Codex) closes its own session, optionally with a reopen.
+
+  agent-self-close [--note "<what I was doing, what is next>"]          close me now
+  agent-self-close --in 1h [--note ...]                                  close me, reopen in 1h (90m, 1h30m, 45s)
+  agent-self-close --at 14:30 [--note ...]                               close me, reopen at 14:30 (next one)
+  agent-self-close list                                                  pending reopens
+  agent-self-close cancel <id|agent name|all>                            cancel pending reopens
+  agent-self-close --dry-run [--in ...]                                  show what would happen, change nothing
+
+Run it from the agent's own shell tool. It finds the agent's conversation (CLAUDE_CODE_SESSION_ID or
+CODEX_THREAD_ID) and its tmux pane (the pinned-buddy pin of that conversation), registers the reopen,
+then hands the close to a detached process that waits for the agent to finish its reply and runs
+agent-close on the pane: agent, tmux session, shells, leftover children and the editor tab.
+
+The reopen is a one-shot Windows scheduled task (\\AgentReopen\\<id>), so it fires even when WSL is not
+running. It runs `agent-self-close fire <id>`, which waits until the user has not touched the PC for
+30 s (at most 10 min), then resumes the same conversation with agent-spawn --resume in a new editor
+tab, with a note saying it was reopened and what it was doing.
+"""
+import base64, json, os, re, secrets, shlex, subprocess, sys, time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+HOME = Path.home()
+STATE = Path(os.environ.get('AGENT_SELF_CLOSE_STATE', HOME / '.local/state/agent-self-close'))
+PENDING = STATE / 'pending'
+LOG = STATE / 'log'
+PINS = HOME / '.local/state/pinned-buddy'
+BIN = HOME / '.local/bin'
+TASK_PATH = os.environ.get('AGENT_SELF_CLOSE_TASK_PATH', '\\AgentReopen\\')
+IDLE_NEEDED, IDLE_MAX_WAIT = 30, 600       # seconds without user input before a tab opens; give up waiting after
+REPLY_MAX_WAIT = 60                         # seconds the closer waits for the agent to finish its reply
+LOG_KEEP = 400                              # log lines kept
+AGENTS = ('claude', 'codex')
+
+
+def log(msg):
+    STATE.mkdir(parents=True, exist_ok=True)
+    line = f"{datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n"
+    try:
+        old = LOG.read_text().splitlines(keepends=True)[-(LOG_KEEP - 1):] if LOG.exists() else []
+        LOG.write_text(''.join(old) + line)
+    except OSError:
+        pass
+
+
+def die(msg, code=1):
+    print(f"agent-self-close: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def run(*a, **kw):
+    return subprocess.run(a, capture_output=True, text=True, **kw)
+
+
+def tmux(*a):
+    r = run('tmux', *a)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def powershell(script, timeout=60):
+    """One powershell.exe call from WSL (-EncodedCommand: no bash quoting inside the script)."""
+    enc = base64.b64encode(script.encode('utf-16-le')).decode()
+    r = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-EncodedCommand', enc],
+                       capture_output=True, text=True, cwd='/mnt/c', timeout=timeout)
+    return r.returncode, r.stdout.replace('\r', '').strip(), r.stderr.replace('\r', '').strip()
+
+
+def psq(s):
+    return "'" + str(s).replace("'", "''") + "'"
+
+
+# ---------------------------------------------------------------- who am I
+
+def pin_of(conv_id):
+    """The chat's pinned-buddy pin, only if written after this tmux server started: pane ids and
+    session names are reused after a tmux restart, so an older pin can name another agent's pane."""
+    f = PINS / f'{conv_id}.json'
+    try:
+        started = int(tmux('display', '-p', '#{start_time}') or 0)
+        if f.stat().st_mtime < started:
+            return {}
+        return json.loads(f.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def whoami():
+    """(kind, conversation id, pane, tmux session, dir, display name) of the agent running this."""
+    if os.environ.get('CODEX_THREAD_ID'):
+        kind, cid = 'codex', os.environ['CODEX_THREAD_ID']
+    elif os.environ.get('CLAUDE_CODE_SESSION_ID'):
+        kind, cid = 'claude', os.environ['CLAUDE_CODE_SESSION_ID']
+    else:
+        die('not run by a Claude Code or Codex agent (no CLAUDE_CODE_SESSION_ID or CODEX_THREAD_ID)')
+    pin = pin_of(cid)
+    # Claude: its own shell's $TMUX_PANE. Codex runs tools under a shared app-server whose $TMUX_PANE is
+    # another chat's pane, so only the (fresh) pin counts.
+    pane = os.environ.get('TMUX_PANE') if kind == 'claude' else pin.get('pane')
+    if not pane:
+        die(f'cannot find the tmux pane of this {kind} chat (not in tmux, or no current pin for {cid})')
+    if kind == 'claude' and pin.get('pane') and pin['pane'] != pane:
+        die(f"pin says pane {pin['pane']} but this shell runs in {pane}; not closing either")
+    r = run('tmux', 'display', '-p', '-t', pane, '#{session_name}\t#{pane_current_command}\t#{pane_current_path}')
+    if 'not permitted' in r.stderr:
+        die('the sandbox blocks tmux. Run this same command again outside the sandbox '
+            '(Codex: request escalated permissions, sandbox_permissions="require_escalated").')
+    info = r.stdout.strip() if r.returncode == 0 else None
+    if not info:
+        die(f'pane {pane} does not exist')
+    session, cmd, cwd = info.split('\t')
+    if pin.get('tmux') and pin['tmux'] != session:
+        die(f"pane {pane} belongs to session {session}, the pin says {pin['tmux']}; not closing it")
+    if cmd in ('bash', 'sh', 'zsh'):
+        die(f'pane {pane} runs a plain shell, not an agent')
+    if not os.path.isdir(cwd):
+        die(f'pane folder {cwd} does not exist')
+    name = ' '.join(x for x in (pin.get('name'), pin.get('version')) if x) or session
+    return kind, cid, pane, session, cwd, name
+
+
+# ---------------------------------------------------------------- time
+
+def parse_when(at=None, delay=None):
+    now = datetime.now()
+    if delay:
+        m = re.fullmatch(r'\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?\s*(?:(\d+)\s*s)?\s*', delay.lower())
+        if not m or not any(m.groups()):
+            die(f'cannot read --in {delay!r} (use 45s, 90m, 1h, 1h30m)')
+        h, mi, s = (int(x or 0) for x in m.groups())
+        return now + timedelta(hours=h, minutes=mi, seconds=s)
+    m = re.fullmatch(r'\s*(\d{1,2}):(\d{2})\s*', at)
+    if m:
+        t = now.replace(hour=int(m[1]), minute=int(m[2]), second=0, microsecond=0)
+        return t if t > now else t + timedelta(days=1)
+    try:
+        return datetime.fromisoformat(at)
+    except ValueError:
+        die(f'cannot read --at {at!r} (use 14:30 or 2026-11-29T08:00)')
+
+
+def fmt(ts):
+    d = datetime.fromtimestamp(ts)
+    left = int(ts - time.time())
+    rel = 'due now' if left <= 0 else f"in {left // 3600}h{left % 3600 // 60:02d}m" if left >= 3600 else f"in {max(left // 60, 1)}m"
+    return f"{d:%a %H:%M} ({rel})"
+
+
+# ---------------------------------------------------------------- Windows task
+
+def schtasks(*a, timeout=60):
+    """schtasks.exe: native, about 0.1 s a call. The PowerShell ScheduledTasks module took over 60 s to load
+    while ten agents closed at once (2026-11-28)."""
+    r = subprocess.run(['schtasks.exe', *a], capture_output=True, text=True, cwd='/mnt/c', timeout=timeout)
+    return r.returncode, r.stdout.replace('\r', '').strip(), r.stderr.replace('\r', '').strip()
+
+
+def register_task(rid, when_ts):
+    from xml.sax.saxutils import escape
+    distro = os.environ.get('WSL_DISTRO_NAME') or die('WSL_DISTRO_NAME not set')
+    me = Path(__file__).resolve()                    # the real script, wherever it is installed
+    # conhost --headless: no console window flashes when the task starts (measured, 2026-11-28).
+    arg = f'--headless wsl.exe -d {distro} -e bash -lc "exec {shlex.quote(str(me))} fire {rid}"'
+    start = datetime.fromtimestamp(int(when_ts)).astimezone().isoformat(timespec='seconds')   # with offset: no tz mixups
+    xml = f"""<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>agent-self-close reopen</Description></RegistrationInfo>
+  <Triggers><TimeTrigger><StartBoundary>{start}</StartBoundary><Enabled>true</Enabled></TimeTrigger></Triggers>
+  <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable><WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Enabled>true</Enabled>
+  </Settings>
+  <Actions Context="Author"><Exec><Command>conhost.exe</Command><Arguments>{escape(arg)}</Arguments></Exec></Actions>
+</Task>
+"""
+    f = PENDING / f'{rid}.xml'
+    f.write_bytes(xml.encode('utf-16'))
+    winpath = run('wslpath', '-w', str(f)).stdout.strip()
+    try:
+        rc, out, err = schtasks('/Create', '/TN', TASK_PATH + rid, '/XML', winpath, '/F')
+    finally:
+        f.unlink(missing_ok=True)
+    if rc != 0:
+        delete_task(rid)                             # never leave a half-made task behind
+        die(f'could not register the Windows task {rid}: {err or out}')
+
+
+def delete_task(rid):
+    return schtasks('/Delete', '/TN', TASK_PATH + rid, '/F')[0] == 0
+
+
+def windows_tasks():
+    rc, out, err = schtasks('/Query', '/TN', TASK_PATH, '/FO', 'CSV', '/NH')
+    if rc != 0:
+        return set() if 'cannot find' in (err + out).lower() else None
+    return {l.split('","')[0].strip('"').rsplit('\\', 1)[-1] for l in out.splitlines() if l.startswith('"' + TASK_PATH)}
+
+
+def idle_seconds():
+    rc, out, _ = powershell(r"""
+Add-Type -Namespace W -Name U -MemberDefinition '[StructLayout(LayoutKind.Sequential)] public struct L { public uint s; public uint t; } [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref L l);'
+$l=New-Object W.U+L; $l.s=8; [void][W.U]::GetLastInputInfo([ref]$l)
+$now=([long][Environment]::TickCount) -band [long]4294967295
+[math]::Floor((($now - [long]$l.t + [long]4294967296) % [long]4294967296) / 1000)
+""", timeout=30)
+    try:
+        return int(out.split()[-1])
+    except (ValueError, IndexError):
+        return None
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_close(args):
+    note, at, delay, dry = None, None, None, False
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ('--note', '--at', '--in') and i + 1 < len(args):
+            if a == '--note': note = args[i + 1]
+            elif a == '--at': at = args[i + 1]
+            else: delay = args[i + 1]
+            i += 2
+        elif a == '--dry-run':
+            dry, i = True, i + 1
+        else:
+            die(f'unknown argument {a!r} (see --help)')
+    kind, cid, pane, session, cwd, name = whoami()
+    when = parse_when(at, delay) if (at or delay) else None
+    if when and when.timestamp() < time.time() + 60:
+        die(f'reopen time {when:%Y-%m-%d %H:%M:%S} is less than a minute away or past; nothing closed')
+    rid = None
+    if when:
+        rid = re.sub(r'[^a-z0-9]+', '-', name.split()[0].lower()).strip('-')[:20] or kind
+        rid = f"{rid}-{when:%m%d-%H%M}-{secrets.token_hex(2)}"
+    print(f"agent: {name} ({kind} {cid}), pane {pane}, session {session}, folder {cwd}")
+    print(f"reopen: {fmt(when.timestamp()) + ', id ' + rid if when else 'none'}")
+    if dry:
+        print('dry run: nothing scheduled, nothing closed')
+        return
+    if when:
+        PENDING.mkdir(parents=True, exist_ok=True)
+        rec = dict(id=rid, kind=kind, conv=cid, dir=cwd, name=name, session=session, pane=pane,
+                   at=int(when.timestamp()), closed=int(time.time()), note=note or '')
+        (PENDING / f'{rid}.json').write_text(json.dumps(rec, indent=1))
+        try:
+            register_task(rid, when.timestamp())
+        except (SystemExit, Exception):
+            (PENDING / f'{rid}.json').unlink(missing_ok=True)
+            print('not closing: the reopen could not be scheduled', file=sys.stderr)
+            raise
+        log(f"scheduled {rid} {kind} {cid} at {datetime.fromtimestamp(rec['at']):%Y-%m-%d %H:%M:%S}")
+    # Double fork through setsid: the closer is no child of the agent, so agent-close's sweep of the pane's
+    # process tree does not kill it, and the agent's shell tool does not wait for it.
+    STATE.mkdir(parents=True, exist_ok=True)
+    with open(STATE / 'closer.out', 'w') as out:       # last close only, so it never grows
+        subprocess.Popen(['setsid', sys.executable, str(Path(__file__).resolve()), '_closer', pane, session],
+                         stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
+    log(f"closing {name} pane {pane} session {session}")
+    print('closing: this session ends a few seconds after this reply. Keep the reply short.')
+
+
+def cmd_closer(pane, session):
+    """Detached: wait until the agent's turn ended, then close the pane. The turn has ended when the agent
+    hooks' @tmax-agent state is no longer "working", or, where no hook sets it (Codex), when the screen has
+    not changed for 3 s (both agents animate a spinner and a timer while they work)."""
+    start, last, still = time.time(), None, 0
+    while time.time() - start < REPLY_MAX_WAIT:
+        if tmux('display', '-p', '-t', pane, '#{pane_id}') != pane:
+            log(f"closer: pane {pane} gone before close")
+            return
+        try:
+            state = json.loads(tmux('show', '-p', '-t', pane, '-v', '@tmax-agent') or '{}').get('state')
+        except ValueError:
+            state = None
+        if state:
+            ev = (json.loads(tmux('show', '-p', '-t', pane, '-v', '@tmax-agent') or '{}').get('event') or '')
+            if state != 'working' and ev in ('Stop', 'StopFailure', 'SessionEnd', 'Interrupt'):
+                break
+        else:
+            screen = tmux('capture-pane', '-p', '-t', pane)
+            still = still + 1 if screen == last else 0
+            last = screen
+            if still >= 6:
+                break
+        time.sleep(0.5)
+    else:
+        log(f"closer: {pane} still working after {REPLY_MAX_WAIT}s, closing anyway")
+    time.sleep(1.5)                                      # let the Stop hooks (voice, pin) finish
+    if tmux('display', '-p', '-t', pane, '#{session_name}') != session:
+        log(f"closer: pane {pane} no longer in {session}, not closing")
+        return
+    r = run(str(BIN / 'agent-close'), pane)
+    log(f"closer: agent-close {pane} rc={r.returncode} in {time.time() - start:.1f}s: "
+        + ' | '.join(l for l in r.stdout.splitlines() if l.strip())[-600:])
+
+
+def load_pending():
+    out = []
+    for f in sorted(PENDING.glob('*.json')) if PENDING.exists() else []:
+        try:
+            out.append(json.loads(f.read_text()))
+        except ValueError:
+            pass
+    return sorted(out, key=lambda r: r['at'])
+
+
+def cmd_list(_args):
+    recs = load_pending()
+    tasks = windows_tasks()
+    if not recs and not tasks:
+        print('no pending reopens')
+        return
+    for r in recs:
+        flag = ('  [reopen FAILED, see log; resume by hand: agent-resume ' + r['kind'] + ' ' + r['conv'] + ']') if r.get('failed') \
+            else '' if tasks is None or r['id'] in tasks else '  [no Windows task: will not fire]'
+        print(f"{r['id']}  {fmt(r['at'])}  {r['name']} ({r['kind']})  {r['dir']}{flag}")
+        if r.get('note'):
+            print(f"    note: {r['note'][:150]}")
+    for t in sorted((tasks or set()) - {r['id'] for r in recs}):
+        print(f"{t}  [Windows task with no record: cancel it]")
+
+
+def cmd_cancel(args):
+    if not args:
+        die('cancel needs an id, an agent name, or all')
+    key = args[0].lower()
+    recs = load_pending()
+    hit = [r for r in recs if key == 'all' or key == r['id'] or key == r['name'].lower() or key == r['name'].split()[0].lower()]
+    orphans = (windows_tasks() or set()) - {r['id'] for r in recs}
+    hit_ids = [r['id'] for r in hit] + [t for t in orphans if key in ('all', t)]
+    if not hit_ids:
+        die(f'no pending reopen matches {args[0]!r} (see: agent-self-close list)')
+    for rid in hit_ids:
+        delete_task(rid)
+        (PENDING / f'{rid}.json').unlink(missing_ok=True)
+        log(f"cancelled {rid}")
+        print(f"cancelled {rid}")
+
+
+def is_open(rec):
+    pin = pin_of(rec['conv'])
+    pane = pin.get('pane')
+    if not pane:
+        return False
+    cmd = tmux('display', '-p', '-t', pane, '#{session_name}\t#{pane_current_command}')
+    if not cmd:
+        return False
+    sess, c = cmd.split('\t')
+    return sess == pin.get('tmux', sess) and c not in ('bash', 'sh', 'zsh')
+
+
+def cmd_fire(args):
+    import fcntl
+    rid = args[0] if args else die('fire needs an id')
+    os.environ['PATH'] = f"{BIN}:{os.environ.get('PATH', '/usr/bin:/bin')}"
+    f = PENDING / f'{rid}.json'
+    STATE.mkdir(parents=True, exist_ok=True)
+    global LOCK
+    LOCK = open(STATE / '.fire.lock', 'w')
+    fcntl.flock(LOCK, fcntl.LOCK_EX)                    # one reopen at a time: tab placement and idle waits stay ordered
+    if not f.exists():
+        log(f"fire {rid}: no record (cancelled or already done)")
+        delete_task(rid)
+        return
+    rec = json.loads(f.read_text())
+    if rec.get('failed'):
+        log(f"fire {rid}: already failed once, not retrying")
+        return
+    try:
+        reopen(rid, f, rec)
+    except Exception as e:                               # any failure: keep the record, flagged, so list shows it
+        rec['failed'] = int(time.time())
+        f.write_text(json.dumps(rec, indent=1))
+        log(f"fire {rid}: reopen failed ({type(e).__name__}: {e}); resume by hand with agent-resume {rec['kind']} {rec['conv']}")
+
+
+def reopen(rid, f, rec):
+    log(f"fire {rid}: {rec['name']} {rec['kind']} {rec['conv']}")
+    if is_open(rec):
+        log(f"fire {rid}: conversation already open, nothing to do")
+    else:
+        waited, idle = 0, None
+        while waited < IDLE_MAX_WAIT:
+            idle = idle_seconds()
+            if idle is None or idle >= IDLE_NEEDED:
+                break
+            step = max(5, IDLE_NEEDED - idle)
+            time.sleep(step)
+            waited += step
+        log(f"fire {rid}: user idle {idle}s after waiting {waited}s")
+        if is_open(rec):                                 # reopened by hand during the idle wait
+            log(f"fire {rid}: conversation opened during the wait, nothing to do")
+            f.unlink(missing_ok=True)
+            delete_task(rid)
+            return
+        if not os.path.isdir(rec['dir']):
+            raise RuntimeError(f"folder {rec['dir']} no longer exists")
+        closed = datetime.fromtimestamp(rec['closed'])
+        brief = STATE / f'{rid}.brief.md'
+        brief.write_text(
+            f"You were closed at {closed:%H:%M} on {closed:%a %d %b} by your own request "
+            f"(\"close yourself and reopen\"), and reopened now by the scheduled reopen {rid}.\n\n"
+            + (f"Before closing you wrote down what you were doing:\n\n{rec['note']}\n\n" if rec.get('note')
+               else "You left no note: read your last messages above to see what you were doing.\n\n")
+            + "Continue that work now. Tell the user in one line that you are back and what you continue with.\n")
+        r = run(str(BIN / 'agent-spawn'), rec['kind'], rec['dir'], '--resume', rec['conv'], '--context-file', str(brief),
+                timeout=300)
+        brief.unlink(missing_ok=True)
+        log(f"fire {rid}: agent-spawn rc={r.returncode}: " + ' | '.join(
+            l.strip() for l in (r.stdout + r.stderr).splitlines() if l.strip())[-600:])
+        if r.returncode not in (0, 3):                  # 3 = running in tmux, tab not confirmed
+            raise RuntimeError(f"agent-spawn exit {r.returncode}")
+        if r.returncode == 3:
+            # No tab yet (editor closed). This task's wsl.exe may be the only thing keeping WSL running, so
+            # stay until an editor tab attaches to the session (up to 12 h), or the agent would die with WSL.
+            import fcntl
+            fcntl.flock(LOCK, fcntl.LOCK_UN)              # other reopens need not wait for this tab
+            sess = re.search(r'tmux session: (\S+)', r.stdout)
+            t0 = time.time()
+            while sess and time.time() - t0 < 12 * 3600:
+                a = tmux('display', '-p', '-t', f"={sess[1]}", '#{session_attached}')
+                if a is None or a != '0':
+                    break
+                time.sleep(20)
+            log(f"fire {rid}: tab attached or session ended after {time.time() - t0:.0f}s")
+    f.unlink(missing_ok=True)
+    delete_task(rid)                                     # last: it may end this task's own run
+    log(f"fire {rid}: done")
+
+
+def main():
+    a = sys.argv[1:]
+    if a and a[0] in ('-h', '--help', 'help'):
+        print(__doc__.strip())
+        return
+    if a and a[0] == 'list':
+        return cmd_list(a[1:])
+    if a and a[0] == 'cancel':
+        return cmd_cancel(a[1:])
+    if a and a[0] == 'fire':
+        return cmd_fire(a[1:])
+    if a and a[0] == '_closer':
+        return cmd_closer(a[1], a[2])
+    return cmd_close(a)
+
+
+if __name__ == '__main__':
+    main()

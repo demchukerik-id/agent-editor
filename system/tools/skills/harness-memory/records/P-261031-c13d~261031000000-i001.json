@@ -1,0 +1,22 @@
+{
+  "at": "2026-10-31",
+  "by": "Twin v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "cap a background process by checking its own RSS, not with `RLIMIT_AS`, when it starts other programs. Run one real end-to-end round before calling it done.",
+  "why": "`RLIMIT_AS` on a long-running watcher was inherited by git's credential helper (`gh`, a Go binary that reserves a large address space), so every pull failed with \"could not read Username\". Unit tests passed because they did not use the network.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "pc-link watcher checks its own ru_maxrss (pc-link:839). 'could not read Username' errors only on 10-31 22:06; later pulls worked 11-03 and 11-17."
+    ],
+    "missed": [],
+    "note": "checked 2026-11-29: ~/pc-link/pc-link:827-841; sync.log:15-16 vs :250,:327. Side note: agent_files.py:2837 still sets RLIMIT_AS before children (no gh there)"
+  },
+  "backfilled": true,
+  "aid": "261031000000-i001"
+}

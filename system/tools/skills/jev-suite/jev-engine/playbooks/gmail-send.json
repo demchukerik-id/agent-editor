@@ -1,0 +1,43 @@
+{
+  "name": "gmail-send",
+  "description": "Send one email from the signed-in Gmail account. Compiled from a Claude-in-Chrome trace, 2026-09-19.",
+  "start_url": "https://mail.google.com/mail/u/0/",
+  "params": ["to", "subject", "body"],
+  "private": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": "Compose",
+      "retry": 1,
+      "expect_after": "a New Message compose dialog is open, showing To and Subject fields and a Send button"
+    },
+    {
+      "action": "type",
+      "target": "To recipients",
+      "text": "{to}",
+      "expect_after": "the To field now contains the typed address, or an autocomplete suggestion showing that address is visible"
+    },
+    {
+      "action": "key",
+      "key": "Tab",
+      "expect_after": "the address became a recipient chip in the To row and the To input itself is empty again"
+    },
+    {
+      "action": "type",
+      "target": "Subject",
+      "text": "{subject}",
+      "expect_after": "the Subject field value is exactly the subject text"
+    },
+    {
+      "action": "type",
+      "target": "Message Body",
+      "text": "{body}",
+      "expect_after": "the message body contains the body text"
+    },
+    {
+      "action": "click",
+      "target": "Send",
+      "expect_after": "the compose dialog has closed and a notice saying Message sent is visible"
+    }
+  ]
+}

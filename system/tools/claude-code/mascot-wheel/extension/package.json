@@ -1,0 +1,20 @@
+{
+  "name": "mascot-wheel",
+  "displayName": "Mascot Wheel",
+  "description": "Press an agent's mascot and drag: change its voice, colour, mascot or name. The wheel itself is drawn by the workbench (renderer/mascot-wheel.js); this extension reads and writes the real agent through wheel.py in WSL.",
+  "publisher": "local",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onCommand:mascotWheel.get",
+    "onCommand:mascotWheel.voices",
+    "onCommand:mascotWheel.apply"
+  ],
+  "main": "./extension.js",
+  "contributes": {},
+  "extensionKind": [
+    "ui"
+  ]
+}

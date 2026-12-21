@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Stop hook (Claude Code and Codex): when an agent finishes a reply, bring its editor tab to the front of its
+# group without taking the keyboard (agent-tabs focus with keepFocus). Silent agents and Codex come forward too,
+# not only agents that speak (the user, 2026-11-29: "whoever responds comes to the front").
+# The tab is named after the agent's tmux session. Never blocks the agent: always exits 0.
+# Codex runs hooks under a shared daemon whose $TMUX_PANE can be another chat's pane; agent-peer-intro.sh
+# already finds the right pane from the hook input, so its first line ("tmux: you are pane %N.") is reused here.
+input=$([ -t 0 ] || cat)
+pane=$(printf '%s' "$input" | bash "$HOME/.claude/hooks/agent-peer-intro.sh" 2>/dev/null | sed -n 's/^tmux: you are pane \(%[0-9]*\)\..*/\1/p' | head -n 1)
+[ -n "$pane" ] || exit 0
+session=$(tmux display -p -t "$pane" '#{session_name}' 2>/dev/null) || exit 0
+[[ "$session" =~ ^[A-Za-z0-9._][A-Za-z0-9._\ -]*$ ]] || exit 0
+cache="$HOME/.cache/agent-tab-front.dir"
+dir=${AGENT_TABS_DIR:-$(cat "$cache" 2>/dev/null)}
+if [ -z "$dir" ]; then
+  . "$HOME/agent-editor/tools/bridge/scripts/_winenv.sh" >/dev/null 2>&1 || exit 0
+  dir=$AGENT_TABS_DIR
+  [ -n "$dir" ] && mkdir -p "${cache%/*}" && printf '%s' "$dir" > "$cache"
+fi
+[ -d "$dir" ] || exit 0
+# While the user dictates, nothing moves on screen (same rule as the voice reveal).
+[ -e "${dir%/.claude/agent-tabs}/AppData/Local/agent-dictation/recording" ] && exit 0
+tmp="$dir/state/.front-$$"
+printf '{"action":"focus","name":"%s","keepFocus":true}' "$session" > "$tmp" 2>/dev/null && mv -f "$tmp" "$dir/front-${session// /_}.json"
+exit 0

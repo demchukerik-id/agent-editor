@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis · Listening preview</title>
+<style>
+:root {
+  color-scheme:dark;
+  --ground:#161519; --ink:#d7d8d6; --soft:#a3a5b1; --frame:#61646e;
+  --steel:#4c5a6a; --steelLow:#333c46; --accent:#a4c2df;
+  --mono:Consolas,"Cascadia Mono","DejaVu Sans Mono",monospace;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--ground);color:var(--ink);font:14px/1.5 var(--mono)}
+#prototype {padding:clamp(18px,4vh,42px) 18px}
+#console {display:grid;justify-items:center;gap:26px;max-width:560px;margin:auto}
+#mascot {width:70px;height:45px;color:var(--steel)}
+.eyes {transform-origin:50% 30%;animation:blink 6s steps(1) infinite}
+@keyframes blink {0%,96%,99%{transform:scaleY(1)}97%{transform:scaleY(.17)}}
+#dock {position:relative;width:100%;border:1px solid var(--frame);padding:18px 19px;min-height:62px;display:flex;align-items:center}
+.stat {position:absolute;display:flex;align-items:center;gap:8px;padding:0 8px;background:var(--ground);font-size:13px}
+.stat {left:10px;top:0;transform:translateY(-50%);color:var(--accent)}
+#dot {width:6px;height:6px;background:currentColor}
+#wave {display:flex;gap:2px;align-items:center;height:14px}
+#wave i {background:currentColor;width:2px;height:6px;animation:pulse .65s ease-in-out infinite alternate}
+#wave i:nth-child(even){height:10px;animation-delay:-.4s}
+#wave i:nth-child(3){height:14px;animation-delay:-.25s}
+@keyframes pulse {to{transform:scaleY(.3)}}
+@media(prefers-reduced-motion:reduce) {*{animation:none!important}}
+
+#buddy {position:relative;width:70px;height:45px;user-select:none}
+#buddy button,#buddy a {background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+#buddy :focus-visible {outline:1px solid var(--accent);outline-offset:2px}
+#launcher,#mascot {display:block}
+#launcher:hover #mascot {filter:brightness(1.22)}
+#console:has(#wheel:not([inert])) #dock {transform:translateY(21px)}
+#console.stopped #wave {display:none}
+#console.stopped .stat {color:var(--soft)}
+#wheel {position:absolute;top:0;left:50%;transform:translateX(-50%);width:144px;height:80px;pointer-events:none}
+.arc {display:block;width:100%;height:100%}
+#buddy #wheel :is(button,a) {
+  position:absolute;top:32px;left:18px;transform:translate(-50%,-50%);
+  width:30px;height:30px;border:1px solid #927b56;border-radius:50%;
+  display:grid;place-items:center;pointer-events:auto;background:var(--ground);color:var(--ink);
+}
+#buddy #wheel .right {left:126px}
+#buddy #wheel .center {left:72px;top:63px}
+#wheel :is(button,a) svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#buddy #wheel :is(button,a):is(:hover,:focus-visible) {color:#ffdfab;border-color:currentColor;background:#302921}
+/* Keep the controls behind the mascot as they unfold and retract. */
+#launcher {position:relative;z-index:1}
+#wheel {transform-origin:50% 22.5px}
+#wheel[inert] {opacity:0;visibility:hidden;transform:translateX(-50%) scale(.54)}
+@media (prefers-reduced-motion:no-preference) {
+  #console {--unfold:420ms cubic-bezier(.32,0,.2,1)}
+  #console:has(#wheel[inert]) {--unfold:280ms cubic-bezier(.35,0,.3,1)}
+  #dock {transition:transform var(--unfold)}
+  #wheel {transition:transform var(--unfold),opacity var(--unfold),visibility var(--unfold)}
+  #mascot {transition:filter 140ms ease-out}
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="prototype">
+<main id="console">
+  <div id="buddy">
+    <button type="button" id="launcher" title="Double-click for controls" aria-label="Jarvis controls" aria-expanded="false" aria-controls="wheel"><svg id="mascot" viewBox="0 0 70 45" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="currentColor" d="M21 0h42v9h7v9h-7v9H7V9h14zM0 27h63v9H0z"/>
+      <path fill="var(--steelLow)" d="M7 18h14v9H7zm42 0h14v9H49zM7 36h49v9H7z"/>
+      <path class="eyes" fill="#040302" d="M28 9h3v9h-3zm11 0h3v9h-3z"/>
+    </svg></button>
+    <div id="wheel" role="group" aria-label="Mascot controls" inert>
+      <svg class="arc" viewBox="0 0 144 80" aria-hidden="true">
+        <path d="M18 32 Q72 94 126 32" fill="none" stroke="#927b56"/>
+      </svg>
+      <a id="camera" class="left" download="jarvis-preview.svg" aria-label="Save preview image" title="Save preview image">
+        <svg viewBox="-13 -13 26 26" aria-hidden="true"><path d="M-8-6H1Q3.5-6 3.5-3.5V3.5Q3.5 6 1 6H-8Q-10 6-10 4V-4Q-10-6-8-6Z M3.5-2L10-5.5V5.5L3.5 2Z M-6.5-2.5H-4"/></svg>
+      </a>
+      <button type="button" id="choose" class="center" aria-label="Change mascot" title="Change mascot">
+        <svg viewBox="-13 -13 26 26" aria-hidden="true"><path d="M-10.5 1.5Q-10.5-9.5 0-9.5Q10.5-9.5 10.5 1.5Z M-4.5 1.5V7Q-4.5 9.5-2 9.5H2Q4.5 9.5 4.5 7V1.5 M-3.5-3.5h.01 M3.5-3.5h.01"/></svg>
+      </button>
+      <button type="button" id="listen" class="right" aria-label="Stop listening" title="Stop listening">
+        <svg viewBox="-13 -13 26 26" aria-hidden="true"><path d="M-6-6H6V6H-6Z"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="dock">
+    <div class="stat">
+      <span id="dot"></span><b id="status">Listening</b>
+      <span id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    </div>
+    <span id="detail" aria-live="polite">“Make this look like a station clock.”</span>
+  </div>
+</main>
+</div>
+
+<script>
+(()=>{
+  const $ = id => document.getElementById(id)
+  const launcher = $('launcher'), wheel = $('wheel'), camera = $('camera')
+  const choose = $('choose'), listen = $('listen')
+  const original = $('mascot').cloneNode(true), phrase = $('detail').textContent
+  const ns = 'http://www.w3.org/2000/svg'
+  // Sprite rows and eyes from pinned-buddy.
+  const MASCOTS = {"morel":{"rows":["....dd....","...dbbd...","..bbdbbb..",".dbbbbbbd.","ddbbbbbbdd","...bbbb..."],"eyes":[[3,3],[6,3]]},"inkcap":{"rows":[".....bbbb.....","...bbbbbbbb...",".bbbbbbbbbbbb.","bbbbbbbbbbbbbb","k.k.k.ll.k.k.k","......ll......"],"eyes":[[5,2],[8,2]]},"puff":{"rows":["....bbbbbb....",".bbbbbbbbdbbb.","bbbbbbbbbbbbbb","bbbbbbbbbbbbbb",".bbbbbbbbbbbb.","....bbbbbb...."],"eyes":[[5,3],[8,3]]},"chanty":{"rows":[".bbb...bbb...bbb.","bbbbbbbbbbbbbbbbb","...bbbbbbbbbbb...",".....bbbbbbb.....",".......bbb.......","........b........"],"eyes":[[7,2],[9,2]]},"enoki":{"rows":["......bbbbbb......",".bbb..bbbbbb..bbb.","..w.....ww.....w..","...wbb..ww..bbw...","....w.w.ww.w.w....",".....wwwwwwww....."],"eyes":[[7,1],[10,1]]},"deathcap":{"rows":["...bbbbbb...",".bbbbbbbbbb.","bbbbbbbbbbbb","....wwww....","..wwwwwwww..","...wwwwww..."],"eyes":[[4,1],[7,1]]},"parasol":{"rows":["..bbbdbbbbbdbb..","bbbbbbbbbbbbbbbb",".....wwwwww.....","....wwwwwwww....","......wwww......","......wwww......"],"eyes":[[6,2],[9,2]]},"chicken":{"rows":["....................","......bbbbbbbbbbbb..","..bbbbbbbbbbbbbbbbbb","..ddddbbbbbbbbdddd..","bbbbbbbbbbbbbbbbbb..","..dddddddddddddd...."],"eyes":[[8,2],[11,2]]},"sakura":{"rows":["...llbbbb...",".llbbbbbbbd.","lbbbbbbbbbdd",".bbdbbbbddd.",".....kk.....","....kkkk...."],"eyes":[[4,2],[7,2]]}};
+  const names = Object.keys(MASCOTS)
+  let selected = names.indexOf('chicken'), cursor = selected, picking = false
+  const symbols = [camera, choose, listen].map(el => el.querySelector('path').getAttribute('d'))
+
+  function drawMascot(index) {
+    const sprite = original.cloneNode(true)
+    const name = names[index]
+    if (name !== 'chicken') {
+      const {rows, eyes} = MASCOTS[name]
+      const colors = {b:'#4c5a6a', d:'#343e49', l:'#5b6c7f', k:'#17161c', w:'#cbbba6'}
+      sprite.replaceChildren()
+      sprite.setAttribute('viewBox', '0 0 '+rows[0].length*4+' '+rows.length*8)
+      function dot(x,y,fill) {
+        const rect = document.createElementNS(ns,'rect')
+        for (const [k,v] of Object.entries({x:x*4,y:y*8,width:4,height:8,fill})) rect.setAttribute(k,v)
+        sprite.append(rect)
+      }
+      rows.forEach((row,y) => [...row].forEach((c,x) => {if (colors[c]) dot(x,y,colors[c])}))
+      eyes.forEach(([x,y]) => dot(x,y,'#040302'))
+    }
+    launcher.replaceChildren(sprite)
+    choose.title = 'Use '+name
+    choose.setAttribute('aria-label',choose.title)
+  }
+
+  function icon(el, label, path) {
+    el.title = label
+    el.setAttribute('aria-label',label)
+    el.querySelector('path').setAttribute('d',path)
+  }
+  function step(amount) {
+    cursor = (cursor+amount+names.length)%names.length
+    drawMascot(cursor)
+  }
+  function controls() {
+    picking = false
+    if (cursor !== selected) {cursor = selected; drawMascot(selected)}
+    icon(camera,'Save preview image',symbols[0])
+    icon(choose,'Change mascot',symbols[1])
+    const stopped = $('console').classList.contains('stopped')
+    icon(listen,stopped?'Start listening':'Stop listening',stopped?'M-5-8L8 0L-5 8Z':symbols[2])
+    camera.href = previewImage()
+  }
+  function toggle(open) {
+    if (open) controls()
+    else if (picking) controls()
+    wheel.toggleAttribute('inert', !open)
+    launcher.setAttribute('aria-expanded',String(open))
+    launcher.title = open?'Close controls':'Double-click for controls'
+    if (!open && wheel.contains(document.activeElement)) launcher.focus({preventScroll:true})
+  }
+
+  // A second click in a closing gesture must not reopen the controls.
+  let closedOnFirstClick = false
+  launcher.onclick = e => {
+    if (e.detail === 0) toggle(wheel.hasAttribute('inert'))
+    if (e.detail === 1) {
+      closedOnFirstClick = !wheel.hasAttribute('inert')
+      if (closedOnFirstClick) toggle(false)
+    }
+  }
+  launcher.ondblclick = () => {
+    if (!closedOnFirstClick) toggle(wheel.hasAttribute('inert'))
+    closedOnFirstClick = false
+  }
+  choose.onclick = () => {
+    if (picking) {
+      selected = cursor
+      toggle(false)
+      return
+    }
+    picking = true
+    icon(camera,'Previous mascot','M4-8L-4 0L4 8')
+    icon(choose,'Use mascot','M-8 0L-2 6L9-6')
+    icon(listen,'Next mascot','M-4-8L4 0L-4 8')
+    step(1)
+    choose.focus({preventScroll:true})
+  }
+  camera.onclick = e => {
+    if (picking) {e.preventDefault(); step(-1)}
+  }
+  listen.onclick = () => {
+    if (picking) return step(1)
+    const stopped = $('console').classList.toggle('stopped')
+    $('status').textContent = stopped?'Stopped':'Listening'
+    $('detail').textContent = stopped?'Listening stopped.':phrase
+    toggle(false)
+  }
+  document.addEventListener('keydown', e => {
+    if (wheel.hasAttribute('inert')) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      if (picking) {controls(); choose.focus()}
+      else {toggle(false); launcher.focus()}
+    } else if (picking && ['ArrowLeft','ArrowRight'].includes(e.key)) {
+      e.preventDefault()
+      step(e.key === 'ArrowLeft'?-1:1)
+    }
+  })
+  function dismiss(e) {
+    if (!wheel.hasAttribute('inert') && !$('buddy').contains(e.target)) toggle(false)
+  }
+  document.addEventListener('pointerdown',dismiss)
+  document.addEventListener('focusin',dismiss)
+
+  // Only export the preview, without the controls.
+  function previewImage() {
+    const svg = document.createElementNS(ns,'svg')
+    svg.setAttribute('width','600')
+    svg.setAttribute('height','189')
+    function add(tag, attrs, text) {
+      const el = document.createElementNS(ns,tag)
+      for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v)
+      if (text) el.textContent = text
+      svg.append(el)
+    }
+    add('rect',{width:'100%',height:'100%',fill:'#161519'})
+    const sprite = $('mascot').cloneNode(true)
+    for (const [k,v] of Object.entries({x:265,y:22,width:70,height:45,color:'#4c5a6a'})) sprite.setAttribute(k,v)
+    sprite.querySelector('[fill="var(--steelLow)"]')?.setAttribute('fill','#333c46')
+    svg.append(sprite)
+    add('rect',{x:20,y:94,width:560,height:62,stroke:'#61646e',fill:'none'})
+    add('rect',{x:31,y:84,width:102,height:20,fill:'#161519'})
+    const text = (y,value,fill) => add('text',{x:39,y,'font-family':'monospace','font-size':14,fill},value)
+    text(99,$('status').textContent,$('console').classList.contains('stopped')?'#a3a5b1':'#a4c2df')
+    text(130,$('detail').textContent,'#d7d8d6')
+    return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg))
+  }
+})()
+</script>
+</body>
+</html>

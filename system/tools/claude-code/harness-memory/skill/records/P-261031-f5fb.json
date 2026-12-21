@@ -1,0 +1,24 @@
+{
+  "id": "P-261031-f5fb",
+  "name": "a test wiped real data",
+  "opened": "2026-10-31",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-10-31",
+      "by": "Oliver v4.1",
+      "model": "",
+      "domain": "project process",
+      "what": "tests touch only what the test created. Remove test items by their own id.",
+      "why": "`pinned-buddy-note --clear` used during tests deleted the user's real messages, and restarting strips broke other agents' pins.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

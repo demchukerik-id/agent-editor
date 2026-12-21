@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Review: TITLE</title>
+<style>
+  :root{--bg:#16181b;--card:#1e2226;--line:#2e343a;--fg:#e4e6e8;--dim:#9aa3ab;--pick:#7cc8ea}
+  html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif}
+  main{max-width:1200px;margin:0 auto;padding:28px 24px 48px}
+  h1{font-size:20px;margin:0 0 6px}
+  .ask{color:var(--dim);margin:0 0 22px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  [data-option]{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  [data-option][data-chosen]{border-color:var(--pick);box-shadow:0 0 0 1px var(--pick)}
+  [data-option] h2{font-size:15px;margin:0;display:flex;gap:8px;align-items:center}
+  [data-chosen] h2::after{content:'chosen';font:600 10px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#0d1b22;background:var(--pick);padding:2px 6px;border-radius:3px}
+  .visual{background:#0f1113;border:1px solid var(--line);border-radius:4px;min-height:160px;display:grid;place-items:center;overflow:hidden}
+  .visual img{max-width:100%;display:block}
+  .why{color:var(--dim);margin:0}
+  [data-chosen] .why{color:var(--fg)}
+  .need{margin-top:22px;padding:12px 14px;border-left:3px solid var(--pick);background:var(--card)}
+</style>
+<main>
+  <h1>TITLE</h1>
+  <p class="ask" data-question>QUESTION: what was asked, in the user's words.</p>
+  <div class="grid">
+    <section data-option data-chosen>
+      <h2>Option A</h2>
+      <div class="visual"><img src="a.png" alt="Option A"></div>
+      <p class="why" data-reason>Why this one: ONE LINE.</p>
+    </section>
+    <section data-option>
+      <h2>Option B</h2>
+      <div class="visual"><img src="b.png" alt="Option B"></div>
+      <p class="why" data-reason>Why not: ONE LINE.</p>
+    </section>
+  </div>
+  <p class="need">What I need from you: ONE LINE (try X, compare A and B, or nothing).</p>
+</main>

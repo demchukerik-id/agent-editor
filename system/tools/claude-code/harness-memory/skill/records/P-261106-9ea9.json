@@ -1,0 +1,24 @@
+{
+  "id": "P-261106-9ea9",
+  "name": "a drag cannot leave the webview it started in",
+  "opened": "2026-11-06",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-06",
+      "by": "Cadence v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "test drag and drop with a real OS mouse drag, never only with CDP drag events, which deliver to any frame. Between two webviews, put the drop targets in the page the drag starts in.",
+      "why": "Voice Library cards were meant to drop onto agent rows in Agent Sessions, another webview. A CDP test (`Input.dispatchDragEvent` at the target) passed, but the user's real drags did nothing. Counting events during a real OS drag (SendInput) showed 39 dragover events in the source webview and none in the target: Chromium keeps a drag from a cross-origin frame inside it. The fix was a drop bar inside the source page, as Roster had done.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

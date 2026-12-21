@@ -1,0 +1,40 @@
+{
+  "name": "colony",
+  "displayName": "Colony",
+  "description": "Scheduled agents: preparation, work, stopped runs and results.",
+  "publisher": "local",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onWebviewPanel:colony",
+    "onView:colony.launcher"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "colony.open",
+        "title": "Colony: Open / Close"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "colony",
+          "title": "Colony",
+          "icon": "colony.svg"
+        }
+      ]
+    },
+    "views": {
+      "colony": [
+        {
+          "id": "colony.launcher",
+          "name": "Colony"
+        }
+      ]
+    }
+  }
+}

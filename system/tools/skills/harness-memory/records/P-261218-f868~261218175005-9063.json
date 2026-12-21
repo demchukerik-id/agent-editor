@@ -1,0 +1,32 @@
+{
+  "aid": "261218175005-9063",
+  "at": "2026-12-18",
+  "by": "Wynn v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "harness-memory",
+  "what": "sim.py: attempt stores the session id and writes a pending marker; the Stop hook reminds the recording session once to run sim observe (or say when it can be tested); gaps skips the skills/synced folder. sim wrapper: author from the session's own pin file when the pane lookup fails",
+  "why": "Erik 2026-12-18: fix the SIM issue (30 attempts never observed)",
+  "files": [
+    "~/.claude/skills/harness-memory/scripts/sim.py",
+    "~/.claude/skills/harness-memory/scripts/hook.sh",
+    "~/.claude/skills/harness-memory/scripts/test_sim.py",
+    "~/.claude/skills/harness-memory/SKILL.md",
+    "~/.local/bin/sim",
+    "~/.claude/skills/harness-memory/scripts",
+    "~/.claude/skills/harness-memory"
+  ],
+  "predicted": [
+    "a session that records an attempt and ends its turn gets one reminder to observe it; new attempts carry an agent name, not the user name; sim gaps no longer lists synced-skill files; test_sim passes"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "sandbox: an attempt stores the session id; Stop hook of another session stays silent, the recording session gets one observe reminder, a second Stop nothing, marker gone after observe; author from the session's own pin without TMUX_PANE, 'demch (session xxxxxxxx)' when no pin; sim gaps 0 without a record (synced skills skipped); test_sim PASS"
+    ],
+    "missed": [
+      "not seen yet: the reminder in a live agent session"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

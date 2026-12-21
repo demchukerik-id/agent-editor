@@ -1,0 +1,112 @@
+<div class="wrap">
+  <div class="madeby" data-tip="Made by Finch v1.0 (project tern-browser). Tell Finch if anything here is wrong.">
+    <canvas id="mascot"></canvas>
+    <b>Tern look · what can be restyled</b>
+    <span>made by <b class="me">Finch v1.0</b> · 2026-11-29 · Chromium 159 source read line by line</span>
+    <span class="upd" id="upd"></span>
+  </div>
+
+  <div class="hdr">
+    <span class="hdr-title">Tern · browser look</span>
+    <span class="rule"></span>
+    <span class="pill ok">checked on 159.0.8154.34</span>
+    <span class="pill">hold Alt: explain</span>
+    <button class="btn" id="theme">dark</button>
+  </div>
+
+  <section class="answer">
+    <p class="one"><b>Yes, all of it.</b> <span class="c">3</span> parts need no rebuild, <span class="v">11</span> need one build, the frame comes from the editor.</p>
+    <p class="sub">Chrome's layout stays (tab row, buttons, address bar, extensions, profile). Only the look changes.</p>
+  </section>
+
+  <section id="bars" data-explain="The same top bar at four stages. Top: Chrome as you use it today. Then your target (the mockup). Then Tern with step 1 (theme and new tab, no rebuild). Bottom: Tern after step 2 (the build).">
+    <div class="cap">Same layout, new look</div>
+    <div class="bars">
+      <div class="bar"><span class="k">CHROME TODAY</span><div class="shot"><img src="img/chrome-today.png" alt="Chrome's top bar today"></div><span class="note">layout to keep</span></div>
+      <div class="bar"><span class="k t">TARGET</span><div class="shot dark"><img src="img/target.png" alt="The mockup's browser top bar"></div><span class="note">the mockup, browser page</span></div>
+      <div class="bar"><span class="k c">TERN · STEP 1</span><div class="shot dark" id="step1"><img src="img/tern-step1.png" alt="Tern with the theme and new-tab page" onerror="this.parentNode.classList.add('missing')"><em>screenshot comes next: waiting for 30 s without input from you, so no window jumps in front of you</em></div><span class="note">real Tern · no rebuild</span></div>
+      <div class="bar"><span class="k v">TERN · STEP 2</span><div class="shot dark draw">
+        <div class="tb">
+          <span class="ts">⌕</span>
+          <span class="tab on"><i class="px plus"></i>New tab<span class="x">×</span></span>
+          <span class="tab"><i class="fv m"></i>mail.example.com<span class="x">×</span></span>
+          <span class="tab"><i class="fv g"></i>github.com<span class="x">×</span></span>
+          <span class="nt">+</span>
+        </div>
+        <div class="tl">
+          <span class="b">‹</span><span class="b">›</span><span class="b">↻</span>
+          <span class="addr"><span>search or type a url</span><span class="star">☆</span></span>
+          <span class="b">▣</span><span class="b">◔</span><span class="b">⋮</span>
+        </div>
+      </div><span class="note">drawing · real one after the build</span></div>
+    </div>
+  </section>
+
+  <section id="parts">
+    <div class="cap">Each part · what decides it in Chromium 159 · how we get it</div>
+    <div class="key">
+      <span><i class="sw c"></i><b>no rebuild</b> theme or our new-tab page, edits live in minutes</span>
+      <span><i class="sw v"></i><b>one build</b> small edit in Chromium's code, all in one batch</span>
+      <span><i class="sw g"></i><b>later</b> possible, bigger change, not in this batch</span>
+      <span><i class="sw e"></i><b>editor</b> drawn by Agent Editor, not the browser</span>
+      <span><i class="sw r"></i><b>not from the browser</b> needs data the browser does not have</span>
+    </div>
+    <div class="tbl">
+      <div class="hd"><span>part</span><span>target</span><span>Chrome today · decided by</span><span>how</span></div>
+
+      <div class="r c"><span class="p">Colours<small>tab row, toolbar, tab text, icons, address field</small></span><span>dark ground #101521, steel lines, grey ink</span><span>theme colours<code>browser_theme_pack.cc</code></span><span class="h">no rebuild<small>theme extension · built</small></span></div>
+      <div class="r c"><span class="p">New-tab page<small>search, tiles, counts</small></span><span>bracket search field, top-site tiles, TABS / WINDOWS counts</span><span>Google-style page<code>chrome_url_overrides</code></span><span class="h">no rebuild<small>our page · built</small></span></div>
+      <div class="r c"><span class="p">New-tab icon</span><span>cyan pixel +</span><span>page icon</span><span class="h">no rebuild<small>built</small></span></div>
+
+      <div class="r v"><span class="p">Tab shape</span><span>square, 3 px corners</span><span>rounded 10 / 12 px<code>tab_style.cc</code></span><span class="h">one build<small>2 numbers</small></span></div>
+      <div class="r v"><span class="p">Tab height</span><span>low row</span><span>35 px<code>layout_constants.cc kTabHeight</code></span><span class="h">one build<small>35 → 29 px</small></span></div>
+      <div class="r v"><span class="p">Tab font</span><span>mono (Consolas)</span><span>system font<code>tab_title.cc</code></span><span class="h">one build<small>1 line</small></span></div>
+      <div class="r v"><span class="p">Active tab joins the toolbar</span><span>steel outline, open at the bottom</span><span>outline only for low-contrast themes<code>browser_view.cc</code></span><span class="h">one build<small>always on, steel</small></span></div>
+      <div class="r v"><span class="p">Toolbar height</span><span>slim bar</span><span>34 px buttons and field<code>layout_constants.cc</code></span><span class="h">one build<small>34 → 28 px</small></span></div>
+      <div class="r v"><span class="p">Toolbar buttons</span><span>square hover</span><span>round hover<code>toolbar_button.cc</code></span><span class="h">one build<small>3 px corners</small></span></div>
+      <div class="r v"><span class="p">Hairline under the toolbar</span><span>steel 1 px</span><span>grey line<code>material_chrome_color_mixer.cc</code></span><span class="h">one build<small>colour</small></span></div>
+      <div class="r v"><span class="p">Address field</span><span>square box, steel hairline</span><span>pill, no border<code>location_bar_view.cc</code></span><span class="h">one build<small>shape + border</small></span></div>
+      <div class="r v"><span class="p">Corner brackets on focus</span><span>4 cyan corners</span><span>blue focus ring<code>location_bar_view.cc</code></span><span class="h">one build<small>8 short lines drawn</small></span></div>
+      <div class="r v"><span class="p">Address font</span><span>mono</span><span>system font<code>location_bar_view.cc</code></span><span class="h">one build<small>1 line</small></span></div>
+      <div class="r v"><span class="p">Look loads by itself</span><span>every start, every profile</span><span>only with a start flag<code>extension_service.cc</code></span><span class="h">one build<small>reads tern-ui next to Tern</small></span></div>
+
+      <div class="r e"><span class="p">Frame around the page</span><span>1 px steel frame</span><span>docked window has no frame</span><span class="h">editor<small>browser page draws it</small></span></div>
+
+      <div class="r g"><span class="p">Outline on every tab</span><span>each tab boxed</span><span>Chrome paints only the active and hovered tab<code>horizontal_tab_style_views.cc</code></span><span class="h">later<small>tab painter rewrite</small></span></div>
+      <div class="r g"><span class="p">Address suggestions list</span><span>square</span><span>rounded popup, colours follow the theme</span><span class="h">later<small>colours already match</small></span></div>
+      <div class="r g"><span class="p">Menus, settings pages</span><span>—</span><span>Chrome's shapes, theme colours</span><span class="h">later<small>many files</small></span></div>
+      <div class="r r2"><span class="p">"Agents here" count</span><span>count on the new tab</span><span>the browser does not know your agents</span><span class="h">not from the browser<small>the editor could send it later</small></span></div>
+
+      <div class="r k"><span class="p">Site icons in tabs</span><span>—</span><span>each site's own icon</span><span class="h">kept<small>your rule</small></span></div>
+      <div class="r k"><span class="p">Tab to its own window</span><span>pop a tab out</span><span>drag a tab off the row</span><span class="h">kept<small>Chrome already does it</small></span></div>
+    </div>
+  </section>
+
+  <section id="pick" data-explain="What I build, in which order, and why. Step 1 runs without a rebuild. Step 2 is one CI build that starts after the running sound build finishes.">
+    <div class="cap">My pick · build order</div>
+    <div class="bo">
+      <div class="bs c"><span class="n">1</span><div><b>Theme + new-tab page</b><p>Built (tern/ui). Testing on a throwaway Tern now. No rebuild: you see it as soon as it loads.</p></div><span class="tg">now</span></div>
+      <div class="bs v"><span class="n">2</span><div><b>11 code edits, one build</b><p>Written and tested on the real 159 files: they apply, and a second run changes nothing. Runs after the sound build (H.264/AAC) finishes. Pushing needs your word in this tab.</p></div><span class="tg">next build</span></div>
+      <div class="bs g"><span class="n">3</span><div><b>Every tab outlined, square suggestion list</b><p>Only if step 2 looks right and you still want them.</p></div><span class="tg">later</span></div>
+    </div>
+    <div class="dec">
+      <div><span class="d">D1</span>Tern loads its look itself from <code>tern-ui</code> next to <code>chrome.exe</code>. Same look whoever starts it, and the look's files can change without a rebuild.</div>
+      <div><span class="d">D2</span>Tabs 29 px high, not the mockup's 18 px: Chrome's 16 px site icon and close button need the room.</div>
+      <div><span class="d">D3</span>Every-tab outlines wait: Chrome paints no box for inactive tabs, so it needs a rewrite of the tab painter, not a small edit.</div>
+      <div><span class="d">D4</span>New-tab counts are TABS and WINDOWS. "Agents here" needs the editor to tell the browser.</div>
+    </div>
+  </section>
+
+  <div class="foot"><span>Tern browser · project tern-browser · Finch v1.0</span><span id="upd2"></span></div>
+</div>
+<script>
+(function () {
+  const px = [[null, "#7fa08a", "#7fa08a", "#7fa08a", null, null, null, "#7fa08a", "#7fa08a", "#7fa08a", null, null, null, "#7fa08a", "#7fa08a", "#7fa08a", null], ["#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a"], [null, null, null, "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#000000", "#7fa08a", "#000000", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", null, null, null], [null, null, null, null, null, "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", "#7fa08a", null, null, null, null, null], [null, null, null, null, null, null, null, "#7fa08a", "#7fa08a", "#7fa08a", null, null, null, null, null, null, null], [null, null, null, null, null, null, null, null, "#7fa08a", null, null, null, null, null, null, null, null]];
+  const cv = document.getElementById('mascot'), g = cv.getContext('2d');
+  cv.width = px[0].length; cv.height = px.length; cv.style.width = cv.width + 'px'; cv.style.height = cv.height * 2 + 'px';
+  px.forEach((r, y) => r.forEach((v, x) => { if (v) { g.fillStyle = v; g.fillRect(x, y, 1, 1); } }));
+  const d = new Date(document.lastModified), p = (n) => String(n).padStart(2, '0');
+  const s = `updated ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  document.getElementById('upd').textContent = s; document.getElementById('upd2').textContent = s;
+})();
+</script>

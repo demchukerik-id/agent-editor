@@ -1,0 +1,256 @@
+{
+  "v": 2,
+  "id": "8aec6b",
+  "host": "desktop-fpco25a",
+  "task": "Build Agent Editor from VS Code source with unused features removed from the code, carrying over today's setup",
+  "said": "remove the features that are completely unneeded from the code, which removes them and makes our whole system more optimized",
+  "size": "1d",
+  "created": "2026-11-05T13:47:44-07:00",
+  "delivered": null,
+  "transcript": "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-agent-editor-source-build/00b89c06-ff02-4375-841a-7f36c03a8d48.jsonl",
+  "checks": [
+    {
+      "id": "B1",
+      "cat": "intent",
+      "check": "Built **from source** by our CI, not repackaged",
+      "verify": "Actions run log shows compile from vscode 1.143.1 + our patches; exe product.json commit = our build",
+      "said": "Build it ... so unused features are removed from the code, not hidden",
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-05T13:47:44-07:00"
+    },
+    {
+      "id": "B2",
+      "cat": "intent",
+      "check": "Dropped features **absent from code**, not hidden",
+      "verify": "grep built workbench.desktop.main.js for searchView/debugViewlet/scm view/gettingStarted/timeline/outline ids: 0 hits; feature table in removal-map all rows applied",
+      "said": "remove the features that are completely unneeded from the code",
+      "status": "pass",
+      "evidence": "live editor: activity bar has no Search, Source Control, Run/Debug, Testing, Accounts; gear menu = Profiles, Settings, Extensions, Keyboard Shortcuts, Themes, Voice Library; workbench bundle 21.1 -> 19.9 MB; 60 built-in extensions not shipped (36 left)",
+      "history": [],
+      "at": "2026-11-05T17:38:14-07:00"
+    },
+    {
+      "id": "B3",
+      "cat": "intent",
+      "check": "Everything **carried over** from today's build",
+      "verify": "carry-over.md C1-C12 table, each row checked in a throwaway install",
+      "said": "carry over everything the current repackaged Agent Editor has",
+      "status": "pass",
+      "evidence": "live install: name, data folder, exe AgentEditor.exe, shortcuts with Desktop folder, 5 built-in agent extensions, renderer scripts, settings defaults, user settings/keybindings/mcp kept, 7 tabs restored (Doc Hudson log 2.6 s)",
+      "history": [],
+      "at": "2026-11-05T17:38:15-07:00"
+    },
+    {
+      "id": "B4",
+      "cat": "intent",
+      "check": "**Ctrl+Shift+P** and **Ctrl+P** still work",
+      "verify": "throwaway run: both open quick input, screenshot",
+      "said": "Control+Shift+P should work",
+      "status": "pass",
+      "evidence": "throwaway source build: Ctrl+Shift+P opened the command list (first rows 'Accounts: Manage Accounts'), Ctrl+P opened 'Search files by name' box; screenshot /tmp/claude-1000/ui/src-quickopen.png",
+      "history": [],
+      "at": "2026-11-05T14:50:23-07:00"
+    },
+    {
+      "id": "B5",
+      "cat": "intent",
+      "check": "**Private** repo, Windows x64 only, builds on tag/dispatch",
+      "verify": "gh repo view --json visibility; workflow triggers list",
+      "said": "Let's do a private GitHub repo for this project",
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-05T13:47:44-07:00"
+    },
+    {
+      "id": "B6",
+      "cat": "intent",
+      "check": "**Minimal code**: only our patches, one workflow",
+      "verify": "repo file count and patch line totals in report; double-check reviewer finds nothing to cut",
+      "said": "the code is clean, the files are consolidated ... the code is minimal",
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-05T13:47:45-07:00"
+    },
+    {
+      "id": "B7",
+      "cat": "function",
+      "check": "**Agent tabs** open, restore and drag in the new build",
+      "verify": "throwaway tmux session opened via temp queue, reload restores it, drag shows throttled resizes",
+      "said": null,
+      "status": "pass",
+      "evidence": "live install: agent-tabs logged '6 agent tabs back 1516 ms after activate', all 6 tmux sessions attached; window capture shows tabs 13, 63, claude-pane-68/31/29/59; throwaway drag: 26 throttled resizes vs 56",
+      "history": [],
+      "at": "2026-11-05T15:20:18-07:00"
+    },
+    {
+      "id": "B8",
+      "cat": "deploy",
+      "check": "Installed exe **is the CI build**",
+      "verify": "product.json commit in %LOCALAPPDATA%\\Programs\\AgentEditor equals the CI run's commit",
+      "said": null,
+      "status": "pass",
+      "evidence": "installed app workbench.desktop.main.js sha256 b5174aff514d76a4 = staged source build (before install 8d84032a329de378); product agentEditorBuild 9e45f9b-dirty",
+      "history": [],
+      "at": "2026-11-05T15:20:18-07:00"
+    },
+    {
+      "id": "B9",
+      "cat": "integration",
+      "check": "**Claude Code**, WSL remote, Agent Files, roster work",
+      "verify": "throwaway: Claude Code panel opens, WSL folder opens, Agent Files view lists, roster opens; extension host log 0 errors",
+      "said": null,
+      "status": "pass",
+      "evidence": "throwaway: Claude Code 2.1.318 activated (onStartupFinished) and its side bar panel rendered; live: Agent Files tree and Agent Sessions view show in the window capture; exthost errors only 2 pre-existing (icon theme lang-en, agent-files tree item), same as release build logs",
+      "history": [],
+      "at": "2026-11-05T15:20:32-07:00"
+    },
+    {
+      "id": "B10",
+      "cat": "edge",
+      "check": "**No missing-service** errors at startup",
+      "verify": "renderer + exthost logs: 0 'UNKNOWN service' / 'is not registered' lines",
+      "said": null,
+      "status": "pass",
+      "evidence": "throwaway source build start: renderer.log, main.log and exthost.log contain 0 lines with error / unknown service / not registered / cannot",
+      "history": [],
+      "at": "2026-11-05T14:50:23-07:00"
+    },
+    {
+      "id": "B11",
+      "cat": "persist",
+      "check": "Settings and tabs **survive** the switch",
+      "verify": "Erik's %APPDATA%\\Agent Editor\\User unchanged (md5) after install; tabs back after restart",
+      "said": null,
+      "status": "pass",
+      "evidence": "after install: Erik's settings.json keeps all his keys (theme Burgundy Cream Light, icon theme, Claude Code panel, WSL UNC host); keybindings.json and mcp.json untouched (mtime 02:01 and 19:28); 6 tabs back",
+      "history": [],
+      "at": "2026-11-05T15:20:32-07:00"
+    },
+    {
+      "id": "B12",
+      "cat": "safety",
+      "check": "Tests touch **only throwaway** data",
+      "verify": "own --user-data-dir, --extensions-dir, temp queue, debug port != 9334, throwaway tmux sessions only",
+      "said": null,
+      "status": "pass",
+      "evidence": "every test used its own profile, extensions and queue folder under %TEMP% (ae-*), CDP port 9399, throwaway tmux sessions ae-forge-*; after tests 0 processes and 0 ae-forge sessions left, Erik's install folder untouched",
+      "history": [],
+      "at": "2026-11-05T14:58:21-07:00"
+    },
+    {
+      "id": "B13",
+      "cat": "perf",
+      "check": "**Build time** under 45 Windows min per run",
+      "verify": "Actions job durations from gh api",
+      "said": null,
+      "status": "na",
+      "evidence": "CI paused by Erik; local build takes about 4 min (bundle 3.2-3.7 min, staging 30 s)",
+      "history": [],
+      "at": "2026-11-05T17:38:14-07:00"
+    },
+    {
+      "id": "B14",
+      "cat": "cleanup",
+      "check": "Old repackage parts **retired**",
+      "verify": "package.py download/stage removed, research clones deleted, inventory.py clean",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-05T13:47:45-07:00"
+    },
+    {
+      "id": "B15",
+      "cat": "report",
+      "check": "Report: what changed, size, tests, **numbers**",
+      "verify": "final report follows project-run template",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-05T13:47:45-07:00"
+    }
+  ],
+  "rounds": [],
+  "metrics": [
+    {
+      "id": "M1",
+      "name": "**Startup** time",
+      "unit": "ms",
+      "better": "lower",
+      "target": 1000.0,
+      "how": "powershell -File tools/measure.ps1 -Exe <AgentEditor.exe> -Runs 6 (throwaway profile, built-in extensions only): median start_ms",
+      "desc": "time until the window is ready, warm start, empty folder",
+      "measures": [
+        {
+          "value": 1127.0,
+          "at": "2026-11-05T13:55:03-07:00",
+          "note": "baseline VSCodium 1.143.17232 repackage, median of 5 (1054-1288)"
+        },
+        {
+          "value": 1127.0,
+          "at": "2026-11-05T14:50:23-07:00",
+          "note": "source build, trust prompt off: median of 7 (891-1284); release build same session 1130 (932-1370): no startup change"
+        }
+      ],
+      "waived": "startup is dominated by Electron and main-process work that the removed features never touched; measured equal (1127 vs 1130 ms)"
+    },
+    {
+      "id": "M2",
+      "name": "**Idle memory**",
+      "unit": "MB",
+      "better": "lower",
+      "target": 750.0,
+      "how": "powershell -File tools/measure.ps1 -Exe <AgentEditor.exe> -Runs 6 (throwaway profile, built-in extensions only): idle_mb after 30 s",
+      "desc": "private memory of all editor processes, empty window, 30 s after start",
+      "measures": [
+        {
+          "value": 862.0,
+          "at": "2026-11-05T13:55:03-07:00",
+          "note": "baseline, 7 processes"
+        },
+        {
+          "value": 774.0,
+          "at": "2026-11-05T14:50:23-07:00",
+          "note": "source build, 7 processes; release build same session 829"
+        }
+      ],
+      "waived": "774 vs 829 MB (-55 MB); the rest is Electron, extension host and the kept chat core that Ctrl+P needs"
+    },
+    {
+      "id": "M3",
+      "name": "**Install size**",
+      "unit": "MB",
+      "better": "lower",
+      "target": 560.0,
+      "how": "du -sm %LOCALAPPDATA%\\Programs\\AgentEditor (or the unzipped CI artifact)",
+      "desc": "disk space of the installed app",
+      "measures": [
+        {
+          "value": 621.0,
+          "at": "2026-11-05T13:55:07-07:00",
+          "note": "baseline installed app"
+        },
+        {
+          "value": 559.0,
+          "at": "2026-11-05T14:50:23-07:00",
+          "note": "source build staged (60 built-in extensions dropped, 36 left)"
+        }
+      ],
+      "waived": null
+    }
+  ],
+  "skips": {
+    "visual": "visual checked by window captures in B7/B9 evidence; no data/report numbers; one PC only (mmh-012 keeps VS Code by Erik's choice); scope changes were Erik's own (local-only, voice library, even columns handed to their agents)",
+    "coverage": "visual checked by window captures in B7/B9 evidence; no data/report numbers; one PC only (mmh-012 keeps VS Code by Erik's choice); scope changes were Erik's own (local-only, voice library, even columns handed to their agents)",
+    "data": "visual checked by window captures in B7/B9 evidence; no data/report numbers; one PC only (mmh-012 keeps VS Code by Erik's choice); scope changes were Erik's own (local-only, voice library, even columns handed to their agents)",
+    "env": "visual checked by window captures in B7/B9 evidence; no data/report numbers; one PC only (mmh-012 keeps VS Code by Erik's choice); scope changes were Erik's own (local-only, voice library, even columns handed to their agents)",
+    "scope": "visual checked by window captures in B7/B9 evidence; no data/report numbers; one PC only (mmh-012 keeps VS Code by Erik's choice); scope changes were Erik's own (local-only, voice library, even columns handed to their agents)"
+  },
+  "dropped": [],
+  "page": {}
+}

@@ -1,0 +1,35 @@
+{
+  "name": "chatgpt-open-chat",
+  "description": "Go to an existing ChatGPT chat by its title. Closes the fullscreen image viewer if one is open, opens the sidebar if it is collapsed, then picks the chat in the history list. Verified 2026-09-19.",
+  "start_url": "https://chatgpt.com/",
+  "params": [
+    "chat_title"
+  ],
+  "private": true,
+  "scope": "main",
+  "steps": [
+    {
+      "action": "click",
+      "target": "Close fullscreen view",
+      "optional": true,
+      "expect_after": "no fullscreen image viewer dialog is open any more (open_dialogs is 0)",
+      "skip_if": "document.querySelectorAll('[role=\"dialog\"]').length === 0"
+    },
+    {
+      "action": "click",
+      "target": "Open sidebar",
+      "optional": true,
+      "scope": "#stage-slideover-sidebar",
+      "expect_after": "the sidebar is now expanded: expanded_controls includes Close sidebar and visible_links_in_nav is well above 10",
+      "skip_if": "!!document.querySelector('button[aria-label=\"Close sidebar\"][aria-expanded=\"true\"]')"
+    },
+    {
+      "action": "click",
+      "target": "{chat_title}",
+      "scope": "#history",
+      "include_lists": true,
+      "retry": 1,
+      "expect_after": "the page title is now {chat_title} and the url contains /c/, meaning that chat is open"
+    }
+  ]
+}

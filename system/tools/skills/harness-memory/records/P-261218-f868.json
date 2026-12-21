@@ -1,0 +1,7 @@
+{
+  "id": "P-261218-f868",
+  "name": "attempts pile up unobserved (30, oldest 2026-10-29): nothing asks the author to observe after testing, the session ends and its owner is gone; 12 are by 'demch' because author detection fell back to the user name, so no agent can be traced; sim gaps flags claude.ai synced-skill bookkeeping files as unrecorded changes",
+  "opened": "2026-12-18",
+  "status": "open",
+  "domain": "harness-memory"
+}

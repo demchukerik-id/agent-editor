@@ -1,0 +1,24 @@
+{
+  "id": "P-261103-25c7",
+  "name": "terminals made in the same instant in a new VS Code window stayed blank",
+  "opened": "2026-11-03",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-03",
+      "by": "Rudius v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "in a fresh window, create the first terminal, wait for its tab, then the rest; check every tab shows and retry the ones that did not.",
+      "why": "In a brand-new window, the first terminal starts VS Code's terminal backend. A second terminal created in the same tick got a blank tab that never ran its command; in a window already running, all opened fine.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

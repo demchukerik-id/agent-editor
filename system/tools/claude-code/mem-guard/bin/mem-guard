@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""mem-guard: keeps one runaway process from taking WSL down.
+
+On 2026-11-14 a TypeScript compile grew to 5.5 GB while other builds ran; the kernel ran out of
+memory and swap, killed it, and systemd then failed init.scope, which holds the tmux server and
+every agent: the whole WSL session dropped. mem-guard acts before the kernel does: when memory
+and swap are nearly gone it ends the largest process that is not an agent, and logs it.
+
+  mem-guard ensure   start the watcher unless one runs (cheap; called from ~/.bashrc)
+  mem-guard run      the watcher itself (one instance, holds a lock)
+  mem-guard status   thresholds, memory now, whether the watcher runs, the last log lines
+  mem-guard check    one pass, prints what it would end (ends nothing)
+
+Env (tests): MEM_GUARD_PROC (a fake /proc), MEM_GUARD_STATE, MEM_GUARD_AVAIL_MB, MEM_GUARD_SWAP_MB,
+MEM_GUARD_MIN_MB, MEM_GUARD_DRY=1 (never signals).
+"""
+import fcntl, os, signal, subprocess, sys, time
+
+PROC = os.environ.get('MEM_GUARD_PROC', '/proc')
+STATE = os.environ.get('MEM_GUARD_STATE', os.path.expanduser('~/.local/state/mem-guard'))
+AVAIL_MB = int(os.environ.get('MEM_GUARD_AVAIL_MB', 700))    # act when less memory than this is available...
+SWAP_MB = int(os.environ.get('MEM_GUARD_SWAP_MB', 1500))     # ...and less swap than this is free
+MIN_MB = int(os.environ.get('MEM_GUARD_MIN_MB', 500))        # never end a process smaller than this
+DRY = os.environ.get('MEM_GUARD_DRY') == '1'
+EVERY, LOG_KEEP = 2, 300
+# Agents, their terminals and the system: never ended, whatever their size.
+PROTECTED = {'claude', 'codex', 'tmux: server', 'tmux', 'bash', 'sh', 'sshd', 'systemd', 'init', 'mem-guard', 'cron', 'dbus-daemon'}
+LOG, LOCK = os.path.join(STATE, 'log'), os.path.join(STATE, 'lock')
+
+
+def meminfo():
+    kb = {}
+    with open(os.path.join(PROC, 'meminfo')) as f:
+        for line in f:
+            k, v = line.split(':', 1)
+            kb[k] = int(v.split()[0])
+    return kb.get('MemAvailable', 0) // 1024, kb.get('SwapFree', 0) // 1024, kb.get('SwapTotal', 0) // 1024
+
+
+def low(avail, swap_free, swap_total):
+    return avail < AVAIL_MB and (swap_total == 0 or swap_free < SWAP_MB)
+
+
+def victim():
+    """(pid, name, MB) of the largest process of this user that is not protected and is at least MIN_MB."""
+    best, me = None, os.getuid()
+    for pid in os.listdir(PROC):
+        if not pid.isdigit() or int(pid) == os.getpid():
+            continue
+        try:
+            fields = dict(l.split(':', 1) for l in open(os.path.join(PROC, pid, 'status')) if ':' in l)
+            if int(fields['Uid'].split()[0]) != me:
+                continue
+            name = fields['Name'].strip()
+            mb = (int(fields.get('VmRSS', '0 kB').split()[0]) + int(fields.get('VmSwap', '0 kB').split()[0])) // 1024
+        except (OSError, KeyError, ValueError, IndexError):
+            continue
+        if name in PROTECTED or mb < MIN_MB:
+            continue
+        if not best or mb > best[2]:
+            best = (int(pid), name, mb)
+    return best
+
+
+def log(text):
+    os.makedirs(STATE, exist_ok=True)
+    try:
+        lines = open(LOG).read().splitlines()[-(LOG_KEEP - 1):]
+    except OSError:
+        lines = []
+    lines.append(time.strftime('%Y-%m-%d %H:%M:%S ') + text)
+    with open(LOG + '.tmp', 'w') as f:
+        f.write('\n'.join(lines) + '\n')
+    os.replace(LOG + '.tmp', LOG)
+
+
+def end(pid, name, mb, avail, swap_free):
+    log(f'{"would end" if DRY else "ended"} {name} (pid {pid}, {mb} MB): {avail} MB available, {swap_free} MB swap free')
+    if DRY:
+        return
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.kill(pid, sig)
+        except OSError:
+            return
+        for _ in range(15):
+            time.sleep(0.2)
+            if not os.path.exists(os.path.join(PROC, str(pid))):
+                return
+    
+
+def note(name, mb):
+    try:  # one line on every agent's pin; best effort
+        subprocess.run(['pinned-buddy-note', '--all', '--id', 'mem-guard', f'Memory was nearly full: mem-guard ended {name} ({mb} MB). The build that ran it failed; run heavy builds one at a time with heavy-run.'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def once():
+    avail, swap_free, swap_total = meminfo()
+    if not low(avail, swap_free, swap_total):
+        return None
+    v = victim()
+    if not v:
+        log(f'low memory ({avail} MB available, {swap_free} MB swap free) and nothing to end')
+        return None
+    end(*v, avail, swap_free)
+    return v
+
+
+def held():
+    os.makedirs(STATE, exist_ok=True)
+    f = open(LOCK, 'a')
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return None
+    return f
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ''
+    if cmd == 'run':
+        lock = held()
+        if not lock:
+            return 0
+        log('watcher started')
+        while True:
+            v = once()
+            if v and not DRY:
+                note(v[1], v[2])
+                time.sleep(5)      # let the memory come back before looking again
+            time.sleep(EVERY)
+    if cmd == 'ensure':
+        lock = held()
+        if lock:
+            lock.close()
+            subprocess.Popen([sys.executable, '-I', os.path.realpath(__file__), 'run'], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return 0
+    if cmd == 'check':
+        avail, swap_free, swap_total = meminfo()
+        v = victim()
+        print(f'{avail} MB available, {swap_free} of {swap_total} MB swap free; low: {low(avail, swap_free, swap_total)}; largest endable: {v}')
+        return 0
+    if cmd == 'status':
+        avail, swap_free, swap_total = meminfo()
+        lock = held()
+        print(f'watcher: {"not running" if lock else "running"}')
+        print(f'acts when under {AVAIL_MB} MB available and under {SWAP_MB} MB swap free; now {avail} MB available, {swap_free} of {swap_total} MB swap free')
+        try:
+            print(''.join(open(LOG).readlines()[-5:]), end='')
+        except OSError:
+            pass
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

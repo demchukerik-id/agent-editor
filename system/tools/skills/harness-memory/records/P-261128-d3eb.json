@@ -1,0 +1,10 @@
+{
+  "id": "P-261128-d3eb",
+  "name": "motion-check record.mjs sends every pressed/held mouse event with buttons=1, so a middle-button (or right) drag is not seen as one by pages that check buttons",
+  "opened": "2026-11-28",
+  "status": "closed",
+  "domain": "motion-check",
+  "notes": [
+    "2026-11-29 closed: backlog pass by Echo, last attempt fixed with nothing missed"
+  ]
+}

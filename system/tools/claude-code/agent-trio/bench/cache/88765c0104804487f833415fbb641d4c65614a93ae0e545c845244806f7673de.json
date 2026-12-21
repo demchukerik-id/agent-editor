@@ -1,0 +1,136 @@
+{
+ "task": "billing",
+ "arm": "trio",
+ "brief": false,
+ "quality": 1.0,
+ "passed": 70,
+ "total": 70,
+ "cost_usd": 1.5022,
+ "wall_s": 239.7,
+ "tokens": {
+  "claude-fable-5-2": {
+   "inputTokens": 6,
+   "outputTokens": 12886,
+   "cacheReadInputTokens": 29880,
+   "cacheCreationInputTokens": 15464
+  },
+  "claude-sonnet-5-5": {
+   "inputTokens": 22,
+   "outputTokens": 8221,
+   "cacheReadInputTokens": 116312,
+   "cacheCreationInputTokens": 25564
+  },
+  "claude-opus-5-5": {
+   "inputTokens": 30,
+   "outputTokens": 10634,
+   "cacheReadInputTokens": 198028,
+   "cacheCreationInputTokens": 35601
+  }
+ },
+ "calls": 7,
+ "steps": [
+  {
+   "id": "plan",
+   "model": "claude-fable-5-2",
+   "cost_usd": 0.7689,
+   "wall_s": 126.6,
+   "turns": 5,
+   "tokens": {
+    "in": 6,
+    "out": 12886,
+    "cache_write": 15464,
+    "cache_read": 29880
+   }
+  },
+  {
+   "id": "build",
+   "task": "catalog",
+   "owner": "sonnet",
+   "model": "claude-sonnet-5-5",
+   "cost_usd": 0.0579,
+   "wall_s": 17.9,
+   "turns": 3,
+   "tokens": {
+    "in": 6,
+    "out": 2499,
+    "cache_write": 7517,
+    "cache_read": 27863
+   }
+  },
+  {
+   "id": "build",
+   "task": "money",
+   "owner": "opus",
+   "model": "claude-opus-5-5",
+   "cost_usd": 0.094,
+   "wall_s": 22.2,
+   "turns": 4,
+   "tokens": {
+    "in": 8,
+    "out": 2010,
+    "cache_write": 5762,
+    "cache_read": 38540
+   }
+  },
+  {
+   "id": "build",
+   "task": "store",
+   "owner": "sonnet",
+   "model": "claude-sonnet-5-5",
+   "cost_usd": 0.0569,
+   "wall_s": 18.2,
+   "turns": 3,
+   "tokens": {
+    "in": 6,
+    "out": 2437,
+    "cache_write": 7424,
+    "cache_read": 28121
+   }
+  },
+  {
+   "id": "build",
+   "task": "invoice",
+   "owner": "opus",
+   "model": "claude-opus-5-5",
+   "cost_usd": 0.1811,
+   "wall_s": 32.2,
+   "turns": 5,
+   "tokens": {
+    "in": 10,
+    "out": 3663,
+    "cache_write": 11951,
+    "cache_read": 60955
+   }
+  },
+  {
+   "id": "build",
+   "task": "cli",
+   "owner": "sonnet",
+   "model": "claude-sonnet-5-5",
+   "cost_usd": 0.0814,
+   "wall_s": 26.5,
+   "turns": 5,
+   "tokens": {
+    "in": 10,
+    "out": 3285,
+    "cache_write": 10623,
+    "cache_read": 60328
+   }
+  },
+  {
+   "id": "review",
+   "model": "claude-opus-5-5",
+   "cost_usd": 0.2621,
+   "wall_s": 50.4,
+   "turns": 6,
+   "tokens": {
+    "in": 12,
+    "out": 4961,
+    "cache_write": 17888,
+    "cache_read": 98533
+   }
+  }
+ ],
+ "error": "",
+ "key": "88765c0104804487f833415fbb641d4c65614a93ae0e545c845244806f7673de"
+}

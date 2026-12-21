@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Browser agent pointer: cursor with its flame soul</title>
+<style>
+  :root { --mono: Consolas, "Cascadia Mono", monospace; --amber: #e2a23c; }
+  html, body { margin: 0; height: 100%; background: #0b0d12; color: #cfc9c1; font: 13px var(--mono); overflow: hidden; }
+  .stage { display: grid; grid-template-rows: 1fr 46px; height: 100%; }
+  .page { position: relative; margin: 16px 16px 0; background: #f6f4ef; color: #2b2622; overflow: hidden; border: 1px solid #2a3440; }
+  .doc { max-width: 640px; margin: 36px auto; font: 15px/1.75 Georgia, serif; }
+  .doc h1 { font: 600 22px/1.3 "Segoe UI", sans-serif; margin: 0 0 14px; }
+  .doc p { margin: 0 0 16px; }
+  .doc .btn { display: inline-block; font: 600 13px "Segoe UI", sans-serif; background: #1d6fd8; color: #fff; padding: 8px 14px; border-radius: 6px; }
+  mark { background: transparent; color: inherit; transition: background .5s; border-radius: 2px; }
+  mark.on { background: rgba(240, 110, 90, .25); }
+  .no-marks mark.on { background: transparent; }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+  .bottom { background: #0d1016; border-top: 1px solid #1c232c; display: flex; align-items: center; gap: 10px; padding: 0 12px; white-space: nowrap; overflow: hidden; color: #8f9aa5; font-size: 12px; }
+  .bottom button { font: 12px var(--mono); background: none; border: 1px solid #56697a; color: #cfc9c1; height: 26px; padding: 0 10px; cursor: pointer; } .bottom button b { color: var(--amber); font-weight: 400; margin-right: 6px; }
+  .tag { color: var(--amber) !important; border: 1px solid var(--amber) !important; height: 22px !important; padding: 0 7px !important; font-size: 11px !important; }
+  .tag.pick { border-style: dotted !important; } .tag.on { background: rgba(226, 162, 60, .16) !important; }
+  .grp { display: flex; align-items: center; gap: 5px; }
+  .badge { margin-left: auto; color: #6f7a85; font-size: 11px; }
+</style></head>
+<body>
+<div class="stage" id="app">
+  <div class="page" id="page">
+    <div class="doc" id="doc">
+      <h1>Order #10451 · gift, ships to Kelowna</h1>
+      <p>The customer paid on <mark>December 11 at 2:26 PM</mark> and asked for gift wrapping. The order holds two items: the Rose Quartz Roller and the <mark>Amethyst Bracelet, size M</mark>. Both are in stock in the Kelowna bin.</p>
+      <p>The shipping label has not been bought yet. FedEx Ground is the chosen service, at <mark>CA$11.50</mark>. The note on the order reads: please do not include the price in the package.</p>
+      <p>Tracking will be sent to the customer once the label is created. The order is tagged <mark>late</mark> because it is older than five days.</p>
+      <p><span class="btn" id="buy">Buy label</span></p>
+    </div>
+    <canvas id="fx"></canvas>
+  </div>
+  <div class="bottom">
+    <button id="d1"><b>1</b>read the order</button><button id="d2"><b>2</b>click Buy label</button><button id="d3"><b>3</b>idle</button>
+    <span class="grp">soul colour: <button class="tag pick on" data-o="col" data-v="olive">agent's colour (olive)</button><button class="tag" data-o="col" data-v="amber">amber</button><button class="tag" data-o="col" data-v="plum">plum</button></span>
+    <span class="grp">code disk: <button class="tag pick on" data-o="disk" data-v="on">on while moving</button><button class="tag" data-o="disk" data-v="off">off</button></span>
+    <span class="grp">noted text: <button class="tag pick on" data-o="marks" data-v="on">marked</button><button class="tag" data-o="marks" data-v="off">off</button></span>
+    <span class="badge">Drift v1.0 · browser agent pointer mockup 2 (soul from Starling's wheel)</span>
+  </div>
+</div>
+<script>
+// The agent's pointer: a small arrow at the exact point it acts on, and its flame soul carried just below it,
+// moving the way the Defense soul moves when you hold it on the upgrade wheel (Starling, 2026-12-13): a soft body on
+// springs whose rows trail and wobble, that breathes, blinks and looks where it goes, with a disk of code characters
+// spinning around it while it travels. A click squashes it and throws a ring of its own colours; when the agent rests
+// it sways in like a leaf and settles.
+const $ = (id) => document.getElementById(id), app = $('app'), page = $('page'), cv = $('fx');
+let ctx, W = 0, H = 0;
+const size = () => { const d = devicePixelRatio || 1, r = page.getBoundingClientRect(); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx = cv.getContext('2d'); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.imageSmoothingEnabled = false; };
+size(); addEventListener('resize', size);
+
+// ---- the soul sprite (Starling's rows; b body, d dark edge, l light, w face, k eyes)
+const ROWS = ['.........l.......', '........bl.......', '.......bbl.......', '......bbl........', '......bbl........', '.....dbbbl.......', '.....dbbbl..b....', '...b.dbbbbl.bb...',
+  '...bbdbbbblbbb...', '..dbbbbbllbbbd...', '..dbbbblwlbbbdb..', '.dbbbblwwllbbbd..', '.dbbblwwwwllbbd..', '.dbblwwwwwwwlbbd.', '.dbblwkwwwkwlbbd.', '.ddblwkwwwkwlbbd.',
+  '..dbblwwwwwlbbd..', '..ddbblwwwlbbdd..', '...ddbblllbbdd...', '.....ddbbbdd.....', '.......ddd.......'];
+const COLORS = { olive: '#7A7F3A', amber: '#C98E3A', plum: '#7E4A6E' };
+const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f)))).join(',') + ')'; };
+let pal, body, eyes;
+function setColour(name) {
+  const base = COLORS[name];
+  pal = { b: shade(base, 1.18), d: shade(base, .72), l: shade(base, 1.5), w: '#d8c7a0', k: '#1a1a1e' };
+  // the body without its eyes (drawn on top, so they blink and look around)
+  body = document.createElement('canvas'); body.width = 17; body.height = ROWS.length;
+  const g = body.getContext('2d'); eyes = [];
+  ROWS.forEach((row, y) => [...row].forEach((c, x) => { if (c === 'k') { eyes.push({ x, y }); c = 'w'; } if (pal[c]) { g.fillStyle = pal[c]; g.fillRect(x, y, 1, 1); } }));
+}
+setColour('olive');
+
+// ---- springs (period r seconds, damping z), sub-stepped like the wheel's carry
+const SUB = 1 / 240, PW = 2.4;   // one sprite pixel on screen
+const spring = (s, t, r, z, dt) => { const k = (2 * Math.PI / r) ** 2, c = 4 * Math.PI * z / r; s.v += (-k * (s.x - t) - c * s.v) * dt; s.x += s.v * dt; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const S = { bx: { x: 200, v: 0 }, by: { x: 200, v: 0 }, rows: ROWS.map(() => ({ x: { x: 0, v: 0 }, y: { x: 0, v: 0 } })), look: { x: 0, v: 0 }, t: 0, blinkAt: 1.5, spin: 0, squash: { x: 0, v: 0 }, moving: 0 };
+const P = { x: 200, y: 160 }, T = { x: 200, y: 160 };   // the pointer, and where the agent sends it
+const GL = '{}()[];=+*<>/.:01#~', BH = ['#a9b7c6', '#cc7832', '#6a8759', '#6897bb', '#ffc66d'];
+const orb = Array.from({ length: 22 }, () => { const rr = 13 + Math.pow(Math.random(), .8) * 26; return { a: Math.random() * 6.283, r: rr, dir: Math.random() < .72 ? 1 : -1, sp: .55 + 18 / rr, ph: Math.random() * 6.283, ch: GL[Math.floor(Math.random() * GL.length)], col: BH[Math.floor(Math.random() * BH.length)], al: .3 + Math.random() * .35, swap: 1 + Math.random() * 4 }; });
+const parts = [];
+let diskOn = true, lastT = 0, settled = 0;
+
+function physics(dt) {
+  // the pointer glides to its target (the agent's move); the soul hangs below-right of it on the same springs
+  const px0 = P.x, py0 = P.y;
+  P.x += (T.x - P.x) * (1 - Math.exp(-dt * 7)); P.y += (T.y - P.y) * (1 - Math.exp(-dt * 7));
+  const speed = Math.hypot(P.x - px0, P.y - py0) / dt;
+  S.moving = speed > 25 ? Math.min(1, S.moving + dt * 3) : Math.max(0, S.moving - dt * 1.2);
+  const bob = Math.sin(S.t * 2 * Math.PI * .7) * 2.4 + Math.sin(S.t * 2 * Math.PI * .7 * 1.618);
+  const tx = P.x + 26, ty = P.y + 74 + bob;
+  const nH = ROWS.length;
+  for (let s = dt; s > 1e-6; s -= SUB) {
+    const h = Math.min(SUB, s), ox = S.bx.x, oy = S.by.x;
+    spring(S.bx, tx, .3, .9, h); spring(S.by, ty, .3, .9, h);
+    const dx = S.bx.x - ox, dy = S.by.x - oy;
+    S.rows.forEach((row, i) => { const up = 1 - i / (nH - 1); row.x.x -= dx * up * .32; row.y.x -= dy * up * .18; spring(row.x, 0, .18 + up * .14, .5, h); spring(row.y, 0, .16 + up * .12, .55, h); });
+    for (let i = nH - 2; i >= 0; i--) { const row = S.rows[i], below = S.rows[i + 1].x.x, lim = PW * .55; if (row.x.x > below + lim) { row.x.x = below + lim; row.x.v *= .5; } else if (row.x.x < below - lim) { row.x.x = below - lim; row.x.v *= .5; } row.y.x = clamp(row.y.x, -PW * .35, PW * .35); }
+    spring(S.look, clamp(S.bx.v / 420, -1, 1), .12, .9, h);
+    spring(S.squash, 0, .22, .35, h);
+  }
+  S.t += dt;
+  S.spin = diskOn ? (S.moving > .2 ? Math.min(1, S.spin + dt * 2) : Math.max(0, S.spin - dt * .9)) : Math.max(0, S.spin - dt * 2);
+}
+function cell(px, py) {
+  const w = 17 * PW, rowH = PW * (1 + .03 * Math.sin(S.t * 2 * Math.PI / 2.9)) * (1 - S.squash.x * .25), r = S.rows[py];
+  const x = Math.round((S.bx.x - w / 2 + r.x.x) * 2) / 2 + px * PW * (1 + S.squash.x * .18) - S.squash.x * 2, y = S.by.x - (ROWS.length - py) * rowH + r.y.x;
+  return { x, y, rowH, w };
+}
+function drawDisk(front) {
+  if (S.spin < .02) return;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const o of orb) {
+    if ((Math.sin(o.a) > 0) !== front) continue;
+    const r = o.r * S.spin + Math.sin(S.t * .8 + o.ph) * 3, x = S.bx.x + Math.cos(o.a) * r * 1.45, y = S.by.x - ROWS.length * PW * .5 + Math.sin(o.a) * r * .38;
+    ctx.font = (front ? 10 : 8) + 'px Consolas, monospace';
+    ctx.globalAlpha = clamp(o.al * (front ? .95 : .45) * S.spin, 0, 1); ctx.fillStyle = o.col; ctx.fillText(o.ch, x, y);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawSoul() {
+  const nH = ROWS.length;
+  // soft shadow on the page
+  ctx.globalAlpha = .12; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(S.bx.x, S.by.x + 10, 15, 4, 0, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
+  drawDisk(false);
+  for (let i = 0; i < nH; i++) { const c = cell(0, i); ctx.drawImage(body, 0, i, 17, 1, c.x, c.y, c.w * (1 + S.squash.x * .18), c.rowH + .5); }
+  const bt = S.t - S.blinkAt, closed = bt > 0 && bt < .14; if (bt > .14) S.blinkAt = S.t + 2.2 + Math.random() * 3.5;
+  const shift = Math.round(S.look.x);
+  ctx.fillStyle = pal.k;
+  for (const e of eyes) { const c = cell(e.x + shift, e.y); closed ? ctx.fillRect(c.x, c.y + c.rowH * .62, PW, c.rowH * .22) : ctx.fillRect(c.x, c.y, PW, c.rowH + .5); }
+  drawDisk(true);
+}
+function drawCursor() {
+  // the arrow's tip is the exact point the agent acts on
+  ctx.save(); ctx.translate(Math.round(P.x), Math.round(P.y));
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 17); ctx.lineTo(4.5, 13); ctx.lineTo(8, 20); ctx.lineTo(10.5, 19); ctx.lineTo(7, 12); ctx.lineTo(12.5, 12); ctx.closePath();
+  ctx.fillStyle = '#161519'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = '#f6f4ef'; ctx.stroke(); ctx.restore();
+}
+function frame(now) {
+  const dt = Math.min(.04, (now - (lastT || now)) / 1000); lastT = now;
+  ctx.clearRect(0, 0, W, H);
+  physics(dt);
+  for (const o of orb) { o.a += o.dir * o.sp * dt; if ((o.swap -= dt) < 0) { o.swap = 1.5 + Math.random() * 4; o.ch = GL[Math.floor(Math.random() * GL.length)]; } }
+  if (S.spin > .5 && Math.random() < dt * 3) { const o = orb[Math.floor(Math.random() * orb.length)]; parts.push({ x: S.bx.x + Math.cos(o.a) * o.r * 1.45, y: S.by.x - 25, vx: (Math.random() - .5) * 60, vy: -10 - Math.random() * 20, life: 0, max: 1, color: o.col, ch: o.ch, drag: 1.4 }); }
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.life += dt; if (p.life >= p.max) { parts.splice(i, 1); continue; }
+    const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; p.x += p.vx * dt; p.y += p.vy * dt;
+    ctx.globalAlpha = Math.pow(1 - p.life / p.max, 1.4) * (p.ch ? .5 : 1); ctx.fillStyle = p.color;
+    if (p.ch) { ctx.font = '9px Consolas, monospace'; ctx.fillText(p.ch, p.x, p.y); } else ctx.fillRect(Math.round(p.x - 1), Math.round(p.y - 1), 2, 2);
+  }
+  ctx.globalAlpha = 1;
+  drawSoul(); drawCursor();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---- what the agent does
+const pageBox = () => page.getBoundingClientRect();
+const at = (el, fx = .5, fy = .5) => { const r = el.getBoundingClientRect(), pb = pageBox(); return [r.left - pb.left + r.width * fx, r.top - pb.top + r.height * fy]; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let run = 0;
+async function moveTo(p, ms) { [T.x, T.y] = p; await wait(ms); }
+async function read() {
+  const my = ++run;
+  document.querySelectorAll('mark').forEach((m) => m.classList.remove('on'));
+  for (const p of document.querySelectorAll('#doc h1, #doc p')) {
+    const r = p.getBoundingClientRect(), pb = pageBox(), lh = 27, lines = Math.max(1, Math.round(r.height / lh));
+    for (let i = 0; i < lines && my === run; i++) {
+      const yy = r.top - pb.top + lh * (i + .7);
+      await moveTo([r.left - pb.left + 10, yy], 280);
+      await moveTo([r.right - pb.left - 30, yy], 950);
+      for (const m of p.querySelectorAll('mark')) { const mr = m.getBoundingClientRect(); if (Math.abs(mr.top + mr.height / 2 - (yy - 8 + pb.top)) < lh / 1.5) m.classList.add('on'); }
+    }
+    if (my !== run) return;
+  }
+}
+async function clickBuy() {
+  run++;
+  await moveTo(at($('buy'), .4, .55), 800);
+  // the click: the soul squashes and throws a ring of its own colours from under the arrow
+  S.squash.v += 9;
+  const cols = [pal.b, pal.l, pal.d, pal.w];
+  for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; parts.push({ x: P.x, y: P.y, vx: Math.cos(a) * 150, vy: Math.sin(a) * 60, life: 0, max: .6, color: cols[i % cols.length], drag: 3 }); }
+  S.rows.forEach((r, i) => { r.y.v += 140 * (i / ROWS.length); });
+}
+async function idle() {
+  const my = ++run, pb = pageBox();
+  while (my === run) { await moveTo([pb.width * (.3 + Math.random() * .4), pb.height * (.25 + Math.random() * .35)], 2200); }
+}
+$('d1').onclick = read; $('d2').onclick = clickBuy; $('d3').onclick = idle;
+document.querySelectorAll('.tag').forEach((t) => t.onclick = () => {
+  document.querySelectorAll(`.tag[data-o="${t.dataset.o}"]`).forEach((o) => o.classList.toggle('on', o === t));
+  if (t.dataset.o === 'col') setColour(t.dataset.v);
+  else if (t.dataset.o === 'disk') diskOn = t.dataset.v === 'on';
+  else app.classList.toggle('no-marks', t.dataset.v === 'off');
+});
+setTimeout(read, 500);
+if (location.hash === '#test') setTimeout(() => { document.title = (document.querySelectorAll('mark.on').length >= 3 && eyes.length === 4) ? 'TEST OK' : 'TEST FAIL'; }, 17000);
+</script>
+</body></html>

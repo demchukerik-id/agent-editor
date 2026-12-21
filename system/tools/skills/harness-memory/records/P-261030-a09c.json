@@ -1,0 +1,10 @@
+{
+  "id": "P-261030-a09c",
+  "name": "the indexer crashed WSL",
+  "opened": "2026-10-30",
+  "status": "closed",
+  "domain": "project process",
+  "notes": [
+    "2026-11-29 closed: attempt 1 fixed, nothing missed"
+  ]
+}

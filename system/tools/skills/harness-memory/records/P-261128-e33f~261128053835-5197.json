@@ -1,0 +1,28 @@
+{
+  "aid": "261128053835-5197",
+  "at": "2026-11-28",
+  "by": "Calla v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "tools",
+  "what": "icon is the sender's own pinned-buddy mascot: Agent Mascots COLRv0 font (pinned-buddy plugin/fonts), 2 chars in Private Use Area-B per mascot+color, installed per Windows user and added to the editor terminal fontFamily; robot icon only without a pin or the font; detectors match [ + robot or PUA-B (also agent_audit)",
+  "why": "Erik 2026-11-28 after #1: 'it needs to be an actual agent's icon like a mascot'; text cannot carry images, a font can",
+  "files": [
+    "~/.smux/bin/tmux-bridge",
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/fonts/mascot_font.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/fonts/install-mascot-font.sh",
+    "~/agent-editor/tools/skills/agent-audit/scripts/agent_audit.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_who.py"
+  ],
+  "predicted": [
+    "after an editor restart the receiving chat shows the sender's mascot in its pin colors, no seam, one cell per char",
+    "PUA-A collision avoided: no Nerd Font icon appears instead of the mascot",
+    "send time within 150 ms of baseline (measured 1110 vs 1046)"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [],
+    "missed": [],
+    "note": "Codex: its app-server runs hooks and tools with the TMUX_PANE of the pane that started it, so the inbound hook found no inbox and a Codex reply came as [robot %dead-pane]. Fixed: inbound scans all inbox files by header; the sender pane of a Codex chat comes from its pin (CODEX_THREAD_ID). Live: Codex Brisk replied as [mascot Brisk] 10."
+  },
+  "backfilled": false
+}

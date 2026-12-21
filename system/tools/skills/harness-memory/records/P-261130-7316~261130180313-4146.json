@@ -1,0 +1,31 @@
+{
+  "aid": "261130180313-4146",
+  "at": "2026-11-30",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "PreToolUse hook agent-login-guard.sh blocks Read/Grep/Glob/Edit/Write and Bash naming ~/.config/agent-logins, except 'agent-login ...'",
+  "why": "Erik's passwords sit in a plaintext file; only the tool may read it",
+  "files": [
+    "~/.claude/hooks/agent-login-guard.sh",
+    "~/.claude/settings.json",
+    "~/agent-editor/tools/skills/agent-login/SKILL.md",
+    "~/.claude/skills/agent-login",
+    "~/.claude/hooks/agent-login-guard.sh",
+    "~/agent-editor/tools/skills/agent-login"
+  ],
+  "predicted": [
+    "an agent's Read or cat of the accounts file is refused with a pointer to agent-login list; agent-login itself and other commands are unaffected"
+  ],
+  "observed": {
+    "at": "2026-11-30",
+    "fixed": [
+      "live: Bash listing of the folder blocked with the agent-login hint; piped tests: Read and cat blocked (exit 2), 'agent-login list' and unrelated commands pass"
+    ],
+    "missed": [
+      "Codex has no equivalent hook yet; a deliberate bypass (docker, interop) is still possible (F5)"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

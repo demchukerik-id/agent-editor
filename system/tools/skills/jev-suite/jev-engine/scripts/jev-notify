@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""jev-notify: a Windows notification when a Jev bot needs Erik.
+
+    jev-notify --source "FedEx export" --problem "1Password is locked." \
+               --fix "Type your password in the 1Password prompt." \
+               --then "Retrying every 15 min until 13:00." \
+               [--unlock-1password] [--key fedex-1password]
+    jev-notify --test
+
+Shows a Windows toast through a hidden powershell.exe, so no window opens. With
+--unlock-1password the toast has one button, "Open 1Password", which opens the 1Password
+app (its own onepassword:// link, registered by the 1Password package; nothing of ours is
+registered in Windows), where Erik types the master password. That toast stays on screen
+until it is clicked or closed with the x. Without the flag it is a plain notification. The same --key is shown at most once per --every minutes
+(default 15). Never put a secret in the text.
+
+Rule for every Jev bot: whenever a person is needed (1Password locked or asking for a
+sign-in, a site login expired, Chrome closed), call this. Jev bots do not use Slack.
+"""
+import argparse, json, os, shutil, subprocess, sys, time
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+STATE = Path.home() / ".cache/jev/notify.json"
+# Windows PowerShell is registered in Start, so Windows accepts toasts under its app id.
+APP_ID = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe"
+# systemd services (the weekly timers) have no Windows tools on PATH, so use the full path.
+POWERSHELL = shutil.which("powershell.exe") or "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+OP_LINK = "onepassword://"   # registered by the 1Password package; opens the app (its lock screen when locked)
+
+
+def ascii_xml(text: str) -> str:
+    """XML-escape and turn every non-ASCII character into a numeric entity, so the text
+    survives PowerShell 5 reading stdin in the OEM code page (emoji came out garbled)."""
+    return "".join(ch if ord(ch) < 128 else f"&#{ord(ch)};" for ch in escape(text, {'"': "&quot;"}))
+
+
+def toast_xml(source, problem, fix, then, unlock=False):
+    head = chr(0x26A0) + " Jev needs you " + chr(0x00B7) + " " + source
+    lines = [f"<text>{ascii_xml(head)}</text>", f"<text>{ascii_xml(problem)}</text>"]
+    body = " ".join(x for x in (fix, then) if x)
+    if body:
+        lines.append(f"<text>{ascii_xml(body)}</text>")
+    actions = ""
+    if unlock:
+        actions = '<action content="Open 1Password" activationType="protocol" arguments="' + ascii_xml(OP_LINK) + '"/>'
+    return ('<toast' + (' scenario="reminder"' if unlock else "") + '><visual><binding template="ToastGeneric">' + "".join(lines)
+            + '</binding></visual><audio src="ms-winsoundevent:Notification.Default"/>'
+            + "<actions>" + actions + "</actions></toast>")
+
+
+def show(xml: str) -> int:
+    ps = (
+        "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;"
+        "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null;"
+        "$x = New-Object Windows.Data.Xml.Dom.XmlDocument; $x.LoadXml([Console]::In.ReadToEnd());"
+        f"$n = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{APP_ID}');"
+        "$n.Show([Windows.UI.Notifications.ToastNotification]::new($x)); 'setting=' + $n.Setting"
+    )
+    r = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps],
+                       input=xml, capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        print(f"jev-notify: toast failed: {r.stderr.strip()[:300]}", file=sys.stderr)
+    setting = r.stdout.strip().removeprefix("setting=")
+    if r.returncode == 0 and setting not in ("Enabled", ""):
+        print(f"jev-notify: Windows says notifications are {setting}", file=sys.stderr)   # e.g. DisabledForUser
+    return r.returncode
+
+
+def due(key: str, every_min: float) -> bool:
+    try:
+        seen = json.loads(STATE.read_text())
+    except Exception:
+        seen = {}
+    now = time.time()
+    if key and now - seen.get(key, 0) < every_min * 60:
+        return False
+    seen[key] = now
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(seen))
+    return True
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--source", default="Jev")
+    ap.add_argument("--problem")
+    ap.add_argument("--fix", default="")
+    ap.add_argument("--then", default="")
+    ap.add_argument("--key", default="")
+    ap.add_argument("--every", type=float, default=15, help="minutes between repeats of one key")
+    ap.add_argument("--unlock-1password", action="store_true",
+                    help="add an Open 1Password button that opens the 1Password app")
+    ap.add_argument("--test", action="store_true")
+    a = ap.parse_args()
+    if a.test:
+        a.source, a.problem = "FedEx export (test)", "1Password is locked."
+        a.fix, a.then = "Type your password in the 1Password prompt.", "Retrying every 15 min until 13:00."
+        a.unlock_1password = True
+    if not a.problem:
+        ap.error("--problem is required")
+    if not due(a.key, a.every):
+        print(f"jev-notify: {a.key} already shown in the last {a.every:g} min")
+        return 0
+    return show(toast_xml(a.source, a.problem, a.fix, a.then, a.unlock_1password))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

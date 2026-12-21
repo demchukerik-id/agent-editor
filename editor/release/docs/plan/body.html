@@ -1,0 +1,166 @@
+<div class="wrap">
+  <div class="hdr">
+    <span class="hdr-title">Agent Editor · public beta</span>
+    <span class="rule"></span>
+    <span class="pill">plan 2026-11-09</span>
+    <span class="pill">private · invite only · free</span>
+    <button class="btn" id="theme">dark</button>
+  </div>
+
+  <h1 class="hero1">One download, a setup screen that installs the rest, and <em>weekly updates from a private GitHub repo, no server</em>.</h1>
+  <p class="sub1">Plan by Caesar from 4 research reports. The editor is ready to package. Most of the work is the setup around it.</p>
+
+  <nav class="toc">
+    <a href="#pic"><span class="n2">1</span>the picture</a><a href="#needs"><span class="n2">2</span>decided</a>
+    <a href="#parts"><span class="n2">3</span>key parts</a><a href="#first"><span class="n2">4</span>first run</a>
+    <a href="#ships"><span class="n2">5</span>what ships</a><a href="#order"><span class="n2">6</span>build order</a>
+    <a href="#risks"><span class="n2">7</span>risks</a>
+  </nav>
+
+  <section id="pic">
+    <div class="label"><span class="step">1</span>the picture</div>
+    <h2>You publish once a week. GitHub holds the files. Each user's editor fetches the update itself.</h2>
+    <div class="diagram">
+      <svg viewBox="0 0 980 320" xmlns="http://www.w3.org/2000/svg">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <rect class="zone" x="12" y="18" width="236" height="292"/><text class="zt" x="24" y="36">your pc · once a week</text>
+        <rect class="zone" x="268" y="18" width="314" height="292"/><text class="zt" x="280" y="36">github · private repo · free</text>
+        <rect class="zone" x="602" y="18" width="366" height="292"/><text class="zt" x="614" y="36">a user's pc</text>
+
+        <g class="node" data-tip-title="build" data-tip="The build you already run, plus one new step that packs the app into a normal Windows installer. One command."><rect class="box" x="40" y="58" width="180" height="64"/><text class="tb" x="54" y="84">Build + installer</text><text class="s" x="54" y="102">one command, ~5 min</text></g>
+        <g class="node" data-tip-title="publish" data-tip="Uploads the installer, writes the version file and the patch notes you typed. This is the moment users start getting the update."><rect class="box v" x="40" y="200" width="180" height="64"/><text class="tb" x="54" y="226">Publish</text><text class="s" x="54" y="244">upload + patch notes</text></g>
+
+        <g class="node" data-tip-title="installer" data-tip="The setup file, about 165 MB, stored in the private repo. Free. Only invited people and the app itself can fetch it."><rect class="box" x="286" y="58" width="130" height="64"/><text class="tb" x="298" y="84">Installer</text><text class="s" x="298" y="102">about 165 MB</text></g>
+        <g class="node" data-tip-title="version file" data-tip="A small text file that says which version is the newest and where its installer is. Every editor reads it to see if it is behind."><rect class="box v" x="434" y="58" width="130" height="64"/><text class="tb" x="446" y="84">Version file</text><text class="s" x="446" y="102">what is newest</text></g>
+        <g class="node" data-tip-title="download page" data-tip="The front page of the private repo, visible to invited people only."><rect class="box" x="286" y="200" width="130" height="64"/><text class="tb" x="298" y="226">Download page</text><text class="s" x="298" y="244">one page</text></g>
+        <g class="node" data-tip-title="patch notes" data-tip="One short text file per version. Shown on the site and inside the editor after each update."><rect class="box c" x="434" y="200" width="130" height="64"/><text class="tb" x="446" y="226">Patch notes</text><text class="s" x="446" y="244">one file a week</text></g>
+
+        <g class="node" data-tip-title="agent editor" data-tip="The editor checks the version file by itself, downloads the new installer in the background and switches on the next restart. The updater is already in the app. It is switched off today."><rect class="box v" x="620" y="58" width="158" height="64"/><text class="tb" x="632" y="84">Agent Editor</text><text class="s" x="632" y="102">updates itself</text></g>
+        <g class="node" data-tip-title="setup screen" data-tip="Opens on first start. Installs what is missing step by step and can be run again later as Repair setup."><rect class="box" x="796" y="58" width="158" height="64"/><text class="tb" x="808" y="84">Setup screen</text><text class="s" x="808" y="102">first start, re-runnable</text></g>
+        <g class="node" data-tip-title="browser" data-tip="The user opens the page once and downloads the installer. After that the editor updates itself."><rect class="box" x="620" y="200" width="158" height="64"/><text class="tb" x="632" y="226">Browser</text><text class="s" x="632" y="244">downloads once</text></g>
+        <g class="node" data-tip-title="own Linux box" data-tip="A separate Linux environment named AgentEditor inside WSL, with tmux, Claude Code, Codex and our scripts. It does not touch a Linux the user already has, and uninstalling removes it cleanly."><rect class="box c" x="796" y="200" width="158" height="64"/><text class="tb" x="808" y="226">Own Linux box</text><text class="s" x="808" y="244">tmux · Claude · Codex</text></g>
+
+        <g color="var(--dim)">
+          <path class="wire" d="M130,122 V200" marker-end="url(#ar)"/>
+          <path class="wire" d="M220,232 H286" marker-end="url(#ar)"/>
+          <path class="wire" d="M351,264 V292 H699 V264" marker-end="url(#ar)"/>
+          <path class="wire" d="M699,200 V122" marker-end="url(#ar)"/>
+          <path class="wire" d="M778,90 H796" marker-end="url(#ar)"/>
+          <path class="wire" d="M875,122 V200" marker-end="url(#ar)"/>
+        </g>
+        <g color="var(--violet)"><path class="wire v" d="M564,90 H620" marker-end="url(#ar)"/></g>
+        <g color="var(--cyan)"><path class="wire c dash" d="M499,200 V160 H660 V122" marker-end="url(#ar)"/></g>
+        <text class="wl" x="138" y="165">then</text><text class="wl" x="232" y="224">push</text>
+        <text class="wl" x="440" y="306">first download</text><text class="wl" x="706" y="184">installs</text>
+        <text class="wl" x="572" y="82">weekly</text><text class="wl" x="512" y="150">notes after update</text>
+        <text class="wl" x="882" y="165">sets up</text>
+      </svg>
+    </div>
+  </section>
+
+  <section id="needs">
+    <div class="label"><span class="step">2</span>decided</div>
+    <h2>Private, invite only and free. You set those three. I decided the rest.</h2>
+    <div class="needs">
+      <div><span class="c">D1</span><div><b>One private GitHub repo holds the installers, version file and patch notes</b><p>No source code in it. Free. Your decision.</p></div></div>
+      <div><span class="c">D2</span><div><b>You invite a tester by adding their GitHub username to that repo</b><p>They need a free GitHub account. Removing them ends their access to new downloads. Your decision.</p></div></div>
+      <div><span class="c">D3</span><div><b>The download page is the repo's front page, seen only by invited people</b><p>A public website waits until you open the beta.</p></div></div>
+      <div><span class="c">D4</span><div><b>The app carries a read-only key for that one repo, so updates work without a login</b><p>A private repo refuses anonymous downloads. Someone who has the installer could extract the key and read the installers and notes, nothing else. If it leaks, an update swaps the key.</p></div></div>
+      <div><span class="c">D5</span><div><b>Unsigned installer</b><p>The free option. Testers click "More info, Run anyway" once. PCs with Smart App Control block it.</p></div></div>
+      <div><span class="c">D6</span><div><b>The app gets its own Linux box, the first beta ships the core only, the name stays Agent Editor</b><p>Users with an existing Ubuntu can pick it. Voice, dictation and the browser bridge come later.</p></div></div>
+    </div>
+  </section>
+
+  <section id="parts">
+    <div class="label"><span class="step">3</span>key parts</div>
+    <h2>Eight parts. Five reuse what exists. Three are new work: setup screen, a "New agent" button, and removing your personal paths.</h2>
+    <div class="pt">
+      <div class="hd"><span>code</span><span>part</span><span>my recommendation</span><span>why, and what lost</span><span>size</span></div>
+      <div><span class="c">P1</span><b>Installer</b><span class="rec">Normal Windows setup file, built from today's build with one extra step. Per user, no admin.<span class="ver ok">compiler is already in the build tree</span></span><span class="why">Same installer type VS Code uses. Store packaging and other installer tools lost: more work, no gain.</span><span class="tag c">small</span></div>
+      <div><span class="c">P2</span><b>Weekly updates</b><span class="rec">Switch on the updater that is already inside the app and point it at a version file on GitHub.<span class="ver ok">checked in the source</span></span><span class="why">No server, no cost, no updater code of ours. Updates install in the background and apply on restart.</span><span class="tag c">small</span></div>
+      <div><span class="c">P3</span><b>Patch notes</b><span class="rec">One short file per version. Opens in the editor after each update and from the gear menu. Same file feeds the site.</span><span class="why">Today the app would show Microsoft's notes, and only on big version jumps. About 10 changed lines.</span><span class="tag c">small</span></div>
+      <div><span class="c">P4</span><b>Download page</b><span class="rec">The private repo's front page: what it is, requirements, download, patch notes, known issues, where to report bugs.</span><span class="why">Invite only rules out a public site for now. Google Apps Script lost: it cannot hold the installer or check invites for free.</span><span class="tag c">small</span></div>
+      <div><span class="c">P5</span><b>Setup screen</b><span class="rec">Inside the editor on first start: checks the PC, installs WSL, the Linux box, tmux, Claude Code and Codex, then asks the user to sign in. Re-runnable as "Repair setup".<span class="ver">not tested on a clean PC</span></span><span class="why">Doing this inside the installer lost: WSL must be set up as the real user, and a restart in the middle has to resume.</span><span class="tag g">large</span></div>
+      <div><span class="c">P6</span><b>Start an agent</b><span class="rec">A "New agent" button in the editor (Claude or Codex), plus a clear message when setup is not finished.</span><span class="why">Today the first agent is started by typing a command in a shell. A stranger sees empty panels.</span><span class="tag g">medium</span></div>
+      <div><span class="c">P7</span><b>Your setup, made portable</b><span class="rec">Collect the core scripts, hooks, plugin and tmux settings into one versioned package the app installs into the Linux box and updates with each release.</span><span class="why">Today they point into your <code>demch</code> and OneDrive folders and sit in 6 private repos plus folders with no git.</span><span class="tag g">large</span></div>
+      <div><span class="c">P8</span><b>Legal and trust</b><span class="rec">Own app id, licence files, "not affiliated" line, no Microsoft store or Microsoft-only extensions, Claude Code fetched from Anthropic on the user's PC and never bundled.</span><span class="why">The 6 hover sounds in the Agents grid come from Dota 2 and get replaced. Unsigned for the beta (D5).</span><span class="tag c">small</span></div>
+    </div>
+  </section>
+
+  <section id="first">
+    <div class="label"><span class="step">4</span>first run</div>
+    <h2>What a new user does: download, install, approve one Windows prompt, maybe restart, sign in twice.</h2>
+    <div class="steps">
+      <div><span class="n">01</span><b>Download and install</b>From the private repo, about 165 MB. No admin rights.<br><span class="tag g">user</span></div>
+      <div><span class="n">02</span><b>PC check</b>Windows version, free disk, WSL state. About 2 s.<br><span class="tag c">automatic</span></div>
+      <div><span class="n">03</span><b>Install WSL if missing</b>One Windows permission prompt, announced first.<br><span class="tag g">one click</span></div>
+      <div><span class="n">04</span><b>Restart if Windows asks</b>Only on PCs that never had WSL. Setup continues by itself after.<br><span class="tag g">user</span></div>
+      <div><span class="n">05</span><b>Linux box</b>Downloads Ubuntu (371 MB), creates the box.<br><span class="tag c">automatic</span></div>
+      <div><span class="n">06</span><b>Tools</b>tmux, git and our package.<br><span class="tag c">automatic</span></div>
+      <div><span class="n">07</span><b>Claude Code and Codex</b>Fetched from Anthropic and OpenAI. Codex optional.<br><span class="tag c">automatic</span></div>
+      <div><span class="n">08</span><b>Sign in</b>Each vendor's own sign-in, in a terminal. We never see the login.<br><span class="tag g">user</span></div>
+      <div><span class="n">09</span><b>Check</b>Every row green, or the failed row with Retry.<br><span class="tag c">automatic</span></div>
+      <div><span class="n">10</span><b>First agent</b>"New agent" opens the first tab.<br><span class="tag g">one click</span></div>
+    </div>
+    <div class="resbar">Estimate, not measured: 5 to 8 min when WSL is already there · 15 to 20 min with a restart</div>
+  </section>
+
+  <section id="ships">
+    <div class="label"><span class="step">5</span>what ships</div>
+    <h2>The core ships. Features that need keys, a GPU or Chrome come later. Your business tools stay out.</h2>
+    <div class="three">
+      <div class="in"><h4>In the first beta</h4><ul>
+        <li><b>Editor</b> with your removed-features build</li>
+        <li><b>Agent tabs</b> with outlines and restore</li>
+        <li><b>Agent Files</b> and <b>Agent Sessions</b></li>
+        <li><b>Agents grid</b></li>
+        <li><b>Pins</b> (mascot, name, version)</li>
+        <li><b>New, rename, close, resume agent</b></li>
+        <li><b>Setup screen</b> and <b>patch notes</b></li>
+      </ul></div>
+      <div class="opt"><h4>Later, as add-ons</h4><ul>
+        <li><b>Voice</b>: needs an ElevenLabs key</li>
+        <li><b>Dictation</b>: 3.8 GB, NVIDIA GPU only</li>
+        <li><b>Browser bridge</b>: Chrome setup, token</li>
+        <li><b>Method skills</b>: project-run, task-benchmark, double-check</li>
+        <li><b>Agent audit and auto-cleanup</b></li>
+      </ul></div>
+      <div class="out"><h4>Left out</h4><ul>
+        <li>pc-link, remote-bridge, co-test</li>
+        <li>Jev and MMH skills</li>
+        <li>Slack, Supabase, Composio connections</li>
+        <li>Your settings, themes, memory, keys</li>
+        <li>Dota sounds, tmax (no licence)</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section id="order">
+    <div class="label"><span class="step">6</span>build order</div>
+    <h2>Seven steps. Six end with a test I run myself. The last one is yours.</h2>
+    <div class="ph">
+      <div class="hd"><span>code</span><span>step</span><span>what gets built</span><span>how it is proven</span></div>
+      <div><span class="c">A1</span><b>Installer and updates</b><span>Own app id, installer step, updater on, version file.</span><span>Install version 1 in a throwaway copy, publish version 2 to a test location, watch it update itself.</span></div>
+      <div><span class="c">A2</span><b>Portable package</b><span>Core scripts, hooks, plugin and tmux settings in one package, no personal paths.</span><span>A search for <code>demch</code>, OneDrive and your PC names finds nothing in what ships.</span></div>
+      <div><span class="c">A3</span><b>Setup screen</b><span>The 10 first-run steps, resume after restart, Repair setup.</span><span>Run it in a fresh Linux box on this PC, without touching your Ubuntu.</span></div>
+      <div><span class="c">A4</span><b>New agent button</b><span>Start Claude or Codex from the editor, clear message when setup is missing.</span><span>Clicked for real in a throwaway editor on a test tmux session.</span></div>
+      <div><span class="c">A5</span><b>Patch notes and page</b><span>Notes in the app, the download page, the weekly publish command.</span><span>Front page read as an invited test account would see it.</span></div>
+      <div><span class="c">A6</span><b>Clean-PC rehearsal</b><span>Whole flow as a second Windows user on this PC, which starts with no Linux box.</span><span>From download to first agent tab, with a log of every step.</span></div>
+      <div class="you"><span class="c">A7</span><b>You: new computer</b><span>Open the repo page, download, install, sign in.</span><span>First agent tab opens. One week later the update arrives with its patch notes.</span></div>
+    </div>
+  </section>
+
+  <section id="risks">
+    <div class="label"><span class="step">7</span>risks</div>
+    <h2>Five open risks. R1 and R2 decide how smooth the first run is.</h2>
+    <div class="limits">
+      <div><span class="ic2"><svg class="ico"><use href="#i-warn"/></svg></span><div><b>R1 · Installing WSL from inside an app is the least proven step</b><p>Docker Desktop and similar tools make the user enable WSL by hand. We go further. If it proves unreliable, the setup screen falls back to showing the one command to run.</p></div></div>
+      <div><span class="ic2"><svg class="ico"><use href="#i-warn"/></svg></span><div><b>R2 · Pins may not load for other people</b><p>The pin feature uses a Claude Code plugin interface. I could not confirm that everyone's Claude Code has it. If not, the beta ships without the mascot in the chat and keeps names in the tabs.</p></div></div>
+      <div><span class="ic2"><svg class="ico"><use href="#i-warn"/></svg></span><div><b>R3 · Unsigned installer, and a key inside the app</b><p>Windows shows a warning on first install, and Smart App Control blocks it. Updates inside the app are expected to skip the warning (not verified). The read-only key can be extracted from the app. It opens installers and notes only.</p></div></div>
+      <div><span class="ic2"><svg class="ico"><use href="#i-warn"/></svg></span><div><b>R4 · Claude Code and Codex change every week</b><p>Agent Files and the spawn checks read their screens and transcripts. A vendor update can break a panel on users' PCs before you notice. The weekly update is the fix path.</p></div></div>
+      <div><span class="ic2"><svg class="ico"><use href="#i-warn"/></svg></span><div><b>R5 · Anthropic's terms</b><p>Running Anthropic's own installer on the user's PC, with the user's own sign-in, reads as allowed. That is my reading of their terms, not their statement. Worth one email to Anthropic before a wide launch.</p></div></div>
+    </div>
+  </section>
+
+  <footer class="foot2"><span>Caesar v1.0 · research in release/docs/research</span><span>updated 2026-11-09</span></footer>
+</div>

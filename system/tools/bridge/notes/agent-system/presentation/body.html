@@ -1,0 +1,368 @@
+<div class="wrap">
+  <div class="hdr">
+    <span class="hdr-title">work · Browser agent system</span>
+    <span class="rule"></span>
+    <span class="pill ok">status 2026-10-25 22:10</span>
+    <span class="pill">build review</span>
+    <button class="btn" id="theme">dark</button>
+  </div>
+
+  <nav class="toc">
+    <a href="#where"><span class="n2">1</span>where it stands</a><a href="#needs"><span class="n2">2</span>needs you</a>
+    <a href="#how"><span class="n2">3</span>how it works</a><a href="#skills"><span class="n2">4</span>skills</a>
+    <a href="#requests"><span class="n2">5</span>each request</a><span class="sep"></span><a href="#tree">files</a>
+  </nav>
+
+  <!-- 1 · WHERE IT STANDS -->
+  <section id="where">
+    <div class="label"><span class="step">1</span>where it stands</div>
+    <h2>12 requests. Login and alerts work live. Load tests and cleanup are still open.</h2>
+    <div class="key" style="margin:0 0 10px">
+      <span><span class="seg"><i class="ok"></i></span><b>verified</b> seen working live</span>
+      <span><span class="seg"><i class="bt"></i></span><b>built</b> tests pass, not tried live</span>
+      <span><span class="seg"><i class="op"></i></span><b>open</b> not built or not tested</span>
+      <span><span class="seg"><i class="no"></i></span><b>decided against</b> with a reason</span>
+      <span style="margin-left:auto">one square = one detail of the request · click a row to open it</span>
+    </div>
+    <div class="rq">
+      <div class="hd"><span>code</span><span>request</span><span>details by status</span><span>status</span></div>
+      <a class="r" href="#r1"><span class="c">R1</span><span class="t">Sign in to my accounts with 1Password<small>Katana, Shopify, ShipStation, Wasp, FedEx, Slack</small></span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r2"><span class="c">R2</span><span class="t">Alert box on my screen<small>blue box, 5 s, hover holds it, Open goes to the tab</small></span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r3"><span class="c">R3</span><span class="t">Agents know I oversee their work<small>stop and tell me after anything hard to undo</small></span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r4"><span class="c">R4</span><span class="t">Name, color, delete after 5 h<small>tab group and claude.ai chat</small></span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r5"><span class="c">R5</span><span class="t">Alert when the Claude extension needs sign-in</span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r6"><span class="c">R6</span><span class="t">Up to 10 agents, low PC load</span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r7"><span class="c">R7</span><span class="t">Tab hygiene skill</span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r8"><span class="c">R8</span><span class="t">Skills for browser agents and terminal agents</span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r9"><span class="c">R9</span><span class="t">Website documentation records</span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r10"><span class="c">R10</span><span class="t">Two partner agents, every detail tested</span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r11"><span class="c">R11</span><span class="t">Sign accounts in before a browser agent starts<small>skill + fast tool for terminal agents</small></span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r12"><span class="c">R12</span><span class="t">This page and an html-file skill</span><span class="seg"></span><span class="pill"></span></a>
+    </div>
+  </section>
+
+  <!-- 2 · NEEDS YOU -->
+  <section id="needs">
+    <div class="label"><span class="step">2</span>needs you</div>
+    <h2>Three things only you can do</h2>
+    <div class="needs">
+      <div><span class="c">N1</span><div><b>Reload the bridge extension in chrome://extensions</b><p>Its code changed at 21:13. The bridge Chrome started at 20:18 and still runs the older code. The sign-in page check (R5) needs the new code.</p></div></div>
+      <div><span class="c">N2</span><div><b>Hover over the next alert and watch it close</b><p>Hover hold and the animation are only tested off-screen. Your eye is the test (R2).</p></div></div>
+      <div><span class="c">N3</span><div><b>Decide when to free 3 GB of RAM for the load test</b><p>The PC had 0.4 to 1.4 GB free all evening. Until 3 GB is free, no extra agents start and the 10-agent test (R6) cannot run.</p></div></div>
+    </div>
+  </section>
+
+  <!-- 3 · HOW IT WORKS -->
+  <section id="how">
+    <div class="label"><span class="step">3</span>how it works</div>
+    <h2>The terminal agent prepares the browser, the browser agent does the task, you only see what you allowed</h2>
+    <div class="diagram">
+      <svg viewBox="0 0 980 320" xmlns="http://www.w3.org/2000/svg">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <rect class="zone" x="12" y="18" width="438" height="292"/><text class="zt" x="24" y="36">wsl · tmux</text>
+        <rect class="zone" x="470" y="18" width="320" height="292"/><text class="zt" x="482" y="36">bridge chrome · work@ profile</text>
+        <rect class="zone" x="806" y="18" width="162" height="292"/><text class="zt" x="818" y="36">your screen</text>
+        <g class="node" data-tip-title="terminal agent" data-tip="Claude Code or Codex, the agent you talk to in the terminal. It opens a browser agent named after the task, makes sure the sites are signed in, then sends the task in plain words."><rect class="box" x="30" y="58" width="170" height="64"/><text class="tb" x="44" y="84">Terminal agent</text><text class="s" x="44" y="102">opens the agent</text><text class="s" x="44" y="115">sends the task</text></g>
+        <g class="node" data-tip-title="bridge-login · tool" data-tip="A command, not a skill. The terminal agent runs it to sign your accounts in on the bridge Chrome before the browser agent starts."><rect class="box v" x="30" y="200" width="170" height="64"/><text class="tb" x="44" y="226">bridge-login</text><text class="s" x="44" y="244">tool · signs sites in</text><text class="s" x="44" y="257">with 1Password</text></g>
+        <g class="node" data-tip-title="bridge server · app" data-tip="A program that runs all the time in WSL. It carries tasks and replies between the agents, names and cleans up browser agents, and decides when you get an alert."><rect class="box" x="250" y="112" width="180" height="96"/><text class="tb" x="264" y="138">Bridge server</text><text class="s" x="264" y="156">name + color</text><text class="s" x="264" y="170">5 h cleanup</text><text class="s" x="264" y="184">watches for events</text></g>
+        <g class="node" data-tip-title="browser agent" data-tip="Claude in Chrome, working in the side panel of a tab. It does the task it was sent. Its first message names the skills it should use: user-oversight and tab-hygiene (section 4)."><rect class="box v" x="490" y="58" width="130" height="64"/><text class="tb" x="504" y="84">Browser agent</text><text class="s" x="504" y="102">Claude in Chrome</text><text class="s" x="504" y="115">does the task</text></g>
+        <g class="node" data-tip-title="site tab" data-tip="The website the task is about (Katana, Shopify, ShipStation, Wasp, FedEx, Slack), open in the agent's own colored tab group."><rect class="box" x="644" y="58" width="128" height="64"/><text class="tb" x="658" y="84">Site tab</text><text class="s" x="658" y="102">signed in</text><text class="s" x="658" y="115">own tab group</text></g>
+        <g class="node" data-tip-title="1Password list" data-tip="The list of saved logins 1Password shows under a login box. Claude in Chrome cannot open or see this list. So bridge-login clicks the login box itself, picks your login from the list, and 1Password fills in the password. Nobody else sees it."><rect class="box g" x="644" y="200" width="128" height="64"/><text class="tb" x="658" y="226">1Password</text><text class="s" x="658" y="244">list of logins</text><text class="s" x="658" y="257">fills the password</text></g>
+        <g class="node" data-tip-title="gmail" data-tip="Used only when a site emails a sign-in code. bridge-login opens Gmail in the same Chrome, searches all mail including spam, reads the code from the email subject, types it in and closes the Gmail tab."><rect class="box" x="490" y="200" width="130" height="64"/><text class="tb" x="504" y="226">Gmail</text><text class="s" x="504" y="244">sign-in codes</text><text class="s" x="504" y="257">all mail</text></g>
+        <g class="node" data-tip-title="alert · app" data-tip="The box at the bottom center of your screen. A Windows program that is always running shows it in about 0.1 s. It only shows the kinds of messages you allowed."><rect class="box c" x="822" y="58" width="130" height="64"/><text class="tb" x="836" y="84">Alert</text><text class="s" x="836" y="102">allowed kinds only</text><text class="s" x="836" y="115">Open · Done</text></g>
+        <g class="node" data-tip-title="you" data-tip="You click Open to jump to the tab, or a button like Done to answer. The answer goes back to the agent that asked."><rect class="box" x="822" y="200" width="130" height="64"/><text class="tb" x="836" y="226">You</text><text class="s" x="836" y="244">click Open</text><text class="s" x="836" y="257">or answer</text></g>
+        <g color="var(--dim)">
+          <path class="wire" d="M200,90 H225 V140 H250" marker-end="url(#ar)"/>
+          <path class="wire" d="M115,122 V200" marker-end="url(#ar)"/>
+          <path class="wire" d="M430,140 H460 V90 H490" marker-end="url(#ar)"/>
+          <path class="wire" d="M620,90 H644" marker-end="url(#ar)"/>
+          <path class="wire" d="M708,200 V122" marker-end="url(#ar)"/>
+          <path class="wire" d="M887,122 V200" marker-end="url(#ar)" marker-start="url(#ar)"/>
+        </g>
+        <g color="var(--violet)"><path class="wire v" d="M200,232 H225 V292 H708 V264" marker-end="url(#ar)"/><path class="wire v" d="M555,292 V264" marker-end="url(#ar)"/></g>
+        <g color="var(--cyan)"><path class="wire c dash" d="M340,112 V48 H887 V58" marker-end="url(#ar)"/></g>
+        <text class="wl" x="123" y="165">runs first</text><text class="wl" x="206" y="132">task</text><text class="wl" x="436" y="82">types it</text>
+        <text class="wl" x="716" y="165">fills</text><text class="wl" x="300" y="305">clicks the login box · reads the emailed code</text>
+        <text class="wl" x="706" y="43">event → alert</text><text class="wl" x="893" y="165">answer back</text>
+      </svg>
+    </div>
+    <div class="legend wide">
+      <span><i class="bdg">1</i><span><b>Terminal agent</b>The agent you talk to (Claude Code or Codex). Before a browser task it opens a browser agent named after the task, runs bridge-login so the sites are already signed in, then sends the task in plain words.</span></span>
+      <span><i class="bdg">2</i><span><b>bridge-login <span class="ty tool">tool</span></b>A command the terminal agent runs, not a skill. It clicks the login box so 1Password shows your saved logins, picks the right one, and 1Password fills the password. If the site emails a code, it reads it from Gmail. The browser agent cannot do this because it cannot see the 1Password list.</span></span>
+      <span><i class="bdg">3</i><span><b>Bridge server <span class="ty app">app</span></b>A program that runs all the time in WSL. It carries tasks and replies between the agents. It names and colors each agent's tab group, deletes the agent and its chat 5 h after it opened, and watches for moments that need you: a sign-in page, a question waiting for your OK, the extension signed out, or an agent that stopped after a mistake.</span></span>
+      <span><i class="bdg">4</i><span><b>Alert <span class="ty app">app</span></b>The box at the bottom center of your screen, shown by a Windows program that is always running. It only shows the kinds of messages you allowed. Open brings the exact Chrome tab to the front. Buttons such as Done send your answer back to the agent that asked.</span></span>
+    </div>
+  </section>
+
+  <!-- 4 · SKILLS -->
+  <section id="skills">
+    <div class="label"><span class="step">4</span>skills</div>
+    <h2>Four skills: two teach the browser agent, two teach the terminal agent</h2>
+    <div class="skills">
+      <div class="skc">
+        <div class="top"><b>user-oversight</b><span class="ty skill">skill</span><span class="tag">for the browser agent</span></div>
+        <div class="what"><p>Tells the browser agent that you send and watch its tasks, so it does routine steps without asking each time.</p><p>Before anything hard to undo (delete, send, pay, submit) it asks first. If something went wrong it stops and writes "I stopped because ...", which shows you an alert.</p></div>
+        <dl><dt>where</dt><dd>claude.ai account you@gmail.com · <code>skills/browser-agent/user-oversight/SKILL.md</code></dd><dt>status</dt><dd>uploaded, loads when the first message names it (R3)</dd></dl>
+        <details><summary>read the full skill</summary><div class="full"><!--md:~/agent-editor/tools/bridge/skills/browser-agent/user-oversight/SKILL.md--></div></details>
+      </div>
+      <div class="skc">
+        <div class="top"><b>tab-hygiene</b><span class="ty skill">skill</span><span class="tag">for the browser agent</span></div>
+        <div class="what"><p>Keeps the browser agent's tabs few and tidy, because several agents share one PC.</p><p>It works only in its own tab group, keeps at most 3 site tabs open (5 is the hard limit) and closes tabs when it is done with them.</p></div>
+        <dl><dt>where</dt><dd>claude.ai account you@gmail.com · <code>skills/browser-agent/tab-hygiene/SKILL.md</code></dd><dt>status</dt><dd>uploaded (R7)</dd></dl>
+        <details><summary>read the full skill</summary><div class="full"><!--md:~/agent-editor/tools/bridge/skills/browser-agent/tab-hygiene/SKILL.md--></div></details>
+      </div>
+      <div class="skc">
+        <div class="top"><b>browser-login</b><span class="ty skill">skill</span><span class="tag">for the terminal agent</span></div>
+        <div class="what"><p>Teaches the terminal agent the order for any task on a site that needs a login: open the browser agent in the work@ profile, run the bridge-login tool for the sites, and only then send the task.</p><p>The skill explains the steps. The bridge-login tool does the signing in.</p></div>
+        <dl><dt>where</dt><dd><code>skills/browser-login/SKILL.md</code></dd><dt>status</dt><dd>installed for Claude Code and Codex at 22:07, not yet used by an agent (R11)</dd></dl>
+        <details><summary>read the full skill</summary><div class="full"><!--md:~/agent-editor/tools/bridge/skills/browser-login/SKILL.md--></div></details>
+      </div>
+      <div class="skc">
+        <div class="top"><b>html-file</b><span class="ty skill">skill</span><span class="tag">for the terminal agent</span></div>
+        <div class="what"><p>Teaches an agent to make pages like this one in the design of your Apps Script guides.</p><p>It holds the shared design files, your own Apps Script pages as references, the rules for how much goes on a page, good and bad examples, and a log of your feedback.</p></div>
+        <dl><dt>where</dt><dd><code>~/agent-editor/tools/skills/html-file/SKILL.md</code></dd><dt>status</dt><dd>installed, updated after each feedback round (R12)</dd></dl>
+        <details><summary>read the full skill</summary><div class="full"><!--md:~/agent-editor/tools/skills/html-file/SKILL.md--></div></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 · EACH REQUEST -->
+  <section id="requests">
+    <div class="label"><span class="step">5</span>each request</div>
+    <h2>Your words, what they became, and the status of every detail</h2>
+    <div class="bar2"><button class="btn" data-all="details.req" data-open="1">open all</button><button class="btn" data-all="details.req" data-open="0">close all</button></div>
+
+    <details class="req" id="r1">
+      <summary><span class="c">R1</span><h3>Sign in to my accounts with 1Password</h3><span class="pill"></span><span class="sub">The bridge signs in for the browser agent. Passwords never pass through any agent.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"when ever i work i have 1password logged in ... if 1password is unavailable he need to start the website. if it's unavailable then i should receive a message"</blockquote>
+          <div><span class="k">became</span>The browser agent cannot use 1Password, so <b>the bridge-login tool signs in for it</b> through the 1Password list.</div></div>
+        <ul class="nu">
+          <li class="no"><span><b>The agent clicks the 1Password fill itself.</b> <span data-tip="5 tries, also after a page refresh and after you restarted 1Password: the agent sees only the 1Password icon. Its clicks do not open the list and its screenshots never show it.">Its clicks never open the list.</span></span></li>
+          <li class="ok"><span><b>The bridge does the login.</b> It clicks the login box, 1Password shows the saved logins, the bridge picks one, 1Password fills and submits. <span data-tip="LOG 2026-10-25: Katana, Wasp, FedEx, ShipStation (work-user), Shopify (user1@, with the authenticator code) all signed in this way.">5 sites by hand</span></span></li>
+          <li class="ok"><span><b>Only the you@work.example profile</b> has working 1Password. Login tasks open the agent there.</span></li>
+          <li class="ok"><span><b>Saved login per site</b> in <code>logins.json</code>. When several fit, an alert asks you once and saves the answer. <span data-tip="ShipStation: old-user was deactivated, the alert asked, you answered work-user.">Used once</span></span></li>
+          <li class="ok"><span><b>Codes sent by email</b> are read from Gmail and typed in. <span data-tip="Slack: 1Password filled work@, you ticked the robot check, the bridge opened Gmail, read 'Slack confirmation code: [code]' from the subject and typed it.">Slack signed in</span></span></li>
+          <li class="bt"><span><b>Search all mail, including spam</b>, not only the inbox. In the tool, not used live yet.</span></li>
+          <li class="ok"><span><b>Robot checks go to you.</b> An alert with Open. It closes by itself once the box is ticked. The bridge never solves them.</span></li>
+          <li class="bt"><span><b>Automatic loop:</b> the agent says "I can't sign in to &lt;site&gt;", the server runs bridge-login and tells the agent "You're signed in now, please continue." <span data-tip="test_detector_events: 12 tests with a fake login tool, 3 runs in a row. Not yet triggered by a real agent.">Tests only</span></span></li>
+          <li class="bt"><span><b>Last fallback:</b> if the login still fails, a sign-in alert with Open to that tab.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r2">
+      <summary><span class="c">R2</span><h3>Alert box on my screen</h3><span class="pill"></span><span class="sub">A Windows program that is always running shows the box about 0.1 s after an agent asks.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"poping up for 5 seconds if ... my mouse hovers over it, the message should stay ... make sure that the animation is smooth ... a button that ... puts google chrome up front and correct tab"</blockquote>
+          <div><span class="k">became</span>The <b>alert</b>, sent with the <code>bridge-notify</code> command. Called "popup" until 2026-10-25.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>Rounded blue box, bottom center.</b> On your screen since the first questions from agents.</span></li>
+          <li class="bt"><span><b>5 s, hover holds it</b> until the mouse leaves. <span data-tip="tests/test_notify_host.py 6/6, three runs, shown off-screen. Your own hover is the real test (N2).">Off-screen tests only</span></span></li>
+          <li class="op"><span><b>Smooth animation.</b> <span data-tip="Measured at 240 Hz: usually one missed frame (8 ms) right at the start, plus rare single misses. Target: no gap after the first frame. claude-pane-21 is working on it.">One dropped frame at the start</span></span></li>
+          <li class="ok"><span><b>Open brings the exact tab forward.</b> The first try opened the wrong tab. Fixed, and your retest passed.</span></li>
+          <li class="ok"><span><b>Only messages you allowed.</b> 7 kinds in <code>notify.json</code>. Any other kind is refused and logged.</span></li>
+          <li class="ok"><span><b>Questions with answer buttons.</b> Your click is typed back into the agent that asked.</span></li>
+          <li class="ok"><span><b>DO alert</b> (you act, then confirm): stays until you click Done. You clicked Open and Done.</span></li>
+          <li class="bt"><span><b>LOOK alert</b> (you only need to see a tab): closes 3 s after Open. Tests only.</span></li>
+          <li class="ok"><span><b>Closes by itself when your action is detected</b> (box ticked, login page gone). A tab merely being in front never counts as done.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r3">
+      <summary><span class="c">R3</span><h3>Agents know I oversee and authorize their work</h3><span class="pill"></span><span class="sub">The user-oversight skill, plus an alert that stays when an agent stops after a mistake.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"even though the message comes from you, i'm over looking the actions and authorize them ... if there is an action done accidentally ... agent can stop and notify me"</blockquote>
+          <div><span class="k">became</span>The <b>user-oversight</b> skill (section 4), written in your voice.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>user-oversight skill</b> on the claude.ai account you@gmail.com. <span data-tip="Test X1: in a fresh chat, 'Please use my user-oversight skill' loads it and the agent uses the skill's exact phrases.">Loads when named</span> in the first message of a new chat.</span></li>
+          <li class="no"><span><b>Skills on the ops@ account</b> (work profile). You answered No. Agents there get the same text as an attached file.</span></li>
+          <li class="ok"><span><b>Attaching a file to the agent works.</b> <span data-tip="G1 run 1: the file was set on the panel's file input, the chip showed, the agent quoted the unique line zebra-1792984807.">Agent quoted a line from it</span></span></li>
+          <li class="op"><span><b>An attach command</b> for terminal agents is not built yet.</span></li>
+          <li class="bt"><span><b>"I stopped because ..."</b> gives you an alert that stays, with Open. The staged mistake test is not run yet.</span></li>
+          <li class="ok"><span><b>Agents run in "Automatically approve"</b> mode, as you approved.</span></li>
+          <li class="op"><span><b>New agents inherit that mode.</b> Not checked yet.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r4">
+      <summary><span class="c">R4</span><h3>Name each agent after its task, color its group, delete it after 5 h</h3><span class="pill"></span><span class="sub">open-panel --name, and a cleanup check in the server every minute. The 5 h count starts at open.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"named over the task that he is doing ... colored (group in chrome) ... after 5h of that agent being opened i want that agent to be removed. both as tab (group) in chrome and chat in claude.ai"</blockquote>
+          <div><span class="k">became</span>The <code>--name</code> option of open-panel, and a cleanup check in the bridge server.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>Task name on the agent and its tab group.</b> <span data-tip="lead-p1-check2: group renamed and colored blue within 3 s.">Live in 3 s</span></span></li>
+          <li class="ok"><span><b>Colors may repeat</b> (your call; Chrome has 9).</span></li>
+          <li class="bt"><span><b>Least-used color</b> for each new group. 3 agents getting 3 colors is not tested yet.</span></li>
+          <li class="bt"><span><b>Deleted 5 h after open</b>, chat and tab group. An agent mid-reply is deleted right after it finishes. <span data-tip="24 cleanup tests. Codex's review found 7 bugs (closing other agents' tabs, deleting a panel reused after a Chrome restart, and others), all fixed with tests. The live 2-minute test is not run.">24 tests, not run live</span></span></li>
+          <li class="bt"><span><b>Past 5 h but waiting for your OK:</b> one alert that stays. Deleted after you answer.</span></li>
+          <li class="no"><span><b>Keep agents with a reply in the last 10 min.</b> Dropped because it conflicts with "5 h from open".</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r5">
+      <summary><span class="c">R5</span><h3>Alert when the Claude extension needs me to sign in</h3><span class="pill"></span><span class="sub">Two checks in the bridge. One alert for all agents, never one per agent.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"when the claude extension panel if i need to login into it for agent to continue working then i should receive a popup notification there too"</blockquote>
+          <div><span class="k">became</span>Two checks in the bridge server and the bridge extension.</div></div>
+        <ul class="nu">
+          <li class="bt"><span><b>Signed-out check:</b> a side panel without its claude.ai page for 5 s, then one read of the page text. <span data-tip="Testing it means signing out of claude.ai, which stops every agent in that profile. It must run in a separate test profile, never in yours.">Live test needs a test profile</span></span></li>
+          <li class="bt"><span><b>Sign-in page check:</b> when an agent's group goes idle on a page with a password box (it checks the box exists, never reads it). Needs the extension reload (N1).</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r6">
+      <summary><span class="c">R6</span><h3>Up to 10 browser agents with minimal load on the PC</h3><span class="pill"></span><span class="sub">A 3 GB free-RAM rule before any extra agent, and a tool that measures the real load.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"making sure we can have maybe up 10 browser agents running at the same time ... is there a way to go around it ... if we can't achieve that yet we can stop this idea for now"</blockquote>
+          <div><span class="k">became</span>The <code>bridge-ram-check</code> and <code>bridge-load</code> tools.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>No new Chrome settings needed.</b> The two that keep hidden windows working were already in the bridge launcher.</span></li>
+          <li class="op"><span><b>Agents keep working when covered, minimized or on another desktop.</b> The live tests are not run.</span></li>
+          <li class="ok"><span><b>RAM rule: 3 GB free</b>, else a plain message. <span data-tip="Live: 1.5 GB free, the check refused with a plain message.">Refused live at 1.5 GB</span></span></li>
+          <li class="op"><span><b>That message as an alert when opening an agent is refused.</b> Not connected yet.</span></li>
+          <li class="ok"><span><b>Load measuring</b>: one process, a reading every 2 s, under 0.5% CPU.</span></li>
+          <li class="op"><span><b>Proven maximum (1, 2, 3, 5, 8, 10 agents).</b> Blocked: the PC had 0.4 to 1.4 GB free (N3).</span></li>
+          <li class="no"><span><b>Headless Chrome, spoofing, extra settings.</b> Unsafe or unsupported. Only setups that pass tests count.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r7">
+      <summary><span class="c">R7</span><h3>Tab hygiene skill</h3><span class="pill"></span><span class="sub">The tab-hygiene skill. Enforcement by the extension is planned, not built.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"we also need to have a skill for browser agent to keep his tabs clean and organized"</blockquote>
+          <div><span class="k">became</span>The <b>tab-hygiene</b> skill (section 4).</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>tab-hygiene skill</b> on claude.ai: own group only, at most 3 site tabs (5 hard limit), reuse before opening, close when done.</span></li>
+          <li class="op"><span><b>The extension unloads idle tabs</b> an agent owns and protects the ones in use. Not built.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r8">
+      <summary><span class="c">R8</span><h3>Skills for browser agents and for terminal agents</h3><span class="pill"></span><span class="sub">Two browser-agent skills on claude.ai, one terminal skill installed, one still to write.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"we can have 2 skills 1 for browser agent and 1 for you ... browser agents should always get skill that are best fit for them"</blockquote>
+          <div><span class="k">became</span>The skills in section 4.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>Browser agents:</b> user-oversight and tab-hygiene, uploaded to you@gmail.com.</span></li>
+          <li class="ok"><span><b>Rule found:</b> name the skill in the first message of a new chat. A chat started before the upload cannot load it.</span></li>
+          <li class="bt"><span><b>Terminal agents: browser-login</b> skill installed at 22:07, not yet used by an agent.</span></li>
+          <li class="op"><span><b>Terminal agents: browser-agent-ops</b> (open, name, send the task, read events, delete). Not written.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r9">
+      <summary><span class="c">R9</span><h3>Website documentation records</h3><span class="pill"></span><span class="sub">Deferred by you until real use shows what is worth keeping.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"decide which information worth recording and which is not. this decision can come later not right now. after some testing used of browser agents. dont rush"</blockquote>
+          <div><span class="k">became</span>Only short notes are collected for now.</div></div>
+        <ul class="nu">
+          <li class="no"><span><b>Recorded site docs, made automatically after 5 visits in 2 days.</b> Deferred. <code>OBSERVATIONS.md</code> has 2 Katana notes.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r10">
+      <summary><span class="c">R10</span><h3>Two partner agents, every detail tested</h3><span class="pill"></span><span class="sub">claude-pane-21 builds, codex-pane-22 builds and reviews, the lead reruns every test.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"create 1 claude agent and 1 codex agents ... even the smallest ones need to be looked through ... test all features and make sure they all work"</blockquote>
+          <div><span class="k">became</span>A team of three: lead claude-pane-20, claude-pane-21, codex-pane-22.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>claude-pane-21:</b> alert, event checks, names and cleanup. <b>codex-pane-22:</b> load measuring, RAM rule, bridge-login, reviews.</span></li>
+          <li class="ok"><span><b>Reviews caught 7 bugs</b> in the cleanup code before it ran on your agents. All fixed with tests.</span></li>
+          <li class="op"><span><b>Nothing committed yet.</b> 11 changed and about 30 new files in browser-claude-bridge.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r11">
+      <summary><span class="c">R11</span><h3>Sign accounts in before a browser agent starts</h3><span class="pill"></span><span class="sub">The bridge-login tool with --ensure, and the browser-login skill that tells agents when to run it.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"a skill for terminal agent to make sure to get those accounts opened for browser agents ... a tool that will allow you to do this process as fast as possible"</blockquote>
+          <div><span class="k">became</span>A tool: <code>bridge-login &lt;agent&gt; --ensure &lt;sites&gt;</code>. A skill: browser-login (section 4).</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>The tool checks each site and signs in only when needed.</b> All 5 sites in one call take 13 to 18 s. <span data-tip="Final run: Katana, Shopify, ShipStation, Wasp, FedEx, 3 runs in a row, all pass (18.45, 12.85, 13.07 s, 23 MB RAM). 41 tests. Wasp fresh sign-in passed. Two runs at once are kept apart by a lock.">3 runs in a row passed</span></span></li>
+          <li class="bt"><span><b>browser-login skill</b>: open the agent in the work@ profile, run the tool, then send the task. Installed, not yet used by an agent.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r12">
+      <summary><span class="c">R12</span><h3>This page and an html-file skill</h3><span class="pill"></span><span class="sub">This page, in your Apps Script design, and the html-file skill (section 4).</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"easy for me a human to follow, process the information, see pieces of information that is most important"</blockquote>
+          <div><span class="k">became</span>Round 2 of this page after your feedback.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>Built in the work design system</b> your Apps Script pages share.</span></li>
+          <li class="ok"><span><b>Your own pages inside the skill</b> as references for agents: 30 Apps Script pages (FedEx guide left out), with a guide to which page shows which pattern.</span></li>
+          <li class="bt"><span><b>This page.</b> Round 2, waiting for your feedback.</span></li>
+          <li class="bt"><span><b>html-file skill</b>, updated after each round of feedback.</span></li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
+  <div class="part">reference<i></i></div>
+
+  <!-- FILES -->
+  <section id="tree">
+    <div class="label">files</div>
+    <h2>Where everything sits, and what kind of thing each file is</h2>
+    <div class="key" style="margin:0 0 10px">
+      <span><span class="ty tool">tool</span> a command you or an agent runs</span>
+      <span><span class="ty skill">skill</span> instructions an agent reads</span>
+      <span><span class="ty app">app</span> runs by itself in the background</span>
+      <span><span class="ty code">code</span> part of a tool or app</span>
+      <span><span class="ty conf">settings</span> a file you can edit</span>
+    </div>
+    <div class="ftree">
+      <div class="grp"><div class="gh"><b>scripts/</b><span>commands</span><span>~/agent-editor/tools/bridge/scripts/</span></div><div>
+        <div class="f" data-tip-title="how to use" data-tip="~/agent-editor/tools/bridge/scripts/bridge-login katana-export --ensure katana shopify"><span class="n">bridge-login<i>new</i></span><span><span class="ty tool">tool</span></span><span class="p"><span class="rc">R1 R11</span>signs sites in with 1Password, reads emailed codes</span></div>
+        <div class="f"><span class="n">_bridge_login.py<i>new</i></span><span><span class="ty code">code</span></span><span class="p"><span class="rc">R1</span>the inside of bridge-login</span></div>
+        <div class="f" data-tip-title="how to use" data-tip='bridge-notify --kind request --from %20 "Unlock 1Password" --button Done'><span class="n">bridge-notify<i>new</i></span><span><span class="ty tool">tool</span></span><span class="p"><span class="rc">R2</span>sends you an alert, gets your answer back</span></div>
+        <div class="f" data-tip-title="how to use" data-tip="~/agent-editor/tools/bridge/scripts/bridge-ram-check katana-export"><span class="n">bridge-ram-check<i>new</i></span><span><span class="ty tool">tool</span></span><span class="p"><span class="rc">R6</span>says no when less than 3 GB is free</span></div>
+        <div class="f" data-tip-title="how to use" data-tip="~/agent-editor/tools/bridge/scripts/bridge-load --samples 3"><span class="n">bridge-load<i>new</i></span><span><span class="ty tool">tool</span></span><span class="p"><span class="rc">R6</span>measures RAM and CPU every 2 s</span></div>
+        <div class="f" data-tip-title="how to use" data-tip="browser-bridge open-panel --account you@work.example --name katana-export"><span class="n">browser-bridge · bridge-open-panel<i>changed</i></span><span><span class="ty tool">tool</span></span><span class="p"><span class="rc">R4</span>opens an agent with <code>--name</code></span></div>
+        <div class="f"><span class="n">bridge-close-panel<i>changed</i></span><span><span class="ty tool">tool</span></span><span class="p"><span class="rc">R4</span>deletes an agent without taking your screen</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>server/</b><span>the bridge server</span><span>~/agent-editor/tools/bridge/server/</span></div><div>
+        <div class="f"><span class="n">server.py<i>changed</i></span><span><span class="ty app">app</span></span><span class="p"><span class="rc">R2–R5</span>names, 5 h cleanup, events, alert answers, sign-in loop</span></div>
+        <div class="f"><span class="n">panel_meta.py<i>new</i></span><span><span class="ty code">code</span></span><span class="p"><span class="rc">R4</span>remembers each agent's name and open time</span></div>
+        <div class="f"><span class="n">detectors.py<i>new</i></span><span><span class="ty code">code</span></span><span class="p"><span class="rc">R3 R5</span>spots waiting, signed out, sign-in page, stopped</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>windows/</b><span>runs on Windows</span><span>~/agent-editor/tools/bridge/windows/</span></div><div>
+        <div class="f"><span class="n">notify/host.cs · send.cs<i>new</i></span><span><span class="ty app">app</span></span><span class="p"><span class="rc">R2</span>the alert program, always running</span></div>
+        <div class="f"><span class="n">bridge-load.ps1<i>new</i></span><span><span class="ty code">code</span></span><span class="p"><span class="rc">R6</span>Windows side of bridge-load</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>ui/extension/</b><span>the bridge's own Chrome extension</span><span>~/agent-editor/tools/bridge/ui/extension/</span></div><div>
+        <div class="f"><span class="n">background.js<i>changed</i></span><span><span class="ty app">app</span></span><span class="p"><span class="rc">R4</span>reports each agent's tabs to the server</span></div>
+        <div class="f"><span class="n">login_watch.js<i>new</i></span><span><span class="ty code">code</span></span><span class="p"><span class="rc">R5</span>spots a sign-in page on an idle agent (needs N1)</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>skills/</b><span>section 4</span><span>~/agent-editor/tools/bridge/skills/</span></div><div>
+        <div class="f"><span class="n">browser-agent/user-oversight/<i>new</i></span><span><span class="ty skill">skill</span></span><span class="p"><span class="rc">R3</span>browser agent · also on claude.ai</span></div>
+        <div class="f"><span class="n">browser-agent/tab-hygiene/<i>new</i></span><span><span class="ty skill">skill</span></span><span class="p"><span class="rc">R7</span>browser agent · also on claude.ai</span></div>
+        <div class="f"><span class="n">browser-login/<i>new</i></span><span><span class="ty skill">skill</span></span><span class="p"><span class="rc">R11</span>terminal agent · installed</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>your settings</b><span>~/.config/claude-web-bridge/ and config/</span></div><div>
+        <div class="f"><span class="n">notify.json<i>new</i></span><span><span class="ty conf">settings</span></span><span class="p"><span class="rc">R2</span>which alerts you allow</span></div>
+        <div class="f"><span class="n">logins.json<i>new</i></span><span><span class="ty conf">settings</span></span><span class="p"><span class="rc">R1</span>which login to use per site</span></div>
+        <div class="f"><span class="n">config/login-sites.json<i>new</i></span><span><span class="ty conf">settings</span></span><span class="p"><span class="rc">R11</span>each site's login page and signed-in page</span></div>
+        <div class="f"><span class="n">panel-meta.json<i>new</i></span><span><span class="ty code">code</span></span><span class="p"><span class="rc">R4</span>written by the server: open agents and open times</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>other</b><span>~/agent-editor/tools/bridge/</span></div><div>
+        <div class="f"><span class="n">tests/<i>new</i></span><span><span class="ty code">code</span></span><span class="p">12 test suites for all of the above</span></div>
+        <div class="f"><span class="n">notes/agent-system/<i>new</i></span><span><span class="ty conf">notes</span></span><span class="p">plan, log, research, evidence, this page</span></div>
+      </div></div>
+    </div>
+    <p class="note">Hover a tool to see how to run it.</p>
+  </section>
+
+  <footer class="foot2"><span>work IT · browser agent system · lead claude-pane-20 · claude-pane-21 · codex-pane-22 · every status from notes/agent-system/LOG.md</span><span>updated 2026-10-25 22:10</span></footer>
+</div>

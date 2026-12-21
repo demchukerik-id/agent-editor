@@ -1,0 +1,25 @@
+{
+  "aid": "261218174559-be79",
+  "at": "2026-12-18",
+  "by": "Wynn v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "agent-tabs",
+  "what": "agent-spawn request_tab resolves AGENT_TAB_BELOW: 1/yes/me -> caller's tab, %N -> that pane's session, unknown name -> caller's tab with a warning",
+  "why": "Erik 2026-12-18: the 'cannot move below 1' error must not recur; the tool should make the sensible choice",
+  "files": [
+    "~/agent-editor/tools/claude-code/browser-claude-bridge/scripts/agent-spawn",
+    "~/agent-editor/tools/bridge/scripts/agent-spawn"
+  ],
+  "predicted": [
+    "a spawn with AGENT_TAB_BELOW=1 or a pane id opens under the caller with no editor error; tested resolution for 1, yes, %552, %550, a name, an unknown name"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "live: AGENT_TAB_BELOW=me spawn of Kestrel wrote below=claude-pane-550 (log), no pop-up"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

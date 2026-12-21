@@ -1,0 +1,52 @@
+{
+  "name": "canadapost-invoice-pdf",
+  "description": "Canada Post Billing and Payments (MMH business profile, customer 0009543439): open the invoice list, switch to the Paid tab, find the row whose Document is {doc} (16 digits with leading zeros, paging forward if needed), open its row menu and click Download PDF of invoice, so Chrome saves invoice-0009543439-{doc}.pdf to Downloads. Chrome must be set to Download PDFs (chrome://settings/content/pdfDocuments), or the PDF opens in a tab. Never signs in: if the session expired the list never loads and step 1 stops, so the caller asks Erik to sign in by hand (the sign-in page has reCAPTCHA). Never pays, disputes or changes settings. Selectors surveyed 2026-09-29 by a Claude-in-Chrome agent (canada-post-reporting-project/docs/jev-canada-post-invoice-download.md). Run with --account erik@mymagichealer.com.",
+  "start_url": "https://www.canadapost-postescanada.ca/fam-gcf/en/billing-and-payments/invoices",
+  "params": [
+    "doc"
+  ],
+  "private": true,
+  "steps": [
+    {
+      "action": "wait_until",
+      "js": "location.pathname.includes('/billing-and-payments/invoices') && !!document.querySelector('div[role=tab]') && (!!document.querySelector('table.hg-table tbody tr') || /You have no invoices/i.test(document.body.innerText))",
+      "timeout": 45,
+      "expect_after": "the Canada Post Billing and Payments invoice list is open and signed in (Unpaid and Paid tabs are shown). If the session expired, Canada Post shows its sign-in page instead and this step times out."
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('div[role=tab]')].find(t => (t.innerText || '').trim() === 'Paid') || null",
+      "skip_if": "[...document.querySelectorAll('div[role=tab]')].some(t => (t.innerText || '').trim() === 'Paid' && t.getAttribute('aria-selected') === 'true')",
+      "done_if": "[...document.querySelectorAll('div[role=tab]')].some(t => (t.innerText || '').trim() === 'Paid' && t.getAttribute('aria-selected') === 'true')",
+      "done_wait": 10,
+      "expect_after": "the Paid tab is selected (the list always opens on Unpaid)"
+    },
+    {
+      "action": "wait_until",
+      "js": "document.querySelectorAll('table.hg-table tbody tr').length > 0 && /Showing results/i.test(document.body.innerText)",
+      "timeout": 30,
+      "expect_after": "the Paid invoice table has rows and its footer reads Showing results"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const want = '{doc}'.replace(/^0+/, ''); const rows = [...document.querySelectorAll('table.hg-table tbody tr')]; const row = rows.find(tr => { const td = tr.querySelectorAll('td')[1]; return td && (td.innerText || '').replace(/\\D/g, '').replace(/^0+/, '') === want; }); if (row) return true; const now = Date.now(); if (!window.__jevPageAt || now - window.__jevPageAt > 4000) { const next = document.querySelector('button[aria-label=\"Next page\"]'); if (next && !next.disabled) { next.click(); window.__jevPageAt = now; } } return false; })()",
+      "timeout": 40,
+      "expect_after": "the row for document {doc} is on screen (the list pages forward with Next page until it appears; newest invoices are on page 1)"
+    },
+    {
+      "action": "click_js",
+      "js": "(() => { const want = '{doc}'.replace(/^0+/, ''); const row = [...document.querySelectorAll('table.hg-table tbody tr')].find(tr => { const td = tr.querySelectorAll('td')[1]; return td && (td.innerText || '').replace(/\\D/g, '').replace(/^0+/, '') === want; }); return row ? row.querySelector('button[aria-label=\"Action Button\"]') : null; })()",
+      "done_if": "[...document.querySelectorAll('[role=menuitem]')].some(m => /Download PDF of invoice/i.test(m.textContent || ''))",
+      "done_wait": 6,
+      "expect_after": "the row menu for {doc} is open and offers Download PDF of invoice. The kebab is picked by its aria-label, never the first button in the row: migrated rows have a footnote button before it."
+    },
+    {
+      "action": "click_js",
+      "js": "[...document.querySelectorAll('[role=menuitem]')].find(m => /Download PDF of invoice/i.test(m.textContent || '')) || null",
+      "reclick": false,
+      "done_if": "![...document.querySelectorAll('[role=menuitem]')].some(m => /Download PDF of invoice/i.test(m.textContent || ''))",
+      "done_wait": 8,
+      "expect_after": "the row menu closed after Download PDF of invoice was clicked. The click is never repeated (a second click would save the PDF twice). A browser download leaves no trace on the page, so the caller checks Downloads for invoice-0009543439-{doc}.pdf"
+    }
+  ]
+}

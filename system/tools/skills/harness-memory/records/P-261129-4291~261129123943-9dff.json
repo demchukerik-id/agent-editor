@@ -1,0 +1,28 @@
+{
+  "aid": "261129123943-9dff",
+  "at": "2026-11-29",
+  "by": "Quill v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "tabs",
+  "what": "new Stop hook agent-tab-front (Claude settings.json and Codex hooks.json): finds the chat's pane through agent-peer-intro.sh's resolver (Codex hooks run under a shared daemon with the wrong TMUX_PANE), queues agent-tabs focus {name: tmux session, keepFocus:true}; skipped while dictating",
+  "why": "the user, 2026-11-29: whoever responds comes to the front; the only sender was the voice reveal",
+  "files": [
+    "~/.claude/scripts/agent-tab-front",
+    "~/.claude/settings.json",
+    "~/.codex/hooks.json"
+  ],
+  "predicted": [
+    "every finished reply (Claude or Codex, speaking or not) shows that agent's tab in its group within ~2 s, keyboard stays where the user types; Codex needs the user's one-time hook approval"
+  ],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "hook run as Lark's pane queued focus; agent-tabs ran it at 19:43:11 (log 'focus claude-pane-1332 keepFocus'); skipped correctly while the user was dictating"
+    ],
+    "missed": [
+      "no real Stop from a running session seen yet (running chats may load the new hook only after restart); Codex needs the user's one-time approval"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

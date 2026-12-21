@@ -1,0 +1,62 @@
+{
+  "name": "fedex-download-centre-fetch",
+  "description": "FedEx Billing Online Download centre: log in through 1Password if the login page appears (never types a password), wait until the export named {fname} is COMPLETED (clicks REFRESH every 15 s), then click it so Chrome saves {fname}.CSV. The last two steps of fedex-invoice-csv-download on their own: recovers a run that stopped after CREATE DOWNLOAD without creating a second export.",
+  "start_url": "https://www.fedex.com/online/billing/cbs/reporting/download-centre",
+  "params": [
+    "fname"
+  ],
+  "private": true,
+  "steps": [
+    {
+      "action": "op_fill",
+      "field": "#username",
+      "password": "#password",
+      "entry": "FedEx",
+      "skip_if": "!location.href.includes('secure-login')",
+      "expect_after": "1Password filled the FedEx User ID and Password"
+    },
+    {
+      "action": "wait_until",
+      "js": "!location.href.includes('secure-login') || (document.querySelector('#username') && document.querySelector('#username').value.length > 0 && document.querySelector('#password') && document.querySelector('#password').value.length > 0)",
+      "timeout": 12,
+      "skip_if": "!location.href.includes('secure-login')",
+      "expect_after": "1Password filled both fields (or the page already left the login)"
+    },
+    {
+      "action": "click",
+      "target": "LOG IN",
+      "optional": true,
+      "skip_if": "!location.href.includes('secure-login')",
+      "done_if": "!location.href.includes('secure-login')",
+      "expect_after": "FedEx is logging in: the login form is gone or a spinner shows"
+    },
+    {
+      "action": "wait_until",
+      "js": "!location.href.includes('secure-login')",
+      "timeout": 45,
+      "skip_if": "!location.href.includes('secure-login')",
+      "expect_after": "the login page is gone"
+    },
+    {
+      "action": "goto",
+      "url": "https://www.fedex.com/online/billing/cbs/reporting/download-centre",
+      "skip_if": "location.href.includes('download-centre')",
+      "done_if": "location.href.includes('download-centre')",
+      "done_wait": 25,
+      "expect_after": "the Download centre table is open"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const row = [...document.querySelectorAll('tr, [role=row]')].find(r => (r.textContent || '').toLowerCase().includes('{fname}'.toLowerCase())); if (row && /COMPLETED/i.test(row.innerText)) return true; const now = Date.now(); if (!window.__jevRefreshAt || now - window.__jevRefreshAt > 15000) { const b = [...document.querySelectorAll('button, a')].find(x => /^\\s*REFRESH\\s*$/i.test(x.innerText || '')); if (b) { b.click(); window.__jevRefreshAt = now; } } return false; })()",
+      "timeout": 240,
+      "expect_after": "the Download centre row for {fname} reads COMPLETED. FedEx prepares the file in the background (about 20 s); this poll clicks REFRESH every 15 s until then. Names are shown in capitals, so the match ignores case."
+    },
+    {
+      "action": "click_js",
+      "js": "(() => { const row = [...document.querySelectorAll('tr, [role=row]')].find(r => (r.textContent || '').toLowerCase().includes('{fname}'.toLowerCase()) && /COMPLETED/i.test(r.textContent)); if (!row) return null; return [...row.querySelectorAll('button, a')].find(x => (x.textContent || '').toLowerCase().includes('{fname}'.toLowerCase())) || null; })()",
+      "plain": true,
+      "expect_after": "the file link for {fname} was clicked and the Download centre row still reads COMPLETED. A browser download leaves no trace on the page (Jev scored it 0.53 on 2026-09-28), so the runner settles this step and the caller checks Downloads for {fname}.CSV",
+      "done_if": "[...document.querySelectorAll('tr, [role=row]')].some(r => (r.textContent || '').toLowerCase().includes('{fname}'.toLowerCase()) && /COMPLETED/i.test(r.textContent))"
+    }
+  ]
+}

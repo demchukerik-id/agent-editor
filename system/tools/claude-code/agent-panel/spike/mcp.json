@@ -1,0 +1,1 @@
+{"mcpServers": {"agent-panel": {"command": "python3", "args": ["-I", "/home/demch/agent-editor/tools/claude-code/agent-panel/spike/mcp_stub.py"]}}}

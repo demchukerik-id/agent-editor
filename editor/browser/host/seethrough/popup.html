@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; width: 220px; padding: 12px 14px 14px; background: #12161f; color: #c4ccd1; font: 12px/1.4 Consolas, monospace; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .row b { color: #7cc8ea; font-weight: normal; font-size: 14px; }
+  input { width: 100%; margin: 0; accent-color: #7cc8ea; cursor: pointer; }
+  .ends { display: flex; justify-content: space-between; margin-top: 4px; color: #6b777e; font-size: 11px; }
+</style>
+<div class="row"><span>see-through</span><b id="v">100 %</b></div>
+<input id="s" type="range" min="40" max="100" step="5" value="100" aria-label="Browser window opacity">
+<div class="ends"><span>40 %</span><span>solid</span></div>
+<script src="popup.js"></script>

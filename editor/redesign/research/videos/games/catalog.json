@@ -1,0 +1,1124 @@
+[
+  {
+    "id": "ac6-dropdown-open",
+    "title": "Option dropdown grows from a hairline",
+    "source": {
+      "game": "Armored Core VI: Fires of Rubicon",
+      "video_title": "Armored Core VI: Fires of Rubicon (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=pCE0qtPKbS4&t=44s",
+      "t_start": 44.4,
+      "t_end": 47.4
+    },
+    "kind": "dialog-open",
+    "tags": [
+      "dim",
+      "line-first",
+      "vertical-expand",
+      "modal",
+      "cursor"
+    ],
+    "mechanism": "On confirm the settings screen dims to ~25% brightness in one frame. In the same frame a thin horizontal bar appears at the dialog's final width. Next frame it is about half height, the frame after that it is full height with the list and the highlighted current value already inside. No fade, no scale on X. Afterwards the highlight bar snaps row to row in one frame per press.",
+    "duration_ms": 100,
+    "stagger_ms": null,
+    "easing": "stepped: 3 frames (line, half, full), ease-out feel",
+    "first_mover": "background dim + horizontal line",
+    "clip": "clips/ac6-dropdown-open.mp4",
+    "poster": "clips/ac6-dropdown-open.png",
+    "strip": "clips/ac6-dropdown-open-strip.png",
+    "fit": 5,
+    "use_in_editor": "Settings dropdowns and small modals (microphone picker): dim backdrop instantly, open the panel from a 1px line to full height in ~100ms, content present from the first full frame."
+  },
+  {
+    "id": "ac6-settings-to-title",
+    "title": "Settings close: content out, panel collapses to a band",
+    "source": {
+      "game": "Armored Core VI: Fires of Rubicon",
+      "video_title": "Armored Core VI: Fires of Rubicon (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=pCE0qtPKbS4&t=50s",
+      "t_start": 50.3,
+      "t_end": 52.9
+    },
+    "kind": "close",
+    "tags": [
+      "exit",
+      "collapse",
+      "crossfade",
+      "content-first"
+    ],
+    "mechanism": "Back from Settings: the text inside both panels fades first (~130ms), then the panel outlines go, then the big slate panel shrinks vertically to a horizontal band behind the title while the title fades in on it; the band darkens to black and the title menu entries appear last.",
+    "duration_ms": 367,
+    "stagger_ms": null,
+    "easing": "ease-in-out, content fade ~130ms then container collapse ~200ms",
+    "first_mover": "text inside panels",
+    "clip": "clips/ac6-settings-to-title.mp4",
+    "poster": "clips/ac6-settings-to-title.png",
+    "strip": "clips/ac6-settings-to-title-strip.png",
+    "fit": 4,
+    "use_in_editor": "Closing Settings or a full-page view: fade contents first, then collapse the container vertically toward its title line, total under 400ms."
+  },
+  {
+    "id": "ac6-category-cursor",
+    "title": "Category cursor and detail pane crossfade",
+    "source": {
+      "game": "Armored Core VI: Fires of Rubicon",
+      "video_title": "Armored Core VI: Fires of Rubicon (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=pCE0qtPKbS4&t=55s",
+      "t_start": 55.9,
+      "t_end": 58.9
+    },
+    "kind": "select-cursor",
+    "tags": [
+      "list",
+      "highlight",
+      "crossfade",
+      "detail-pane"
+    ],
+    "mechanism": "Pressing down moves the light row highlight to the next category in about 2 frames (the new row brightens, the old one drops back). The right-hand detail list crossfades: old rows fade out over ~2 frames while the new rows fade in, no slide. Repeats every ~270-300ms while the user steps down.",
+    "duration_ms": 100,
+    "stagger_ms": null,
+    "easing": "linear crossfade, near-snap highlight",
+    "first_mover": "row highlight",
+    "clip": "clips/ac6-category-cursor.mp4",
+    "poster": "clips/ac6-category-cursor.png",
+    "strip": "clips/ac6-category-cursor-strip.png",
+    "fit": 5,
+    "use_in_editor": "Left nav lists (Groups, Sessions) and Settings categories: highlight row in ~60ms, detail pane crossfade ~100ms with no movement."
+  },
+  {
+    "id": "ac6-confirm-flash-fade",
+    "title": "Confirm flash then fade to black",
+    "source": {
+      "game": "Armored Core VI: Fires of Rubicon",
+      "video_title": "Armored Core VI: Fires of Rubicon (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=pCE0qtPKbS4&t=152s",
+      "t_start": 152.0,
+      "t_end": 154.0
+    },
+    "kind": "press",
+    "tags": [
+      "confirm",
+      "flash",
+      "fade-out",
+      "screen-exit"
+    ],
+    "mechanism": "Confirming a mission on the map: the whole panel brightens for one frame (a white-blue flash on the slate), then all UI fades to black over ~5 frames, holds black ~150ms, and the next scene fades up slowly.",
+    "duration_ms": 167,
+    "stagger_ms": null,
+    "easing": "1-frame flash, then linear fade-out",
+    "first_mover": "brightness flash on the panel",
+    "clip": "clips/ac6-confirm-flash-fade.mp4",
+    "poster": "clips/ac6-confirm-flash-fade.png",
+    "strip": "clips/ac6-confirm-flash-fade-strip.png",
+    "fit": 4,
+    "use_in_editor": "Primary 'Done' or 'Start' buttons: one-frame fill brighten on press (33ms) before the view closes."
+  },
+  {
+    "id": "ac6-boot-main-system",
+    "title": "MAIN SYSTEM boot: code columns, title, then panel",
+    "source": {
+      "game": "Armored Core VI: Fires of Rubicon",
+      "video_title": "Armored Core VI: Fires of Rubicon (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=pCE0qtPKbS4&t=153s",
+      "t_start": 153.8,
+      "t_end": 159.8
+    },
+    "kind": "boot",
+    "tags": [
+      "boot",
+      "scrolling-text",
+      "ambient",
+      "title-card"
+    ],
+    "mechanism": "Black cockpit. Two columns of tiny scrolling log text rise on both edges (in perspective) within ~200ms, a short loading bar appears center at ~400ms and is replaced by a centered 'MAIN SYSTEM / MISSION BRIEFING' title card at ~600ms. Logs keep scrolling for ~3.4s, then the title goes and the dim briefing frame fades up from the center (~400ms).",
+    "duration_ms": 4400,
+    "stagger_ms": null,
+    "easing": "linear scroll, cut-in title, ease-out panel fade",
+    "first_mover": "edge log text",
+    "clip": "clips/ac6-boot-main-system.mp4",
+    "poster": "clips/ac6-boot-main-system.png",
+    "strip": "clips/ac6-boot-main-system-strip.png",
+    "fit": 3,
+    "use_in_editor": "App start / first-run splash only: tiny log lines on the edges while a centered tracked title holds, then the workspace fades up. Keep under 1.5s in the editor."
+  },
+  {
+    "id": "ac6-briefing-build",
+    "title": "Incoming request: panel builds part by part",
+    "source": {
+      "game": "Armored Core VI: Fires of Rubicon",
+      "video_title": "Armored Core VI: Fires of Rubicon (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=pCE0qtPKbS4&t=159s",
+      "t_start": 159.8,
+      "t_end": 162.2
+    },
+    "kind": "panel-open",
+    "tags": [
+      "staged-build",
+      "hairline",
+      "outline-first",
+      "text-decode",
+      "stagger"
+    ],
+    "mechanism": "The outer frame is already there. Title 'INCOMING REQUEST' fades in (~130ms). At +600ms a field outline appears as a thin box and grows to its full two-line height the next frame; the '■ CLIENT' label lands one frame later. At +800ms the left side panel outline draws, its small rows appear over the next ~200ms. At +1333ms the logo fades in (2 frames) and the value text 'Arquebus Corporation' resolves over ~130ms. Fully built at ~1.6s.",
+    "duration_ms": 1600,
+    "stagger_ms": 200,
+    "easing": "stepped: each part snaps or fades in 2-4 frames, parts ~70-200ms apart",
+    "first_mover": "title text, then outlines; content last",
+    "clip": "clips/ac6-briefing-build.mp4",
+    "poster": "clips/ac6-briefing-build.png",
+    "strip": "clips/ac6-briefing-build-strip.png",
+    "fit": 5,
+    "use_in_editor": "Agent detail card / session info panel: frame, then label row, then field outlines, then values, each step ~60-80ms apart (compress the game's 1.6s to ~400ms)."
+  },
+  {
+    "id": "ac6-briefing-teardown",
+    "title": "Incoming request: exact reverse teardown",
+    "source": {
+      "game": "Armored Core VI: Fires of Rubicon",
+      "video_title": "Armored Core VI: Fires of Rubicon (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=pCE0qtPKbS4&t=163s",
+      "t_start": 163.8,
+      "t_end": 165.6
+    },
+    "kind": "close",
+    "tags": [
+      "staged-close",
+      "reverse-order",
+      "outline-last"
+    ],
+    "mechanism": "Closing runs the build backwards: logo and value text vanish first (by +67ms), side-panel text by ~470ms, side outline at ~600ms, label at ~670ms, the field box collapses to corner dots at ~730ms, dots go by ~930ms, title fades out ~1.0-1.2s. The outer frame stays.",
+    "duration_ms": 1200,
+    "stagger_ms": 130,
+    "easing": "stepped reverse",
+    "first_mover": "content (logo, values)",
+    "clip": "clips/ac6-briefing-teardown.mp4",
+    "poster": "clips/ac6-briefing-teardown.png",
+    "strip": "clips/ac6-briefing-teardown-strip.png",
+    "fit": 4,
+    "use_in_editor": "Closing detail cards: remove values first, outlines last; run it 2-3x faster than opening (~200ms)."
+  },
+  {
+    "id": "ac6-plate-wipe",
+    "title": "Logo shifts, accent plate wipes out from its edge",
+    "source": {
+      "game": "Armored Core VI: Fires of Rubicon",
+      "video_title": "Armored Core VI: Fires of Rubicon (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=pCE0qtPKbS4&t=171s",
+      "t_start": 171.4,
+      "t_end": 173.2
+    },
+    "kind": "meter-fill",
+    "tags": [
+      "wipe",
+      "accent",
+      "decelerate",
+      "bracket-tick"
+    ],
+    "mechanism": "The company logo slides a little left while a filled red plate grows rightwards from the logo's edge. The width steps shrink each frame (big first frames, tiny last ones) and a small tick sits at the plate's leading end. Then it holds.",
+    "duration_ms": 233,
+    "stagger_ms": null,
+    "easing": "ease-out (decelerating wipe)",
+    "first_mover": "logo shift and plate start together",
+    "clip": "clips/ac6-plate-wipe.mp4",
+    "poster": "clips/ac6-plate-wipe.png",
+    "strip": "clips/ac6-plate-wipe-strip.png",
+    "fit": 4,
+    "use_in_editor": "Status chips ('Listening', 'Mic not working') and the active-tab bracket: accent fill wipes out from the left edge in ~200ms ease-out."
+  },
+  {
+    "id": "ac6-part-select-camera",
+    "title": "Part list snaps in, camera eases",
+    "source": {
+      "game": "Armored Core VI: Fires of Rubicon",
+      "video_title": "Armored Core VI: Fires of Rubicon (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=pCE0qtPKbS4&t=252s",
+      "t_start": 252.2,
+      "t_end": 254.2
+    },
+    "kind": "screen-transition",
+    "tags": [
+      "snap-ui",
+      "camera-ease",
+      "list-swap"
+    ],
+    "mechanism": "Picking a part slot swaps the left list and stats panels in a single frame (no fade). Only the 3D mech view moves: the camera zooms to the part with a long exponential ease-out (motion drops from peak to near zero over ~830ms).",
+    "duration_ms": 830,
+    "stagger_ms": null,
+    "easing": "UI: snap (1 frame); camera: exponential ease-out",
+    "first_mover": "UI panels (instant)",
+    "clip": "clips/ac6-part-select-camera.mp4",
+    "poster": "clips/ac6-part-select-camera.png",
+    "strip": "clips/ac6-part-select-camera-strip.png",
+    "fit": 4,
+    "use_in_editor": "Switching sessions/tabs: swap panel content instantly; reserve easing for one large background element (e.g. the preview or hero area), never for the text."
+  },
+  {
+    "id": "nier-row-fill-cursor",
+    "title": "Row highlight wipes in, old fill retracts",
+    "source": {
+      "game": "NieR:Automata",
+      "video_title": "Nier Automata (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=empp2XuPvA8&t=4s",
+      "t_start": 4.0,
+      "t_end": 6.2
+    },
+    "kind": "select-cursor",
+    "tags": [
+      "list",
+      "highlight",
+      "wipe",
+      "trail"
+    ],
+    "mechanism": "Moving the cursor from 'Voices' to 'Text': the new row's dark fill wipes in from the left and is complete in ~2 frames, while the old row's fill shrinks back toward its left edge over ~4 frames, leaving a small square that vanishes last. The little arrow pointer jumps to the new row in one frame.",
+    "duration_ms": 133,
+    "stagger_ms": null,
+    "easing": "ease-out wipe; trailing retract slightly slower than the new fill",
+    "first_mover": "new row fill (left edge) + pointer jump",
+    "clip": "clips/nier-row-fill-cursor.mp4",
+    "poster": "clips/nier-row-fill-cursor.png",
+    "strip": "clips/nier-row-fill-cursor-strip.png",
+    "fit": 5,
+    "use_in_editor": "Session and group list hover/selection: new row fill wipes in from the left in ~70ms, old fill retracts in ~130ms so the eye sees a trail."
+  },
+  {
+    "id": "nier-dropdown-fade-slide",
+    "title": "Choice list fades in beside the field",
+    "source": {
+      "game": "NieR:Automata",
+      "video_title": "Nier Automata (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=empp2XuPvA8&t=5s",
+      "t_start": 5.0,
+      "t_end": 7.5
+    },
+    "kind": "dialog-open",
+    "tags": [
+      "dropdown",
+      "fade",
+      "slide-x",
+      "pointer"
+    ],
+    "mechanism": "Confirming the Text language row: the row highlight dims (2 frames), then the option list fades in to the right of the field with a short rightward slide, fully opaque after ~4 frames, with the current value highlighted and the pointer already beside it.",
+    "duration_ms": 133,
+    "stagger_ms": null,
+    "easing": "ease-out fade + small slide",
+    "first_mover": "source row dims",
+    "clip": "clips/nier-dropdown-fade-slide.mp4",
+    "poster": "clips/nier-dropdown-fade-slide.png",
+    "strip": "clips/nier-dropdown-fade-slide-strip.png",
+    "fit": 4,
+    "use_in_editor": "Inline pickers (language, voice): option list fades in next to the field over ~130ms with a 4-8px slide away from the trigger."
+  },
+  {
+    "id": "nier-system-message",
+    "title": "System message dialog fades in, no scale",
+    "source": {
+      "game": "NieR:Automata",
+      "video_title": "Nier Automata (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=empp2XuPvA8&t=42s",
+      "t_start": 42.3,
+      "t_end": 44.8
+    },
+    "kind": "dialog-open",
+    "tags": [
+      "modal",
+      "fade",
+      "confirm",
+      "header-bar"
+    ],
+    "mechanism": "Selecting a save slot: the slot highlight dims for one frame, then the 'SYSTEM MESSAGE' dialog fades in in place over 4 frames (about 30, 60, 85, 100% opacity). The dark header bar reads first because it has the most contrast. No scale or slide; Yes/No buttons arrive with the panel, focus on 'No'.",
+    "duration_ms": 133,
+    "stagger_ms": null,
+    "easing": "linear opacity fade",
+    "first_mover": "dialog header bar (highest contrast)",
+    "clip": "clips/nier-system-message.mp4",
+    "poster": "clips/nier-system-message.png",
+    "strip": "clips/nier-system-message-strip.png",
+    "fit": 5,
+    "use_in_editor": "Confirm dialogs (close agent, delete dictation): plain 130ms opacity fade, no scale, default focus on the safe button."
+  },
+  {
+    "id": "nier-boot-typewriter",
+    "title": "Boot log types with a scrambled lead glyph",
+    "source": {
+      "game": "NieR:Automata",
+      "video_title": "Nier Automata (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=empp2XuPvA8&t=141s",
+      "t_start": 141.8,
+      "t_end": 146.8
+    },
+    "kind": "text-decode",
+    "tags": [
+      "typewriter",
+      "scramble",
+      "boot",
+      "log"
+    ],
+    "mechanism": "After 'LOADING - BOOTING SYSTEM...' appears, log lines type out one character per frame. The character at the cursor is a random glyph that is replaced by the correct one on the next frame ('CoC' -> 'Comh' -> 'CommeC'...). 'Commencing System Check' (23 chars) takes ~530ms. New lines start about every 180ms (21 lines in ~3.8s), so several lines are typing at once.",
+    "duration_ms": 533,
+    "stagger_ms": 180,
+    "easing": "linear, 1 char per frame (~33ms/char)",
+    "first_mover": "leading random glyph",
+    "clip": "clips/nier-boot-typewriter.mp4",
+    "poster": "clips/nier-boot-typewriter.png",
+    "strip": "clips/nier-boot-typewriter-strip.png",
+    "fit": 4,
+    "use_in_editor": "Agent boot / status log lines and empty-state headings: type at ~30 chars/s with one scrambled lead glyph; start each new line ~180ms after the previous."
+  },
+  {
+    "id": "nier-heading-decode",
+    "title": "Sub-heading decodes while list crossfades",
+    "source": {
+      "game": "NieR:Automata",
+      "video_title": "Nier Automata (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=empp2XuPvA8&t=445s",
+      "t_start": 445.2,
+      "t_end": 447.4
+    },
+    "kind": "text-decode",
+    "tags": [
+      "heading",
+      "scramble",
+      "crossfade",
+      "breadcrumb"
+    ],
+    "mechanism": "Entering 'Active Quests': the left list crossfades to the quest list (~130ms) while the breadcrumb after 'QUESTS' types '-Active Quests' with a scrambled lead glyph, about one character per 2 frames (13 chars in ~700ms).",
+    "duration_ms": 700,
+    "stagger_ms": null,
+    "easing": "linear typing ~54ms/char; list crossfade ~130ms",
+    "first_mover": "list crossfade and first glyph together",
+    "clip": "clips/nier-heading-decode.mp4",
+    "poster": "clips/nier-heading-decode.png",
+    "strip": "clips/nier-heading-decode-strip.png",
+    "fit": 4,
+    "use_in_editor": "Breadcrumb / view subtitle after navigation (e.g. 'TODAY'S DICTATIONS'): decode the subtitle at ~25-50ms/char while the content crossfades."
+  },
+  {
+    "id": "nier-tab-switch",
+    "title": "Tab switch: highlight wipe, content fade, title retypes",
+    "source": {
+      "game": "NieR:Automata",
+      "video_title": "Nier Automata (PC, Gamepad) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=empp2XuPvA8&t=446s",
+      "t_start": 446.0,
+      "t_end": 448.2
+    },
+    "kind": "tab-switch",
+    "tags": [
+      "tabs",
+      "wipe",
+      "fade-out",
+      "blank-beat",
+      "decode"
+    ],
+    "mechanism": "Pressing R1: within ~3 frames the tab highlight leaves QUESTS (a small square marks the start) and fills ITEMS. The whole content area fades out over ~130ms, stays empty ~70ms, then the page title types 'ITEMS' with a scrambled lead glyph and the new content follows.",
+    "duration_ms": 400,
+    "stagger_ms": null,
+    "easing": "tab: ~100ms wipe; content: linear fade-out, short blank, then type-on",
+    "first_mover": "tab highlight",
+    "clip": "clips/nier-tab-switch.mp4",
+    "poster": "clips/nier-tab-switch.png",
+    "strip": "clips/nier-tab-switch-strip.png",
+    "fit": 4,
+    "use_in_editor": "Top tabs (Dictations / Voice Library / Agents): move the bracket to the new tab in ~100ms, fade old content out ~120ms, then type the new heading."
+  },
+  {
+    "id": "ds-options-stagger",
+    "title": "Options list: header decodes, rows resolve one by one",
+    "source": {
+      "game": "Death Stranding",
+      "video_title": "UIを見る DEATH STRANDING",
+      "url": "https://www.youtube.com/watch?v=LBWgFLn3OLI&t=49s",
+      "t_start": 49.4,
+      "t_end": 52.4
+    },
+    "kind": "list-reveal",
+    "tags": [
+      "stagger",
+      "glitch-resolve",
+      "header-decode",
+      "highlight-first"
+    ],
+    "mechanism": "The scene darkens. The 'Options' header assembles from broken fragments over 3 frames (~100ms). A faint line appears, then the cyan highlight bar for the first row fades in (~67ms). The remaining rows appear top to bottom, each first as a thin smeared streak that resolves to text in 2-3 frames; a new row starts about every 100ms. 8 rows take ~900ms. Closing removes every row in the same frame.",
+    "duration_ms": 900,
+    "stagger_ms": 100,
+    "easing": "per row: stepped resolve (streak -> text) ~70-100ms; list: linear stagger",
+    "first_mover": "header text, then the selected-row highlight",
+    "clip": "clips/ds-options-stagger.mp4",
+    "poster": "clips/ds-options-stagger.png",
+    "strip": "clips/ds-options-stagger-strip.png",
+    "fit": 4,
+    "use_in_editor": "Settings and session lists on first open: selected row first, others resolve top-down at 30-40ms stagger (the game's 100ms is too slow for an editor); close all rows at once."
+  },
+  {
+    "id": "ds-dialog-flicker",
+    "title": "Dialog: glass panel, text, then a flickering button",
+    "source": {
+      "game": "Death Stranding",
+      "video_title": "UIを見る DEATH STRANDING",
+      "url": "https://www.youtube.com/watch?v=LBWgFLn3OLI&t=149s",
+      "t_start": 149.0,
+      "t_end": 151.0
+    },
+    "kind": "dialog-open",
+    "tags": [
+      "modal",
+      "corner-ticks",
+      "sequenced",
+      "flicker-on"
+    ],
+    "mechanism": "A dark translucent panel with small corner marks fades in over 2 frames on top of the title screen. Its text appears ~200ms later. The cyan confirm button arrives last at ~470ms and flickers in: on for 1 frame, off for 1 frame, then on.",
+    "duration_ms": 533,
+    "stagger_ms": 200,
+    "easing": "fade (67ms) then stepped; button flicker on-off-on at 33ms frames",
+    "first_mover": "panel with corner marks",
+    "clip": "clips/ds-dialog-flicker.mp4",
+    "poster": "clips/ds-dialog-flicker.png",
+    "strip": "clips/ds-dialog-flicker-strip.png",
+    "fit": 5,
+    "use_in_editor": "Confirm/settings dialog: panel and corner brackets first, body text +60ms, primary button last with a single 1-frame on-off-on flicker."
+  },
+  {
+    "id": "ds-slider-focus-glow",
+    "title": "Value change pulses the confirm bar",
+    "source": {
+      "game": "Death Stranding",
+      "video_title": "UIを見る DEATH STRANDING",
+      "url": "https://www.youtube.com/watch?v=LBWgFLn3OLI&t=78s",
+      "t_start": 78.8,
+      "t_end": 81.2
+    },
+    "kind": "notification",
+    "tags": [
+      "pulse",
+      "glow-decay",
+      "pending-change",
+      "apply"
+    ],
+    "mechanism": "Each time a setting value is changed, the confirm track at the bottom flashes bright cyan for one frame and a large soft ring blooms around its handle. The track drops back to a hairline in ~100ms; the ring fades out slowly and is gone by ~1.1s. The next change restarts it.",
+    "duration_ms": 1100,
+    "stagger_ms": null,
+    "easing": "1-frame flash, then long ease-out fade",
+    "first_mover": "track flash",
+    "clip": "clips/ds-slider-focus-glow.mp4",
+    "poster": "clips/ds-slider-focus-glow.png",
+    "strip": "clips/ds-slider-focus-glow-strip.png",
+    "fit": 3,
+    "use_in_editor": "Unsaved-change indicator: when a setting changes, flash the Done button's underline for one frame and let a soft glow decay over ~800ms (keep the glow subtle)."
+  },
+  {
+    "id": "ds-strand-line-screen",
+    "title": "Screen change carried by a moving wave line",
+    "source": {
+      "game": "Death Stranding",
+      "video_title": "UIを見る DEATH STRANDING",
+      "url": "https://www.youtube.com/watch?v=LBWgFLn3OLI&t=154s",
+      "t_start": 154.2,
+      "t_end": 156.6
+    },
+    "kind": "screen-transition",
+    "tags": [
+      "divider",
+      "ambient",
+      "fade-to-dark",
+      "line"
+    ],
+    "mechanism": "The dialog vanishes in one frame. The title scene dims to near black over ~130ms while a thin cyan wave line appears across the full width at the lower third and keeps undulating slowly; the next screen's text is already present above it.",
+    "duration_ms": 200,
+    "stagger_ms": null,
+    "easing": "linear dim; continuous sine motion on the line",
+    "first_mover": "dialog cut, then background dim",
+    "clip": "clips/ds-strand-line-screen.mp4",
+    "poster": "clips/ds-strand-line-screen.png",
+    "strip": "clips/ds-strand-line-screen-strip.png",
+    "fit": 3,
+    "use_in_editor": "A single animated hairline (very slow drift) as the divider under the Dictations header while recording or loading."
+  },
+  {
+    "id": "ds-terminal-glass-panel",
+    "title": "Terminal: old menu cuts, glass panel fades in, content after",
+    "source": {
+      "game": "Death Stranding",
+      "video_title": "UIを見る DEATH STRANDING",
+      "url": "https://www.youtube.com/watch?v=LBWgFLn3OLI&t=1256s",
+      "t_start": 1256.6,
+      "t_end": 1258.8
+    },
+    "kind": "panel-open",
+    "tags": [
+      "glass",
+      "fade",
+      "content-after-container",
+      "beat"
+    ],
+    "mechanism": "The previous menu disappears in one frame. The map stays empty for ~250ms. A dark tilted glass panel then fades in over ~200ms; the header and highlighted first row show up near the end of the fade (~130ms after it starts) and the other rows ~100ms later.",
+    "duration_ms": 470,
+    "stagger_ms": 100,
+    "easing": "cut out, pause, ease-out fade in",
+    "first_mover": "glass panel (container)",
+    "clip": "clips/ds-terminal-glass-panel.mp4",
+    "poster": "clips/ds-terminal-glass-panel.png",
+    "strip": "clips/ds-terminal-glass-panel-strip.png",
+    "fit": 4,
+    "use_in_editor": "Opening a side panel (Agent details): container fades in ~150ms, content follows +60-100ms; do not fade out the previous view, just cut it."
+  },
+  {
+    "id": "halo-page-push-stagger",
+    "title": "Page push: old UI fades, list rows drop in 1 frame apart",
+    "source": {
+      "game": "Halo Infinite",
+      "video_title": "Halo Infinite Main Menu UI [No Commentary]",
+      "url": "https://www.youtube.com/watch?v=KuK3lmdRAfI&t=17s",
+      "t_start": 17.6,
+      "t_end": 20.0
+    },
+    "kind": "screen-transition",
+    "tags": [
+      "page-change",
+      "fade",
+      "blur",
+      "row-stagger"
+    ],
+    "mechanism": "Selecting 'Custom Game Browser': the old menu fades out in ~2-3 frames (133-200ms), the background blurs and darkens (~100ms), the new page's text and preview are present by ~300ms. The left list then fills top to bottom, one row per frame (~33ms stagger, 8 rows in ~370ms); the selected row shows as a white pill.",
+    "duration_ms": 530,
+    "stagger_ms": 33,
+    "easing": "linear fades; row stagger stepped per frame",
+    "first_mover": "old UI fade-out",
+    "clip": "clips/halo-page-push-stagger.mp4",
+    "poster": "clips/halo-page-push-stagger.png",
+    "strip": "clips/halo-page-push-stagger-strip.png",
+    "fit": 4,
+    "use_in_editor": "Opening a full view (Voice Library): old content out in ~100ms, new heading + body in, then nav rows at 30ms stagger."
+  },
+  {
+    "id": "halo-tile-row-stagger",
+    "title": "Item tiles: placeholder first, then icon, left to right",
+    "source": {
+      "game": "Halo Infinite",
+      "video_title": "Halo Infinite Main Menu UI [No Commentary]",
+      "url": "https://www.youtube.com/watch?v=KuK3lmdRAfI&t=204s",
+      "t_start": 204.6,
+      "t_end": 206.6
+    },
+    "kind": "list-reveal",
+    "tags": [
+      "grid",
+      "stagger",
+      "placeholder",
+      "breadcrumb"
+    ],
+    "mechanism": "Entering 'Sockets': the 'WEAPON KIT' label fades in first, then tiles appear left to right about 67ms apart. Each tile first shows as an empty grey box, then gets its icon a frame or two later; the selected first tile inverts to white over ~2 frames. 7 tiles in ~500ms. The breadcrumb at the top swaps in the same window.",
+    "duration_ms": 500,
+    "stagger_ms": 67,
+    "easing": "stepped per tile (box -> icon -> selected fill)",
+    "first_mover": "section label",
+    "clip": "clips/halo-tile-row-stagger.mp4",
+    "poster": "clips/halo-tile-row-stagger.png",
+    "strip": "clips/halo-tile-row-stagger-strip.png",
+    "fit": 4,
+    "use_in_editor": "Voice library cards or sprite pickers: draw empty bracketed slots first, fill icons at ~40ms stagger left to right."
+  },
+  {
+    "id": "halo-swatch-focus-fill",
+    "title": "Focus: outline snaps, fill fades to white",
+    "source": {
+      "game": "Halo Infinite",
+      "video_title": "Halo Infinite Main Menu UI [No Commentary]",
+      "url": "https://www.youtube.com/watch?v=KuK3lmdRAfI&t=209s",
+      "t_start": 209.0,
+      "t_end": 211.4
+    },
+    "kind": "hover",
+    "tags": [
+      "focus",
+      "fill-fade",
+      "outline",
+      "label-swap"
+    ],
+    "mechanism": "Moving focus one swatch right: the old tile drops to dark in one frame and the item name above swaps instantly. The new tile's outline is there at once; its fill climbs from dark through grey to white over ~6 frames (~200ms).",
+    "duration_ms": 200,
+    "stagger_ms": null,
+    "easing": "ease-out fill; instant outline and label",
+    "first_mover": "outline and label (instant)",
+    "clip": "clips/halo-swatch-focus-fill.mp4",
+    "poster": "clips/halo-swatch-focus-fill.png",
+    "strip": "clips/halo-swatch-focus-fill-strip.png",
+    "fit": 4,
+    "use_in_editor": "Button hover/focus (DONE, CHANGE): bracket outline appears instantly, the fill tint rises over ~150ms; on leave, drop instantly."
+  },
+  {
+    "id": "ret-terminal-tab-build",
+    "title": "Ship terminal tab: outlines, tiles, box, then typed text",
+    "source": {
+      "game": "Returnal",
+      "video_title": "Returnal (PS5, Gamepad) - 1080p - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=WKzy951Angg&t=51s",
+      "t_start": 51.0,
+      "t_end": 53.4
+    },
+    "kind": "tab-switch",
+    "tags": [
+      "staged-build",
+      "outline-first",
+      "typewriter",
+      "flash"
+    ],
+    "mechanism": "Switching terminal tab: the old dashboard disappears in one frame, leaving only the panel outlines (~67ms). The left tile grid appears as outlines, then its red tiles flash bright for a frame and settle (~100ms). The right content box fades in as a solid block (~67ms). The heading 'ASTRA COMMAND PRIORITY DIRECTIVE' types fast (~100ms for 32 chars), then body lines type in one after another until ~880ms.",
+    "duration_ms": 880,
+    "stagger_ms": 67,
+    "easing": "stepped: cut, outline, flash-and-settle, block fade, fast typing",
+    "first_mover": "panel outlines (content cut)",
+    "clip": "clips/ret-terminal-tab-build.mp4",
+    "poster": "clips/ret-terminal-tab-build.png",
+    "strip": "clips/ret-terminal-tab-build-strip.png",
+    "fit": 4,
+    "use_in_editor": "Agent detail tabs: cut old content, keep the frame, draw outlines, then type the heading quickly and let body lines land 1-2 frames apart."
+  },
+  {
+    "id": "ret-pause-shell-first",
+    "title": "Pause menu: shell first, content ~130ms later",
+    "source": {
+      "game": "Returnal",
+      "video_title": "Returnal (PS5, Gamepad) - 1080p - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=WKzy951Angg&t=1248s",
+      "t_start": 1248.4,
+      "t_end": 1250.6
+    },
+    "kind": "panel-open",
+    "tags": [
+      "shell-first",
+      "fade",
+      "tab-switch",
+      "beat"
+    ],
+    "mechanism": "Opening the pause menu: the frame, tab bar and footer prompts appear in one frame over a darkened view. The map content fades in ~100-130ms later (2 frames). Switching to the next tab later repeats it: content cut, outlines of the new panels first, graphs and text fill in over ~100ms.",
+    "duration_ms": 167,
+    "stagger_ms": null,
+    "easing": "instant shell; 2-frame content fade",
+    "first_mover": "frame + tab bar (shell)",
+    "clip": "clips/ret-pause-shell-first.mp4",
+    "poster": "clips/ret-pause-shell-first.png",
+    "strip": "clips/ret-pause-shell-first-strip.png",
+    "fit": 5,
+    "use_in_editor": "Opening any panel: draw the bracket frame and tab strip instantly, fade the content in ~100ms later. The shell never animates; only the content does."
+  },
+  {
+    "id": "ret-map-camera-settle",
+    "title": "Map camera settles with a long ease-out",
+    "source": {
+      "game": "Returnal",
+      "video_title": "Returnal (PS5, Gamepad) - 1080p - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=WKzy951Angg&t=1242s",
+      "t_start": 1242.5,
+      "t_end": 1244.9
+    },
+    "kind": "screen-transition",
+    "tags": [
+      "camera",
+      "ease-out",
+      "map",
+      "settle"
+    ],
+    "mechanism": "Map tab: shell and legend snap in, the map appears ~130ms later already in motion; the 3D map rotates and zooms toward its rest angle with a long deceleration and stops at ~1s. Legend text never moves.",
+    "duration_ms": 1000,
+    "stagger_ms": null,
+    "easing": "exponential ease-out (camera only)",
+    "first_mover": "shell + legend (static)",
+    "clip": "clips/ret-map-camera-settle.mp4",
+    "poster": "clips/ret-map-camera-settle.png",
+    "strip": "clips/ret-map-camera-settle-strip.png",
+    "fit": 3,
+    "use_in_editor": "Only for a large canvas element (e.g. a session graph or the background): let it drift into place with ~600ms ease-out while text stays fixed."
+  },
+  {
+    "id": "al-title-to-menu",
+    "title": "Title to menu: hairline first, then crossfade",
+    "source": {
+      "game": "Alien: Isolation",
+      "video_title": "Alien Isolation (Gamepad, PC) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=DUuct46Ww5w&t=23s",
+      "t_start": 23.8,
+      "t_end": 26.2
+    },
+    "kind": "screen-transition",
+    "tags": [
+      "hairline",
+      "crossfade",
+      "cursor-tick",
+      "minimal"
+    ],
+    "mechanism": "After 'Press A': a hairline rule and the faint 'Select Game Mode' footer appear first. Over the next ~300ms the title and prompt fade out while the five menu words fade in together in the same spot (no stagger, no movement). A short white tick at the left marks the first item; it reaches full brightness at ~200ms.",
+    "duration_ms": 330,
+    "stagger_ms": null,
+    "easing": "linear crossfade",
+    "first_mover": "hairline rule + footer hint",
+    "clip": "clips/al-title-to-menu.mp4",
+    "poster": "clips/al-title-to-menu.png",
+    "strip": "clips/al-title-to-menu-strip.png",
+    "fit": 5,
+    "use_in_editor": "Empty state -> list (e.g. first dictation arrives): draw the divider line first, then crossfade placeholder text to the list in ~250ms; selected item marked by a 2px tick, not a box."
+  },
+  {
+    "id": "al-confirm-instant",
+    "title": "Confirm prompt: wipe-dim, instant text, focus on 'No'",
+    "source": {
+      "game": "Alien: Isolation",
+      "video_title": "Alien Isolation (Gamepad, PC) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=DUuct46Ww5w&t=43s",
+      "t_start": 43.4,
+      "t_end": 45.6
+    },
+    "kind": "dialog-open",
+    "tags": [
+      "modal",
+      "instant",
+      "safe-default",
+      "dim-wipe"
+    ],
+    "mechanism": "Leaving the key-mapping screen: a black dim sweeps over the screen from the top-left within 1-2 frames, and the 'Input mapping changed' text with its No / Yes choices is fully there by the second frame. The white focus bar sits on 'No'. Nothing eases afterwards.",
+    "duration_ms": 67,
+    "stagger_ms": null,
+    "easing": "snap (2 frames)",
+    "first_mover": "dim layer",
+    "clip": "clips/al-confirm-instant.mp4",
+    "poster": "clips/al-confirm-instant.png",
+    "strip": "clips/al-confirm-instant-strip.png",
+    "fit": 4,
+    "use_in_editor": "Unsaved-changes prompt: appear in <70ms with focus on the non-destructive choice; speed is the polish here."
+  },
+  {
+    "id": "al-loading-spinner",
+    "title": "Loading: broken-ring spinner over tip text",
+    "source": {
+      "game": "Alien: Isolation",
+      "video_title": "Alien Isolation (Gamepad, PC) - Game UI Database",
+      "url": "https://www.youtube.com/watch?v=DUuct46Ww5w&t=108s",
+      "t_start": 108.6,
+      "t_end": 111.2
+    },
+    "kind": "loading",
+    "tags": [
+      "spinner",
+      "loading",
+      "glitch-cut",
+      "small"
+    ],
+    "mechanism": "A small open ring (an arc with a gap) spins in the bottom-right corner, roughly one turn per second (est.). The background tip images change with a hard cut that has a single bright glitch-bar frame (~33ms) between them; the tip text cuts in on the next frame.",
+    "duration_ms": 1000,
+    "stagger_ms": null,
+    "easing": "linear rotation; 1-frame glitch on cuts",
+    "first_mover": "spinner (persistent)",
+    "clip": "clips/al-loading-spinner.mp4",
+    "poster": "clips/al-loading-spinner.png",
+    "strip": "clips/al-loading-spinner-strip.png",
+    "fit": 3,
+    "use_in_editor": "Background work indicator (transcribing, agent busy): tiny open-arc spinner next to the status chip, linear ~1 rev/s."
+  },
+  {
+    "id": "ef-block-placeholder-readout",
+    "title": "Readout: solid block, outline, then label and value",
+    "source": {
+      "game": "Arknights: Endfield",
+      "video_title": "UI Reference[명일방주 엔드필드 - Arknights Endfield 1]",
+      "url": "https://www.youtube.com/watch?v=gXqdEzuIiOs&t=180s",
+      "t_start": 180.5,
+      "t_end": 183.1
+    },
+    "kind": "text-decode",
+    "tags": [
+      "block-cursor",
+      "placeholder",
+      "readout",
+      "mono-number",
+      "waveform"
+    ],
+    "mechanism": "A comm readout builds out of blocks. A solid white bar appears where the label will go (+160ms), turns into an outline box two frames later (+227ms), and the text 'FIONA' replaces it (+294ms). Below it a small block cursor appears (+361ms), widens to the length of the value (+494-561ms) and is replaced by '6.5' with small '00' digits (+594ms). The waveform beside it starts spiking at the same time and keeps moving.",
+    "duration_ms": 600,
+    "stagger_ms": 67,
+    "easing": "stepped (2-frame states: block -> outline -> text)",
+    "first_mover": "solid block placeholder",
+    "clip": "clips/ef-block-placeholder-readout.mp4",
+    "poster": "clips/ef-block-placeholder-readout.png",
+    "strip": "clips/ef-block-placeholder-readout-strip.png",
+    "fit": 5,
+    "use_in_editor": "Mono numbers and status values (word count, mic level dB, timers): show a block where the value goes, then an outline, then the digits, ~60ms per step. Mic level meter could use the same waveform treatment."
+  },
+  {
+    "id": "ef-streak-title-exit",
+    "title": "Title exits left along its own speed streaks",
+    "source": {
+      "game": "Arknights: Endfield",
+      "video_title": "UI Reference[명일방주 엔드필드 - Arknights Endfield 1]",
+      "url": "https://www.youtube.com/watch?v=gXqdEzuIiOs&t=179s",
+      "t_start": 179.9,
+      "t_end": 182.3
+    },
+    "kind": "close",
+    "tags": [
+      "exit",
+      "streak",
+      "ease-in",
+      "slide-x"
+    ],
+    "mechanism": "The big 'BASE LINE' title slides out to the left. Its red/white speed streaks shorten and follow it, and the small hairline dashes scattered around drift left and fade. Slow at first, faster at the end (ease-in); the screen is clear after ~300ms and tiny dots for the next element appear at ~360ms.",
+    "duration_ms": 300,
+    "stagger_ms": null,
+    "easing": "ease-in (accelerating exit)",
+    "first_mover": "title text and streaks together",
+    "clip": "clips/ef-streak-title-exit.mp4",
+    "poster": "clips/ef-streak-title-exit.png",
+    "strip": "clips/ef-streak-title-exit-strip.png",
+    "fit": 2,
+    "use_in_editor": "Too loud for most of the editor; at most use it for a dismissed toast sliding out left with ease-in in ~200ms."
+  },
+  {
+    "id": "ef-frosted-panel-build",
+    "title": "Frosted panel: blank glass, right controls, then header",
+    "source": {
+      "game": "Arknights: Endfield",
+      "video_title": "UI Reference[명일방주 엔드필드 - Arknights Endfield 1]",
+      "url": "https://www.youtube.com/watch?v=gXqdEzuIiOs&t=416s",
+      "t_start": 416.6,
+      "t_end": 418.6
+    },
+    "kind": "panel-open",
+    "tags": [
+      "glass",
+      "shell-first",
+      "staged-build",
+      "right-to-left"
+    ],
+    "mechanism": "The hint toast disappears and a blank frosted-glass panel appears in a single frame (+95ms). Close button and top-right controls fade in at ~+200ms, the grid and right column at ~+300ms, the left header and filter row at ~+430-560ms. The panel itself never moves or scales.",
+    "duration_ms": 560,
+    "stagger_ms": 130,
+    "easing": "instant container; per-group linear fades ~100ms",
+    "first_mover": "blank glass panel",
+    "clip": "clips/ef-frosted-panel-build.mp4",
+    "poster": "clips/ef-frosted-panel-build.png",
+    "strip": "clips/ef-frosted-panel-build-strip.png",
+    "fit": 4,
+    "use_in_editor": "Opening Settings: show the empty panel and bracket frame instantly, then close button + controls, then body, then heading, ~60ms apart instead of the game's 130ms."
+  },
+  {
+    "id": "ef-focus-frame-converge",
+    "title": "Focus frame shrinks onto the target button",
+    "source": {
+      "game": "Arknights: Endfield",
+      "video_title": "UI Reference[명일방주 엔드필드 - Arknights Endfield 1]",
+      "url": "https://www.youtube.com/watch?v=gXqdEzuIiOs&t=417s",
+      "t_start": 417.4,
+      "t_end": 419.6
+    },
+    "kind": "tooltip",
+    "tags": [
+      "focus-ring",
+      "converge",
+      "tutorial",
+      "bracket",
+      "ease-out"
+    ],
+    "mechanism": "A thin double-line rectangle appears large around an area of the panel, then contracts toward one button: its top-left corner moves down and right in decreasing steps until it wraps the button tightly at ~240ms. The hint text appears beside it at ~176ms, while the frame is still closing.",
+    "duration_ms": 240,
+    "stagger_ms": null,
+    "easing": "ease-out (large steps first, small at the end)",
+    "first_mover": "outline rectangle (oversized)",
+    "clip": "clips/ef-focus-frame-converge.mp4",
+    "poster": "clips/ef-focus-frame-converge.png",
+    "strip": "clips/ef-focus-frame-converge-strip.png",
+    "fit": 5,
+    "use_in_editor": "First-run hints and 'look here' cues (e.g. point at the Done button or a new agent tab): corner brackets start 1.5x larger and close in on the target in ~220ms ease-out."
+  },
+  {
+    "id": "ef-dialog-blank-first",
+    "title": "Dialog: blank white plate first, text 130ms later",
+    "source": {
+      "game": "Arknights: Endfield",
+      "video_title": "UI Reference[명일방주 엔드필드 - Arknights Endfield 1]",
+      "url": "https://www.youtube.com/watch?v=gXqdEzuIiOs&t=423s",
+      "t_start": 423.9,
+      "t_end": 425.9
+    },
+    "kind": "dialog-open",
+    "tags": [
+      "modal",
+      "blank-first",
+      "fade",
+      "plate"
+    ],
+    "mechanism": "The dropdown underneath dims. A white plate grows in from the right edge in one frame (+119ms), is full width the next frame and stays blank for ~70ms. The body text fades in faint (+219ms), then the title bar and close button (+252ms), all fully there by ~+285ms.",
+    "duration_ms": 170,
+    "stagger_ms": 33,
+    "easing": "1-frame plate wipe, then ~100ms linear text fade",
+    "first_mover": "blank plate",
+    "clip": "clips/ef-dialog-blank-first.mp4",
+    "poster": "clips/ef-dialog-blank-first.png",
+    "strip": "clips/ef-dialog-blank-first-strip.png",
+    "fit": 4,
+    "use_in_editor": "Modal dialogs: plate first (1-2 frames), then text fades in over ~100ms; empty plate reads as 'something is coming' without movement."
+  },
+  {
+    "id": "d2-tooltip-swap",
+    "title": "Director tooltip: cut old, fade new in place",
+    "source": {
+      "game": "Destiny 2",
+      "video_title": "UI: The Director (Destiny 2)",
+      "url": "https://www.youtube.com/watch?v=XYNGUyeHarU&t=527s",
+      "t_start": 527.4,
+      "t_end": 529.6
+    },
+    "kind": "tooltip",
+    "tags": [
+      "tooltip",
+      "hover",
+      "cut-then-fade",
+      "cursor"
+    ],
+    "mechanism": "Moving the cursor to another map node: the old tooltip vanishes in one frame, the next frame is empty, then the new card (green header slab, image, text) fades in where the cursor is, at ~25/50/75/100% over 4 frames. It does not slide or scale; the whole card fades as one block.",
+    "duration_ms": 167,
+    "stagger_ms": null,
+    "easing": "cut out (1 frame), linear fade in (~130ms)",
+    "first_mover": "old tooltip removal",
+    "clip": "clips/d2-tooltip-swap.mp4",
+    "poster": "clips/d2-tooltip-swap.png",
+    "strip": "clips/d2-tooltip-swap-strip.png",
+    "fit": 5,
+    "use_in_editor": "Hover tooltips on tabs, voice cards, toolbar icons: remove the old tooltip at once, fade the new one in over ~120ms without movement."
+  },
+  {
+    "id": "mar-hover-card-slide",
+    "title": "Hover card slides in from the right, vanishes on leave",
+    "source": {
+      "game": "Marathon (Bungie, 2025)",
+      "video_title": "Full Marathon Alpha Menu Walkthrough",
+      "url": "https://www.youtube.com/watch?v=YQIP_VFilWQ&t=254s",
+      "t_start": 254.0,
+      "t_end": 256.0
+    },
+    "kind": "hover",
+    "tags": [
+      "tooltip",
+      "slide-x",
+      "fade",
+      "instant-out"
+    ],
+    "mechanism": "Hovering a vault item: after ~100ms the info card appears faint and offset to the right, then reaches full opacity at its final spot by ~170ms (about 3 frames, a short leftward slide). When the cursor moves off, the card is gone in the next frame; there is no exit animation.",
+    "duration_ms": 70,
+    "stagger_ms": null,
+    "easing": "ease-out fade + short slide in; instant out",
+    "first_mover": "card body",
+    "clip": "clips/mar-hover-card-slide.mp4",
+    "poster": "clips/mar-hover-card-slide.png",
+    "strip": "clips/mar-hover-card-slide-strip.png",
+    "fit": 5,
+    "use_in_editor": "Hover cards over sessions and voice cards: ~100ms delay, 70-100ms fade + 6px slide in, remove instantly on leave."
+  },
+  {
+    "id": "mar-detail-panel-fade",
+    "title": "Item detail panel replaces the grid with a fade",
+    "source": {
+      "game": "Marathon (Bungie, 2025)",
+      "video_title": "Full Marathon Alpha Menu Walkthrough",
+      "url": "https://www.youtube.com/watch?v=YQIP_VFilWQ&t=292s",
+      "t_start": 292.8,
+      "t_end": 295.0
+    },
+    "kind": "panel-open",
+    "tags": [
+      "detail",
+      "crossfade",
+      "stats-bars"
+    ],
+    "mechanism": "Inspecting an item: the backpack grid fades out while the stats panel fades in on top of it at the same spot over ~130ms (+100 to +233ms). Stat bars and numbers appear already filled; nothing counts up.",
+    "duration_ms": 133,
+    "stagger_ms": null,
+    "easing": "linear crossfade",
+    "first_mover": "old grid fade-out",
+    "clip": "clips/mar-detail-panel-fade.mp4",
+    "poster": "clips/mar-detail-panel-fade.png",
+    "strip": "clips/mar-detail-panel-fade-strip.png",
+    "fit": 4,
+    "use_in_editor": "Opening agent details over a list: 130ms crossfade in place; numbers appear final (no count-up) to keep the editor calm."
+  },
+  {
+    "id": "mar-settings-snap-swap",
+    "title": "Settings category: instant swap",
+    "source": {
+      "game": "Marathon (Bungie, 2025)",
+      "video_title": "Full Marathon Alpha Menu Walkthrough",
+      "url": "https://www.youtube.com/watch?v=YQIP_VFilWQ&t=534s",
+      "t_start": 534.6,
+      "t_end": 536.6
+    },
+    "kind": "tab-switch",
+    "tags": [
+      "snap",
+      "instant",
+      "settings",
+      "no-animation"
+    ],
+    "mechanism": "Clicking 'Keyboard / Mouse' in settings: the left button inverts (white fill) and the right list is replaced in the same single frame (between +50 and +83ms). No fade, slide or stagger.",
+    "duration_ms": 33,
+    "stagger_ms": null,
+    "easing": "snap (1 frame)",
+    "first_mover": "everything at once",
+    "clip": "clips/mar-settings-snap-swap.mp4",
+    "poster": "clips/mar-settings-snap-swap.png",
+    "strip": "clips/mar-settings-snap-swap-strip.png",
+    "fit": 5,
+    "use_in_editor": "Settings sections and any frequent, user-driven switch: swap instantly; the bracket highlight jump is the only feedback needed."
+  },
+  {
+    "id": "div-hold-claim-ring",
+    "title": "Hold to claim: ring and percent fill linearly",
+    "source": {
+      "game": "Tom Clancy's The Division 2",
+      "video_title": "Seasonal Journey - Division 2 Tech UI Art - Year 6",
+      "url": "https://www.youtube.com/watch?v=8JZ_rx1hwKk&t=27s",
+      "t_start": 27.2,
+      "t_end": 30.4
+    },
+    "kind": "hold-confirm",
+    "tags": [
+      "hold",
+      "progress-ring",
+      "percent",
+      "dim",
+      "mono-number"
+    ],
+    "mechanism": "Holding the claim button: the menu dims to ~20% in ~130ms and a thin ring with a percent readout appears at the left. Ring and number climb linearly about 10% per 200ms (8% at +200ms, 48% at +1000ms, 98% at +2000ms), so the hold lasts ~2.0s. On completion a solid orange bar flashes across the top section (~+2200ms).",
+    "duration_ms": 2000,
+    "stagger_ms": null,
+    "easing": "linear fill; completion flash",
+    "first_mover": "background dim",
+    "clip": "clips/div-hold-claim-ring.mp4",
+    "poster": "clips/div-hold-claim-ring.png",
+    "strip": "clips/div-hold-claim-ring-strip.png",
+    "fit": 4,
+    "use_in_editor": "Destructive actions (delete voice, clear history): hold-to-confirm with a thin ring + mono % readout, ~1.0-1.2s linear, dim the rest, single flash on completion."
+  },
+  {
+    "id": "div-pixel-dissolve-page",
+    "title": "Page switch: content scatters to pixels and reassembles",
+    "source": {
+      "game": "Tom Clancy's The Division 2",
+      "video_title": "Seasonal Journey - Division 2 Tech UI Art - Year 6",
+      "url": "https://www.youtube.com/watch?v=8JZ_rx1hwKk&t=46s",
+      "t_start": 46.2,
+      "t_end": 48.2
+    },
+    "kind": "tab-switch",
+    "tags": [
+      "dissolve",
+      "glitch",
+      "text-resolve"
+    ],
+    "mechanism": "Switching journey pages: the old text breaks into scattered pixels (+133ms), the new layout comes back with characters missing and fills in (+266ms), fully readable at ~+400ms. A second switch repeats it in ~270ms.",
+    "duration_ms": 270,
+    "stagger_ms": null,
+    "easing": "stepped noise resolve",
+    "first_mover": "old text disintegrating",
+    "clip": "clips/div-pixel-dissolve-page.mp4",
+    "poster": "clips/div-pixel-dissolve-page.png",
+    "strip": "clips/div-pixel-dissolve-page-strip.png",
+    "fit": 2,
+    "use_in_editor": "Too noisy for regular use; at most a 120ms pixel-resolve on the heading of a rarely seen screen (e.g. About)."
+  }
+]

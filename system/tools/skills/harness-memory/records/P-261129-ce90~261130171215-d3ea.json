@@ -1,0 +1,30 @@
+{
+  "aid": "261130171215-d3ea",
+  "at": "2026-11-30",
+  "by": "demch",
+  "model": "",
+  "domain": "onboarding",
+  "what": "pc-link: local marker ~/.local/state/pc-link/single-pc makes the generated CLAUDE.md block (and Codex AGENTS.md) skip LINK.md; LINK.md import removed from ~/.claude/CLAUDE.md now",
+  "why": "Erik 2026-11-30: the other-PC conflict/merge info is something we should not do; remove it from what agents read (single PC for now)",
+  "files": [
+    "~/agent-editor/tools/pc-link/pc-link",
+    "~/.claude/CLAUDE.md",
+    "~/.local/state/pc-link/single-pc",
+    "~/.claude/global-rules.md",
+    "~/agent-editor/tools/pc-link/LINK.md"
+  ],
+  "predicted": [
+    "a new session's start context has no Linked PCs, CONFLICT status, co-tests or other-PC differences table; shared memory and global rules still load"
+  ],
+  "observed": {
+    "at": "2026-11-30",
+    "fixed": [
+      "fresh claude -p start context has no Linked PCs, CONFLICT, co-tests or differences table; global rules and shared memory still load"
+    ],
+    "missed": [
+      "a pin note can still carry such text through the agent board (mine did, cleared)"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

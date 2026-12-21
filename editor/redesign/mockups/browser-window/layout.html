@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Browser window frame · Drift mockup</title>
+<style>
+:root { --ground:#15110f; --card:#1a1614; --edge:#3b302a; --txt:#c4ccd1; --dim:#6b777e; --term:#bfb3a8; --row:#12161f; --page:#0e121a; --amber:#e0a84a; --blue:#6E86A0; }
+* { box-sizing:border-box; }
+body { margin:0; height:100vh; overflow:hidden; background:#0d0b0a; color:var(--txt); font:12px/1.45 Consolas, monospace; display:grid; grid-template-columns:270px 1fr; }
+/* side panel */
+.side { background:#1c2028; border-right:1px solid #2a303b; padding:10px 12px; color:#8d99a4; }
+.side h4 { margin:6px 0; font-weight:normal; letter-spacing:.18em; font-size:10px; color:#7e8a95; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); text-align:center; margin:14px 0; color:#7cc8ea; font-size:16px; }
+.stats small { display:block; color:#6b777e; font-size:9px; letter-spacing:.15em; }
+.ag { display:flex; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid #262b35; }
+.ag i { width:34px; height:30px; background:var(--m); clip-path: polygon(20% 0,80% 0,100% 40%,80% 70%,60% 100%,40% 100%,20% 70%,0 40%); }
+.ag b { color:#dfe5ea; font-weight:normal; } .ag em { color:#5f6a73; font-style:normal; font-size:10px; }
+.bar { height:5px; margin-top:4px; background:linear-gradient(90deg,var(--m) var(--p),#2c323d var(--p)); width:150px; }
+/* agent columns */
+.cols { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; padding:0 4px 4px; background:var(--ground); }
+.col { background:var(--card); border:1px solid var(--edge); border-top:none; display:flex; flex-direction:column; min-width:0; }
+.ctab { height:20px; display:flex; align-items:center; padding:0 10px; color:#c46a6a; font-size:11px; border-top:1px solid #8a4a4a; background:#161312; width:max-content; }
+.chead { display:flex; gap:12px; padding:10px 14px; } .chead i { width:40px; height:36px; background:var(--m); clip-path: polygon(20% 0,80% 0,100% 40%,80% 70%,60% 100%,40% 100%,20% 70%,0 40%); }
+.chead b { color:var(--m); font-weight:normal; } .chead div { color:#aaa094; }
+.cbody { padding:6px 14px; color:var(--term); white-space:pre-wrap; overflow:hidden; flex:1; font-size:11.5px; opacity:.85; }
+/* floating browser window */
+.win { position:absolute; left:370px; top:120px; width:990px; height:710px; display:flex; flex-direction:column; z-index:5; }
+.top { display:flex; height:26px; align-items:stretch; user-select:none; cursor:grab; }
+.utab { display:flex; align-items:center; gap:7px; padding:0 12px; color:var(--dim); cursor:pointer; }
+.utab .x { margin-left:8px; opacity:.6; }
+.plus, .btn { width:28px; display:grid; place-items:center; color:#c4ccd1; cursor:pointer; } .btn:hover, .plus:hover { background:#222838; }
+.fill { flex:1; }
+.tern { flex:1; display:flex; flex-direction:column; background:var(--page); }
+.strip { height:30px; display:flex; align-items:end; gap:2px; padding:0 8px; background:#10151f; }
+.itab { height:26px; display:flex; align-items:center; gap:8px; padding:0 14px; color:var(--dim); } .itab.on { background:var(--page); color:var(--txt); min-width:220px; justify-content:space-between; }
+.tool { height:36px; display:flex; align-items:center; gap:12px; padding:0 10px; color:#8a969e; }
+.url { flex:1; height:26px; background:#0b0f17; border:1px solid #1e2535; display:flex; align-items:center; padding:0 10px; color:#c4ccd1; }
+.pg { flex:1; margin:0 0 0 0; background:#e9ece9; display:grid; place-items:center; color:#6a7278; }
+/* ---- frame options ---- */
+/* O1: today: the editor tab sticks up above the window, thin grey window line, tab boxed */
+.o1 .top { background:transparent; }
+.o1 .utab { background:var(--row); border:1px solid #3a4150; border-bottom:none; }
+.o1 .utab.on { color:var(--txt); border-color:#5a6578; }
+.o1 .fill { border-bottom:1px solid #3a4150; }
+.o1 .btn, .o1 .plus { background:var(--row); }
+.o1 .tern { border:1px solid #3a4150; border-top:none; }
+/* O2: one frame in the tab's colour, row inside it, open tab marked by a top bar */
+.o2 { outline:1px solid var(--c); background:var(--row); }
+.o2 .top { background:var(--row); }
+.o2 .utab.on { color:var(--txt); background:var(--page); box-shadow: inset 0 2px 0 var(--c); }
+/* O3: no separate row: the window tabs become chips at the left of the browser's own tab strip (one row) */
+.o3 { outline:1px solid var(--c); }
+.o3 .top { display:none; }
+.o3 .strip { height:30px; align-items:center; }
+.o3 .chips { display:flex; gap:4px; margin-right:10px; padding-right:10px; border-right:1px solid #253045; }
+.o3 .chip { padding:2px 8px; border:1px solid #253045; color:var(--dim); cursor:pointer; } .o3 .chip.on { border-color:var(--c); color:var(--txt); }
+.o3 .rbtns { margin-left:auto; display:flex; }
+.chips, .rbtns { display:none; } .o3 .chips, .o3 .rbtns { display:flex; }
+/* O4: frame drawn as a coloured corner bracket set (the canvas look), tabs as colour dots */
+.o4 { background:var(--row); }
+.o4::before { content:''; position:absolute; inset:-5px; pointer-events:none;
+  background: linear-gradient(var(--c),var(--c)) 0 0/14px 2px, linear-gradient(var(--c),var(--c)) 0 0/2px 14px,
+  linear-gradient(var(--c),var(--c)) 100% 0/14px 2px, linear-gradient(var(--c),var(--c)) 100% 0/2px 14px,
+  linear-gradient(var(--c),var(--c)) 0 100%/14px 2px, linear-gradient(var(--c),var(--c)) 0 100%/2px 14px,
+  linear-gradient(var(--c),var(--c)) 100% 100%/14px 2px, linear-gradient(var(--c),var(--c)) 100% 100%/2px 14px; background-repeat:no-repeat; }
+.o4 .utab::before { content:''; width:7px; height:7px; background:var(--tc); }
+.o4 .utab.on { color:var(--txt); }
+/* O5: like the agent windows: the open tab is part of the window's outline (one line in its colour running round
+   the tab and down the window), other tabs in a softer outline, nothing behind the row but the canvas ground */
+.o5 .top { background:var(--ground); }
+.o5 .utab { color:var(--dim); box-shadow: inset 1px 0 0 color-mix(in srgb,var(--tc) 50%,#161312), inset -1px 0 0 color-mix(in srgb,var(--tc) 50%,#161312), inset 0 1px 0 color-mix(in srgb,var(--tc) 50%,#161312); opacity:.6; margin-right:2px; }
+.o5 .utab.on { opacity:1; color:var(--c); background:#161519; box-shadow: inset 1px 0 0 var(--c), inset -1px 0 0 var(--c), inset 0 1px 0 var(--c); position:relative; z-index:1; }
+.o5 .utab.on::after { content:''; position:absolute; left:1px; right:1px; bottom:-1px; height:1px; background:#161519; }
+.o5 .fill { box-shadow: inset 0 -1px 0 var(--c); }
+.o5 .plus { box-shadow: inset 0 -1px 0 var(--c); }
+.o5 .btn { box-shadow: inset 0 -1px 0 var(--c); }
+.o5 .tern { border:1px solid var(--c); border-top:none; background:#161519; padding:3px; }
+.o5 .strip, .o5 .tool { background:#161519; }
+/* option panel */
+.opts { position:fixed; right:16px; bottom:16px; background:#100d0c; border:1px solid #2c2622; padding:10px 12px; z-index:9; width:360px; }
+.opts h3 { margin:0 0 6px; font-weight:normal; color:var(--txt); font-size:12px; }
+.opt { display:block; width:100%; text-align:left; background:none; border:1px dotted transparent; color:#9aa6ac; font:inherit; padding:5px 6px; cursor:pointer; }
+.opt.on { border-color:var(--amber); color:var(--amber); }
+.opt small { display:block; color:#6b777e; }
+.tag { position:absolute; z-index:7; padding:1px 6px; border:1px dotted var(--amber); color:var(--amber); background:#0d0b0acc; font-size:11px; pointer-events:none; }
+.badge { position:fixed; left:12px; bottom:8px; color:#6b777e; z-index:9; } .badge b { color:#B04A5A; font-weight:normal; }
+</style></head><body>
+<aside class="side">
+  <h4>AGENT SESSIONS</h4><h4 style="margin-top:14px">GROUPS</h4><div style="color:#7cc8ea">◆ group-01</div><div>◇ group-02</div>
+  <h4 style="margin-top:40px">SESSIONS</h4>
+  <div class="stats"><div>12<small>SESSIONS</small></div><div>7h 38m<small>WORKED</small></div><div>1.0M<small>TOKENS</small></div></div>
+  <div id="side"></div>
+</aside>
+<main class="cols" id="cols"></main>
+
+<div class="win o5" id="win">
+  <div class="top" id="top"><div id="utabs" style="display:flex"></div><div class="plus" id="plus" title="New browser">+</div><div class="fill"></div><div class="btn" id="max">⤢</div><div class="btn" id="cls">✕</div></div>
+  <div class="tern">
+    <div class="strip"><div class="chips" id="chips"></div><div id="itabs" style="display:flex;align-items:end;gap:2px"></div><div class="itab">+</div><div class="rbtns"><div class="btn">⤢</div><div class="btn">✕</div></div></div>
+    <div class="tool">← → ⟳<div class="url" id="url">127.0.0.1:8794</div>👁 ✳ ⓘ ⧉ ◯ ⋮</div>
+    <div class="pg" id="pg">the page</div>
+  </div>
+</div>
+<div class="tag" id="tag">← the part to change</div>
+
+<div class="opts">
+  <h3>The window's frame and its tabs (pick one, or tell me what to mix)</h3>
+  <button class="opt" data-o="o1">1 · Today<small>the tab sticks up over the window, grey lines, boxes around tabs</small></button>
+  <button class="opt" data-o="o2">2 · One coloured frame<small>tab row inside one line in the open tab's colour; open tab has a colour bar</small></button>
+  <button class="opt" data-o="o3">3 · One row only<small>window tabs become chips at the left of the browser's own tab strip; buttons at its right</small></button>
+  <button class="opt on" data-o="o5">5 · Like the agent windows<small>the open tab is part of the window's outline, one line in its colour round the tab and down the window; other tabs softer; the canvas ground behind the row (your screenshot)</small></button>
+  <button class="opt" data-o="o4">4 · Corner brackets<small>the canvas card look: coloured corners instead of a full line, tabs marked by colour dots</small></button>
+  <div style="color:#6b777e;margin-top:6px">Try it: click a window tab (colour changes), + adds a browser, drag the row, ⤢ grows.</div>
+</div>
+<div class="badge">🍄 <b>Drift v1.0</b> · browser window frame, layout mockup</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const agents = [['Drift','#B04A5A',59,'browser canvas · tern-browser'],['Kestrel v2.0','#7A9A7E',25,'desktop agent with own cursor'],['Rush','#C04848',10,'new feature for Erik · tbd'],['Dune','#8E5A7E',85,'agent recording and live view']];
+$('side').innerHTML = [['Kestrel','#7A9A7E',71],['Knox','#6E86A0',78],['Yew','#9a6a8a',8],['Drift','#B04A5A',65],['Rush','#C04848',10],['Dune','#8E5A7E',85],['Juniper','#C98E3A',39],['Mungo','#8a8a3a',29]]
+  .map(([n,c,p]) => `<div class="ag" style="--m:${c};--p:${p}%"><i></i><div><b>${n}</b> <em>v1.0</em><div class="bar"></div></div></div>`).join('');
+const lorem = 'The fix is installed and the editor is back.\nRan 3 shell commands\n\n• Checked on your screen: the browser window now has a blue frame matching its tab.\n\nCalled screen 2 times\n\n✻ Worked for 10m 13s · done 9:03 PM\n\n> Okay, can you create an HTML?';
+$('cols').innerHTML = agents.map(([n,c,p,s]) => `<div class="col" style="--m:${c}"><div class="ctab">${n} v1.0  ×</div><div class="chead"><i></i><div><b>${n}</b><br>${s}</div></div><div class="cbody">${lorem}</div></div>`).join('');
+const COLORS = ['#6E86A0','#B04A5A','#C98E3A','#7A7F3A','#7E4A6E','#8E7CC3','#7FA08A'];
+let tabs = [{n:'Browser',c:COLORS[0],i:'Screen rewind',u:'127.0.0.1:8794'},{n:'Docs',c:COLORS[1],i:'New tab',u:''}], on = 0;
+const win = $('win');
+function draw() {
+  win.style.setProperty('--c', tabs[on].c);
+  $('utabs').innerHTML = tabs.map((t,k) => `<div class="utab${k===on?' on':''}" data-k="${k}" style="--tc:${t.c}">◍ ${t.n}<span class="x">×</span></div>`).join('');
+  $('chips').innerHTML = tabs.map((t,k) => `<div class="chip${k===on?' on':''}" data-k="${k}">${t.n}</div>`).join('');
+  $('itabs').innerHTML = `<div class="itab on"><span>◍ ${tabs[on].i}</span><span>×</span></div>`;
+  $('url').textContent = tabs[on].u || 'Ask Google or type a URL';
+  $('pg').style.background = tabs[on].u ? '#e9ece9' : '#0e121a';
+  const r = (win.classList.contains('o3') ? $('chips') : $('utabs')).getBoundingClientRect();
+  Object.assign($('tag').style, { left: r.right + 40 + 'px', top: r.top - 22 + 'px' });
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-k]'); if (t) { on = +t.dataset.k; draw(); }
+  const o = e.target.closest('.opt'); if (o) { document.querySelectorAll('.opt').forEach(b => b.classList.toggle('on', b === o)); win.className = 'win ' + o.dataset.o; draw(); }
+});
+$('plus').onclick = () => { tabs.push({n:'Browser',c:COLORS[tabs.length % COLORS.length],i:'New tab',u:''}); on = tabs.length-1; draw(); };
+let saved;
+$('max').onclick = () => { win.style.transition='all .22s cubic-bezier(.2,.8,.2,1)'; if (!saved) { saved = win.getAttribute('style'); Object.assign(win.style,{left:'278px',top:'8px',width:'calc(100vw - 286px)',height:'calc(100vh - 16px)'}); } else { win.setAttribute('style', saved); saved = null; } setTimeout(() => { win.style.transition=''; draw(); }, 240); };
+$('top').addEventListener('pointerdown', (e) => { if (e.target.closest('[data-k],.plus,.btn')) return; const sx=e.clientX, sy=e.clientY, l=win.offsetLeft, t=win.offsetTop;
+  const mv=(m)=>{ win.style.left=l+m.clientX-sx+'px'; win.style.top=t+m.clientY-sy+'px'; draw(); }, up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);};
+  addEventListener('pointermove',mv); addEventListener('pointerup',up); });
+draw();
+</script></body></html>

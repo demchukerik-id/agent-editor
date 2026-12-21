@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>agent-panel</title>
+<link rel="stylesheet" href="sidepanel.css">
+<div class="panel">
+  <div class="head">
+    <canvas id="sprite" width="17" height="22"></canvas>
+    <div>
+      <div class="name"><span id="agent-name">agent-panel</span> <span class="ver" id="agent-kind">v1.0</span></div>
+      <div id="agent-sub">connecting…</div>
+      <div id="agent-state" class="state"></div>
+    </div>
+  </div>
+
+  <div class="acct" id="acct"><span class="dot"></span><span id="acct-text">agent hub: connecting…</span></div>
+
+  <div class="log" id="log"></div>
+
+  <form class="settings" id="settings" hidden>
+    <div class="meta"><span class="star">✻</span> settings</div>
+    <label>Bridge token <input id="token" type="password" autocomplete="off" placeholder="paste from ~/.config/claude-web-bridge/token"></label>
+    <label>Chrome profile name <input id="profile" placeholder="Default"></label>
+    <button type="submit">Save</button>
+    <div class="meta" id="settings-state"></div>
+    <div class="meta"><span class="star">✻</span> browser agents</div>
+    <div id="agent-list" class="out">none</div>
+  </form>
+
+  <div class="foot" id="foot" hidden>
+    <div class="chips" id="chips"></div>
+    <div class="prompt"><span>❯</span><textarea id="input" rows="1" placeholder="Type to the agent… (/help for shortcuts, schedules, recording)" autocomplete="off"></textarea></div>
+    <!-- like a terminal agent's status: the mode (Shift+Tab switches it), then the agent's own label -->
+    <div class="status"><span role="button" id="mode" title="Mode (Shift+Tab)"></span><span class="sep">·</span><span role="button" id="model" title="Model and effort"></span><span id="stop" hidden></span><span id="relay" hidden></span></div>
+    <input type="file" id="file" multiple hidden accept="image/*,.txt,.csv,.md,.json,.log">
+    <div class="menu" id="menu" hidden></div>
+  </div>
+</div>
+<canvas id="trip"></canvas>
+<script src="sidepanel.js" type="module"></script>

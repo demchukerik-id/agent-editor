@@ -1,0 +1,24 @@
+{
+  "id": "P-261103-106e",
+  "name": "a sync job committed unfinished code",
+  "opened": "2026-11-03",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-03",
+      "by": "Twin v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "when a tool commits its own folder on a timer, build changes to it in a separate worktree or branch and copy them in when finished, or pause the timer.",
+      "why": "pc-link's cron sync runs `git add -A` in its own repo, so it committed and pushed pc-link code in the middle of an edit. It passed its tests by luck.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

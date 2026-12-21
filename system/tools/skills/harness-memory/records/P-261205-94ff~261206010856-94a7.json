@@ -1,0 +1,25 @@
+{
+  "aid": "261206010856-94a7",
+  "at": "2026-12-06",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "agent_files.py: shell_targets treats a shell function that runs mv/cp on \"$1\" \"$2\" as that command; ReplaceTexts handles .sub/.subn on a re.compile'd name and records the lambda's dict values as new text; 2 new test cases, 222 pass",
+  "why": "Rook's mvl() moves and rx.subn rewrites (Dec 5 home cleanup) were missed by the index; fixed by a background sonnet helper per FIXING.md",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py"
+  ],
+  "predicted": [
+    "commands of these two shapes are credited to the writing chat on replay; agent-files check stops flagging them"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "shell-function mv/cp and re.compile .subn cases in the suite, 236/236 pass; agent-files check 0 missed items"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

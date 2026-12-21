@@ -1,0 +1,54 @@
+// Agent Files panel look in Agent Editor (Erik, 2026-11-05). Loaded by workbench.html
+// (build/config.json renderer_scripts).
+// - The file list grows with the panel: zoom = panel width / 310 px (his usual width), in CSS,
+//   so it holds from the first frame and through every resize. The list is drawn at that zoom
+//   but VS Code lays it out for the panel's unzoomed height: under 310 px the rows stopped
+//   short of the bottom (blank space, the rest of the list out of reach), over it the last rows
+//   were cut off. VS Code takes the list's height as the panel's minus the measured height of
+//   the message element above it, so that element's bottom margin makes up the difference
+//   (2026-11-13).
+// - The list's scroll bar stays in view while there is more to scroll, in the text color at 45%:
+//   the theme's showed only under the pointer and was too faint to find (Erik, 2026-11-13).
+// - Names in an agent's color are bold; grey (untouched) ones stay normal. Checked every 500 ms,
+//   since rows are redrawn as the list scrolls. The agent colors are theme variables on the
+//   workbench element, read through a probe.
+(() => {
+  const COLORS = ['amber', 'cherry', 'heather', 'olive', 'plum', 'rose', 'sage', 'steel', 'straw', 'flash'];
+  const probe = document.createElement('span');
+  const VIEW = '[id="workbench.view.extension.agentFiles"]';
+  const SESSIONS = '[id="workbench.view.extension.agentFilesSessions"]';
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(`
+    ${VIEW} .pane { container-type: size; }
+    ${VIEW} .pane-body { --agent-files-zoom: clamp(0.8, calc(100cqw / 310px), 2.5); zoom: var(--agent-files-zoom); }
+    ${VIEW} .tree-explorer-viewlet-tree-view > .message { margin-bottom: calc(100cqh * (1 - 1 / var(--agent-files-zoom))); }
+    /* The Groups list in Agent Sessions zooms by the same rule; the Sessions webview beside it zooms itself
+       (agent-files sessions.js), so only tree panes are matched (Erik, 2026-11-15). */
+    ${SESSIONS} .pane:has(.tree-explorer-viewlet-tree-view) { container-type: size; }
+    ${SESSIONS} .pane:has(.tree-explorer-viewlet-tree-view) > .pane-body { --agent-files-zoom: clamp(0.8, calc(100cqw / 310px), 2.5); zoom: var(--agent-files-zoom); }
+    ${SESSIONS} .tree-explorer-viewlet-tree-view > .message { margin-bottom: calc(100cqh * (1 - 1 / var(--agent-files-zoom))); }
+    /* A terminal open as a tab starts at the tab's top, as in a canvas card: VS Code bottom-aligns it, which left
+       the part-row that does not fit (0 to 1 row, by window height) above the pin strip, so the gap between the
+       tab and the mascot changed from tab to tab (Erik, 2026-11-25). */
+    .monaco-workbench .terminal-editor .xterm { top: 0; bottom: auto; }
+    ${VIEW}.agent-files-scrolls .monaco-list > .monaco-scrollable-element > .scrollbar.vertical { opacity: 1 !important; pointer-events: auto !important; }
+    ${VIEW}.agent-files-scrolls .monaco-list > .monaco-scrollable-element > .scrollbar.vertical > .slider { background: color-mix(in srgb, var(--vscode-foreground) 45%, transparent) !important; }
+  `);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  let agent = new Set(), readAt = 0;
+  setInterval(() => {
+    const view = document.getElementById('workbench.view.extension.agentFiles');
+    if (!view || !view.offsetWidth) return;
+    const list = view.querySelector('.monaco-list'), rows = list && list.querySelector('.monaco-list-rows');
+    view.classList.toggle('agent-files-scrolls', !!rows && parseFloat(rows.style.height) > list.clientHeight);
+    if (Date.now() - readAt > 5000) {  // the theme can change
+      view.appendChild(probe);
+      agent = new Set(COLORS.map((c) => (probe.style.color = `var(--vscode-agentFiles-${c})`, getComputedStyle(probe).color)));
+      probe.remove();
+      readAt = Date.now();
+    }
+    for (const row of view.querySelectorAll('.monaco-decoration-itemColor')) {
+      row.style.fontWeight = agent.has(getComputedStyle(row).color) ? '600' : '';
+    }
+  }, 500);
+})();

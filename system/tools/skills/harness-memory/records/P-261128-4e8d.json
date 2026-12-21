@@ -1,0 +1,7 @@
+{
+  "id": "P-261128-4e8d",
+  "name": "agents cannot close themselves on request or schedule their own reopen; closing needs another agent or the user, and a closed chat does not come back by itself",
+  "opened": "2026-11-28",
+  "status": "open",
+  "domain": "skills"
+}

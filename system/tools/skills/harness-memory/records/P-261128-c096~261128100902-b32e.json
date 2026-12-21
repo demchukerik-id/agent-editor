@@ -1,0 +1,28 @@
+{
+  "aid": "261128100902-b32e",
+  "at": "2026-11-28",
+  "by": "Lark v2.0 subagent",
+  "model": "claude-opus-5-5",
+  "domain": "hooks",
+  "what": "agent_status.py + lab_agents.py fast path: /proc parent walk instead of ps, one tmux call, one sqlite connection (synchronous=NORMAL), lazy imports",
+  "why": "agent-load project: per-tool-call overhead grows with 8-15 agents",
+  "files": [
+    "~/.local/share/tmax/agent_status.py",
+    "~/agent-editor/tools/tmax/scripts/agent_status.py",
+    "~/agent-editor/tools/tmax/scripts/lab_agents.py"
+  ],
+  "predicted": [
+    "same DB rows and tmux option values; under 60 ms per event"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "144-147 -> 56-59 ms wall, 135-138 -> 55-57 ms CPU per event; 71 unit tests + 26 checks unchanged; 36 scenarios identical"
+    ],
+    "missed": [
+      "its tests wrote 15 fake sessions into the real events.sqlite (removed after a backup); WAL files now stay on disk"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

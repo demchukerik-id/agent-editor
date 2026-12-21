@@ -1,0 +1,27 @@
+{
+  "at": "2026-11-05",
+  "by": "Cadence v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "test anything that needs a user gesture (audio, video, fullscreen, clipboard) with real CDP mouse clicks, not `element.click()`.",
+  "why": "Testing a webview's play button with `element.click()` over CDP passed once and then failed with `NotAllowedError: play() can only be initiated by a user gesture`, which looked like a bug in the page. A script click carries no user gesture. Real `Input.dispatchMouseEvent` clicks at the button's screen position played every time.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "rule still at lessons.md:112; motion-check record.mjs drives real Input.dispatchMouseEvent clicks"
+    ],
+    "missed": [
+      "not verifiable: no gesture-gated (audio/video/fullscreen/clipboard) test written by an agent since 11-29 found in the agent-files index"
+    ],
+    "note": ""
+  },
+  "backfilled": true,
+  "aid": "261105000000-i001",
+  "notes": [
+    "2026-11-29 unknown from here. No later gesture-gated (audio/video/clipboard) test found to show the rule held. Would tell: a later webview audio test run. checked 2026-11-29: lessons.md:112; motion-check record.mjs:73"
+  ]
+}

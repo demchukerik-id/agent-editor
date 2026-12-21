@@ -1,0 +1,24 @@
+{
+  "id": "P-261114-2f7b",
+  "name": "a new Agent Editor tab needs three places, not one",
+  "opened": "2026-11-14",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-14",
+      "by": "Guts v1",
+      "model": "",
+      "domain": "project process",
+      "what": "for a new page tab in Agent Editor: theme it only with the editor's `--vscode-*` variables and no chrome of its own, add its view type to `PAGES` in `source-build/patches/96-maximize-pages.patch`, add its folder to `builtin_extensions` in `build/config.json`, then rebuild. Screenshot the real editor before telling the user it is there.",
+      "why": "Copying a new extension into the installed editor made the tab appear, but narrow, in the wrong colors and with a fake title bar: the page still carried the mockup's fixed colors and chrome, the editor's full-window pages are a fixed list in its source, and a rebuild would have dropped the copied folder.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

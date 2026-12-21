@@ -1,0 +1,61 @@
+{
+  "name": "fedex-open-invoice",
+  "description": "Log in through 1Password if needed and open one invoice's details page in the jev window, with old SEARCHED pills cleared. Nothing is read or filed: the batch then plans through FedEx's API (scripts/fedex-api.py) in this tab. Built 2026-10-05 from the first 7 steps of fedex-invoice-dispute-activity.",
+  "start_url": "https://www.fedex.com/online/billing/cbs/invoices/invoice-details?accountNo=202744967&countryCode=CA&invoiceNumber={invoice_digits}",
+  "params": [
+    "invoice_digits"
+  ],
+  "private": true,
+  "popups": true,
+  "own_window": true,
+  "steps": [
+    {
+      "action": "op_fill",
+      "field": "#username",
+      "password": "#password",
+      "entry": "FedEx",
+      "skip_if": "!location.href.includes('secure-login')",
+      "expect_after": "1Password filled the FedEx User ID and Password. op_fill clicks the entry inside 1Password's own frame, so it works in a background window where ArrowDown+Enter did not (2026-09-21, own_window)"
+    },
+    {
+      "action": "wait_until",
+      "js": "!location.href.includes('secure-login') || (document.querySelector('#username') && document.querySelector('#username').value.length > 0 && document.querySelector('#password') && document.querySelector('#password').value.length > 0)",
+      "timeout": 12,
+      "skip_if": "!location.href.includes('secure-login')",
+      "expect_after": "1Password filled both fields (or the page already left the login)"
+    },
+    {
+      "action": "click",
+      "target": "LOG IN",
+      "optional": true,
+      "skip_if": "!location.href.includes('secure-login')",
+      "done_if": "!location.href.includes('secure-login')",
+      "expect_after": "FedEx is logging in: the login form is gone or a spinner shows"
+    },
+    {
+      "action": "wait_until",
+      "js": "!location.href.includes('secure-login')",
+      "timeout": 45,
+      "skip_if": "!location.href.includes('secure-login')",
+      "expect_after": "the login page is gone"
+    },
+    {
+      "action": "wait_until",
+      "timeout": 60,
+      "js": "location.href.includes('invoiceNumber={invoice_digits}')",
+      "expect_after": "the Invoice Details page of {invoice_digits} is open. Opened by its URL as the start page, like fedex-dispute-one (2026-10-02): the Invoices list only shows Open and Past Due invoices, so one that is Open in Dispute or Closed was never found by scrolling it (stopped 2-749-48660)."
+    },
+    {
+      "action": "wait_until",
+      "js": "(location.href.includes('invoiceNumber={invoice_digits}') && /Viewing\\s+\\d+\\s+OF\\s+\\d+/.test(document.body.innerText) && !!document.querySelector('app-shipment-table table tbody tr')) || document.body.innerText.includes('There were no results')",
+      "timeout": 120,
+      "expect_after": "the Shipments table of {invoice_digits} has rendered rows (Viewing X OF N), or the page says there are no shipments. Checks the rows themselves: the Viewing text alone showed before the table existed (2026-10-02)."
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const p = [...document.querySelectorAll('.pill-close')].filter(x => /^SEARCHED\\b/i.test((x.parentElement.innerText || '').trim())); if (!p.length) return /Viewing\\s+\\d+\\s+OF\\s+\\d+/.test(document.body.innerText) && document.querySelectorAll('app-shipment-table tbody tr').length > 0; if (!window.__jevPill || Date.now() - window.__jevPill > 1500) { (p[0].querySelector('a') || p[0]).dispatchEvent(new MouseEvent('click', {bubbles: true})); window.__jevPill = Date.now(); } return false; })()",
+      "timeout": 30,
+      "expect_after": "no SEARCHED pill is left on the Shipments list and its rows are back. FedEx keeps every search as a pill in sessionStorage (shipmentTableFilters) across page loads and ANDs them: two SEARCHED pills showed 'There were no results' and the plan found no table (2-750-04563, 2026-10-05)"
+    }
+  ]
+}

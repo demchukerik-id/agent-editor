@@ -1,0 +1,36 @@
+{
+ "task": "ledger",
+ "arm": "solo-fable",
+ "brief": false,
+ "quality": 1.0,
+ "passed": 21,
+ "total": 21,
+ "cost_usd": 0.3205,
+ "wall_s": 35.9,
+ "tokens": {
+  "claude-fable-5-2": {
+   "inputTokens": 6,
+   "outputTokens": 4021,
+   "cacheReadInputTokens": 24834,
+   "cacheCreationInputTokens": 9665
+  }
+ },
+ "calls": 1,
+ "steps": [
+  {
+   "id": "build",
+   "model": "claude-fable-5-2",
+   "cost_usd": 0.3205,
+   "wall_s": 35.9,
+   "turns": 4,
+   "tokens": {
+    "in": 6,
+    "out": 4021,
+    "cache_write": 9665,
+    "cache_read": 24834
+   }
+  }
+ ],
+ "error": "",
+ "key": "f115fb9d3e6f2918ca08399a552f562363a3932e026d569acc1f159a46c24ed9"
+}

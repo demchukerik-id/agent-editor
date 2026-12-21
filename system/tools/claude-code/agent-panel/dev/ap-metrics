@@ -1,0 +1,698 @@
+#!/usr/bin/env python3
+"""ap-metrics: the dev-speed numbers of the agent panel, from the events ap-dev and the hub write (schema v1).
+
+  ap-metrics [stats] [--json] [--no-canary] [--raw M#]   every metric against dev/baseline.json; the last line is the verdict
+  ap-metrics quick                    events only, no transcripts, no canary: prints one line, and only when not ok
+  ap-metrics check                    canary: one test run of `ap-dev panel-shot tools` must write one correct event
+  ap-metrics validate <file>          check an events file line by line
+  ap-metrics session <transcript.jsonl> [--from ISO] [--to ISO] [--json] [--baseline] [--no-subagents]
+                                      the transcript numbers of one session; --baseline prints a baseline.json draft
+  ap-metrics verify [n=5]             pair the last n ap-dev events with their tool calls in the session transcripts
+
+Exit: 0 ok, 1 a metric misses its target (MISS, or WORSE when it is also worse than its baseline), 2 the pipeline is broken (missing or
+unreadable source, unknown schema, events not arriving). A number is never printed for a source that has no data.
+
+Events: ~/.local/state/agent-panel/dev-events.jsonl and its rotated copy dev-events.1.jsonl (AP_DEV_EVENTS overrides).
+This tool only reads them. Left out of every number, but counted in the output: ap-dev runs with test:true
+(AP_DEV_TEST=1), no-op installs, durations under 0 or over 3600 s. Time medians use results pass and fail only, so a
+crash cannot make a median better; errors count in M4.
+Transcripts: only the sessions named in the events, plus the calling session, each found by file name under
+~/.claude/projects/*/ (AP_DEV_PROJECTS overrides), with their subagents. Rules: the RULES table below (RULES_V).
+For tests: AP_DEV_ROOT (folder holding dev/ and hub/), AP_DEV_NOW (clock), AP_DEV_HUB_START (epoch or "none").
+"""
+import glob, json, os, re, statistics, subprocess, sys, time
+from datetime import datetime
+
+V, RULES_V = 1, 1
+ROOT = os.environ.get("AP_DEV_ROOT") or os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+EVENTS = os.path.expanduser(os.environ.get("AP_DEV_EVENTS") or "~/.local/state/agent-panel/dev-events.jsonl")
+PROJECTS = os.path.expanduser(os.environ.get("AP_DEV_PROJECTS") or "~/.claude/projects")
+BASELINE = os.path.join(ROOT, "dev", "baseline.json")
+NOW = float(os.environ.get("AP_DEV_NOW") or time.time())
+SESSION_METRICS = os.path.expanduser("~/agent-editor/tools/skills/task-benchmark/scripts/session_metrics.py")
+SPEED_LOG = os.path.expanduser(os.environ.get("SPEED_LOG") or "~/.local/state/speed/events.jsonl")
+MIN_N, MAX_DUR, HUB_TOL, CANARY_TOL = 5, 3600, 10, 2.0
+
+# Transcript rules. Changing one means: raise RULES_V and recompute dev/baseline.json with `session --baseline`.
+AT = r"(?:^|[;&|(]\s*|\bdo\s+|\bthen\s+|\btime\s+|=\S*[ \t]+)(?:\S*/)?"          # start of a shell command, not text
+RULES = {
+    "wait": re.compile(r"(?:agent-panel|browser-bridge)\s+(?:message|read|wait)\b|browser-agent\s+(?:run|say)\b"),   # waiting on a browser agent
+    "manual": re.compile(r"\bcp\b[^\n]*tern-ui|reload-ext"),                            # install by hand (no ap-dev)
+    "heredoc": re.compile(r"cat\s*>\s*[\"']?([^\s\"'<]+\.(?:mjs|html|js))[\"']?\s*<<"),  # a script or page written inline
+    "script": re.compile(r"\.(?:mjs|html|js)$"),
+    "temp": re.compile(r"AppData[/\\]+Local[/\\]+Temp|%TEMP%|/tmp/|scratchpad|\$\{?(?:TEMP|TMP|TMPDIR)\b|mktemp", re.I),
+    "apdev": re.compile(AT + r"ap-dev\s+(install|panel-shot|page-shot|test-browser|clean)\b", re.M),
+    "open_test": re.compile(AT + r"(?:agent-panel|browser-bridge)\s+open-panel\b[^\n;|&]*--test\b", re.M),
+}
+# id, key in baseline.json, label, unit, which direction is better
+METRICS = [("M1", "install_s", "install round", " s", "lower"), ("M1", "manual_installs", "manual installs", "", "lower"),
+           ("M2", "panel_s", "panel check", " s", "lower"), ("M2", "oneoff_scripts", "one-off scripts", "", "lower"),
+           ("M3", "ask_wait_min", "waiting on a person", " min", "lower"),
+           ("M3", "longest_wait_min", "longest agent wait", " min", "lower"),
+           ("M4", "tool_error_pct", "tool errors", " %", "lower"), ("M4", "blocked_tests", "blocked live tests", "", "lower"),
+           ("M4", "flaky_checks", "flaky checks", "", "lower"),
+           ("M5", "s5_pct", "proof after edits", " %", "higher"), ("M5", "bugs_after_install", "bugs after install", "", "lower")]
+
+
+class Broken(Exception):
+    """The pipeline cannot give a trustworthy number: exit 2."""
+
+
+def iso(s):
+    d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    return (d if d.tzinfo else d.astimezone()).timestamp()      # no zone means local time
+
+
+def clock(t, fmt="%Y-%m-%d %H:%M"):
+    return datetime.fromtimestamp(t).strftime(fmt)
+
+
+def num(v):
+    return "-" if v is None else str(int(v)) if float(v) == int(v) else f"{v:.1f}"
+
+
+def ago(t):
+    s = max(0, NOW - t)
+    return f"{s / 60:.0f} min ago" if s < 5400 else f"{s / 3600:.0f} h ago" if s < 172800 else f"{s / 86400:.0f} days ago"
+
+
+# ---------------------------------------------------------------- events
+
+def event_problem(e):
+    """Why a parsed line is not a usable schema v1 event, or None."""
+    if not isinstance(e, dict):
+        return "not an object"
+    if e.get("v") != V:
+        return f"schema v{e.get('v')}"
+    for k, t in (("ts", (int, float)), ("src", str), ("cmd", str), ("result", str), ("test", bool)):
+        if not isinstance(e.get(k), t) or isinstance(e.get(k), bool) != (t is bool):
+            return f"key {k} missing or of the wrong type"
+    if e["src"] not in ("ap-dev", "hub") or e["result"] not in ("pass", "fail", "error") or not e["cmd"]:
+        return "src, cmd or result has a value outside the schema"
+    if not isinstance(e.get("d", {}), dict):
+        return "d is not an object"
+    dur = e.get("dur_s", 0 if e["src"] == "hub" else None)
+    if not isinstance(dur, (int, float)) or isinstance(dur, bool):
+        return "key dur_s missing or of the wrong type"
+    if (dur < 0 or dur > MAX_DUR) and e["cmd"] != "start":      # start: dur_s is the hub's process age
+        return f"duration {dur} s is outside 0..{MAX_DUR}"
+    return None
+
+
+def read_events(path=None):
+    """All events of the file and its rotated copy, oldest first, plus what was wrong with the rest."""
+    path = path or EVENTS
+    old = path[:-6] + ".1.jsonl" if path.endswith(".jsonl") else path + ".1"
+    out = {"events": [], "bad": [], "invalid": [], "unknown_v": [], "files": [], "tail_bad": None, "tail_invalid": {}}
+    for f in (old, path):
+        if not os.path.exists(f):
+            continue
+        out["files"].append(f)
+        try:
+            lines = open(f, encoding="utf-8", errors="replace").read().splitlines()
+        except OSError as e:
+            raise Broken(f"cannot read {f}: {e.strerror}")
+        for n, line in enumerate(lines, 1):
+            if not line.strip():
+                continue
+            ref = f"{f}:{n}"
+            try:
+                e = json.loads(line)
+            except ValueError:
+                out["bad"].append(ref)
+                out["tail_bad"] = ref
+                continue
+            out["tail_bad"] = None
+            why = event_problem(e)
+            src = e.get("src") if isinstance(e, dict) and isinstance(e.get("src"), str) else "?"
+            if why and why.startswith("schema v"):
+                out["unknown_v"].append(f"{ref} ({why})")
+            elif why:
+                out["invalid"].append(f"{ref} ({why})")
+                out["tail_invalid"][src] = ref
+            else:
+                out["tail_invalid"].pop(src, None)
+                e["d"] = e.get("d") or {}
+                e["dur_s"] = e.get("dur_s", 0)
+                e["_ref"] = ref
+                out["events"].append(e)
+    out["events"].sort(key=lambda e: e["ts"])
+    return out
+
+
+def is_noop(e):
+    d = e["d"]
+    return d.get("noop") is True or (d.get("changed") == 0 and str(d.get("hub", "")).startswith("unchanged")
+                                     and str(d.get("reload", "")).startswith("skip"))
+
+
+def test_agent(e):      # hub events: the agent was opened with --test
+    return bool(e["d"].get("test", e["test"]))
+
+
+def med(xs):
+    return round(statistics.median(xs), 1) if xs else None
+
+
+def spread(xs):
+    xs = sorted(xs)
+    return f"n={len(xs)}, p90 {num(xs[min(len(xs) - 1, -(-9 * len(xs) // 10) - 1)])}, max {num(xs[-1])}"
+
+
+def event_metrics(evs, since):
+    """The numbers that come from events alone. Each: value (None = no data), n, note, raw refs, few (too few runs)."""
+    win = [e for e in evs if e["ts"] >= since]
+    ap = [e for e in win if e["src"] == "ap-dev" and not e["test"]]
+    hub = [e for e in win if e["src"] == "hub"]
+    m = {}
+
+    def timed(cmd, keep, left_out):
+        runs = [e for e in ap if e["cmd"] == cmd and e["result"] != "error" and keep(e)]
+        skipped = [e for e in ap if e["cmd"] == cmd and e["result"] != "error" and not keep(e)]
+        errs = sum(1 for e in ap if e["cmd"] == cmd and e["result"] == "error")
+        ds = [e["dur_s"] for e in runs]
+        note = (spread(ds) if ds else "") + (f"; {len(skipped)} {left_out} left out" if skipped else "") \
+            + (f"; {errs} errored (in M4)" if errs else "")
+        return {"value": med(ds), "n": len(ds), "note": note.lstrip("; "), "raw": [e["_ref"] for e in runs],
+                "few": 0 < len(ds) < MIN_N}
+
+    m["install_s"] = timed("install", lambda e: not is_noop(e), "no-op")
+    m["panel_s"] = timed("panel-shot", lambda e: e["d"].get("fixtures", 1) >= 1, "empty")
+
+    tests = [e for e in hub if e["cmd"] in ("task", "ask", "open") and test_agent(e)]
+    asks = [e for e in hub if e["cmd"] == "ask"]
+    mine = [e for e in asks if test_agent(e)]
+    other = [e for e in asks if not test_agent(e)]
+    waited = lambda es: sum(float(e["d"].get("waited_s", e["dur_s"])) for e in es)
+    note = f"{sum(1 for e in tests if e['cmd'] == 'task')} test tasks, {len(mine)} asks"
+    if other:
+        note += f"; other agents {waited(other) / 60:.1f} min in {len(other)} asks, " \
+                f"{sum(1 for e in other if e['d'].get('answer') == 'timeout')} timed out"
+    m["ask_wait_min"] = {"value": round(waited(mine) / 60, 1) if tests else None, "n": len(tests), "note": note,
+                         "raw": [e["_ref"] for e in mine] or [e["_ref"] for e in tests][-5:]}
+
+    errs = [e for e in ap if e["result"] == "error"]
+    m["tool_error_pct"] = {"value": round(100 * len(errs) / len(ap), 1) if ap else None, "n": len(ap),
+                           "note": f"{len(errs)} of {len(ap)} runs" + (": " + ", ".join(sorted({e['cmd'] for e in errs})) if errs else ""),
+                           "raw": [e["_ref"] for e in errs] or [e["_ref"] for e in ap][-5:], "few": 0 < len(ap) < MIN_N}
+
+    opens = [e for e in hub if e["cmd"] == "open" and test_agent(e)]
+    starts = [e for e in ap if e["cmd"] == "test-browser" and e["d"].get("action", "start") == "start"]
+    blocked = [e for e in opens if e["result"] == "error" or e["d"].get("ok") is False] + [e for e in starts if e["result"] == "error"]
+    m["blocked_tests"] = {"value": len(blocked) if opens or starts else None, "n": len(opens) + len(starts),
+                          "note": f"{len(opens)} test opens, {len(starts)} test-browser starts",
+                          "raw": [e["_ref"] for e in blocked] or [e["_ref"] for e in opens + starts][-5:]}
+
+    shots = [e for e in ap if e["cmd"] == "panel-shot" and e["result"] != "error"]
+    flaky = {}
+    for e in shots:      # the same extension code and the same number of fixtures, once failed and once not
+        for name in e["d"].get("failed") or []:
+            twin = next((o for o in shots if o.get("ext_sha") == e.get("ext_sha") and o["d"].get("fixtures") == e["d"].get("fixtures")
+                         and name not in (o["d"].get("failed") or [])), None)
+            if twin and e.get("ext_sha"):
+                flaky.setdefault(name, [e["_ref"], twin["_ref"]])
+    m["flaky_checks"] = {"value": len(flaky) if shots else None, "n": len(shots), "note": ", ".join(sorted(flaky)),
+                         "raw": [r for v in flaky.values() for r in v] or [e["_ref"] for e in shots][-5:]}
+    # when each kind of event was last seen at all (also before the round): "no data since <that>"
+    seen = lambda keep: max((e["ts"] for e in evs if keep(e)), default=None)
+    mine_ap = lambda cmd=None: lambda e: e["src"] == "ap-dev" and not e["test"] and cmd in (None, e["cmd"])
+    for key, keep in (("install_s", mine_ap("install")), ("panel_s", mine_ap("panel-shot")), ("flaky_checks", mine_ap("panel-shot")),
+                      ("tool_error_pct", mine_ap()), ("ask_wait_min", lambda e: e["src"] == "hub" and e["cmd"] != "start" and test_agent(e)),
+                      ("blocked_tests", lambda e: (e["src"] == "hub" and e["cmd"] == "open" and test_agent(e)) or mine_ap("test-browser")(e))):
+        m[key]["last"] = seen(keep)
+    m["_counts"] = {"window": len(win), "test_runs": sum(1 for e in win if e["src"] == "ap-dev" and e["test"]),
+                    "newest": max((e["ts"] for e in evs), default=None)}
+    return m
+
+
+# ---------------------------------------------------------------- transcripts
+
+def is_scratch(path, cmd=""):
+    """A file written to a temp or scratch folder. $VAR/x is looked up in the same command; unknown counts as scratch."""
+    v = re.match(r"\$\{?(\w+)\}?[/\\]", path)
+    if v:
+        a = re.search(rf"\b{v.group(1)}=([^;\n&]+)", cmd)
+        return bool(RULES["temp"].search(a.group(1))) if a else True
+    if not re.match(r"[/~%]|[A-Za-z]:", path):      # relative: decided by the folder the command changes into
+        cd = re.search(r"\bcd\s+([^;\n&]+)", cmd)
+        return bool(cd) and (bool(RULES["temp"].search(cd.group(1))) or is_scratch(cd.group(1).strip().strip("\"'") + "/", cmd))
+    return bool(RULES["temp"].search(path))
+
+
+def parse(path, lo=None, hi=None):
+    """Tool calls of one transcript file (tool_use to tool_result), classified by RULES."""
+    r = {"path": path, "calls": 0, "tool_s": 0.0, "waits": [], "manual": [], "scripts": {}, "apdev": [], "opens": [],
+         "first": None, "last": None}
+    use = {}
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for n, line in enumerate(fh, 1):
+            if '"tool_' not in line:
+                continue
+            try:
+                d = json.loads(line)
+                c, t = d["message"]["content"], iso(d["timestamp"])
+            except (ValueError, KeyError, TypeError):
+                continue
+            for b in c if isinstance(c, list) else []:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") == "tool_use":
+                    use[b.get("id")] = (t, n, b.get("name", ""), b.get("input") or {})
+                elif b.get("type") == "tool_result" and b.get("tool_use_id") in use:
+                    t0, n0, name, inp = use.pop(b["tool_use_id"])
+                    if (lo and t0 < lo) or (hi and t0 > hi):
+                        continue
+                    r["calls"] += 1
+                    r["tool_s"] += t - t0
+                    r["first"], r["last"] = r["first"] or t0, t
+                    ref = f"{path}:{n0}"
+                    if name == "Write" and RULES["script"].search(str(inp.get("file_path", ""))) and is_scratch(inp["file_path"]):
+                        r["scripts"].setdefault(inp["file_path"], ref)
+                    if name != "Bash":
+                        continue
+                    cmd = str(inp.get("command", ""))
+                    if RULES["wait"].search(cmd):
+                        r["waits"].append((t - t0, ref))
+                    if RULES["manual"].search(cmd) and "ap-dev" not in cmd:
+                        r["manual"].append(ref)
+                    for h in RULES["heredoc"].findall(cmd):
+                        if is_scratch(h, cmd):
+                            r["scripts"].setdefault(h, ref)
+                    if "AP_DEV_EVENTS=" not in cmd:      # runs that write to another events file are not expected here
+                        for a in RULES["apdev"].finditer(cmd):
+                            r["apdev"].append({"cmd": a.group(1), "t0": t0, "t1": t, "ref": ref, "text": cmd})
+                        if RULES["open_test"].search(cmd):
+                            r["opens"].append((t0, ref))
+    return r
+
+
+def session_files(main, subagents=True):
+    sub = sorted(glob.glob(os.path.join(main[:-6], "subagents", "*.jsonl"))) if subagents else []
+    return [main] + sub
+
+
+def session_numbers(main, lo=None, hi=None, subagents=True):
+    """One session with its subagents: the transcript numbers and the lines behind them."""
+    parts = [parse(f, lo, hi) for f in session_files(main, subagents)]
+    waits = sorted((w for p in parts for w in p["waits"]), reverse=True)
+    scripts = {k: v for p in parts for k, v in p["scripts"].items()}
+    return {"transcript": main, "rules_v": RULES_V, "tool_calls": sum(p["calls"] for p in parts),
+            "tool_min": round(sum(p["tool_s"] for p in parts) / 60, 1),
+            "subagents": len(parts) - 1,
+            "subagent_min": round(sum(p["last"] - p["first"] for p in parts[1:] if p["first"]) / 60, 1),
+            "wait_min": round(sum(w[0] for w in waits) / 60, 1), "wait_calls": len(waits),
+            "longest_wait_min": round(waits[0][0] / 60, 1) if waits else 0,
+            "long_wait_min": round(sum(w[0] for w in waits if w[0] >= 300) / 60, 1),
+            "manual_installs": sum(len(p["manual"]) for p in parts), "oneoff_scripts": len(scripts),
+            "_waits": waits, "_manual": [x for p in parts for x in p["manual"]], "_scripts": scripts,
+            "_apdev": [a for p in parts for a in p["apdev"]], "_opens": [o for p in parts for o in p["opens"]]}
+
+
+def s5(main, lo=None, hi=None):
+    """Proof after edits from the task-benchmark script: (percent, turns that changed files) or None."""
+    args = [sys.executable, SESSION_METRICS, main, "--json"]
+    for flag, t in (("--from", lo), ("--to", hi)):
+        if t:
+            args += [flag, datetime.fromtimestamp(t).astimezone().isoformat()]
+    try:
+        o = json.loads(subprocess.run(args, capture_output=True, text=True, timeout=120).stdout)
+        return (o["proof_after_edit_pct"], o["turns_with_edits"]) if o.get("turns_with_edits") else (None, 0)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        return None
+
+
+def find_transcript(sid):
+    hits = glob.glob(os.path.join(PROJECTS, "*", sid + ".jsonl")) if re.fullmatch(r"[\w-]{8,}", sid or "") else []
+    return hits[0] if hits else None
+
+
+def transcript_metrics(evs, since, warn, broken):
+    win = [e for e in evs if e["ts"] >= since and e["src"] == "ap-dev"]
+    sids = sorted({e["session"] for e in win if e.get("session")} | {os.environ.get("CLAUDE_CODE_SESSION_ID", "")} - {""})
+    sess = []
+    for sid in sids:
+        main = find_transcript(sid)
+        if not main:
+            warn.append(f"no transcript found for session {sid[:8]}")
+            continue
+        s = session_numbers(main, lo=since)
+        s["sid"] = sid
+        named = any(e.get("session") == sid for e in win)      # the calling session counts only if it did agent-panel work
+        if s["tool_calls"] and (named or s["_apdev"] or s["_opens"] or s["_waits"]):
+            sess.append(s)
+    m, n = {}, len(sess)
+    names = ", ".join(s["sid"][:8] for s in sess)
+    worst = max(sess, key=lambda s: s["oneoff_scripts"], default=None)
+    waits = sorted((w for s in sess for w in s["_waits"]), reverse=True)
+    m["manual_installs"] = {"value": sum(s["manual_installs"] for s in sess) if n else None, "n": n, "note": f"{n} sessions",
+                            "raw": [x for s in sess for x in s["_manual"]] or [s["transcript"] for s in sess]}
+    m["oneoff_scripts"] = {"value": worst["oneoff_scripts"] if n else None, "n": n,
+                           "note": f"worst of {n} sessions, subagents included" if n else "",
+                           "raw": [f"{v}  {k}" for k, v in sorted((worst or {}).get("_scripts", {}).items())] or [s["transcript"] for s in sess]}
+    m["longest_wait_min"] = {"value": (round(waits[0][0] / 60, 1) if waits else 0) if n else None, "n": n,
+                             "note": f"{len(waits)} waits, {sum(w[0] for w in waits) / 60:.1f} min in all" if n else "",
+                             "raw": [f"{w[1]}  {w[0]:.0f} s" for w in waits[:5]] or [s["transcript"] for s in sess]}
+    proofs = [(s["sid"], s5(s["transcript"], lo=since)) for s in sess]
+    if not os.path.exists(SESSION_METRICS) or any(p is None for _, p in proofs):
+        broken.append(f"proof after edits: {SESSION_METRICS} is missing or failed")
+    turns = sum(p[1] for _, p in proofs if p)
+    m["s5_pct"] = {"value": round(sum(p[0] * p[1] for _, p in proofs if p and p[1]) / turns, 1) if turns else None, "n": turns,
+                   "note": f"{turns} turns that changed files, {n} sessions", "raw": [s["transcript"] for s in sess]}
+    try:
+        bugs = [l for l in open(SPEED_LOG) if '"bug"' in l and "agent-panel" in l and json.loads(l).get("ts", 0) >= since]
+        m["bugs_after_install"] = {"value": len(bugs), "n": len(bugs), "note": "speed bug", "raw": [SPEED_LOG] + [b.strip() for b in bugs]}
+    except (OSError, ValueError):
+        m["bugs_after_install"] = {"value": None, "n": 0, "note": f"{SPEED_LOG} missing or unreadable", "raw": []}
+    info = f"{names}: tool time {sum(s['tool_min'] for s in sess):.0f} min in {sum(s['tool_calls'] for s in sess)} calls, " \
+           f"subagents {sum(s['subagent_min'] for s in sess):.0f} min" if n else "no session with tool calls in the window"
+
+    # events must exist for the runs the transcripts show (a writer that stopped writing is not a quiet week)
+    ap_all = [e for e in evs if e["src"] == "ap-dev"]
+    apdev = os.path.join(ROOT, "dev", "ap-dev")
+    writer_since = max(since, ap_all[0]["ts"] if ap_all else os.path.getmtime(apdev) if os.path.exists(apdev) else NOW)
+    for s in sess:
+        calls = [a for a in s["_apdev"] if a["t0"] >= writer_since]
+        got = sum(1 for e in win if e.get("session") == s["sid"] and e["ts"] >= writer_since)
+        if calls and not got:
+            broken.append(f"ap-dev events missing: session {s['sid'][:8]} ran ap-dev {len(calls)} times since "
+                          f"{clock(writer_since, '%H:%M')}, 0 events ({calls[0]['ref']})")
+        elif len(calls) > got:
+            warn.append(f"session {s['sid'][:8]}: {len(calls)} ap-dev calls in the transcript, {got} events")
+    hub_all = [e for e in evs if e["src"] == "hub"]
+    if hub_all:
+        hub_since = max(since, hub_all[0]["ts"])
+        opens = [o for s in sess for o in s["_opens"] if o[0] >= hub_since]
+        if opens and not any(e["cmd"] == "open" and e["ts"] >= hub_since for e in hub_all):
+            broken.append(f"hub events missing: {len(opens)} open-panel --test calls in the transcripts, 0 open events ({opens[0][1]})")
+    return m, info, n
+
+
+# ---------------------------------------------------------------- sources
+
+def writer_in(rel, *marks):
+    try:
+        text = open(os.path.join(ROOT, rel), encoding="utf-8", errors="replace").read()
+    except OSError:
+        return False
+    return any(k in text for k in marks)
+
+
+def hub_pid():
+    """Process id of the running hub, or None (WSL's process clock can run seconds off, so the start event is matched
+    by process id first and by time only for events written before the id was recorded)."""
+    try:
+        return int(subprocess.run(["pgrep", "-f", r"hub/hub\.py$"], capture_output=True, text=True).stdout.split()[0])
+    except (IndexError, ValueError, OSError):
+        return None
+
+
+def hub_started():
+    """Start time of the running hub process, or None."""
+    fake = os.environ.get("AP_DEV_HUB_START")
+    if fake:
+        return None if fake == "none" else float(fake)
+    try:
+        pid = subprocess.run(["pgrep", "-f", r"hub/hub\.py$"], capture_output=True, text=True).stdout.split()[0]
+        return time.time() - int(subprocess.run(["ps", "-o", "etimes=", "-p", pid], capture_output=True, text=True).stdout)
+    except (IndexError, ValueError, OSError):
+        return None
+
+
+def source_checks(ev, broken, warn):
+    """What must hold for any number to be trusted. Returns the SOURCES parts."""
+    parts = []
+    if ev["unknown_v"]:
+        broken.append(f"{len(ev['unknown_v'])} events in a schema this tool does not understand: update ap-metrics ({ev['unknown_v'][-1]})")
+    if ev["tail_bad"]:
+        broken.append(f"the newest line of the events file is unreadable: {ev['tail_bad']}")
+    for src, ref in ev["tail_invalid"].items():
+        broken.append(f"the newest {src} event is invalid: {ref}")
+    for kind in ("bad", "invalid"):
+        if ev[kind]:
+            warn.append(f"{len(ev[kind])} {'unreadable' if kind == 'bad' else 'invalid'} lines, not counted: " + ", ".join(ev[kind][-3:]))
+    ap = [e for e in ev["events"] if e["src"] == "ap-dev"]
+    if not writer_in("dev/ap-dev", "AP_DEV_EVENTS"):
+        broken.append("writer not installed in dev/ap-dev (no AP_DEV_EVENTS in it)")
+        parts.append("ap-dev NO WRITER")
+    else:
+        parts.append(f"ap-dev {len(ap)} events, newest {ago(ap[-1]['ts'])}" if ap else "ap-dev no events yet")
+    hub = [e for e in ev["events"] if e["src"] == "hub"]
+    up = hub_started()
+    if not writer_in("hub/hub.py", "dev_event", "AP_DEV_EVENTS"):
+        broken.append("writer not installed in hub/hub.py (no dev_event in it)")
+        parts.append("hub NO WRITER")
+    elif up is None:
+        parts.append("hub not running" + (f", newest event {ago(hub[-1]['ts'])}" if hub else ", no events yet"))
+    else:
+        starts = [e["ts"] - e["dur_s"] for e in hub if e["cmd"] == "start"]
+        if not ev["files"]:
+            broken.append(f"no events file at {EVENTS}, but the hub runs since {clock(up, '%m-%d %H:%M')} and should have "
+                          "written its start event there: the file was moved or deleted")
+            parts.append("hub NO FILE")
+        elif not (any((e.get("d") or {}).get("pid") == hub_pid() for e in hub if e["cmd"] == "start" and not os.environ.get("AP_DEV_HUB_START"))
+                  or any(abs(s - up) <= HUB_TOL for s in starts)):
+            broken.append(f"the hub runs since {clock(up, '%m-%d %H:%M')} but logged no start event for that start: "
+                          "hub events are not being written (restart it with ap-dev install)")
+            parts.append("hub NOT WRITING")
+        else:
+            parts.append(f"hub {len(hub)} events, newest {ago(hub[-1]['ts'])}")
+    return parts
+
+
+def load_baseline():
+    try:
+        b = json.load(open(BASELINE, encoding="utf-8"))
+    except OSError:
+        raise Broken(f"{BASELINE} is missing: write it from `ap-metrics session <transcript> --to <round start> --baseline`")
+    except ValueError as e:
+        raise Broken(f"{BASELINE} is not valid JSON: {e}")
+    try:
+        b["_since"] = iso(b["round_start"])
+        if b["rules_v"] != RULES_V:
+            raise Broken(f"{BASELINE} was computed with rules v{b['rules_v']}, this tool has v{RULES_V}: recompute the baseline")
+        for _, key, *_ in METRICS:
+            if "target" not in b["metrics"][key] or "baseline" not in b["metrics"][key]:
+                raise KeyError(f"metrics.{key}.baseline/target")
+    except (KeyError, TypeError, ValueError) as e:
+        raise Broken(f"{BASELINE} lacks {e}")
+    return b
+
+
+def verdict(m, spec, better):
+    if m["value"] is None:
+        return "NO DATA"
+    if m.get("few"):
+        return f"TOO FEW (n={m['n']})"
+    v, base, target = m["value"], spec["baseline"], spec["target"]
+    worse = (lambda a, b: a > b) if better == "lower" else (lambda a, b: a < b)
+    if not worse(v, target):
+        return "OK"
+    return "WORSE" if base is None or worse(v, base) else "MISS"
+
+
+# ---------------------------------------------------------------- commands
+
+def canary():
+    """(code, text): one test run of ap-dev must add one valid event whose time matches the time measured here."""
+    apdev = os.path.join(ROOT, "dev", "ap-dev")
+    if not writer_in("dev/ap-dev", "AP_DEV_EVENTS"):
+        return 2, "writer not installed in dev/ap-dev (no AP_DEV_EVENTS in it)"
+    size = os.path.getsize(EVENTS) if os.path.exists(EVENTS) else 0
+    t0 = time.time()
+    try:
+        p = subprocess.run([apdev, "panel-shot", "tools"], env=dict(os.environ, AP_DEV_TEST="1", AP_DEV_EVENTS=EVENTS),
+                           capture_output=True, text=True, timeout=180)
+    except (OSError, subprocess.SubprocessError) as e:
+        return 2, f"could not run {apdev} panel-shot tools: {e}"
+    outer = time.time() - t0
+    new = []
+    if os.path.exists(EVENTS):
+        with open(EVENTS, encoding="utf-8", errors="replace") as f:
+            f.seek(size if os.path.getsize(EVENTS) >= size else 0)
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if event_problem(e) is None and e["src"] == "ap-dev" and e["cmd"] == "panel-shot" and e["test"]:
+                    new.append(e)
+    if not new:
+        said = (p.stderr.strip().splitlines() or p.stdout.strip().splitlines() or ["no output"])[-1]
+        return 2, f"ap-dev panel-shot tools ran (exit {p.returncode}) but no valid test event arrived in {EVENTS}: {said}"
+    e = min(new, key=lambda e: abs(outer - e["dur_s"]))
+    if not -0.3 <= outer - e["dur_s"] <= CANARY_TOL:
+        return 2, f"the event says {e['dur_s']:.1f} s, measured here {outer:.1f} s: event times are off"
+    return 0, f"ok ({e['dur_s']:.1f} s in the event, {outer:.1f} s measured" + (", but panel-shot itself errored)" if e["result"] == "error" else ")")
+
+
+def stats(args, quick=False):
+    broken, warn = [], []
+    base = load_baseline()
+    since = base["_since"]
+    ev = read_events()
+    parts = source_checks(ev, broken, warn)
+    m = event_metrics(ev["events"], since)
+    counts = m.pop("_counts")
+    info = ""
+    if not quick:
+        tm, info, n = transcript_metrics(ev["events"], since, warn, broken)
+        m.update(tm)
+        parts.append(f"transcripts {n} sessions")
+        if "--no-canary" not in args:
+            code, text = canary()
+            parts.append("canary " + (text if code == 0 else "FAILED"))
+            if code:
+                broken.append("canary: " + text)
+    rows, bad = [], []
+    for mid, key, label, unit, better in METRICS:
+        if key not in m:
+            continue
+        spec = base["metrics"][key]
+        state = verdict(m[key], spec, better)
+        m[key].update(id=mid, label=label, state=state, baseline=spec["baseline"], target=spec["target"])
+        if state == "NO DATA":
+            shown = "no data" + (f" since {clock(m[key]['last'])}" if m[key].get("last") else " yet")
+        else:
+            shown = num(m[key]["value"]) + unit + (f" ({m[key]['note']})" if m[key]["note"] else "")
+        if state in ("WORSE", "MISS"):
+            bad.append(f"{state} {mid} {label} {num(m[key]['value'])}{unit} (target {'<=' if better == 'lower' else '>='} {num(spec['target'])}{unit})")
+        rows.append(f"{mid} {label:<20} {shown:<58} baseline {num(spec['baseline']):<6} "
+                    f"target {'<=' if better == 'lower' else '>='} {num(spec['target']):<5} {state}")
+    code = 2 if broken else 1 if bad else 0
+    last = "BROKEN: " + broken[0] + (f" (+{len(broken) - 1} more)" if len(broken) > 1 else "") if broken else \
+        "; ".join(bad) if bad else "OK"
+    if quick:
+        if code:
+            print(f"{last} · run ap-dev stats")
+        return code
+    if "--json" in args:
+        print(json.dumps({"status": code, "verdict": last, "round": base.get("round"), "since": since, "events": counts,
+                          "metrics": m, "sources": parts, "broken": broken, "warnings": warn, "info": info}, indent=1))
+        return code
+    newest = counts["newest"]
+    print(f"agent-panel dev speed · round {base.get('round', '?')} since {clock(since)} · {counts['window']} events"
+          f" ({counts['test_runs']} test runs left out)" + (f", newest {ago(newest)}" if newest else "") + f" · schema v{V}")
+    print("\n".join(rows))
+    print("sessions " + info)
+    print("SOURCES " + " · ".join(parts))
+    if "--raw" in args:
+        want = (args[args.index("--raw") + 1:] or [""])[0].upper()
+        if want not in {x["id"] for x in m.values()}:
+            print(f"raw: no metric '{want}' (have M1 to M5)")
+        for key, x in m.items():
+            if x["id"] == want:
+                print(f"raw {want} {x['label']} = {num(x['value'])}, from:")
+                print("\n".join("  " + r for r in x["raw"]) or "  (nothing)")
+    for w in warn:
+        print("WARN " + w)
+    for b in broken[1:]:
+        print("BROKEN " + b)
+    print(last)
+    return code
+
+
+def cmd_validate(args):
+    if not args or not os.path.exists(args[0]):
+        raise Broken(f"no such events file: {args[0] if args else '(none given)'}")
+    ev = read_events(args[0])
+    for kind in ("bad", "invalid", "unknown_v"):
+        for ref in ev[kind]:
+            print(f"{'unreadable' if kind == 'bad' else kind.replace('_', ' ')}: {ref}")
+    n, wrong = len(ev["events"]), len(ev["bad"]) + len(ev["invalid"]) + len(ev["unknown_v"])
+    print(f"{n} valid schema v{V} events, {wrong} lines not valid")
+    return 0 if n and not wrong else 2
+
+
+def cmd_session(args):
+    opt = lambda k: iso(args[args.index(k) + 1]) if k in args else None
+    if not args or not os.path.exists(args[0]):
+        raise Broken(f"no such transcript: {args[0] if args else '(none given)'}")
+    lo, hi = opt("--from"), opt("--to")
+    s = session_numbers(args[0], lo, hi, "--no-subagents" not in args)
+    proof = s5(args[0], lo, hi)
+    s["s5_pct"], s["s5_turns"] = proof if proof else (None, 0)
+    pub = {k: v for k, v in s.items() if not k.startswith("_")}
+    if "--baseline" in args:
+        how = f"ap-metrics session {args[0]}" + (f" --to {args[args.index('--to') + 1]}" if hi else "")
+        row = lambda b, t, src: {"baseline": b, "target": t, "source": src, "how": how}
+        print(json.dumps({"round": 1, "round_start": clock(hi or NOW, "%Y-%m-%dT%H:%M:%S"), "rules_v": RULES_V, "metrics": {
+            "install_s": row(None, 30, f"no per-install time before the round: {s['manual_installs']} manual commands in the session"),
+            "manual_installs": row(s["manual_installs"], 0, "transcript rule manual"),
+            "panel_s": row(None, 20, "no panel-shot before the round (harness hand-built)"),
+            "oneoff_scripts": row(s["oneoff_scripts"], 5, "transcript rules script, heredoc, temp; subagents included"),
+            "ask_wait_min": row(s["long_wait_min"], 0, "browser-agent waits of 5 min or more (the unanswered asks); the hub had no ask events yet"),
+            "longest_wait_min": row(s["longest_wait_min"], 3, "transcript rule wait"),
+            "tool_error_pct": row(None, 5, "not measured before the round"),
+            "blocked_tests": row(2, 0, "dev-speed brief T5; not readable from a transcript"),
+            "flaky_checks": row(None, 0, "not measured before the round"),
+            "s5_pct": row(s["s5_pct"], 90, f"session_metrics.py, {s['s5_turns']} turns that changed files"),
+            "bugs_after_install": row(0, 0, "speed bug")}}, indent=1))
+    elif "--json" in args:
+        print(json.dumps(pub, indent=1))
+    else:
+        print(f"{args[0]}" + (f"  (+{s['subagents']} subagents)" if s["subagents"] else "") + f"  rules v{RULES_V}")
+        print(f"tool calls          {s['tool_calls']}, {s['tool_min']} min tool time, subagents {s['subagent_min']} min")
+        print(f"browser-agent waits {s['wait_calls']} calls, {s['wait_min']} min, longest {s['longest_wait_min']} min, "
+              f"waits of 5 min or more {s['long_wait_min']} min")
+        print(f"manual installs     {s['manual_installs']}")
+        print(f"one-off scripts     {s['oneoff_scripts']}")
+        print(f"proof after edits   {num(s['s5_pct'])} % of {s['s5_turns']} turns that changed files")
+        if "--raw" in args:
+            for w in s["_waits"][:5]:
+                print(f"  wait {w[0]:.0f} s  {w[1]}")
+            for x in s["_manual"]:
+                print(f"  manual  {x}")
+            for k, v in sorted(s["_scripts"].items()):
+                print(f"  script  {v}  {k}")
+    return 0
+
+
+def cmd_verify(args):
+    n = int(args[0]) if args else 5
+    evs = [e for e in read_events()["events"] if e["src"] == "ap-dev"][-n:]
+    if not evs:
+        raise Broken(f"no ap-dev events in {EVENTS}")
+    cache, off = {}, 0
+    for e in evs:
+        head = f"{e['_ref']}  {e['cmd']} {e['dur_s']:.1f} s at {clock(e['ts'], '%H:%M:%S')}"
+        main = find_transcript(e.get("session", ""))
+        if not main:
+            print(f"{head}  -> no transcript (session '{e.get('session', '')[:8]}')")
+            continue
+        if main not in cache:
+            cache[main] = session_numbers(main)["_apdev"]
+        hit = next((a for a in cache[main] if a["cmd"] == e["cmd"] and a["t0"] - 1 <= e["ts"] <= a["t1"] + 1), None)
+        if not hit:
+            print(f"{head}  -> no matching tool call in {main} (still running, or run by a script or outside a tool call)")
+            continue
+        outer = hit["t1"] - hit["t0"]
+        single = len(RULES["apdev"].findall(hit["text"])) == 1 and not re.search(r";|&&|\bfor\b|\bsleep\b", hit["text"])
+        wrong = outer < e["dur_s"] - 0.5 or (single and outer > e["dur_s"] + 3)
+        off += wrong
+        print(f"{head}  -> {hit['ref']}  tool call {outer:.1f} s" + ("" if single else " (compound command)") + ("  MISMATCH" if wrong else "  ok"))
+    print(f"{len(evs)} events checked, {off} mismatches")
+    return 1 if off else 0
+
+
+def main(argv):
+    cmds = ("stats", "quick", "check", "validate", "session", "verify")
+    if argv and argv[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    cmd, args = (argv[0], argv[1:]) if argv and argv[0] in cmds else ("stats", argv)
+    if argv and cmd == "stats" and argv[0] not in cmds and not argv[0].startswith("--"):
+        raise Broken(f"unknown command {argv[0]} (have: {', '.join(cmds)})")
+    if cmd == "check":
+        code, text = canary()
+        print("canary " + ("" if code == 0 else "FAILED: ") + text)
+        return code
+    return {"stats": stats, "quick": lambda a: stats(a, quick=True), "validate": cmd_validate,
+            "session": cmd_session, "verify": cmd_verify}[cmd](args)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Broken as e:
+        print(f"BROKEN: {e}")
+        sys.exit(2)

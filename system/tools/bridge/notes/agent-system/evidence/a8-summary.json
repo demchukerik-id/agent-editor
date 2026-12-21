@@ -1,0 +1,224 @@
+{
+  "core_session_checks": {
+    "Katana": {
+      "passes": 3,
+      "times_ms": [
+        2218.4,
+        2378.4,
+        2252.0
+      ],
+      "median_ms": 2252.0,
+      "peak_python_mib": 23.125
+    },
+    "Shopify": {
+      "passes": 3,
+      "times_ms": [
+        1170.1,
+        1193.7,
+        1162.0
+      ],
+      "median_ms": 1170.1,
+      "peak_python_mib": 23.25
+    },
+    "ShipStation": {
+      "passes": 3,
+      "times_ms": [
+        3107.2,
+        1212.9,
+        1732.6
+      ],
+      "median_ms": 1732.6,
+      "peak_python_mib": 23.125
+    },
+    "Wasp": {
+      "passes": 3,
+      "times_ms": [
+        3468.1,
+        2397.0,
+        2522.8
+      ],
+      "median_ms": 2522.8,
+      "peak_python_mib": 23.25
+    },
+    "FedEx": {
+      "passes": 3,
+      "times_ms": [
+        4918.0,
+        3357.5,
+        2942.3
+      ],
+      "median_ms": 3357.5,
+      "peak_python_mib": 23.25
+    }
+  },
+  "ensure_final_runs": [
+    {
+      "exit": 0,
+      "attempt": "final sequential scratch tabs and activation",
+      "run": 1,
+      "wall_ms": 18454.5,
+      "runs": [
+        {
+          "host": "factory.katanamrp.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "katana",
+          "elapsed_ms": 5751.0,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "admin.shopify.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shopify",
+          "elapsed_ms": 1508.8,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "ship14.shipstation.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shipstation",
+          "elapsed_ms": 2747.6,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "yourcompany.waspinventorycloud.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "wasp",
+          "elapsed_ms": 3831.8,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "www.fedex.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "fedex",
+          "elapsed_ms": 4403.7,
+          "peak_rss_kib": 23808
+        }
+      ]
+    },
+    {
+      "exit": 0,
+      "attempt": "final sequential scratch tabs and activation",
+      "run": 2,
+      "wall_ms": 12846.5,
+      "runs": [
+        {
+          "host": "factory.katanamrp.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "katana",
+          "elapsed_ms": 2783.8,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "admin.shopify.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shopify",
+          "elapsed_ms": 1075.6,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "ship14.shipstation.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shipstation",
+          "elapsed_ms": 2151.8,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "yourcompany.waspinventorycloud.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "wasp",
+          "elapsed_ms": 2723.5,
+          "peak_rss_kib": 23808
+        },
+        {
+          "host": "www.fedex.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "fedex",
+          "elapsed_ms": 3848.0,
+          "peak_rss_kib": 23808
+        }
+      ]
+    },
+    {
+      "exit": 0,
+      "attempt": "final sequential scratch tabs and activation",
+      "run": 3,
+      "wall_ms": 13067.0,
+      "runs": [
+        {
+          "host": "factory.katanamrp.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "katana",
+          "elapsed_ms": 2767.3,
+          "peak_rss_kib": 23552
+        },
+        {
+          "host": "admin.shopify.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shopify",
+          "elapsed_ms": 1056.1,
+          "peak_rss_kib": 23552
+        },
+        {
+          "host": "ship14.shipstation.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "shipstation",
+          "elapsed_ms": 2551.9,
+          "peak_rss_kib": 23552
+        },
+        {
+          "host": "yourcompany.waspinventorycloud.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "wasp",
+          "elapsed_ms": 2863.5,
+          "peak_rss_kib": 23552
+        },
+        {
+          "host": "www.fedex.com",
+          "account_title": "",
+          "status": "ok",
+          "site": "fedex",
+          "elapsed_ms": 3563.9,
+          "peak_rss_kib": 23552
+        }
+      ]
+    }
+  ],
+  "fresh_form": {
+    "wasp": "passed via actual 1Password selection; second fresh tab reached /Items/ViewItems; no logout",
+    "katana": "not verified by this script",
+    "shopify": "not verified by this script",
+    "shipstation": "not verified by this script",
+    "fedex": "not verified by this script"
+  },
+  "email_code": "fake-CDP/DOM/callback tests only, live flow not verified by this script",
+  "captcha": "human handoff/auto-done fake tested, never solved by bridge",
+  "tests": {
+    "count": 46,
+    "consecutive_passes": 3,
+    "compile": "passed",
+    "diff_check": "passed"
+  },
+  "usage": "bridge-login <work-panel> --ensure katana shopify shipstation wasp fedex slack gmail",
+  "memory_scope": "Python VmHWM only; Chrome tab cost not isolated from other concurrent work",
+  "peer_review_fixes": {
+    "P1": "Successful callback leaves native auto-done display intact; timeout dismisses only its own popup.",
+    "P2": "Profile lock uses browserContextId, stable across MV3 worker restarts; missing context fails closed.",
+    "P3": "Owned Gmail tab cleanup exceptions cannot hide the original error.",
+    "P4": "Failure popup carries exact target and a sign-in completion expression.",
+    "live_read_only_check": "Profile context available and Katana signed-in completion true."
+  }
+}

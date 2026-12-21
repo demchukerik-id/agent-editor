@@ -1,0 +1,17 @@
+{
+  "name": "file-popup",
+  "displayName": "File Popup",
+  "description": "Ctrl+click a file name in an agent's terminal (relative names, bare names, WSL and ~ paths) to open it in a floating window. Names resolve against the agent's own folder and transcript.",
+  "publisher": "local",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "extensionKind": [
+    "ui"
+  ]
+}

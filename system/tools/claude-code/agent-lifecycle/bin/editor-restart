@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""editor-restart: restart Agent Editor only when every working agent agrees, then tell them to continue.
+
+  editor-restart "<reason>"            ask every WORKING agent, wait for all yes answers, restart, tell them it is back
+  editor-restart "<reason>" --ask-only ask and wait for the answers, but do not restart
+  editor-restart "<reason>" --all      ask idle agents too (each one gets a turn to answer)
+  editor-restart ok <id>               your answer to a request: restart now is fine for you
+  editor-restart wait <id> "<why>"     your answer: not now (say why and for how long); answer ok later when you are ready
+  editor-restart status [id]           the newest (or that) request: who was asked, who answered what
+  editor-restart continue <id>         wait again for an earlier request's answers, then restart
+  editor-restart "<reason>" --sessions restart the editor AND every agent session: each chat is closed and resumed
+                                       (claude --resume / codex resume) in the same tab, column and work group
+
+--sessions asks every agent, idle ones too (a session restart ends background shells and monitors). Once all agree it
+saves the setup (sessions, chats, tab layout), and a runner outside tmux closes the editor, ends the agent sessions,
+opens the editor again and resumes each chat. Other tmux sessions (servers, shells) keep running. The requester's own
+chat restarts too and gets a message when everything is back. Log: ~/.local/state/editor-restart/<id>.log.
+
+Agents that are idle are not asked: a restart cannot cut into their work. tmux and every agent session keep running
+during a restart; only the editor window closes and opens again (about 30-60 s), so the tabs come back.
+Answers arrive in the requester's state file, not as chat messages, so nobody gets an extra turn.
+An idle agent asked with --all that has not answered after a minute counts as agreed (it is not working, so a restart
+cannot cut into anything); a working agent must answer, and "wait" always holds the restart.
+Exit status of a request: 0 restarted (or all agreed with --ask-only), 2 an agent said wait or did not answer in time.
+"""
+import importlib.machinery, importlib.util, json, os, re, subprocess, sys, time
+from datetime import datetime
+from pathlib import Path
+
+STATE = Path.home() / '.local/state/editor-restart'
+PACKAGE = Path('/mnt/c/Users/demch/OneDrive/Desktop/agent-editor/build/package.py')
+ANSWER_TIMEOUT_S = int(os.environ.get('EDITOR_RESTART_TIMEOUT', 600))
+IDLE_GRACE_S = 60
+ME = os.environ.get('TMUX_PANE', '') if os.environ.get('TMUX') else ''   # a TMUX_PANE without TMUX is inherited, not ours
+
+
+def agents():
+    """[(state, name, pane)] for every agent pane, from agents-busy (tmux hook state + pin names)."""
+    out = subprocess.run([str(Path.home() / '.claude/scripts/agents-busy')], capture_output=True, text=True).stdout
+    rows = []
+    for line in out.splitlines():
+        m = re.match(r'^(WORKING|idle)\s+(.+?)\s+(%\d+)\s', line)
+        if m:
+            rows.append((m.group(1), m.group(2), m.group(3)))
+    return rows
+
+
+def my_chat():
+    """The Claude chat this command runs under (the registry entry of an ancestor process)."""
+    reg = {}
+    for f in (Path.home() / '.claude/sessions').glob('*.json'):
+        try:
+            d = json.loads(f.read_text()); reg[int(d['pid'])] = d.get('sessionId')
+        except (OSError, ValueError, KeyError):
+            pass
+    pid = os.getpid()
+    while pid > 1:
+        if pid in reg:
+            return reg[pid]
+        try:
+            pid = int(Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            return ''
+    return ''
+
+
+def my_name():
+    if not ME:   # a chat outside tmux: its pin's name
+        try:
+            pin = json.loads((Path.home() / f'.local/state/pinned-buddy/{my_chat()}.json').read_text())
+            return f"{pin['name']} {pin.get('version', '')}".strip()
+        except (OSError, ValueError, KeyError):
+            return os.environ.get('USER', 'agent')
+    return next((n for _, n, p in agents() if p == ME), ME)
+
+
+def message(pane, text):
+    subprocess.run(['tmux-bridge', 'read', pane], capture_output=True)
+    return subprocess.run(['tmux-bridge', 'message', pane, text], capture_output=True, text=True).returncode == 0
+
+
+def load(rid):
+    return json.loads((STATE / f'{rid}.json').read_text())
+
+
+def save(req):
+    STATE.mkdir(parents=True, exist_ok=True)
+    tmp = STATE / f"{req['id']}.json.tmp"
+    tmp.write_text(json.dumps(req, indent=1))
+    tmp.replace(STATE / f"{req['id']}.json")
+
+
+def newest():
+    files = sorted(STATE.glob('r*.json'))
+    return files[-1].stem if files else None
+
+
+def ask(req, pane, name, idle=False):
+    req['asked'][pane] = {'name': name, 'answer': None, 'why': '', 'idle': idle, 'asked_at': time.time()}
+    save(req)
+    rid = req['id']
+    what = ("About 1-2 min; your session is closed and your chat resumed in the same tab (claude --resume / codex resume): "
+            "a turn in progress, background shells and monitors stop. "
+            if req.get('sessions') else
+            "About 30-60 s; tmux and your session keep running, only the editor window closes and reopens. ")
+    message(pane, f"[editor-restart {rid}] {req['by']} wants to restart Agent Editor now: {req['reason']}. {what}"
+            f"Report your state with ONE command (no chat reply needed): `editor-restart ok {rid}` if you are not using the "
+            f"editor right now, or `editor-restart wait {rid} \"<why, how long>\"` if you are using it (a throwaway, CDP, a drag, "
+            f"a recording, a test on screen). When you said wait, run the ok command yourself once you are ready.")
+
+
+def answer(kind, rid, why=''):
+    req = load(rid)
+    me = req['asked'].get(ME)
+    if me is None:   # not asked (was idle), answering anyway counts
+        me = req['asked'][ME] = {'name': my_name()}
+    me.update(answer=kind, why=why, at=datetime.now().strftime('%H:%M:%S'))
+    save(req)
+    print(f"{rid}: your answer '{kind}' is recorded{' (' + why + ')' if why else ''}. "
+          + ("Run `editor-restart ok " + rid + "` when you are ready." if kind == 'wait' else
+             "You get a message when the editor is back; then continue your work."))
+
+
+def status(rid):
+    req = load(rid)
+    print(f"{req['id']}  by {req['by']}  {req['state']}  reason: {req['reason']}")
+    for pane, a in req['asked'].items():
+        print(f"  {a['name']:<14} {pane:<5} {a.get('answer') or 'no answer yet'}  {a.get('why', '')}")
+    return req
+
+
+def wait_for_answers(req):
+    end = time.time() + ANSWER_TIMEOUT_S
+    shown = None
+    while True:
+        # Someone who started working since the question goes in the round too.
+        for state, name, pane in agents():
+            if state == 'WORKING' and pane != ME and pane not in load(req['id'])['asked']:
+                req = load(req['id']); ask(req, pane, name)
+        req = load(req['id'])
+        for a in req['asked'].values():   # idle and silent for a minute: nothing of theirs to interrupt
+            if a.get('idle') and not a.get('answer') and time.time() - a.get('asked_at', 0) > IDLE_GRACE_S:
+                a.update(answer='ok', why='idle, no answer'); save(req)
+        pending = [a['name'] for a in req['asked'].values() if a.get('answer') != 'ok']
+        line = ', '.join(f"{a['name']}: {a.get('answer') or '…'}" + (f" ({a['why']})" if a.get('why') else '')
+                         for a in req['asked'].values()) or 'nobody to ask'
+        if line != shown:
+            print(f"{datetime.now():%H:%M:%S} {line}", flush=True); shown = line
+        if not pending:
+            return req, True
+        if time.time() > end:
+            return req, False
+        time.sleep(2)
+
+
+def module(name, path):
+    spec = importlib.util.spec_from_loader(name, importlib.machinery.SourceFileLoader(name, str(path)))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def restart(req, between=None):
+    """Close the editor, run between() while it is closed, open it again. (ok, seconds)"""
+    sys.argv = [str(PACKAGE)]   # package.py reads its own flags at import
+    pkg = module('package', PACKAGE)
+    paths = pkg.win_paths()
+    t0 = time.time()
+    pkg.close_erik()
+    try:
+        # every process of the app, helpers too: a new window started while they exit hands over to them and closes
+        app = pkg.wsl_to_win(paths['install'])
+        left = pkg.win(f"$t = (Get-Date).AddSeconds(60); do {{ $n = @(Get-Process | Where-Object {{ $_.Path -like '{app}*' }}).Count; "
+                       f"if ($n) {{ Start-Sleep -Milliseconds 500 }} }} while ($n -and (Get-Date) -lt $t); $n")
+        if left != '0':
+            print('the editor did not close within 60 s (an unsaved-file dialog?); opening it again as it is')
+        if between:
+            between()
+    finally:
+        pkg.reopen_erik(paths)
+    up = pkg.win(f"$t = (Get-Date).AddSeconds(60); do {{ $n = @({pkg.ERIK}).Count; if (-not $n) {{ Start-Sleep -Milliseconds 500 }} }} "
+                 f"while (-not $n -and (Get-Date) -lt $t); $n")
+    time.sleep(8)   # the tabs reattach to their tmux sessions
+    return up != '0', round(time.time() - t0)
+
+
+SETUP = Path(os.path.realpath(Path.home() / '.local/bin/setup-restore'))
+
+
+def pane_of(session):
+    r = subprocess.run(['tmux', 'display', '-p', '-t', f'={session}:', '#{pane_id}'], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ''
+
+
+def loose_chats():
+    """Claude chats running in a plain editor terminal, not in tmux: the editor's close ends them.
+    [(registry entry, tab label)]; the tab label is the chat's name behind Claude's status glyph."""
+    out = []
+    for f in (Path.home() / '.claude/sessions').glob('*.json'):
+        try:
+            d = json.loads(f.read_text())
+            tty = os.readlink(f"/proc/{d['pid']}/fd/0")
+        except (OSError, ValueError, KeyError):
+            continue
+        if not d.get('tmux') and d.get('entrypoint') == 'cli' and d.get('kind') == 'interactive' and tty.startswith('/dev/pts/'):
+            out.append(d)
+    return out
+
+
+def save_setup(req):
+    """Snapshot of the agent sessions, their chats and the tab layout, taken right before the restart.
+    A chat in a plain editor tab gets its own tmux session (claude-chat-<id>) in that tab's place."""
+    setup = module('setup_restore', SETUP)
+    snap = {**setup.current(), 'saved_at': time.time(), 'server': setup.server()}
+    snap['loose_pids'] = []
+    for d in loose_chats():
+        name = f"claude-chat-{d['sessionId'][:8]}"
+        snap['sessions'].append({'name': name, 'kind': 'claude', 'id': d['sessionId'], 'cwd': d.get('cwd') or str(Path.home())})
+        snap['loose_pids'].append(d['pid'])
+        label = lambda t: re.sub(r'^[^\w]+', '', t).strip()
+        placed = False
+        for g in snap.get('groups', []):
+            tabs = g.get('tabs', [])
+            hit = next((i for i, t in enumerate(tabs) if d.get('name') and label(t) == d['name']), None)
+            if hit is not None:
+                was = tabs[hit]; tabs[hit] = name; placed = True
+                if g.get('active') == was:
+                    g['active'] = name
+        if not placed:
+            snap.setdefault('unplaced', []).append(name)
+    (STATE / f"{req['id']}-setup.json").write_text(json.dumps(snap, indent=1))
+    return snap
+
+
+def run_sessions(rid):
+    """The --sessions restart, run outside tmux (it ends the session that started it)."""
+    req = load(rid)
+    snap = json.loads((STATE / f'{rid}-setup.json').read_text())
+    setup = module('setup_restore', SETUP)
+    names = [s['name'] for s in snap['sessions']]
+    # Told when it is back: the requester and the agents that were working (idle chats resume quietly, no extra turn).
+    told = [p for p, a in req['asked'].items() if not a.get('idle')] + [req['pane']]
+    sessions_of = {p: next((s for s in names if pane_of(s) == p), None) for p in told if p}
+    if req.get('chat'):
+        sessions_of['requester'] = next((s['name'] for s in snap['sessions'] if s['id'] == req['chat']), None)
+    print(f"{datetime.now():%H:%M:%S} {rid}: restarting the editor and {len(names)} session(s): {', '.join(names)}", flush=True)
+
+    def end_sessions():
+        for n in names:
+            subprocess.run(['tmux', 'kill-session', '-t', f'={n}'], capture_output=True)
+        for pid in snap.get('loose_pids', []):   # chats in plain editor tabs end with the editor; make sure
+            try:
+                os.kill(pid, 15)
+            except OSError:
+                pass
+        end = time.time() + 20   # the chats save as they go; wait until their processes are gone
+        alive = lambda: any(pane_of(n) for n in names) or any(os.path.exists(f'/proc/{p}') for p in snap.get('loose_pids', []))
+        while time.time() < end and alive():
+            time.sleep(0.5)
+        print(f"{datetime.now():%H:%M:%S} sessions ended", flush=True)
+
+    req['state'] = 'restarting'; save(req)
+    ok, secs = restart(req, between=end_sessions)
+    setup.restore_point = lambda: snap          # this request's snapshot, not the crash rule's pick
+    queue = setup.queue                         # no tab started this restore: never close the active tab
+    setup.queue = lambda r: queue({**r, 'closeCaller': False, 'unplaced': snap.get('unplaced', [])}
+                                  if r.get('action') == 'restore-layout' else r)
+    code = setup.restore('all')
+    back = [n for n in names if pane_of(n)]
+    req['state'] = 'restarted' if ok and code == 0 and len(back) == len(names) else 'restarted with problems'
+    req['restarted'] = datetime.now().isoformat(timespec='seconds'); save(req)
+    print(f"{datetime.now():%H:%M:%S} {rid}: {req['state']}; {len(back)}/{len(names)} sessions back", flush=True)
+    time.sleep(20)   # the resumed chats start before they can take a message
+    for old, s in sessions_of.items():
+        if s and pane_of(s):
+            message(pane_of(s), f"[editor-restart {rid}] Agent Editor and every agent session were restarted by {req['by']} "
+                    f"({len(back)}/{len(names)} sessions back, {req['state']}). Your chat was resumed: if the restart cut into "
+                    f"your work, continue it now (background shells and monitors stopped; start again what you still need).")
+
+
+def request(reason, ask_only, everyone=False, sessions=False):
+    rid = 'r' + datetime.now().strftime('%m%d-%H%M%S')
+    everyone = everyone or sessions
+    req = {'id': rid, 'by': my_name(), 'pane': ME, 'chat': my_chat(), 'reason': reason, 'state': 'asking', 'asked': {}, 'sessions': sessions,
+           'created': datetime.now().isoformat(timespec='seconds')}
+    save(req)
+    for state, name, pane in agents():
+        if (state == 'WORKING' or everyone) and pane != ME:
+            ask(req, pane, name, idle=state != 'WORKING'); req = load(rid)
+    print(f"{rid}: asked {len(req['asked'])} agent(s)" + ('' if everyone else '; idle agents are not asked'), flush=True)
+    finish(req, ask_only)
+
+
+def finish(req, ask_only=False):
+    rid = req['id']
+    req, agreed = wait_for_answers(req)
+    if not agreed:
+        req['state'] = 'not agreed'; save(req); status(rid)
+        print('not restarted: wait for the agents above, then run the request again'); sys.exit(2)
+    if ask_only:
+        req['state'] = 'agreed'; save(req); print('all agreed (ask-only: not restarted)'); return
+    if req.get('sessions'):
+        snap = save_setup(req)
+        log = open(STATE / f'{rid}.log', 'a')
+        env = {k: v for k, v in os.environ.items() if k not in ('TMUX', 'TMUX_PANE')}
+        subprocess.Popen([sys.executable, os.path.realpath(__file__), '_run-sessions', rid], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env, cwd=str(Path.home()))
+        print(f"{rid}: all agreed; restarting the editor and {len(snap['sessions'])} session(s) "
+              f"({', '.join(s['name'] for s in snap['sessions'])}). Your own chat closes too and resumes; "
+              f"you get a message when it is back. Log: {STATE / (rid + '.log')}")
+        return
+    req['state'] = 'restarting'; save(req)
+    ok, secs = restart(req)
+    req['state'] = 'restarted' if ok else 'reopen failed'; req['restarted'] = datetime.now().isoformat(timespec='seconds'); save(req)
+    for pane in (req['asked'] if ok else []):
+        message(pane, f"[editor-restart {rid}] Agent Editor is back ({secs} s, restarted by {req['by']}). "
+                f"If the restart cut into your work, continue it now; otherwise nothing to do.")
+    print(f"{rid}: {'restarted' if ok else 'the editor did not come back within 60 s'} in {secs} s; "
+          f"told {len(req['asked'])} agent(s) to continue")
+    sys.exit(0 if ok else 1)
+
+
+def main():
+    a = sys.argv[1:]
+    ask_only, everyone, sessions = '--ask-only' in a, '--all' in a, '--sessions' in a
+    a = [x for x in a if x not in ('--ask-only', '--all', '--sessions')]
+    if not a or a[0] in ('-h', '--help'):
+        print(__doc__); return
+    if a[0] in ('ok', 'wait'):
+        if len(a) < 2:
+            sys.exit(f'usage: editor-restart {a[0]} <id>' + (' "<why>"' if a[0] == 'wait' else ''))
+        return answer(a[0], a[1], ' '.join(a[2:]))
+    if a[0] == 'continue':
+        req = load(a[1])
+        for x in req['asked'].values():   # older requests did not record idle agents
+            x.setdefault('idle', True); x.setdefault('asked_at', time.time() - IDLE_GRACE_S)
+        save(req); return finish(req, ask_only)
+    if a[0] == '_run-sessions':
+        return run_sessions(a[1])
+    if a[0] == 'status':
+        rid = a[1] if len(a) > 1 else newest()
+        return status(rid) if rid else print('no restart requests yet')
+    request(' '.join(a), ask_only, everyone, sessions)
+
+
+if __name__ == '__main__':
+    main()

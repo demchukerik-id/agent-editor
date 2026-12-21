@@ -1,0 +1,7 @@
+{
+  "id": "P-261128-409e",
+  "name": "agents present choices or work for review as chat text or a bare file path; Erik has to rebuild the context and open files himself, and agents ask him to pick between options he cannot see",
+  "opened": "2026-11-28",
+  "status": "open",
+  "domain": ""
+}

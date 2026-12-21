@@ -1,0 +1,908 @@
+#!/usr/bin/env python3
+"""agent-login: agents sign in to the user's accounts in a separate agent browser (Tern), without seeing passwords.
+
+  agent-login <account> [url]   sign in (or confirm already signed in) and leave the tab open
+  agent-login list              accounts and which fields are filled (never values)
+  agent-login off               kill switch: stop every sign-in until the user re-enables it in the file
+  agent-login browser           start the agent browser (or say it runs)
+  agent-login --own fill <url> [--as <text>]
+                                sign in on any site with a login from the 1Password agents vault (service
+                                account token in the accounts file); --as picks among several
+  agent-login --own op-token     save a service-account token shown on 1Password.com into the accounts file
+  --own (any command)           act in the user's own Tern (control port 9412) instead of the agent browser
+  agent-login gcloud <account>  sign Google's gcloud in to the account (once; it stays signed in)
+  agent-login apikey <account> <NAME> [--api SERVICE] [--project ID]
+                                create a Google Cloud API key, save it as NAME in ~/.config/api-keys/
+                                (default project: one "agent-keys" project per account, made on first use)
+
+Secrets are read from ~/.config/agent-logins/accounts.txt and typed into the page over CDP.
+They never go to argv, environment, stdout, stderr or a log. Output is one result line.
+"""
+import base64, hashlib, hmac, json, os, re, struct, subprocess, sys, time, urllib.parse
+from pathlib import Path
+
+HOME = Path.home()
+ACCOUNTS = HOME / ".config/agent-logins/accounts.txt"
+STATE = HOME / ".local/state/agent-login"
+AUDIT = STATE / "audit.log"
+PORT = 9411       # the separate agent browser
+OWN_PORT = 9412   # the user's own Tern, when started with --remote-debugging-port=9412 (--own)
+HERE = Path(__file__).resolve().parent
+NODE = "/mnt/c/Program Files/nodejs/node.exe"
+FIELDS = {"email", "password", "totp", "domains"}
+
+
+class Stop(Exception):
+    """A result to print (no secret ever goes into one)."""
+
+
+# ---------- accounts file ----------
+
+def load_accounts():
+    if not ACCOUNTS.exists():
+        raise Stop(f"no accounts file: {ACCOUNTS}")
+    enabled, accounts, errors, cur = True, {}, [], None
+    for n, raw in enumerate(ACCOUNTS.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = re.fullmatch(r"\[([A-Za-z0-9_.-]+)\]", line)
+        if m:
+            cur = accounts.setdefault(m.group(1), {"_line": n})
+            continue
+        if "=" not in line:
+            errors.append(f"line {n}: expected 'field = value'")
+            continue
+        key, val = line.split("=", 1)   # value: everything after the first '=', so # ; % stay literal
+        key, val = key.strip().lower(), val.strip()
+        if cur is None and key in ("op_token", "op_vault"):   # 1Password service account (global)
+            accounts.setdefault("_op", {})[key] = val
+            continue
+        if key == "enabled":   # anywhere in the file
+            enabled = enabled and val.lower() not in ("no", "false", "off", "0")
+            continue
+        if cur is None:
+            if key == "enabled":
+                enabled = val.lower() not in ("no", "false", "off", "0")
+            else:
+                errors.append(f"line {n}: '{key}' is outside an [account] block")
+            continue
+        if key not in FIELDS:
+            errors.append(f"line {n}: unknown field '{key}'")
+            continue
+        cur[key] = val
+    for name, a in accounts.items():
+        if a.get("totp"):
+            try:
+                totp_secret(a["totp"])
+            except Exception:
+                errors.append(f"[{name}]: totp is not a valid setup key or otpauth link")
+        if a.get("password") and not a.get("domains"):
+            errors.append(f"[{name}]: password without domains (the tool types it nowhere)")
+    return enabled, accounts, errors
+
+
+def totp_secret(v):
+    if v.lower().startswith("otpauth://"):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(v).query)
+        v = q.get("secret", [""])[0]
+    v = re.sub(r"[\s-]", "", v).upper()
+    key = base64.b32decode(v + "=" * (-len(v) % 8))
+    if len(key) < 10:
+        raise ValueError
+    return key
+
+
+def totp_code(v, t=None):
+    key = totp_secret(v)
+    c = struct.pack(">Q", int((t or time.time()) // 30))
+    h = hmac.new(key, c, hashlib.sha1).digest()
+    o = h[-1] & 15
+    return "%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7FFFFFFF) % 1000000)
+
+
+def allowed(host, domains, exact=False):
+    host = host.lower()
+    for d in (x.strip().lower() for x in domains.split(",")):
+        if d and (host == d or not exact and host.endswith("." + d)):
+            return True
+    return False
+
+
+def notify(text):
+    """Tell the user something needs a click: stderr, plus a desktop pin note when pinned-buddy is installed."""
+    print(text, file=sys.stderr, flush=True)
+    subprocess.run(["sh", "-c", 'command -v pinned-buddy-note >/dev/null && pinned-buddy-note "$0"', text],
+                   capture_output=True, timeout=10)
+
+
+def audit(account, site, result):
+    STATE.mkdir(parents=True, exist_ok=True)
+    if AUDIT.exists() and AUDIT.stat().st_size > 1_000_000:
+        AUDIT.replace(AUDIT.with_suffix(".log.1"))
+    who = os.environ.get("TMUX_PANE", "?")
+    with os.fdopen(os.open(AUDIT, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600), "a") as f:
+        f.write(f"{time.strftime('%F %T')}\t{who}\t{account}\t{site}\t{result}\n")
+
+
+# ---------- agent browser ----------
+
+def win(path):
+    return subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True).stdout.strip()
+
+
+def local_appdata():
+    cache = STATE / "localappdata"
+    if cache.exists():
+        return Path(cache.read_text().strip())
+    w = subprocess.run(["cmd.exe", "/c", "echo %LOCALAPPDATA%"], capture_output=True, text=True,
+                       cwd="/mnt/c").stdout.strip()
+    p = Path(subprocess.run(["wslpath", "-u", w], capture_output=True, text=True).stdout.strip())
+    STATE.mkdir(parents=True, exist_ok=True)
+    cache.write_text(str(p))
+    return p
+
+
+class CDP:
+    def __init__(self):
+        self.p = subprocess.Popen([NODE, win(HERE / "cdp.mjs"), str(PORT)], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, cwd="/mnt/c")
+        self.n = 0
+
+    def req(self, **r):
+        self.n += 1
+        r["id"] = self.n
+        self.p.stdin.write(json.dumps(r) + "\n")
+        self.p.stdin.flush()
+        line = self.p.stdout.readline()
+        if not line:
+            raise Stop("browser helper stopped")
+        d = json.loads(line)
+        if "error" in d:
+            raise RuntimeError(d["error"])
+        return d["result"]
+
+    def call(self, method, params=None, session=None, timeout=15000):
+        return self.req(op="cdp", method=method, params=params or {}, sessionId=session, timeout=timeout)
+
+    def up(self):
+        try:
+            self.req(op="version")
+            return True
+        except RuntimeError:
+            return False
+
+
+def ensure_browser(cdp):
+    if cdp.up():
+        return "running"
+    if PORT == OWN_PORT:
+        raise Stop("needs: user (your own browser is not running with the control port)")
+    la = local_appdata()
+    vers = sorted((d for d in (la / "AgentBrowser/chromium").iterdir() if (d / "chrome.exe").exists()),
+                  key=lambda d: [int(x) for x in re.findall(r"\d+", d.name)])
+    if not vers:
+        raise Stop("no Tern install found under AgentBrowser\\chromium")
+    src = vers[-1]
+    dst = la / "AgentBrowser/agent-chromium" / src.name
+    if not (dst / "chrome.exe").exists():
+        cdp.req(op="link", src=win(src), dst=win(dst))
+        # the sandboxed processes need read+execute on the folder (Tern R6)
+        for sid in ("*S-1-15-2-1", "*S-1-15-2-2"):
+            subprocess.run(["icacls.exe", win(la / "AgentBrowser/agent-chromium"), "/grant",
+                            f"{sid}:(OI)(CI)(RX)", "/T", "/Q"], capture_output=True, cwd="/mnt/c")
+    data = win(la / "AgentBrowser/Agent Data")
+    subprocess.Popen([str(dst / "chrome.exe"), f"--user-data-dir={data}", f"--remote-debugging-port={PORT}",
+                      "--no-first-run", "--no-default-browser-check", "--window-position=40,40",
+                      "--window-size=1280,900", "about:blank"],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     cwd="/mnt/c", start_new_session=True)
+    for _ in range(60):
+        time.sleep(0.25)
+        if cdp.up():
+            return "started"
+    raise Stop("agent browser did not start")
+
+
+def open_tab(cdp, url):
+    # active tab: Google ignores input on a hidden page; the agent browser is its own window, not the user's
+    t = cdp.call("Target.createTarget", {"url": url})["targetId"]
+    s = cdp.call("Target.attachToTarget", {"targetId": t, "flatten": True})["sessionId"]
+    return t, s   # no focus emulation: Google's consent page ignores clicks under it
+
+
+def ev(cdp, s, js):
+    r = cdp.call("Runtime.evaluate", {"expression": js, "returnByValue": True}, s)
+    return r.get("result", {}).get("value")
+
+
+EMAIL_SEL = "input#identifierId,input[name=identifier],input[type=email]"
+STATE_JS = r"""(() => {
+  const EMAIL = '%s';
+  const vis = e => e && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden';
+  const q = s => [...document.querySelectorAll(s)].find(vis);
+  const text = (document.body && document.body.innerText || '').slice(0, 4000);
+  return {host: location.hostname, path: location.pathname, ready: document.readyState,
+    email: !!q(EMAIL), password: !!q('input[type=password]'),
+    totp: !!q('input[name=totpPin],input#totpPin'),
+    captcha: !!q('img#captchaimg,input[name=ca],iframe[src*="recaptcha"]'),
+    refused: /may not be secure|couldn.t sign you in|browser or app may not be secure/i.test(text),
+    wrong: /wrong password|couldn.t find (your google|this) account|enter a valid email/i.test(text)};
+})()""" % EMAIL_SEL
+
+
+def field_point(cdp, s, sel):
+    r = ev(cdp, s, f"""(() => {{ const e = [...document.querySelectorAll({json.dumps(sel)})]
+        .find(e => e.offsetParent !== null); if (!e) return null; e.focus(); e.select && e.select();
+        const b = e.getBoundingClientRect(); return {{x: b.x + b.width/2, y: b.y + b.height/2}}; }})()""")
+    if not r:
+        raise Stop("needs: user (field not found)")
+    return r
+
+
+def type_into(cdp, s, sel, value, domains, enter=True):
+    """Trusted click + insertText. Right before every insertText: https, host exactly in the account's domains,
+    and the focused element is the intended field of the top document (an iframe would be the active element)."""
+    n = len(value.encode("utf-16-le")) // 2   # JS string length
+    pw = "type=password" in sel
+    check = f"""(() => {{ const a = document.activeElement;
+      return {{https: location.protocol === 'https:', host: location.hostname,
+        field: !!(a && a.matches({json.dumps(sel)}) && (!{json.dumps(pw)} || a.type === 'password'))}}; }})()"""
+    host = ev(cdp, s, "location.protocol === 'https:' ? location.hostname : ''")
+    if not host or not allowed(host, domains, exact=True):   # refuse before touching the page at all
+        raise Stop(f"refused: {host or 'non-https page'} not allowed")
+    for attempt in range(4):   # pages animate in: retry the typing (never the submit) until the field holds it
+        time.sleep(0.6)
+        click(cdp, s, field_point(cdp, s, sel))
+        ev(cdp, s, "document.activeElement && document.activeElement.select && document.activeElement.select()")
+        c = ev(cdp, s, check) or {}
+        if not c.get("https") or not allowed(c.get("host", ""), domains, exact=True):
+            raise Stop(f"refused: {c.get('host') or 'non-https page'} not allowed")
+        if not c.get("field"):
+            continue
+        cdp.call("Input.insertText", {"text": value}, s)   # replaces the selection, so a prefilled field is fine
+        if ev(cdp, s, f"(document.activeElement && document.activeElement.value || '').length === {n}"):
+            break
+    else:
+        raise Stop("needs: user (the field did not take the text)")
+    if not allowed(ev(cdp, s, "location.hostname") or "", domains, exact=True):
+        raise Stop("refused: page moved while typing")
+    if enter:
+        submit(cdp, s)
+
+
+NEXT_JS = r"""(() => {
+  const ok = e => e.offsetParent !== null && !e.disabled;
+  const b = [...document.querySelectorAll('button,[role=button],input[type=submit]')].filter(ok)
+    .find(e => /^(next|continue|sign in|log in|verify)$/i.test((e.innerText || e.value || '').trim()));
+  if (!b) return null;
+  const r = b.getBoundingClientRect(); return {x: r.x + r.width/2, y: r.y + r.height/2};
+})()"""
+
+
+def submit(cdp, s):
+    """Click the page's Next/Continue button (trusted click); Enter key when there is none."""
+    p = ev(cdp, s, NEXT_JS)
+    if p:
+        click(cdp, s, p)
+        return
+    for t in ("rawKeyDown", "char", "keyUp"):
+        cdp.call("Input.dispatchKeyEvent", {"type": t, "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13,
+                                            **({"text": "\r"} if t == "char" else {})}, s)
+
+
+def click_text(cdp, s, pattern):
+    p = ev(cdp, s, """(() => { const re = new RegExp(%s, 'i');
+      const area = e => { const r = e.getBoundingClientRect(); return r.width * r.height; };
+      const e = [...document.querySelectorAll('body *')]   // the smallest visible element with the text
+        .filter(e => e.offsetParent !== null && area(e) > 0 && re.test((e.innerText || '').trim()))
+        .sort((a, b) => area(a) - area(b))[0];
+      if (!e) return null; const r = e.getBoundingClientRect(); return {x: r.x + r.width/2, y: r.y + r.height/2}; })()"""
+           % json.dumps(pattern))
+    if p:
+        click(cdp, s, p)
+    return bool(p)
+
+
+def click_email(cdp, s, email):
+    """Click the account entry for this email (Gmail dots and case ignored)."""
+    want = norm_email(email)
+    p = ev(cdp, s, """(() => { const norm = e => { let [u, d] = e.trim().toLowerCase().split('@');
+        if (d === 'gmail.com' || d === 'googlemail.com') u = u.split('+')[0].replace(/\\./g, ''); return u + '@' + d; };
+      const area = e => { const r = e.getBoundingClientRect(); return r.width * r.height; };
+      const e = [...document.querySelectorAll('body *')].filter(e => e.offsetParent !== null && area(e) > 0
+        && /^[^\\s@]+@[^\\s@]+$/.test((e.innerText || '').trim()) && norm(e.innerText) === %s)
+        .sort((a, b) => area(a) - area(b))[0];
+      if (!e) return null; const r = e.getBoundingClientRect(); return {x: r.x + r.width/2, y: r.y + r.height/2}; })()"""
+           % json.dumps(want))
+    if p:
+        click(cdp, s, p)
+    return bool(p)
+
+
+def click(cdp, s, p):
+    """Move, rest on the target, press, release (consent buttons ignore a press with no hover before it)."""
+    for t, pause in (("mouseMoved", 0.4), ("mousePressed", 0.08), ("mouseReleased", 0)):
+        cdp.call("Input.dispatchMouseEvent", {"type": t, "x": p["x"], "y": p["y"], "button": "left", "clickCount": 1}, s)
+        time.sleep(pause)
+
+
+def page_key(st):
+    return st["host"] + st["path"]
+
+
+def wait_state(cdp, s, change_from=None, timeout=20, key=None):
+    key = key or step_of
+    end = time.time() + timeout
+    st = None
+    while time.time() < end:
+        time.sleep(0.5)
+        try:
+            st = ev(cdp, s, STATE_JS)
+        except RuntimeError:
+            continue   # page navigating
+        if st and st["ready"] != "loading" and (change_from is None or key(st) != change_from):
+            return st
+    return st
+
+
+def step_of(st):
+    for k in ("refused", "captcha", "wrong", "totp", "password", "email"):
+        if st.get(k):
+            return k
+    return "other-" + st["path"]
+
+
+def norm_email(e):
+    """Gmail ignores dots and +tags in the local part."""
+    user, _, dom = e.strip().lower().partition("@")
+    if dom in ("gmail.com", "googlemail.com"):
+        user = user.split("+")[0].replace(".", "")
+    return user + "@" + dom
+
+
+def account_page(cdp, s, email, timeout=15):
+    """True when the tab shows this account (first address on its email page). False on a sign-in page.
+    Waits for the redirects and the page text to settle."""
+    end, last = time.time() + timeout, None
+    while time.time() < end:
+        time.sleep(0.5)
+        try:
+            host = ev(cdp, s, "document.readyState === 'complete' ? location.hostname : null")
+        except RuntimeError:
+            continue
+        if host == "myaccount.google.com":
+            first = ev(cdp, s, r"((document.body.innerText || '').match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/) || [null])[0]")
+            if first:
+                return norm_email(first) == norm_email(email)
+        elif host and host == last:   # sign-in page, or google.com/account/about
+            return False
+        last = host
+    return False
+
+
+def for_account(cdp, s, acc):
+    """The sign-in page must name this account before a password or code goes in (a leftover tab may not)."""
+    shown = ev(cdp, s, r"(document.body.innerText || '').match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || []") or []
+    if norm_email(acc["email"]) not in {norm_email(e) for e in shown}:
+        raise Stop("needs: user (the open sign-in page is for another account; close it in the agent browser)")
+
+
+def signed_in_ok(acc):
+    (STATE / f"password-sent-{norm_email(acc['email'])}").unlink(missing_ok=True)
+
+
+def google_signin(cdp, s, acc):
+    seen = set()
+    st = wait_state(cdp, s)
+    for _ in range(8):
+        if not st:
+            raise Stop("needs: user (page did not load)")
+        step = step_of(st)
+        if "accountchooser" in st["path"] and step not in seen:
+            seen.add(step)
+            if not click_email(cdp, s, acc["email"]):
+                click_text(cdp, s, r"^use another account$")
+            st = wait_state(cdp, s, change_from=step)
+            continue
+        if st["host"] != "accounts.google.com" or (step.startswith("other-") and "/challenge/" not in st["path"]):
+            return "signed in" if seen else "already signed in"
+        if step == "refused":
+            raise Stop("needs: user (Google refused this sign-in; sign in once by hand in the agent browser)")
+        if step == "captcha":
+            raise Stop("needs: captcha")
+        if step == "wrong":
+            raise Stop("needs: user (Google says the email or password is wrong)")
+        if step in seen:   # same step twice: never loop on Google (lockout risk)
+            raise Stop(f"needs: user (stuck at {step})")
+        seen.add(step)
+        if step == "email":
+            type_into(cdp, s, EMAIL_SEL, acc["email"], acc["domains"])
+        elif step == "password":
+            for_account(cdp, s, acc)
+            mark = STATE / f"password-sent-{norm_email(acc['email'])}"
+            if mark.exists() and time.time() - mark.stat().st_mtime < 600:   # across runs too (lockout risk)
+                raise Stop("needs: user (the password was sent less than 10 min ago; see the agent browser)")
+            type_into(cdp, s, "input[type=password]", acc["password"], acc["domains"])
+            mark.touch()
+        elif step == "totp":
+            if not acc.get("totp"):
+                raise Stop("needs: user (2-step code asked, no totp in the file)")
+            for_account(cdp, s, acc)
+            type_into(cdp, s, "input[name=totpPin],input#totpPin", totp_code(acc["totp"]), acc["domains"])
+        elif "/challenge/selection" in st["path"] and acc.get("totp"):
+            if not click_text(cdp, s, r"authenticator"):
+                raise Stop("needs: user (no authenticator option offered)")
+        elif "/challenge/" in st["path"] and acc.get("totp") and "another" not in seen:
+            seen.add("another")
+            if not click_text(cdp, s, r"^try another way$"):
+                raise Stop(f"needs: user (Google page {st['path']})")
+        else:
+            raise Stop(f"needs: user (Google page {st['path']})")
+        st = wait_state(cdp, s, change_from=step)
+    raise Stop("needs: user (too many steps)")
+
+
+def sign_in(name, url=None):
+    acc = account_for(name)
+    if not allowed("accounts.google.com", acc.get("domains", "")):
+        raise Stop("only Google accounts are supported so far")
+    cdp = CDP()
+    t0 = time.time()
+    try:
+        ensure_browser(cdp)
+        # a sign-in left open by an earlier needs: user continues there (no second password submit)
+        left = [x for x in cdp.call("Target.getTargets")["targetInfos"] if x["type"] == "page"
+                and urllib.parse.urlparse(x["url"]).hostname == "accounts.google.com"]
+        if left:
+            t = left[0]["targetId"]
+            s = cdp.call("Target.attachToTarget", {"targetId": t, "flatten": True})["sessionId"]
+        else:   # authuser=<email> shows that account's page, or sends the tab to sign-in with the email filled in
+            t, s = open_tab(cdp, "https://myaccount.google.com/email?authuser=" + urllib.parse.quote(acc["email"]))
+        if not left and account_page(cdp, s, acc["email"]):
+            result = "already signed in"
+        else:
+            if ev(cdp, s, "location.hostname") != "accounts.google.com":
+                cdp.call("Page.navigate", {"url": "https://accounts.google.com/ServiceLogin?continue="
+                         + urllib.parse.quote("https://myaccount.google.com/email?authuser=" + acc["email"])
+                         + "&Email=" + urllib.parse.quote(acc["email"])}, s)
+            google_signin(cdp, s, acc)
+            if not account_page(cdp, s, acc["email"]):
+                raise Stop(f"needs: user (Google page {ev(cdp, s, 'location.pathname')})")
+            result = "signed in"
+            signed_in_ok(acc)
+        cdp.call("Target.closeTarget", {"targetId": t})
+        if url:   # leave the agent a tab on its page
+            open_tab(cdp, url)
+        audit(name, url or "google", result)
+        return f"{result} ({time.time() - t0:.1f} s)"
+    except Exception as e:
+        audit(name, url or "google", str(e) if isinstance(e, Stop) else f"error: {type(e).__name__}")
+        raise
+
+
+# ---------- 1Password fill (user's own browser) ----------
+# Page scripts copied from browser-claude-bridge/scripts/_bridge_login.py (tested there): they read field
+# geometry and 1Password menu labels only, never field values.
+FIELD_JS = r"""(() => {
+  const visible=e=>{const r=e.getBoundingClientRect();const s=getComputedStyle(e);
+    if(!(r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&!e.disabled&&!e.readOnly))return false;
+    const top=document.elementFromPoint(r.x+Math.min(40,r.width/3),r.y+r.height/2);
+    return top===e||e.contains(top)||(top&&top.contains&&top.contains(e));};
+  const fields=[...document.querySelectorAll('input')].filter(visible);
+  const otp=fields.find(e=>e.autocomplete==='one-time-code'||(e.type==='tel'&&e.maxLength===1)||/one.?time|otp|verification.?code|security.?code|\bpin\b/i.test(e.name+' '+e.id));
+  const user=fields.find(e=>e.type!=='password'&&e!==otp&&
+    (e.type==='email'||e.autocomplete==='username'||/user|email|login/i.test(e.name+' '+e.id)));
+  const password=fields.find(e=>e.type==='password');
+  const e=user||password||otp;
+  if(!e)return {host:location.hostname,url:location.origin+location.pathname,ready:document.readyState,
+    workspaceStage:/^#\/?workspaces(?:\/|$)/.test(location.hash),field:null};
+  const kind=e===otp?'otp':e===user?'username':'password';
+  e.scrollIntoView({block:'center',inline:'nearest'});
+  const r=e.getBoundingClientRect();
+  return {host:location.hostname,url:location.origin+location.pathname,ready:document.readyState,
+    password:!!password,field:{kind,key:[kind,e.type,e.id,e.name,e.autocomplete].join('|'),
+    x:r.x+Math.min(40,r.width/3),y:r.y+r.height/2}};
+})()"""
+SUBMIT_JS = r"""/* login-submit */ (key => {
+  const e=[...document.querySelectorAll('input')].find(e=>
+    [e.type,e.id,e.name,e.autocomplete].join('|')===key.split('|').slice(1).join('|'));
+  const form=e&&(e.form||e.closest('form')); if(!form)return null;
+  const b=[...form.querySelectorAll('button')].find(b=>{
+    const r=b.getBoundingClientRect(),s=getComputedStyle(b);
+    const label=(b.innerText||b.getAttribute('aria-label')||'').trim();
+    if(!(r.width>0&&r.height>0&&!b.disabled&&s.visibility!=='hidden'&&s.display!=='none'&&
+      /^(log\s?in|sign\s?in|continue|next|verify|log\s?on)$/i.test(label)))return false;
+    const top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+    return top===b||b.contains(top);
+  }); if(!b)return null;const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};
+})(KEY)"""
+CAPTCHA_DONE_JS = "!!document.querySelector('textarea[name=g-recaptcha-response],textarea[name=h-captcha-response],input[name=cf-turnstile-response]')?.value"
+CAPTCHA_JS = r"""(() => {
+  if(DONE)return false;
+  return [...document.querySelectorAll('iframe[src*=recaptcha],iframe[src*=hcaptcha],.g-recaptcha,.h-captcha,.cf-turnstile')]
+    .some(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'});
+})()""".replace("DONE", CAPTCHA_DONE_JS)
+LOGIN_PATH = re.compile(r"login|logon|sign.?in|/auth(?:/|$)", re.I)
+
+
+def op_cli(args, token):
+    """1Password CLI with the service-account token in the child's environment only; never printed."""
+    r = subprocess.run([str(HOME / ".local/bin/op"), *args], capture_output=True, text=True, timeout=60,
+                       env={**os.environ, "OP_SERVICE_ACCOUNT_TOKEN": token})
+    if r.returncode != 0:
+        raise Stop("1password: " + (r.stderr.strip().splitlines() or ["failed"])[-1][:160])
+    return r.stdout
+
+
+def op_login_for(host, prefer, op):
+    """The one item in the agents vault whose website matches this host (exact or subdomain)."""
+    items = json.loads(op_cli(["item", "list", "--vault", op.get("op_vault") or "Agents", "--categories", "Login",
+                               "--format", "json"], op["op_token"]))
+    def hosts(i):
+        return [urllib.parse.urlsplit(u.get("href", "")).hostname or "" for u in i.get("urls", [])]
+    hits = [i for i in items if any(h and (host == h or host.endswith("." + h)) for h in hosts(i))]
+    if prefer:
+        hits = [i for i in hits if prefer.casefold() in (i.get("title", "") + " " + i.get("additional_information", "")).casefold()]
+    if not hits:
+        raise Stop(f"needs: user (no login for {host} in the 1Password agents vault)")
+    if len(hits) > 1:
+        names = "; ".join(i.get("title", "?")[:40] for i in hits[:6])
+        raise Stop(f"needs: choice ({len(hits)} logins for {host}: {names}; run again with --as <text>)")
+    return hits[0], [h for h in hosts(hits[0]) if h]
+
+
+def op_value(item, kind, op):
+    if kind == "otp":
+        return op_cli(["item", "get", item["id"], "--otp"], op["op_token"]).strip()
+    field = "username" if kind == "username" else "password"
+    return op_cli(["item", "get", item["id"], "--fields", f"label={field}", "--reveal"], op["op_token"]).rstrip("\n")
+
+
+def type_at(cdp, s, field, value, allowed_hosts):
+    """Type a 1Password value into the field FIELD_JS found: exact-or-subdomain host of the item's websites,
+    https, and the focused element is an input of the right kind in the top document."""
+    kind = field["kind"]
+    n = len(value.encode("utf-16-le")) // 2
+    for _ in range(4):
+        time.sleep(0.4)
+        click(cdp, s, field)
+        ev(cdp, s, "document.activeElement && document.activeElement.select && document.activeElement.select()")
+        c = ev(cdp, s, """(() => { const a = document.activeElement; return {https: location.protocol === 'https:',
+            host: location.hostname, input: !!(a && a.tagName === 'INPUT'), password: !!(a && a.type === 'password')}; })()""") or {}
+        if not c.get("https") or not any(c.get("host") == h or c.get("host", "").endswith("." + h) for h in allowed_hosts):
+            raise Stop(f"refused: {c.get('host') or 'non-https page'} is not this login's website")
+        if not c.get("input") or (kind == "password") != c.get("password"):
+            continue
+        cdp.call("Input.insertText", {"text": value}, s)
+        if ev(cdp, s, f"(document.activeElement && document.activeElement.value || '').length === {n}"):
+            return
+    raise Stop(f"needs: user (the {kind} field did not take the text)")
+
+
+def op_fill(url, prefer=None, budget=90):
+    """Sign in on any site with a login from the user's 1Password agents vault (service account).
+    Values go from the CLI straight into the page; nothing is printed."""
+    enabled, accounts, errors = load_accounts()
+    if not enabled:
+        raise Stop("off (the user turns it back on in the accounts file)")
+    op = accounts.get("_op", {})
+    if not op.get("op_token"):
+        raise Stop("needs: user (no op_token line in the accounts file)")
+    cdp = CDP()
+    ensure_browser(cdp)
+    t, s = open_tab(cdp, url)
+    end, last, since, done_since, submitted, filled = time.time() + budget, None, 0, None, set(), False
+    item = hosts = None
+    try:
+        while time.time() < end:
+            time.sleep(0.3)
+            try:
+                st = ev(cdp, s, FIELD_JS if not filled else FIELD_JS.replace("const e=user||password||otp;", "const e=otp||password||user;"))
+            except RuntimeError:
+                continue
+            if not st:
+                continue
+            field = st.get("field")
+            login = field or LOGIN_PATH.search(urllib.parse.urlsplit(st["url"]).path)
+            if login and ev(cdp, s, CAPTCHA_JS):
+                raise Stop("needs: user (robot check on the page)")
+            if not field:
+                if st.get("ready") == "complete" and not login:
+                    done_since = done_since or time.time()
+                    if time.time() - done_since >= 1:
+                        result = "signed in" if filled else "already signed in"
+                        audit("1password", st["host"], f"{result} {item['title'] if item else ''}".strip())
+                        return f"{result} on {st['host']}" + (f" ({item['title']})" if item else "")
+                continue
+            done_since = None
+            step = (st["url"], field["key"])
+            if step == last:   # filled but still here: submit once, then wait for the page
+                if step not in submitted:
+                    b = ev(cdp, s, SUBMIT_JS.replace("KEY", json.dumps(field["key"]))) or ev(cdp, s, NEXT_JS)
+                    if b:
+                        click(cdp, s, b)
+                    submitted.add(step)
+                elif time.time() - since > 12:
+                    raise Stop(f"needs: user (stuck at the {field['kind']} field on {st['host']})")
+                continue
+            if item is None:
+                item, hosts = op_login_for(st["host"], prefer, op)
+            type_at(cdp, s, field, op_value(item, field["kind"], op), hosts)
+            filled, last, since = True, step, time.time()
+        raise Stop("needs: user (sign-in did not finish)")
+    except Exception as e:
+        audit("1password", url, str(e) if isinstance(e, Stop) else f"error: {type(e).__name__}")
+        raise
+
+
+GCLOUD = HOME / "google-cloud-sdk/bin/gcloud"
+GENV = {**os.environ, "CLOUDSDK_CORE_DISABLE_FILE_LOGGING": "1", "PYTHONUNBUFFERED": "1"}   # gcloud logs keys otherwise
+
+
+def account_for(name):
+    enabled, accounts, errors = load_accounts()
+    if not enabled:
+        raise Stop("off (the user turns it back on in the accounts file)")
+    acc = accounts.get(name)
+    if acc is None:
+        raise Stop(f"no account '{name}' (agent-login list)")
+    bad = [e for e in errors if e.startswith(f"[{name}]") or not e.startswith("[")]
+    if bad:
+        raise Stop("accounts file: " + bad[0])
+    return acc
+
+
+def gcloud_login(name):
+    """gcloud auth for the account, approved in the agent browser; the one-time code goes to gcloud's stdin only."""
+    acc = account_for(name)
+    have = subprocess.run([GCLOUD, "auth", "list", "--format=value(account)"], capture_output=True, text=True).stdout.split()
+    if norm_email(acc["email"]) in {norm_email(h) for h in have}:
+        return "gcloud already signed in"
+    p = subprocess.Popen([GCLOUD, "auth", "login", "--no-launch-browser", "--quiet"],
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         env=GENV)
+    os.set_blocking(p.stdout.fileno(), False)
+    buf, url, end = "", None, time.time() + 30
+    while not url and time.time() < end and p.poll() is None:
+        time.sleep(0.3)
+        try:
+            buf += os.read(p.stdout.fileno(), 65536).decode(errors="ignore")
+        except BlockingIOError:
+            pass
+        m = re.search(r"https://accounts\.google\.com/o/oauth2/auth\S+", buf)
+        url = m and m.group(0)
+    if not url:
+        p.kill()
+        raise Stop("gcloud gave no sign-in link")
+    cdp = CDP()
+    ensure_browser(cdp)
+    t, s = open_tab(cdp, url)
+    code, seen = None, []
+    try:
+        for _ in range(10):
+            st = wait_state(cdp, s, change_from=seen[-1] if seen else None, key=page_key)
+            if not st:
+                raise Stop("needs: user (page did not load)")
+            key = page_key(st)
+            if seen.count(key) >= 2:   # one retry per page (consent buttons ignore early clicks), then stop
+                raise Stop(f"needs: user (stuck at {st['path']})")
+            seen.append(key)
+            if st["host"] != "accounts.google.com":
+                code = ev(cdp, s, r"(() => { const m = (document.body.innerText || '').match(/4\/[0-9A-Za-z_-]{20,}/);"
+                                  r" const i = [...document.querySelectorAll('input,textarea')].map(e => e.value)"
+                                  r".find(v => /^4\/[0-9A-Za-z_-]{20,}$/.test(v)); return i || (m && m[0]) || null; })()")
+                if code:
+                    break
+                raise Stop(f"needs: user (no code on {st['host']})")
+            if step_of(st) in ("email", "password", "totp") or "/challenge/" in st["path"]:
+                google_signin(cdp, s, acc)
+            elif "accountchooser" in st["path"]:
+                if not click_email(cdp, s, acc["email"]):
+                    raise Stop("needs: user (account not offered)")
+            else:   # consent: Google often ignores automated clicks here; after 3 tries the user clicks once
+                def moved(wait):   # Google takes seconds to process Allow; a second click cancels the first
+                    end = time.time() + wait
+                    while time.time() < end:
+                        try:
+                            if page_key(ev(cdp, s, STATE_JS)) != key:
+                                return True
+                        except (RuntimeError, TypeError):
+                            return True   # navigating
+                        time.sleep(0.5)
+                    return False
+                for _ in range(2):
+                    if moved(2):
+                        break
+                    if not click_text(cdp, s, r"^(continue|allow)$"):
+                        raise Stop(f"needs: user (Google page {st['path']})")
+                    if moved(12):
+                        break
+                else:
+                    cdp.call("Page.bringToFront", {}, s)
+                    notify("Click Allow in the agent browser (Google Cloud SDK), once.")
+                    if not moved(180):
+                        raise Stop("needs: user (Allow was not clicked within 3 min)")
+                    seen.remove(key)   # the user's click is not a retry
+        if not code:
+            raise Stop("needs: user (no code)")
+        p.stdin.write(code + "\n")
+        p.stdin.flush()
+        p.wait(timeout=60)
+        signed_in_ok(acc)
+        if p.returncode != 0:
+            try:
+                tail = os.read(p.stdout.fileno(), 65536).decode(errors="ignore")
+            except BlockingIOError:
+                tail = ""
+            err = [l for l in tail.splitlines() if "ERROR" in l or "rror" in l][-1:] or ["no message"]
+            raise Stop("gcloud refused the code: " + re.sub(r"4/\S+", "<code>", err[0])[:200])
+        cdp.call("Target.closeTarget", {"targetId": t})
+        audit(name, "gcloud", "gcloud signed in")
+        return "gcloud signed in"
+    except Exception as e:   # the tab stays open so the agent or the user can see the page
+        p.kill()
+        audit(name, "gcloud", str(e) if isinstance(e, Stop) else f"error: {type(e).__name__}")
+        raise
+
+
+KEYS = HOME / ".config/api-keys"
+
+
+def gcloud(*args, account):
+    r = subprocess.run([str(GCLOUD), *args, f"--account={account}", "--quiet"], capture_output=True, text=True, env=GENV)
+    if r.returncode != 0:   # errors carry no key values; keep the last line
+        raise Stop("gcloud: " + (r.stderr.strip().splitlines() or ["failed"])[-1][:200])
+    return r.stdout
+
+
+def gcloud_account(name, acc):
+    have = subprocess.run([str(GCLOUD), "auth", "list", "--format=value(account)"], capture_output=True, text=True).stdout.split()
+    match = [h for h in have if norm_email(h) == norm_email(acc["email"])]
+    if not match:
+        gcloud_login(name)
+        return gcloud_account(name, acc)
+    return match[0]
+
+
+def find_key(o):
+    if isinstance(o, dict):
+        if isinstance(o.get("keyString"), str):
+            return o["keyString"]
+        o = list(o.values())
+    if isinstance(o, list):
+        for v in o:
+            k = find_key(v)
+            if k:
+                return k
+    return None
+
+
+def apikey(name, keyname, api=None, project=None):
+    if not re.fullmatch(r"[A-Z][A-Z0-9_]{1,63}", keyname):
+        raise Stop("NAME must look like GEMINI_API_KEY")
+    acc = account_for(name)
+    file = KEYS / (keyname.lower().replace("_", "-") + ".env")
+    if file.exists():
+        raise Stop(f"{file} exists; pick another NAME")
+    account = gcloud_account(name, acc)
+    t0 = time.time()
+    try:
+        if not project:   # one project per account for agent-made keys: easy to find and revoke
+            remembered = STATE / f"project-{norm_email(account)}"
+            project = remembered.read_text().strip() if remembered.exists() else None
+            if not project:
+                project = "agent-keys-" + os.urandom(3).hex()
+                gcloud("projects", "create", project, "--name=Agent keys", account=account)
+                remembered.write_text(project)
+        gcloud("services", "enable", "apikeys.googleapis.com", *([api] if api else []), f"--project={project}", account=account)
+        out = gcloud("services", "api-keys", "create", f"--project={project}", f"--display-name={keyname}",
+                     *([f"--api-target=service={api}"] if api else []), "--format=json", account=account)
+        key = find_key(json.loads(out))
+        if not key:
+            raise Stop("gcloud made the key but returned no key string")
+        KEYS.mkdir(mode=0o700, exist_ok=True)
+        fd = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(f"# Google Cloud API key, made by agent-login {time.strftime('%F')}"
+                    f" (account {account}, project {project}{', api ' + api if api else ''})\n{keyname}={key}\n")
+        audit(name, f"apikey {project}", f"saved {keyname}")
+        return f"saved {keyname} ({len(key)} chars) in {file}, project {project} ({time.time() - t0:.0f} s)"
+    except Stop as e:
+        audit(name, f"apikey {project}", str(e))
+        raise
+
+
+def op_token_capture():
+    """Save a just-created 1Password service-account token (ops_...) from the user's 1Password.com tab into the
+    accounts file as `op_token = ...`. The value goes page -> file; it is never printed."""
+    cdp = CDP()
+    for t in cdp.call("Target.getTargets")["targetInfos"]:
+        host = urllib.parse.urlsplit(t["url"]).hostname or ""
+        if t["type"] != "page" or not (host == "1password.com" or host.endswith(".1password.com")):
+            continue
+        s = cdp.call("Target.attachToTarget", {"targetId": t["targetId"], "flatten": True})["sessionId"]
+        token = ev(cdp, s, r"""(() => { const re = /\bops_[A-Za-z0-9_\-]{40,}/;
+          for (const e of document.querySelectorAll('input,textarea')) { const m = (e.value || '').match(re); if (m) return m[0]; }
+          const m = (document.body.innerText || '').match(re); return m ? m[0] : null; })()""")
+        if token:
+            text = ACCOUNTS.read_text(encoding="utf-8")
+            line = f"op_token = {token}"
+            if re.search(r"(?mi)^\s*op_token\s*=", text):
+                text = re.sub(r"(?mi)^\s*op_token\s*=.*$", lambda _: line, text, count=1)
+            else:   # before the first [account] block: a global line
+                m = re.search(r"(?m)^\[", text)
+                text = text[:m.start()] + line + "\n\n" + text[m.start():] if m else text + "\n" + line + "\n"
+            tmp = ACCOUNTS.with_name(".accounts.tmp")
+            with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+                f.write(text)
+            os.replace(tmp, ACCOUNTS)
+            audit("1password", host, f"saved op_token ({len(token)} chars)")
+            return f"saved op_token ({len(token)} chars) in the accounts file"
+    raise Stop("needs: user (no 1Password service-account token visible in a 1Password.com tab)")
+
+
+def main(argv):
+    global PORT
+    if "--own" in argv:   # act in the user's own browser instead of the agent browser
+        argv = [a for a in argv if a != "--own"]
+        PORT = OWN_PORT
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    cmd = argv[0]
+    if cmd == "list":
+        enabled, accounts, errors = load_accounts()
+        print("enabled" if enabled else "OFF")
+        for n, a in accounts.items():
+            have = [f for f in ("email", "password", "totp") if a.get(f)]
+            print(f"{n}: {', '.join(have) or 'empty'}; domains {a.get('domains') or '-'}")
+        for e in errors:
+            print("error:", e)
+        return 1 if errors else 0
+    if cmd == "off":
+        text = re.sub(r"(?mi)^(\s*enabled\s*=).*$", r"\1 no", ACCOUNTS.read_text(encoding="utf-8"))
+        if not re.search(r"(?mi)^\s*enabled\s*=", text):
+            text = "enabled = no\n" + text
+        tmp = ACCOUNTS.with_name(".accounts.tmp")   # atomic: the file is the only copy of the passwords
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, ACCOUNTS)
+        if load_accounts()[0]:
+            raise Stop("off failed: the file still reads as enabled")
+        audit("-", "-", "off")
+        print("off")
+        return 0
+    if cmd == "gcloud" and len(argv) == 2:
+        print(gcloud_login(argv[1]))
+        return 0
+    if cmd == "apikey" and len(argv) >= 3:
+        opts = dict(zip(argv[3::2], argv[4::2]))
+        print(apikey(argv[1], argv[2], opts.get("--api"), opts.get("--project")))
+        return 0
+    if cmd == "fill" and len(argv) >= 2:
+        opts = dict(zip(argv[2::2], argv[3::2]))
+        print(op_fill(argv[1], opts.get("--as")))
+        return 0
+    if cmd == "op-token":
+        print(op_token_capture())
+        return 0
+    if cmd == "browser":
+        print(ensure_browser(CDP()))
+        return 0
+    print(sign_in(cmd, argv[1] if len(argv) > 1 else None))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Stop as e:
+        print(e)
+        sys.exit(1)
+    except Exception as e:   # type and line only: a message could carry a value
+        tb = e.__traceback__
+        while tb.tb_next:
+            tb = tb.tb_next
+        print(f"error: {type(e).__name__} at line {tb.tb_lineno}")
+        sys.exit(2)

@@ -1,0 +1,478 @@
+#!/usr/bin/env python3
+"""trio-bench: which setup of agents gives the best hidden-check score for the least compute? (SPEC.md)
+
+  trio-bench run [--tasks a,b] [--arms x,y] [--round NAME] [--keep] [--fresh]
+  trio-bench show
+  trio-bench arms            check bench/arms.json and list its setups
+
+Setups ("arms") are data in <root>/bench/arms.json:
+  {"prompts": {"<name>": "<text with {task_json} {interfaces} {files} {notes_file}>"},
+   "arms": {"<arm>": {"profile": "lean"|"full",
+                      "steps": [{"id", "model": "<model id>"|"owner", "prompt": "<name>",
+                                 "writes": "tasks"|"notes"|null, "each": "task"|null,
+                                 "when": "always"|"sonnet-tasks"}]}}}
+Tasks live in <root>/bench/tasks/<name>/{TASK.md or BRIEF.md,start/,hidden/test.sh}; results go to
+<root>/bench/results/<round>.json, finished runs to <root>/bench/cache/<key>.json (reused unless --fresh).
+<root> is $TRIO_BENCH_ROOT, default the folder above bin/.
+Work folders: <home>/bench-work/ where <home> is $TRIO_WATCH_HOME or ~/.local/state/trio-watch.
+Dry mode TRIO_BENCH_DRY=1: no claude call, $TRIO_BENCH_FAKE (shell command, env ARM STEP PROMPT MODEL TASK_ID OWNER)
+stands in.
+"""
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, threading, time
+from datetime import date, datetime
+
+FABLE = "claude-fable-5-2"
+MODELS = {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5"}
+FAKE_USAGE = {"total_cost_usd": 0.01, "duration_ms": 100, "num_turns": 1,
+              "modelUsage": {FABLE: {"inputTokens": 100, "outputTokens": 50,
+                                     "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0}}}
+BASE = ["--permission-mode", "auto", "--no-session-persistence", "--output-format", "json"]
+# LEAN profile: a call loads about 7,000 tokens instead of 45,000 (no MCP, skills, user hooks or global instructions)
+LEAN = ["--strict-mcp-config", "--disable-slash-commands", "--tools", "Bash,Read,Edit,Write,Grep,Glob", "--setting-sources", "project"]
+PROFILES = {"lean": LEAN, "full": []}
+NOTES = "NOTES.md"
+CACHE_VERSION = "g1"  # bump when a change to this file makes old cached runs incomparable
+CALL_TIMEOUT, SCORE_TIMEOUT = 1200, 300
+DRY = os.environ.get("TRIO_BENCH_DRY") == "1"
+ROOT = os.environ.get("TRIO_BENCH_ROOT") or os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+CACHE = os.path.join(ROOT, "bench", "cache")
+HOME = os.environ.get("TRIO_WATCH_HOME") or os.path.expanduser("~/.local/state/trio-watch")
+out_lock = threading.Lock()
+
+
+class Fail(Exception):
+    def __init__(self, msg, code=1):
+        super().__init__(msg)
+        self.code = code
+
+
+def say(s):
+    with out_lock:
+        print(s, flush=True)
+
+
+def clean_env():
+    return {k: v for k, v in os.environ.items()
+            if not (k.startswith("TRIO_") or k.startswith("AGENT_TRIO_") or k == "TMUX_PANE")}
+
+
+# ---------- setups ----------
+
+def load_arms():
+    """Read and check bench/arms.json. Returns (prompts, arms) or raises Fail(..., 2)."""
+    path = os.path.join(ROOT, "bench", "arms.json")
+    try:
+        with open(path) as f:
+            d = json.load(f)
+    except OSError:
+        raise Fail(f"no setups: {path} is missing", 2)
+    except ValueError as e:
+        raise Fail(f"{path} is not valid JSON: {e}", 2)
+    prompts, arms = (d.get("prompts"), d.get("arms")) if isinstance(d, dict) else (None, None)
+    if not isinstance(prompts, dict) or not isinstance(arms, dict) or not arms:
+        raise Fail(f"{path}: needs a \"prompts\" object and a non-empty \"arms\" object", 2)
+    bad = []
+    for name, a in arms.items():
+        where = f"arm {name}"
+        if not isinstance(a, dict) or a.get("profile") not in PROFILES:
+            bad.append(f"{where}: profile must be one of {', '.join(PROFILES)}")
+            continue
+        steps = a.get("steps")
+        if not isinstance(steps, list) or not steps:
+            bad.append(f"{where}: needs a non-empty steps list")
+            continue
+        writes_tasks = False
+        for i, s in enumerate(steps):
+            w = f"{where} step {i + 1}"
+            if not isinstance(s, dict) or not s.get("id"):
+                bad.append(f"{w}: needs an id")
+                continue
+            w = f"{where} step {s['id']}"
+            if not isinstance(s.get("model"), str) or not s.get("model"):
+                bad.append(f"{w}: needs a model")
+            if s.get("prompt") not in prompts or not isinstance(prompts.get(s.get("prompt")), str):
+                bad.append(f"{w}: prompt {s.get('prompt')!r} is not in prompts")
+            if s.get("writes") not in (None, "tasks", "notes"):
+                bad.append(f"{w}: writes must be tasks, notes or null")
+            if s.get("each") not in (None, "task"):
+                bad.append(f"{w}: each must be task or null")
+            if s.get("when") not in (None, "always", "sonnet-tasks"):
+                bad.append(f"{w}: when must be always or sonnet-tasks")
+            if (s.get("each") == "task" or s.get("when") == "sonnet-tasks") and not writes_tasks:
+                bad.append(f"{w}: needs an earlier step that writes tasks")
+            if s.get("model") == "owner" and s.get("each") != "task":
+                bad.append(f"{w}: model owner needs each: task")
+            writes_tasks = writes_tasks or s.get("writes") == "tasks"
+    if bad:
+        raise Fail(f"{path}:\n  " + "\n  ".join(bad), 2)
+    return prompts, arms
+
+
+def fill(text, **vals):
+    """Put values into {task_json} {interfaces} {files} {notes_file}; other braces (JSON examples) stay as they are."""
+    for k, v in vals.items():
+        text = text.replace("{" + k + "}", v)
+    return text
+
+
+# ---------- model calls ----------
+
+def call(arm, step, model, prompt, cwd, profile, extra_env=None):
+    """One model call. Returns {cost, turns, usage, wall, error}."""
+    t0 = time.monotonic()
+    env = clean_env()
+    flags = PROFILES[profile]
+    if DRY:
+        say(f"DRY: claude -p --model {model} {' '.join(BASE + flags)} [{arm}/{step}] {prompt[:60]!r}")
+        fake = os.environ.get("TRIO_BENCH_FAKE")
+        err = ""
+        if fake:
+            r = subprocess.run(fake, shell=True, cwd=cwd, env=dict(env, ARM=arm, STEP=step, MODEL=model, **(extra_env or {})),
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            err = "" if r.returncode == 0 else f"fake exited {r.returncode}"
+        j = dict(FAKE_USAGE, modelUsage={model: FAKE_USAGE["modelUsage"][FABLE]})
+    else:
+        err, j = "", {}
+        try:
+            r = subprocess.run(["claude", "-p", "--model", model, *BASE, *flags, prompt], cwd=cwd, env=env,
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=CALL_TIMEOUT)
+            try:
+                j = json.loads(r.stdout)
+            except ValueError:
+                err = f"claude gave no JSON (exit {r.returncode}): {(r.stderr or r.stdout)[-200:]}"
+            if not err and (j.get("is_error") or r.returncode != 0):
+                err = f"claude failed (exit {r.returncode}): {str(j.get('result', ''))[:200]}"
+        except subprocess.TimeoutExpired:
+            err = f"claude timed out after {CALL_TIMEOUT}s"
+        except OSError as e:
+            err = f"cannot run claude: {e}"
+    return {"cost": float(j.get("total_cost_usd") or 0), "turns": j.get("num_turns") or 0,
+            "usage": j.get("modelUsage") or {}, "wall": time.monotonic() - t0, "error": err}
+
+
+def add_usage(tokens, usage):
+    for m, u in usage.items():
+        d = tokens.setdefault(m, dict.fromkeys(("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"), 0))
+        for k in d:
+            d[k] += int(u.get(k) or 0)
+
+
+def step_record(sid, model, c, **more):
+    t = {k: sum(int(u.get(f) or 0) for u in c["usage"].values()) for k, f in
+         (("in", "inputTokens"), ("out", "outputTokens"), ("cache_write", "cacheCreationInputTokens"), ("cache_read", "cacheReadInputTokens"))}
+    rec = {"id": sid, **more, "model": model, "cost_usd": round(c["cost"], 4), "wall_s": round(c["wall"], 1),
+           "turns": c["turns"], "tokens": t}
+    if c["error"]:
+        rec["error"] = c["error"]
+    return rec
+
+
+def read_tasks(work):
+    """tasks.json is {"interfaces": "...", "tasks": [...]}. Returns (interfaces, tasks) or None when invalid."""
+    try:
+        with open(os.path.join(work, "tasks.json")) as f:
+            d = json.load(f)
+        tasks = d.get("tasks") if isinstance(d, dict) else None
+        ok = isinstance(tasks, list) and tasks and all(
+            isinstance(t, dict) and t.get("owner") in MODELS and t.get("id") and isinstance(t.get("files"), list) for t in tasks)
+        return (str(d.get("interfaces") or ""), tasks) if ok else None
+    except (OSError, ValueError):
+        return None
+
+
+def work_files(work):
+    out = []
+    for dp, dn, fn in os.walk(work):
+        dn[:] = sorted(x for x in dn if not x.startswith(".") and x != "__pycache__")
+        for f in sorted(fn):
+            rel = os.path.relpath(os.path.join(dp, f), work)
+            if rel not in ("TASK.md", NOTES, "tasks.json"):
+                out.append(rel)
+    return out
+
+
+def run_arm(arm, adef, prompts, work):
+    """Run the steps of one arm in the work folder. Returns (calls, steps, wall, error, scored)."""
+    profile = adef["profile"]
+    calls, steps, wall = [], [], 0.0
+    interfaces, tasks = "", None
+
+    def values(task=None):
+        files = sorted({f for t in tasks for f in t["files"]}) if tasks else work_files(work)
+        return {"task_json": json.dumps(task) if task is not None else "", "interfaces": interfaces or "(none)",
+                "files": ", ".join(files) or "(none)", "notes_file": NOTES}
+
+    for s in adef["steps"]:
+        sid, text = s["id"], prompts[s["prompt"]]
+        if s.get("when") == "sonnet-tasks" and not any(t["owner"] == "sonnet" for t in tasks):
+            continue
+        if s.get("each") == "task":
+            totals = {o: 0.0 for o in MODELS}
+            lock = threading.Lock()
+            done = []
+
+            def worker(owner):
+                for t in [t for t in tasks if t["owner"] == owner]:
+                    model = MODELS[owner] if s["model"] == "owner" else s["model"]
+                    c = call(arm, f"{sid}:{owner}:{t['id']}", model, fill(text, **values(t)), work, profile,
+                             {"PROMPT": s["prompt"], "TASK_ID": str(t["id"]), "OWNER": owner})
+                    with lock:
+                        done.append((c, step_record(sid, model, c, task=str(t["id"]), owner=owner)))
+                        totals[owner] += c["wall"]
+            threads = [threading.Thread(target=worker, args=(o,)) for o in MODELS]
+            [th.start() for th in threads]
+            [th.join() for th in threads]
+            calls += [c for c, _ in done]
+            steps += [r for _, r in done]
+            wall += max(totals.values())
+            continue
+        c = call(arm, sid, s["model"], fill(text, **values()), work, profile, {"PROMPT": s["prompt"]})
+        calls.append(c)
+        steps.append(step_record(sid, s["model"], c))
+        wall += c["wall"]
+        if s.get("writes") == "tasks":
+            parsed = read_tasks(work)
+            if parsed is None:
+                return calls, steps, wall, "tasks.json missing or invalid" + (f" ({c['error']})" if c["error"] else ""), False
+            interfaces, tasks = parsed
+        elif s.get("writes") == "notes":
+            p = os.path.join(work, NOTES)
+            if not (os.path.isfile(p) and os.path.getsize(p) > 0):
+                return calls, steps, wall, f"{NOTES} missing or empty" + (f" ({c['error']})" if c["error"] else ""), False
+    errs = [c["error"] for c in calls if c["error"]]
+    return calls, steps, wall, errs[0] if errs else "", True
+
+
+# ---------- tasks, scoring, cache ----------
+
+def task_file(tdir):
+    """The file agents get as TASK.md: BRIEF.md when the task has one, else TASK.md."""
+    for n in ("BRIEF.md", "TASK.md"):
+        if os.path.isfile(os.path.join(tdir, n)):
+            return os.path.join(tdir, n)
+    return None
+
+
+def score(task_dir, work):
+    """Run hidden/test.sh against the work folder from outside it. Returns (passed, total, error)."""
+    sd = work + ".score"
+    shutil.rmtree(sd, ignore_errors=True)
+    shutil.copytree(os.path.join(task_dir, "hidden"), os.path.join(sd, "hidden"))
+    try:
+        r = subprocess.run(["bash", "hidden/test.sh", work], cwd=sd, env=clean_env(), stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, timeout=SCORE_TIMEOUT)
+        lines = r.stdout.strip().splitlines()
+        m = re.fullmatch(r"SCORE (\d+)/(\d+)", lines[-1].strip()) if lines else None
+        return (int(m.group(1)), int(m.group(2)), "") if m else (0, 0, "no SCORE line from hidden/test.sh")
+    except subprocess.TimeoutExpired:
+        return 0, 0, f"hidden/test.sh timed out after {SCORE_TIMEOUT}s"
+    finally:
+        shutil.rmtree(sd, ignore_errors=True)
+
+
+def cache_key(tdir, arm, adef, prompts):
+    h = hashlib.sha256()
+
+    def put(label, data):
+        data = data if isinstance(data, bytes) else data.encode()
+        h.update(f"{label}\0{len(data)}\0".encode())
+        h.update(data)
+    put("version", CACHE_VERSION)
+    tf = task_file(tdir)
+    put("taskfile:" + os.path.basename(tf), open(tf, "rb").read())
+    for sub in ("start", "hidden"):
+        base = os.path.join(tdir, sub)
+        for dp, dn, fn in os.walk(base):
+            dn[:] = sorted(x for x in dn if x != "__pycache__")
+            for f in sorted(fn):
+                if f.endswith(".pyc"):
+                    continue
+                p = os.path.join(dp, f)
+                put("file:" + os.path.relpath(p, tdir).replace(os.sep, "/"), open(p, "rb").read())
+    used = {s["prompt"]: prompts[s["prompt"]] for s in adef["steps"]}
+    put("arm", json.dumps({"name": arm, "def": adef, "prompts": used}, sort_keys=True))
+    put("flags", json.dumps({"base": BASE, "profile": PROFILES[adef["profile"]]}))
+    put("dry", json.dumps({"dry": DRY, "fake": os.environ.get("TRIO_BENCH_FAKE") if DRY else None}))
+    return h.hexdigest()
+
+
+def run_one(task, arm, adef, prompts, workroot, keep, fresh, seq):
+    tdir = os.path.join(ROOT, "bench", "tasks", task)
+    key = cache_key(tdir, arm, adef, prompts)
+    cpath = os.path.join(CACHE, key + ".json")
+    if not fresh:
+        try:
+            with open(cpath) as f:
+                rec = json.load(f)
+            say(f"== {task} / {arm} (cached)")
+            return dict(rec, seq=seq, cached=True)
+        except (OSError, ValueError):
+            pass
+    work = os.path.join(workroot, f"{task}-{arm}")
+    shutil.rmtree(work, ignore_errors=True)
+    start = os.path.join(tdir, "start")
+    if os.path.isdir(start):
+        shutil.copytree(start, work)
+    else:
+        os.makedirs(work)
+    shutil.copy(task_file(tdir), os.path.join(work, "TASK.md"))
+    say(f"== {task} / {arm}")
+    calls, steps, wall, err, scored = run_arm(arm, adef, prompts, work)
+    passed = total = 0
+    if scored:
+        passed, total, serr = score(tdir, work)
+        err = err or serr
+    tokens = {}
+    for c in calls:
+        add_usage(tokens, c["usage"])
+    if not keep:
+        shutil.rmtree(work, ignore_errors=True)
+    rec = {"seq": seq, "task": task, "arm": arm, "brief": os.path.basename(task_file(tdir)) == "BRIEF.md", "quality": round(passed / total, 4) if total else 0.0,
+           "passed": passed, "total": total, "cost_usd": round(sum(c["cost"] for c in calls), 4), "wall_s": round(wall, 1),
+           "tokens": tokens, "calls": len(calls), "steps": steps, "error": err, "cached": False, "key": key}
+    if not any(c["error"] for c in calls):  # a failed call (timeout, rate limit) is worth retrying, not keeping
+        os.makedirs(CACHE, exist_ok=True)
+        with open(cpath + ".tmp", "w") as f:
+            json.dump({k: v for k, v in rec.items() if k not in ("seq", "cached")}, f, indent=1)
+        os.replace(cpath + ".tmp", cpath)
+    return rec
+
+
+# ---------- rounds ----------
+
+def mean(xs):
+    return sum(xs) / len(xs) if xs else None
+
+
+def summarize(runs):
+    s = {}
+    for arm in dict.fromkeys(r["arm"] for r in runs):
+        rs = [r for r in runs if r["arm"] == arm]
+        s[arm] = {"n": len(rs), "mean_quality": round(mean([r["quality"] for r in rs]), 4),
+                  "cost_usd": round(sum(r["cost_usd"] for r in rs), 4), "wall_s": round(sum(r["wall_s"] for r in rs), 1)}
+    g = {"quality_points": None, "cost_ratio": None, "time_ratio": None, "value_ratio": None}
+    if "single" in s and "trio" in s:
+        a, b = s["single"], s["trio"]
+        g["quality_points"] = round((b["mean_quality"] - a["mean_quality"]) * 100, 1)
+        g["cost_ratio"] = round(b["cost_usd"] / a["cost_usd"], 3) if a["cost_usd"] else None
+        g["time_ratio"] = round(b["wall_s"] / a["wall_s"], 3) if a["wall_s"] else None
+        if a["cost_usd"] and b["cost_usd"] and a["mean_quality"]:
+            g["value_ratio"] = round((b["mean_quality"] / b["cost_usd"]) / (a["mean_quality"] / a["cost_usd"]), 3)
+    return s, g
+
+
+def all_tasks():
+    d = os.path.join(ROOT, "bench", "tasks")
+    return sorted(n for n in os.listdir(d) if task_file(os.path.join(d, n))) if os.path.isdir(d) else []
+
+
+def round_name(given):
+    if given:
+        return given
+    res, base = os.path.join(ROOT, "bench", "results"), date.today().isoformat()
+    name, n = base, 1
+    while os.path.exists(os.path.join(res, name + ".json")):
+        n += 1
+        name = f"{base}-{n}"
+    return name
+
+
+def cmd_run(a):
+    prompts, armdefs = load_arms()
+    avail = all_tasks()
+    tasks = [t for t in a.tasks.split(",") if t] if a.tasks else avail
+    arms = [x for x in a.arms.split(",") if x] if a.arms else list(armdefs)
+    bad = [t for t in tasks if t not in avail]
+    if bad or not tasks:
+        raise Fail(f"unknown task: {', '.join(bad) or '(none)'}; have: {', '.join(avail) or 'none'}", 2)
+    if not arms or any(x not in armdefs for x in arms):
+        raise Fail(f"--arms must be a comma list of: {', '.join(armdefs)}", 2)
+    name = round_name(a.round)
+    if not DRY and not shutil.which("claude"):
+        raise Fail("claude is not on PATH")
+    workroot = os.path.join(HOME, "bench-work", name)
+    os.makedirs(workroot, exist_ok=True)
+    started, runs, seq = datetime.now().isoformat(timespec="seconds"), [], 0
+    path = os.path.join(ROOT, "bench", "results", name + ".json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+
+    def save(done):
+        s, g = summarize(runs)
+        res = {"round": name, "started": started, "tasks": tasks, "arms": arms, "dry": DRY, "complete": done,
+               "spent_usd": round(sum(r["cost_usd"] for r in runs if not r.get("cached")), 4),
+               "cached_runs": sum(1 for r in runs if r.get("cached")), "runs": runs, "summary": s, "gain": g}
+        with open(path + ".tmp", "w") as f:
+            json.dump(res, f, indent=1)
+        os.replace(path + ".tmp", path)
+    for i, t in enumerate(tasks):
+        for arm in arms[i % len(arms):] + arms[:i % len(arms)]:  # rotate who goes first
+            runs.append(run_one(t, arm, armdefs[arm], prompts, workroot, a.keep, a.fresh, seq))
+            seq += 1
+            save(False)  # a round takes hours: keep what is finished if it dies
+    if not a.keep:
+        try:
+            os.rmdir(workroot)
+        except OSError:
+            pass
+    save(True)
+    print(f"round {name}: {path}")
+
+
+def cmd_show(a):
+    d = os.path.join(ROOT, "bench", "results")
+    files = sorted(f for f in os.listdir(d) if f.endswith(".json")) if os.path.isdir(d) else []
+    if not files:
+        print("no rounds yet")
+        return
+    print(f"{'round':<20} {'arm':<20} {'quality':>8} {'cost $':>8} {'wall s':>8}   gain")
+    for f in files:
+        try:
+            r = json.load(open(os.path.join(d, f)))
+        except (OSError, ValueError):
+            continue
+        g = r.get("gain") or {}
+        gtxt = "  ".join(f"{k}={g.get(k)}" for k in ("quality_points", "cost_ratio", "time_ratio", "value_ratio"))
+        for arm, s in (r.get("summary") or {}).items():
+            print(f"{r.get('round', f[:-5]):<20} {arm:<20} {s['mean_quality'] * 100:>7.1f}% {s['cost_usd']:>8.3f} "
+                  f"{s['wall_s']:>8.1f}   {gtxt if arm == 'trio' else ''}")
+
+
+def cmd_arms(a):
+    prompts, arms = load_arms()
+    for name, d in arms.items():
+        parts = []
+        for s in d["steps"]:
+            p = f"{s['id']}({s['model']}"
+            p += ", each task" if s.get("each") else ""
+            p += f", writes {s['writes']}" if s.get("writes") else ""
+            p += ", if sonnet tasks" if s.get("when") == "sonnet-tasks" else ""
+            parts.append(p + ")")
+        print(f"{name:<20} {d['profile']:<5} {' -> '.join(parts)}")
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="trio-bench")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("run", help="run the tasks with the setups and score them")
+    s.add_argument("--tasks")
+    s.add_argument("--arms", help="comma list; default all arms in bench/arms.json")
+    s.add_argument("--round")
+    s.add_argument("--keep", action="store_true", help="keep the work folders")
+    s.add_argument("--fresh", action="store_true", help="do not reuse cached runs")
+    sub.add_parser("show", help="print the rounds")
+    sub.add_parser("arms", help="check bench/arms.json and list the setups")
+    try:
+        a = ap.parse_args()
+    except SystemExit as ex:
+        sys.exit(2 if ex.code else 0)
+    try:
+        {"run": cmd_run, "show": cmd_show, "arms": cmd_arms}[a.cmd](a)
+    except Fail as e:
+        print(f"trio-bench: {e}", file=sys.stderr)
+        sys.exit(e.code)
+    except KeyboardInterrupt:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

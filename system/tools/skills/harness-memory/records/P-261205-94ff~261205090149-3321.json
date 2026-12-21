@@ -1,0 +1,25 @@
+{
+  "aid": "261205090149-3321",
+  "at": "2026-12-05",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "agent_files.py: shell_targets re-reads each for-loop as it goes (latest loop in force); segments_at joins backslash-newline before splitting; scripted files with no recorded text get the run's read-back text (or WHOLE). 3 new test cases, 213 pass",
+  "why": "agent-files check flagged Rook's in.wav copy, 3 ffmpeg card images and 2 .build files as missed; fixed by Rook's background sonnet helpers per FIXING.md on 2026-12-03/04",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py"
+  ],
+  "predicted": [
+    "these three command shapes are credited to the writing chat on the next run; agent-files check stops flagging them"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "re-run 2026-12-18: agent_files_tests.py 236/236 pass (for-loop, backslash-newline and scripted-output cases included); agent-files check shows 0 missed items, only 3 time-cap entries from agent-files index runs"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

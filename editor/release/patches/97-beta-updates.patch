@@ -1,0 +1,105 @@
+--- a/src/vs/base/common/product.ts
++++ b/src/vs/base/common/product.ts
+@@ -127,6 +127,8 @@
+ 
+ 	readonly downloadUrl?: string;
+ 	readonly updateUrl?: string;
++	readonly updateToken?: string;
++	readonly updateMinReleaseAge?: number;
+ 	readonly webUrl?: string;
+ 	readonly webEndpointUrlTemplate?: string;
+ 	readonly webviewContentExternalBaseUrlTemplate?: string;
+--- a/src/vs/platform/update/electron-main/abstractUpdateService.ts
++++ b/src/vs/platform/update/electron-main/abstractUpdateService.ts
+@@ -68,6 +68,20 @@
+ 	return undefined;
+ }
+ 
++/**
++ * Agent Editor: the beta feed is a private GitHub repo. A read-only token from product.json
++ * authenticates the feed request and, with `download`, the release asset request.
++ */
++export function getUpdateAuthHeaders(productService: IProductService, download?: boolean): Record<string, string> | undefined {
++	if (!productService.updateToken) {
++		return undefined;
++	}
++	return {
++		'Authorization': `Bearer ${productService.updateToken}`,
++		...(download ? { 'Accept': 'application/octet-stream' } : undefined)
++	};
++}
++
+ export type UpdateErrorClassification = {
+ 	owner: 'joaomoreno';
+ 	messageHash: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The hash of the error message.' };
+@@ -674,8 +688,8 @@
+ 	}
+ 
+ 	protected async _isLatestVersion(url: string, explicit: boolean, pendingVersion?: string, token: CancellationToken = CancellationToken.None): Promise<{lastest: boolean, update: IUpdate} | undefined> {
+-		const headers = getUpdateRequestHeaders(this.productService.version);
+-		this.logService.trace('update#isLatestVersion() - checking update server', { url, headers });
++		const headers = { ...getUpdateRequestHeaders(this.productService.version), ...getUpdateAuthHeaders(this.productService) };
++		this.logService.trace('update#isLatestVersion() - checking update server', { url });
+ 
+ 		return this.requestService.request({ url, headers, callSite: NO_FETCH_TELEMETRY }, CancellationToken.None)
+ 			.then<IUpdate | null>(asJson)
+--- a/src/vs/platform/update/electron-main/updateService.win32.ts
++++ b/src/vs/platform/update/electron-main/updateService.win32.ts
+@@ -33,7 +33,7 @@
+ import { IApplicationStorageMainService } from '../../storage/electron-main/storageMainService.js';
+ import { ITelemetryService } from '../../telemetry/common/telemetry.js';
+ import { AvailableForDownload, DisablementReason, IUpdate, State, StateType, Target, UpdateType } from '../common/update.js';
+-import { AbstractUpdateService, createUpdateURL, IUpdateURLOptions } from './abstractUpdateService.js';
++import { AbstractUpdateService, createUpdateURL, getUpdateAuthHeaders, IUpdateURLOptions } from './abstractUpdateService.js';
+ import { getRelaunchArguments } from './updateRelaunchArguments.js';
+ import { getWin32UpdateType } from './win32UpdateType.js';
+ 
+@@ -305,7 +305,7 @@
+ 
+ 							const downloadPath = `${updatePackagePath}.tmp`;
+ 
+-							return this.requestService.request({ url: update.url, callSite: NO_FETCH_TELEMETRY }, token)
++							return this.requestService.request({ url: update.url, headers: getUpdateAuthHeaders(this.productService, true), callSite: NO_FETCH_TELEMETRY }, token)
+ 								.then(context => {
+ 									// Get total size from Content-Length header
+ 									const contentLengthHeader = context.res.headers['content-length'];
+--- a/src/vs/platform/update/common/update.config.contribution.ts
++++ b/src/vs/platform/update/common/update.config.contribution.ts
+@@ -7,6 +7,7 @@
+ import { PolicyCategory } from '../../../base/common/policy.js';
+ import { localize } from '../../../nls.js';
+ import { ConfigurationScope, Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../configuration/common/configurationRegistry.js';
++import product from '../../product/common/product.js';
+ import { Registry } from '../../registry/common/platform.js';
+ 
+ const configurationRegistry = Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration);
+@@ -65,7 +66,7 @@
+ 		},
+ 		'update.minReleaseAge': {
+ 			type: 'integer',
+-			default: 120,
++			default: product.updateMinReleaseAge ?? 120,
+ 			scope: ConfigurationScope.APPLICATION,
+ 			description: localize('update.cooldown', "Control how old an update need to be before installing it (in hours)."),
+ 		},
+--- a/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts
++++ b/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts
+@@ -11,6 +11,7 @@
+ import { MenuId, MenuRegistry } from '../../../../platform/actions/common/actions.js';
+ import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
+ import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
++import product from '../../../../platform/product/common/product.js';
+ import { Registry } from '../../../../platform/registry/common/platform.js';
+ import { IDebugService } from '../../debug/common/debug.js';
+ import { IDebugVisualizerService } from '../../debug/common/debugVisualizers.js';
+@@ -36,7 +37,9 @@
+ 		'breadcrumbs.enabled': false,
+ 		'extensions.autoUpdate': false,
+ 		'extensions.autoCheckUpdates': false,
+-		'update.mode': 'none',
++		'update.mode': product.updateUrl ? 'default' : 'none',
++		// Agents run in terminals, and a terminal in an untrusted folder stops at a trust dialog every time.
++		'security.workspace.trust.enabled': false,
+ 	}
+ }]);
+ 

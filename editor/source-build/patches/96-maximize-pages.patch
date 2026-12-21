@@ -1,0 +1,173 @@
+diff -ruN a/src/vs/base/browser/ui/grid/grid.ts b2/src/vs/base/browser/ui/grid/grid.ts
+--- a/src/vs/base/browser/ui/grid/grid.ts	2026-11-08 02:30:31.876904534 -0700
++++ b2/src/vs/base/browser/ui/grid/grid.ts	2026-11-08 02:30:47.971622046 -0700
+@@ -540,9 +540,9 @@
+ 	 * @param view The {@link IView view} to resize.
+ 	 * @param size The size the view should be.
+ 	 */
+-	resizeView(view: T, size: IViewSize): void {
++	resizeView(view: T, size: IViewSize, keepMaximized = false): void {   // Agent Editor: keepMaximized
+ 		const location = this.getViewLocation(view);
+-		return this.gridview.resizeView(location, size);
++		return this.gridview.resizeView(location, size, keepMaximized);
+ 	}
+ 
+ 	/**
+diff -ruN a/src/vs/base/browser/ui/grid/gridview.ts b2/src/vs/base/browser/ui/grid/gridview.ts
+--- a/src/vs/base/browser/ui/grid/gridview.ts	2026-11-08 02:30:31.873091982 -0700
++++ b2/src/vs/base/browser/ui/grid/gridview.ts	2026-11-08 02:30:47.971622046 -0700
+@@ -1433,8 +1433,8 @@
+ 	 * @param location The {@link GridLocation location} of the view.
+ 	 * @param size The size the view should be. Optionally provide a single dimension.
+ 	 */
+-	resizeView(location: GridLocation, size: Partial<IViewSize>): void {
+-		if (this.hasMaximizedView()) {
++	resizeView(location: GridLocation, size: Partial<IViewSize>, keepMaximized = false): void {   // Agent Editor: keepMaximized
++		if (this.hasMaximizedView() && !keepMaximized) {
+ 			this.exitMaximizedView();
+ 		}
+ 
+diff -ruN a/src/vs/workbench/browser/parts/editor/editorPart.ts b2/src/vs/workbench/browser/parts/editor/editorPart.ts
+--- a/src/vs/workbench/browser/parts/editor/editorPart.ts	2026-11-08 02:18:34.550313436 -0700
++++ b2/src/vs/workbench/browser/parts/editor/editorPart.ts	2026-11-08 02:30:47.971622046 -0700
+@@ -496,7 +496,23 @@
+ 	}
+ 
+ 	private isGroupMaximized(targetGroup: IEditorGroupView): boolean {
+-		return this.gridWidget.isViewMaximized(targetGroup);
++		// Agent Editor: a group shown beside the maximized one (maximizeGroups) counts as maximized too.
++		return this.gridWidget.isViewMaximized(targetGroup) || (this.hasMaximizedGroup() && this.gridWidget.isViewVisible(targetGroup));
++	}
++
++	// Agent Editor: maximize several groups together, side by side; none gives back the layout.
++	maximizeGroups(groups: readonly IEditorGroupView[]): void {
++		if (this.hasMaximizedGroup()) {
++			this.unmaximizeGroup();
++		}
++		if (groups.length && groups.length < this.count) {
++			this.gridWidget.maximizeView(groups[0], groups.slice(1));
++		}
++	}
++
++	// Agent Editor: resize a group shown by maximizeGroups without giving back the layout.
++	resizeMaximizedGroup(group: IEditorGroupView, size: { width: number; height: number }): void {
++		this.gridWidget.resizeView(group, size, true);
+ 	}
+ 
+ 	isGroupExpanded(targetGroup: IEditorGroupView): boolean {
+diff -ruN a/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts b2/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts
+--- a/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts	2026-11-08 02:18:34.557995459 -0700
++++ b2/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts	2026-11-08 02:30:31.884529636 -0700
+@@ -22,6 +22,7 @@
+ import { ITestResultService } from '../../testing/common/testResultService.js';
+ import { ITestService } from '../../testing/common/testService.js';
+ import './evenColumns.js';
++import './maximizePages.js';
+ 
+ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerDefaultConfigurations([{
+ 	overrides: {
+diff -ruN a/src/vs/workbench/contrib/agentEditor/browser/maximizePages.ts b2/src/vs/workbench/contrib/agentEditor/browser/maximizePages.ts
+--- a/src/vs/workbench/contrib/agentEditor/browser/maximizePages.ts
++++ b2/src/vs/workbench/contrib/agentEditor/browser/maximizePages.ts
+@@ -0,0 +1,101 @@
++/*---------------------------------------------------------------------------------------------
++ *  Copyright (c) Microsoft Corporation. All rights reserved.
++ *  Licensed under the MIT License. See License.txt in the project root for license information.
++ *--------------------------------------------------------------------------------------------*/
++
++// Agent Editor: the page tabs (Voice Library, Agents, Dictations, Colony, Browser) fill the window side by side. The editor
++// maximizes one group at a time; this maximizes every group whose active tab is a page, glides them to
++// the same width, and gives the layout back when none is left. The pages' extensions run it when one
++// opens or closes. Adding or removing a group would give the layout back too (the grid does that), so
++// while the pages show, a page tab dragged into a new column, or a group closed, shows them again.
++
++import { getActiveWindow } from '../../../../base/browser/dom.js';
++import { Disposable } from '../../../../base/common/lifecycle.js';
++import { localize2 } from '../../../../nls.js';
++import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
++import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
++import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
++import { EditorPart } from '../../../browser/parts/editor/editorPart.js';
++import { IEditorGroupView } from '../../../browser/parts/editor/editor.js';
++import { GroupsOrder, IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
++import { WebviewInput } from '../../webviewPanel/browser/webviewEditorInput.js';
++
++const PAGES = ['voiceLibrary', 'agentRoster', 'dictations', 'colony'];
++const DURATION = 120;   // shorter than Even Columns: page changes must feel instant
++let frame = 0;
++let shown = false;      // the pages fill the window
++
++const BROWSER = 'workbench.editorinputs.browser';   // the integrated browser's tabs: their locked group is the Browser page
++const isPage = (group: IEditorGroupView) => (group.isLocked && group.activeEditor?.typeId === BROWSER) || (group.activeEditor instanceof WebviewInput && PAGES.some(page => (group.activeEditor as WebviewInput).viewType.endsWith(page)));
++
++function showPages(part: EditorPart): void {
++	const win = getActiveWindow();
++	win.cancelAnimationFrame(frame);   // an older glide must not resize groups of an older layout
++	const pages = (part.getGroups(GroupsOrder.GRID_APPEARANCE) as IEditorGroupView[]).filter(isPage);
++	part.maximizeGroups(pages);
++	shown = part.hasMaximizedGroup();
++	if (pages.length < 2 || !shown) {
++		return;
++	}
++
++	// Every page but the last one is tweened to the same width; the last one gets what is left.
++	const from = pages.map(group => part.getSize(group).width);
++	const to = from.reduce((total, width) => total + width, 0) / pages.length;
++	let start: number | undefined;
++	const step = (now: number) => {
++		if (pages.some(group => !part.getGroup(group.id))) {
++			return;   // a page closed during the glide
++		}
++		start ??= now;
++		const t = Math.min(1, (now - start) / DURATION);
++		const eased = 1 - Math.pow(1 - t, 3);
++		pages.slice(0, -1).forEach((group, i) => part.resizeMaximizedGroup(group, { width: from[i] + (to - from[i]) * eased, height: part.getSize(group).height }));
++		if (t < 1) {
++			frame = win.requestAnimationFrame(step);
++		}
++	};
++	frame = win.requestAnimationFrame(step);
++}
++
++registerAction2(class MaximizePagesAction extends Action2 {
++	constructor() {
++		super({ id: 'agentEditor.maximizePages', title: localize2('maximizePages', "Maximize Page Tabs"), f1: false });
++	}
++
++	run(accessor: ServicesAccessor): void {
++		showPages(accessor.get(IEditorGroupsService).mainPart as unknown as EditorPart);
++	}
++});
++
++class PagesLayout extends Disposable implements IWorkbenchContribution {
++	constructor(@IEditorGroupsService groupsService: IEditorGroupsService) {
++		super();
++		const part = groupsService.mainPart as unknown as EditorPart;
++		// The grid gives the layout back first, then adds or removes the group, in one go. A layout given back
++		// with no group change (Unmaximize, a terminal tab brought forward) ends the pages.
++		let changed = false;
++		this._register(part.onDidChangeGroupMaximized(maximized => {
++			if (!maximized && shown) {
++				setTimeout(() => { shown = changed || part.hasMaximizedGroup(); changed = false; });   // showPages itself un-maximizes first
++			}
++		}));
++		const again = (group?: IEditorGroupView) => {
++			if (!shown) {
++				return;
++			}
++			changed = true;
++			// once the moved tab is in its new group; a new column showing anything but a page ends the pages
++			setTimeout(() => {
++				if (group && !isPage(group)) {
++					shown = false;
++				} else {
++					showPages(part);
++				}
++			}, 150);
++		};
++		this._register(part.onDidAddGroup(group => again(group as IEditorGroupView)));
++		this._register(part.onDidRemoveGroup(() => again()));
++	}
++}
++
++registerWorkbenchContribution2('agentEditor.pagesLayout', PagesLayout, WorkbenchPhase.AfterRestored);

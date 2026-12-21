@@ -1,0 +1,7 @@
+{
+  "id": "P-261128-c096",
+  "name": "tmax agent_status hook cost ~145 ms CPU per run and runs on Pre and PostToolUse of every agent tool call (ps -axo x3, 2 tmux calls, 2 sqlite connections)",
+  "opened": "2026-11-28",
+  "status": "open",
+  "domain": "hooks"
+}

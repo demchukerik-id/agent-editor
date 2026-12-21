@@ -1,0 +1,10 @@
+{ "about": "screenshot and zoom results as [Image #N] tags; a click on the second tag opens its picture",
+  "events": [
+  { "kind": "in", "from": "Erik (side panel)", "text": "show me the page", "t": 1797200000 },
+  { "kind": "tool", "tool_id": "9", "name": "screenshot", "args": {} }, { "kind": "tool_result", "tool_id": "9", "content": "1280x800" },
+  { "kind": "image", "mime": "image/png", "data": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFklEQVR4nGNkYPjPQAxgHFU4qpAkhQBCOQQEb3RoRgAAAABJRU5ErkJggg==" },
+  { "kind": "tool", "tool_id": "10", "name": "zoom", "args": { "region": [0, 0, 100, 100] } }, { "kind": "tool_result", "tool_id": "10", "content": "region 0,0 to 100,100 at 4.0x" },
+  { "kind": "image", "mime": "image/png", "data": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFklEQVR4nGNkYPjPQAxgHFU4qpAkhQBCOQQEb3RoRgAAAABJRU5ErkJggg==" },
+  { "kind": "say", "text": "Here is the page." }],
+  "actions": [ { "click": ".shot-tag", "index": 1 } ],
+  "checks": [ { "sel": ".shot-tag", "count": 2 }, { "sel": "img.shot.big", "count": 1 }, { "sel": ".shot-tag", "text": "[Image #2]" } ] }

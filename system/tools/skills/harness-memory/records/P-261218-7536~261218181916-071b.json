@@ -1,0 +1,25 @@
+{
+  "aid": "261218181916-071b",
+  "at": "2026-12-18",
+  "by": "Wynn v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "agent-tabs",
+  "what": "core.js quiet-5: below runs newGroupBelow on the parent before moveEditorToBelowGroup, so the tab gets its own group under the parent instead of joining a group already below",
+  "why": "Kestrel's tab joined Drift's group (2026-12-19)",
+  "files": [
+    "~/agent-editor/tools/bridge/windows/agent-tabs/core.js"
+  ],
+  "predicted": [
+    "a below move with a group already underneath stacks parent / child / that group"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "log 'below done claude-pane-554' groups 1:[550] 2:[554] 3:[552]; window capture: Wynn top, Kestrel middle, Drift bottom; test-core passed"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "4ce2503f-a701-454a-9aa8-fb2e4f00adc0"
+}

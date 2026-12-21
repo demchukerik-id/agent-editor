@@ -1,0 +1,339 @@
+{
+  "name": "agent-files",
+  "displayName": "Agent Files",
+  "description": "Sidebar view of only the files and folders one named agent created or edited. Agents set the filter with `agent-files filter <name>`. The Agent Sessions view shows each named chat's minutes worked, tokens and context per day.",
+  "icon": "icon.png",
+  "publisher": "local",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onCustomEditor:agentFiles.html"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "views": {
+      "agentFiles": [
+        {
+          "id": "agentFiles",
+          "name": "Files"
+        }
+      ],
+      "agentFilesSessions": [
+        {
+          "type": "webview",
+          "id": "agentFilesSessions.view",
+          "name": "Sessions"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "agentFiles.refresh",
+        "title": "Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "agentFiles.revealFile",
+        "title": "Open File Location",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "agentFiles.openFolder",
+        "title": "Open Folder",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "agentFilesSessions.refresh",
+        "title": "Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "agentFilesSessions.calendar",
+        "title": "Pick a Day",
+        "icon": "$(calendar)"
+      },
+      {
+        "command": "agentFiles.toggleExplorer",
+        "title": "Show Workspace Files",
+        "icon": "$(files)"
+      },
+      {
+        "command": "agentFiles.showAgents",
+        "title": "Show Agent Files",
+        "icon": "$(hubot)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "agentFiles.toggleExplorer",
+          "when": "view == agentFiles && !agentFiles.explorer",
+          "group": "navigation@1"
+        },
+        {
+          "command": "agentFiles.showAgents",
+          "when": "view == agentFiles && agentFiles.explorer",
+          "group": "navigation@1"
+        },
+        {
+          "command": "agentFilesSessions.calendar",
+          "when": "view == agentFilesSessions.view",
+          "group": "navigation@-1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "agentFiles.revealFile",
+          "when": "view == agentFiles && viewItem == file",
+          "group": "navigation"
+        },
+        {
+          "command": "agentFiles.openFolder",
+          "when": "view == agentFiles && viewItem == folder",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "agentFiles.revealFile",
+          "when": "false"
+        },
+        {
+          "command": "agentFiles.openFolder",
+          "when": "false"
+        }
+      ]
+    },
+    "colors": [
+      {
+        "id": "agentFiles.olive",
+        "description": "Paths (a darker shade on light themes) an agent with the pinned-buddy color olive created or edited",
+        "defaults": {
+          "dark": "#7A7F3A",
+          "light": "#62662F",
+          "highContrast": "#7A7F3A",
+          "highContrastLight": "#62662F"
+        }
+      },
+      {
+        "id": "agentFiles.straw",
+        "description": "Paths (a darker shade on light themes) an agent with the pinned-buddy color straw created or edited",
+        "defaults": {
+          "dark": "#C8B06A",
+          "light": "#BEA250",
+          "highContrast": "#C8B06A",
+          "highContrastLight": "#BEA250"
+        }
+      },
+      {
+        "id": "agentFiles.cherry",
+        "description": "Paths (a darker shade on light themes) an agent with the pinned-buddy color cherry created or edited",
+        "defaults": {
+          "dark": "#B04A5A",
+          "light": "#973F4D",
+          "highContrast": "#B04A5A",
+          "highContrastLight": "#973F4D"
+        }
+      },
+      {
+        "id": "agentFiles.heather",
+        "description": "Paths (a darker shade on light themes) an agent with the pinned-buddy color heather created or edited",
+        "defaults": {
+          "dark": "#9A88A8",
+          "light": "#624D73",
+          "highContrast": "#9A88A8",
+          "highContrastLight": "#624D73"
+        }
+      },
+      {
+        "id": "agentFiles.steel",
+        "description": "Paths (a darker shade on light themes) an agent with the pinned-buddy color steel created or edited",
+        "defaults": {
+          "dark": "#6E86A0",
+          "light": "#5D748E",
+          "highContrast": "#6E86A0",
+          "highContrastLight": "#5D748E"
+        }
+      },
+      {
+        "id": "agentFiles.rose",
+        "description": "Paths (a darker shade on light themes) an agent with the pinned-buddy color rose created or edited",
+        "defaults": {
+          "dark": "#C08A8A",
+          "light": "#BD4261",
+          "highContrast": "#C08A8A",
+          "highContrastLight": "#BD4261"
+        }
+      },
+      {
+        "id": "agentFiles.sage",
+        "description": "Paths (a darker shade on light themes) an agent with the pinned-buddy color sage created or edited",
+        "defaults": {
+          "dark": "#7FA08A",
+          "light": "#6B9077",
+          "highContrast": "#7FA08A",
+          "highContrastLight": "#6B9077"
+        }
+      },
+      {
+        "id": "agentFiles.plum",
+        "description": "Paths (a darker shade on light themes) an agent with the pinned-buddy color plum created or edited",
+        "defaults": {
+          "dark": "#7E4A6E",
+          "light": "#683D5A",
+          "highContrast": "#7E4A6E",
+          "highContrastLight": "#683D5A"
+        }
+      },
+      {
+        "id": "agentFiles.amber",
+        "description": "Paths (a darker shade on light themes) an agent with the pinned-buddy color amber created or edited",
+        "defaults": {
+          "dark": "#C98E3A",
+          "light": "#AF7B30",
+          "highContrast": "#C98E3A",
+          "highContrastLight": "#AF7B30"
+        }
+      },
+      {
+        "id": "agentFiles.untouched",
+        "description": "Paths inside an agent's folder that the agent did not create or edit",
+        "defaults": {
+          "dark": "#7f7f7f99",
+          "light": "#7f7f7fa0",
+          "highContrast": "#9d9d9d",
+          "highContrastLight": "#6e6e6e"
+        }
+      },
+      {
+        "id": "agentFiles.flash",
+        "description": "A path marked because its agent ran `agent-files flash`",
+        "defaults": {
+          "dark": "#FFA040",
+          "light": "#E65C00",
+          "highContrast": "#FFA040",
+          "highContrastLight": "#E65C00"
+        }
+      },
+      {
+        "id": "agentFiles.olive.line",
+        "description": "Background of lines an agent with the pinned-buddy color olive wrote",
+        "defaults": {
+          "dark": "#7A7F3A40",
+          "light": "#7A7F3A4D",
+          "highContrast": "#7A7F3A40",
+          "highContrastLight": "#7A7F3A4D"
+        }
+      },
+      {
+        "id": "agentFiles.straw.line",
+        "description": "Background of lines an agent with the pinned-buddy color straw wrote",
+        "defaults": {
+          "dark": "#C8B06A40",
+          "light": "#C8B06A4D",
+          "highContrast": "#C8B06A40",
+          "highContrastLight": "#C8B06A4D"
+        }
+      },
+      {
+        "id": "agentFiles.cherry.line",
+        "description": "Background of lines an agent with the pinned-buddy color cherry wrote",
+        "defaults": {
+          "dark": "#B04A5A40",
+          "light": "#B04A5A4D",
+          "highContrast": "#B04A5A40",
+          "highContrastLight": "#B04A5A4D"
+        }
+      },
+      {
+        "id": "agentFiles.heather.line",
+        "description": "Background of lines an agent with the pinned-buddy color heather wrote",
+        "defaults": {
+          "dark": "#9A88A840",
+          "light": "#9A88A84D",
+          "highContrast": "#9A88A840",
+          "highContrastLight": "#9A88A84D"
+        }
+      },
+      {
+        "id": "agentFiles.steel.line",
+        "description": "Background of lines an agent with the pinned-buddy color steel wrote",
+        "defaults": {
+          "dark": "#6E86A040",
+          "light": "#6E86A04D",
+          "highContrast": "#6E86A040",
+          "highContrastLight": "#6E86A04D"
+        }
+      },
+      {
+        "id": "agentFiles.rose.line",
+        "description": "Background of lines an agent with the pinned-buddy color rose wrote",
+        "defaults": {
+          "dark": "#C08A8A40",
+          "light": "#C08A8A4D",
+          "highContrast": "#C08A8A40",
+          "highContrastLight": "#C08A8A4D"
+        }
+      },
+      {
+        "id": "agentFiles.sage.line",
+        "description": "Background of lines an agent with the pinned-buddy color sage wrote",
+        "defaults": {
+          "dark": "#7FA08A40",
+          "light": "#7FA08A4D",
+          "highContrast": "#7FA08A40",
+          "highContrastLight": "#7FA08A4D"
+        }
+      },
+      {
+        "id": "agentFiles.plum.line",
+        "description": "Background of lines an agent with the pinned-buddy color plum wrote",
+        "defaults": {
+          "dark": "#7E4A6E40",
+          "light": "#7E4A6E4D",
+          "highContrast": "#7E4A6E40",
+          "highContrastLight": "#7E4A6E4D"
+        }
+      },
+      {
+        "id": "agentFiles.amber.line",
+        "description": "Background of lines an agent with the pinned-buddy color amber wrote",
+        "defaults": {
+          "dark": "#C98E3A40",
+          "light": "#C98E3A4D",
+          "highContrast": "#C98E3A40",
+          "highContrastLight": "#C98E3A4D"
+        }
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "agentFiles",
+          "title": "Agent Files",
+          "icon": "activity.svg"
+        },
+        {
+          "id": "agentFilesSessions",
+          "title": "Agent Sessions",
+          "icon": "sessions.svg"
+        }
+      ]
+    },
+    "customEditors": [
+      {
+        "viewType": "agentFiles.html",
+        "displayName": "HTML Preview",
+        "selector": [
+          {
+            "filenamePattern": "*.html"
+          }
+        ],
+        "priority": "default"
+      }
+    ]
+  }
+}

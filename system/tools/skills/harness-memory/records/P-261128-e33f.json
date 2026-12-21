@@ -1,0 +1,7 @@
+{
+  "id": "P-261128-e33f",
+  "name": "tmux-bridge message header is long routing text, the user cannot see at a glance which agent sent it",
+  "opened": "2026-11-28",
+  "status": "open",
+  "domain": "tools"
+}

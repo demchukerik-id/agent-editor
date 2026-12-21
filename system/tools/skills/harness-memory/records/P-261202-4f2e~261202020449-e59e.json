@@ -1,0 +1,31 @@
+{
+  "aid": "261202020449-e59e",
+  "at": "2026-12-02",
+  "by": "Lynx v1.0 (helper)",
+  "model": "",
+  "domain": "agent-files",
+  "what": "mentioned_files in agent_files.py skips py_compile commands; test case added (Sonnet helper run for Lynx v1.0)",
+  "why": "false missing-file reminder for voice-clone-server",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py",
+    "~/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files_tests.py"
+  ],
+  "predicted": [
+    "no reminder for files only syntax-checked; 207/207 tests pass"
+  ],
+  "observed": {
+    "at": "2026-12-02",
+    "fixed": [
+      "3rd helper: open_review.sh treated as metadata-only (not a write); 209/209 tests pass"
+    ],
+    "missed": [
+      "files written by python build scripts are still not credited to Lynx"
+    ],
+    "note": ""
+  },
+  "backfilled": false,
+  "notes": [
+    "2026-12-02 harness-memory Stop hook also flagged ~/agent-skills/review-page/scripts/open_review.sh as changed this session; it was only run (file unchanged since 2026-11-30 16:57, clean in git). Same 'ran it = wrote it' detection gap as the agent-files indexer had.",
+    "2026-12-02 Stop hook also flagged ~/agent-skills/project-cleanup/scripts/session_files.py as changed on 2026-12-02: it was only run (--delete for 252 test sessions), not edited; same 'ran it = wrote it' detection gap."
+  ]
+}

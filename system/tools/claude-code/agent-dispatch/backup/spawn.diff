@@ -1,0 +1,18 @@
+27a28,29
+> #   --resume <id>          resume that past chat (claude --resume / codex resume) instead of a new one,
+> #                          with the same brief, kickoff, index run and confirmed tab as a new agent.
+40c42
+<   sed -n '2,35p' "$0"
+---
+>   sed -n '2,37p' "$0"
+168a171
+> RESUME=""
+185a189,190
+>     --resume) [[ "${2:-}" =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "agent-spawn: --resume needs a chat id" >&2; exit 2; }
+>              RESUME="$2"; shift 2 ;;
+201a207
+> [[ -n "$RESUME" && -z "$RELATION" ]] && RELATION=resume   # its own history is the context, not the spawner's work
+208a215,217
+> fi
+> if [[ -n "$RESUME" ]]; then
+>   if [[ "$AGENT" == claude ]]; then LAUNCH="$LAUNCH --resume '$RESUME'"; else LAUNCH="codex resume${MODEL:+ -m '$MODEL'} '$RESUME'"; fi

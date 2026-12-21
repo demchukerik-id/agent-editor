@@ -1,0 +1,27 @@
+{
+  "at": "2026-11-07",
+  "by": "Sweeper v1.0",
+  "model": "",
+  "domain": "project process",
+  "what": "test a detection rule on the whole history, including the moments it should stay silent, before showing its numbers. Count work from the Agent Files index, not from editor tool calls.",
+  "why": "A \"ready for cleanup\" rule (90 minutes with no code change) looked perfect on the 19 past cleanups it was built from. Replayed over every quiet gap in the same week, it would have posted 35 notes, and new work followed 30 of them: quiet time measured the user's absence, not finished work. Counting only Edit/Write calls also missed most changes, which agents make with shell commands.",
+  "files": [
+    "~/agent-editor/tools/skills/project-run/references/lessons.md"
+  ],
+  "predicted": [],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "rule at lessons.md:152; the 90-min 'ready for cleanup' rule that failed replay was never shipped (project-cleanup/scripts has only session_files.py)"
+    ],
+    "missed": [
+      "not verifiable: no new detection rule built since 11-07 to show the whole-history replay being done"
+    ],
+    "note": ""
+  },
+  "backfilled": true,
+  "aid": "261107000000-i001",
+  "notes": [
+    "2026-11-29 unknown from here. The 90-min 'ready for cleanup' rule was not shipped (lesson only); no later detection rule shows it being followed. checked 2026-11-29: lessons.md:152; project-cleanup/scripts"
+  ]
+}

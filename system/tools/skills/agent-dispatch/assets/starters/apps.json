@@ -1,0 +1,13 @@
+[
+  {
+    "app": "agent-editor",
+    "file": "agent-editor.md",
+    "about": "Agent Editor: the Windows editor for agents (VSCodium build) and the extensions, renderer scripts and agent scripts it ships",
+    "paths": ["{win}/OneDrive/Desktop/agent-editor", "~/agent-editor/build", "{win}/OneDrive/Desktop/claude code/pinned-buddy/agent-files",
+              "{win}/OneDrive/Desktop/claude code/pinned-buddy/colony", "~/agent-editor/tools/bridge/windows/agent-tabs",
+              "{win}/OneDrive/Desktop/claude code/mascot-wheel", "{win}/OneDrive/Desktop/claude code/blackhole-background"],
+    "words": ["agent editor", "the editor", "editor tab", "canvas", "agent sessions", "agent files", "agents grid", "voice library",
+              "dictation", "mascot wheel", "agent browser", "integrated browser", "agent-tabs", "work group", "vscodium", "workbench"],
+    "min_hits": 1
+  }
+]

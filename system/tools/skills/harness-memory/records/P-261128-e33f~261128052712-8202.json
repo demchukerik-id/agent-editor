@@ -1,0 +1,36 @@
+{
+  "aid": "261128052712-8202",
+  "at": "2026-11-28",
+  "by": "Calla v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "tools",
+  "what": "header [🤖 <pin name version>] (fallback pane label); tmux-bridge resolves names as targets; per-target ledger + 'tmux-bridge inbound' UserPromptSubmit hook (Claude+Codex) gives the receiver the sender pane; detectors (comm-contract, agent-voice, session_metrics, speed, agent_who) accept the 🤖 prefix; smux skill docs updated",
+  "why": "Erik 2026-11-28 wants only an icon and the name; replies and agent-vs-user detection must keep working",
+  "files": [
+    "~/.smux/bin/tmux-bridge",
+    "~/.claude/hooks/comm-contract.sh",
+    "~/.claude/scripts/agent-voice",
+    "~/.claude/scripts/speed",
+    "~/agent-editor/tools/skills/task-benchmark/scripts/session_metrics.py",
+    "~/agent-editor/tools/skills/smux/SKILL.md",
+    "~/.claude/settings.json",
+    "~/.codex/hooks.json"
+  ],
+  "predicted": [
+    "received line reads [🤖 Name vX] text, no pane ids",
+    "a throwaway Claude and a Codex chat reply to the sender with no instructions in the message",
+    "comm-contract and agent-voice treat it as agent message; Erik text without the icon is not",
+    "send time stays within 150 ms of the 1046 ms baseline"
+  ],
+  "observed": {
+    "at": "2026-11-28",
+    "fixed": [
+      "replies and detection worked with a header-only message"
+    ],
+    "missed": [
+      "Erik rejected the robot icon: wanted the agent's own mascot (superseded by attempt 2)"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

@@ -1,0 +1,333 @@
+{
+  "v": 2,
+  "id": "7101a9",
+  "host": "desktop-fpco25a",
+  "task": "One Chrome extension of ours whose side panel is the browser agent terminal agents talk to, replacing Claude for Chrome and the bridge helper extension",
+  "said": "I want this browser agent to work exactly the same as the current one ... but it's going to run through the app we built instead of being something separate",
+  "size": "1d",
+  "created": "2026-11-06T23:07:03-07:00",
+  "delivered": null,
+  "transcript": "/home/demch/.claude/projects/-mnt-c-Users-demch-OneDrive-Desktop-claude-code-agent-panel/8be1a248-edd2-4ec7-ba99-ad60b8095aa3.jsonl",
+  "checks": [
+    {
+      "id": "B1",
+      "cat": "intent",
+      "check": "**One extension** replaces Claude for Chrome + helper",
+      "verify": "only agent-panel loaded in bridge Chrome; a full message round trip works",
+      "said": "it should be one extension",
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:07:03-07:00"
+    },
+    {
+      "id": "B2",
+      "cat": "intent",
+      "check": "**Same behavior** as today, V1-V13 side by side",
+      "verify": "run each V check on old and new with same input, outputs match",
+      "said": "work exactly the same as the current one",
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:07:03-07:00"
+    },
+    {
+      "id": "B3",
+      "cat": "intent",
+      "check": "**Side panel** is the agent's chat window",
+      "verify": "screenshot of the panel showing a terminal agent's message, steps and reply",
+      "said": "it opens a side panel, and this is where any of my terminal agents can communicate",
+      "status": "pass",
+      "evidence": "Real bridge Chrome: /ap1 side panel showed the message from pane %365, its tool steps and the reply box (docs/mockups/panel-live-ap1.png)",
+      "history": [],
+      "at": "2026-11-06T23:29:05-07:00"
+    },
+    {
+      "id": "B4",
+      "cat": "function",
+      "check": "**10-task suite** passes, none worse than today",
+      "verify": "run suite on both systems, table of pass/fail per task",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:07:03-07:00"
+    },
+    {
+      "id": "B5",
+      "cat": "function",
+      "check": "Agent has **only browser tools**",
+      "verify": "init event tool list + injection page leaves dotfile hashes unchanged",
+      "said": null,
+      "status": "pass",
+      "evidence": "Spike: the agent's start-up list showed only the agent-panel tool, no Bash, Edit, Write, Read or WebFetch; e2e agent used only browser tools",
+      "history": [],
+      "at": "2026-11-06T23:17:09-07:00"
+    },
+    {
+      "id": "B6",
+      "cat": "edge",
+      "check": "**Stop** mid-task leaves no half action",
+      "verify": "T9 stop case, next message answers",
+      "said": null,
+      "status": "built",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:17:10-07:00"
+    },
+    {
+      "id": "B7",
+      "cat": "persist",
+      "check": "Survives **server, Chrome and WSL restart**",
+      "verify": "T9/T10 restart cases, agent reconnects under 10 s",
+      "said": null,
+      "status": "built",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:25:46-07:00"
+    },
+    {
+      "id": "B9",
+      "cat": "visual",
+      "check": "Panel **looks like today's** Claude panel",
+      "verify": "side-by-side screenshot of real Chrome, Erik picks mockup",
+      "said": null,
+      "status": "built",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:17:10-07:00"
+    },
+    {
+      "id": "B10",
+      "cat": "deploy",
+      "check": "Installed copy **matches repo**, running version is new",
+      "verify": "cmp of extension files; version shown in panel",
+      "said": null,
+      "status": "pass",
+      "evidence": "cmp of every extension file against the installed copy in C:\\Users\\demch\\agent-panel-ext: 11 of 11 identical; the running extension was reloaded after the last copy and connected to the hub",
+      "history": [],
+      "at": "2026-11-07T22:39:29-07:00"
+    },
+    {
+      "id": "B11",
+      "cat": "report",
+      "check": "README, CHANGELOG, cleanup registry row",
+      "verify": "files exist; registry has row for agent transcripts",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:07:04-07:00"
+    },
+    {
+      "id": "B8",
+      "cat": "safety",
+      "check": "**Outside pages** cannot reach server, WS, CDP, extension",
+      "verify": "S8 cases from an ordinary page all fail",
+      "said": null,
+      "status": "built",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:25:45-07:00"
+    },
+    {
+      "id": "B12",
+      "cat": "perf",
+      "check": "Tool round trip **under 300 ms**, idle 1 beat/20 s",
+      "verify": "M4 timing log; server WS frame log over 10 min",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:07:11-07:00"
+    },
+    {
+      "id": "B13",
+      "cat": "integration",
+      "check": "**Skills and CLI** work unchanged on new backend",
+      "verify": "browser-claude-bridge, bridge-image, browser-login commands with BB_BACKEND=new",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:07:11-07:00"
+    },
+    {
+      "id": "B14",
+      "cat": "env",
+      "check": "Works on **Profile 3** and after Chrome relaunch",
+      "verify": "V13 on Profile 3; relaunch with flag, extension list check passes",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:07:11-07:00"
+    },
+    {
+      "id": "B15",
+      "cat": "cleanup",
+      "check": "Agent **transcripts cleaned** after 5 h, spike files gone",
+      "verify": "inventory.py clean; old transcript removed by the rule",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:07:11-07:00"
+    },
+    {
+      "id": "B16",
+      "cat": "coverage",
+      "check": "Unit tests for **tools and routes**, one per bug class",
+      "verify": "node and python test files run green",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:07:11-07:00"
+    },
+    {
+      "id": "B17",
+      "cat": "scope",
+      "check": "**Old path** stays working until Erik retires it",
+      "verify": "BB_BACKEND=old message round trip still works",
+      "said": null,
+      "status": "open",
+      "evidence": "",
+      "history": [],
+      "at": "2026-11-06T23:07:11-07:00"
+    },
+    {
+      "id": "B18",
+      "cat": "edge",
+      "check": "**Page reading tools** return content on a real page",
+      "verify": "read_page/find/get_page_text on example.com return text with refs",
+      "said": null,
+      "status": "pass",
+      "evidence": "After the fix, read_page on example.com in the real bridge Chrome returned the outline with ref r1 for the Learn more link",
+      "history": [],
+      "at": "2026-11-06T23:25:45-07:00",
+      "for_round": "R1"
+    },
+    {
+      "id": "B19",
+      "cat": "intent",
+      "check": "**Visible cursor** moves to every click, like Claude",
+      "verify": "real Chrome screenshot shows the cursor gliding to the click spot",
+      "said": "he has a mouse that shows me where he clicks, and that's the best",
+      "status": "pass",
+      "evidence": "Real bridge Chrome screenshot (docs/mockups/cursor-live.png): the burgundy cursor glides to the paragraph the agent clicked, ripple on click",
+      "history": [],
+      "at": "2026-11-06T23:38:17-07:00"
+    },
+    {
+      "id": "B20",
+      "cat": "intent",
+      "check": "**Closing the panel deletes** the agent and its transcript",
+      "verify": "close panel, hub log says deleted, transcript and cwd folders gone",
+      "said": "if I close the side panel, then the whole agent should be deleted",
+      "status": "pass",
+      "evidence": "Closed the ap1 panel through Chrome: hub logged 'side panel closed by Erik, agent deleted', its transcript folder and working folder no longer exist, the caller pane got the closed line",
+      "history": [],
+      "at": "2026-11-06T23:38:17-07:00"
+    },
+    {
+      "id": "B21",
+      "cat": "edge",
+      "check": "Screenshot **clicks land exactly** at 102% scaling",
+      "verify": "image width equals width the code assumes; coordinate click opens the link",
+      "said": null,
+      "status": "pass",
+      "evidence": "Measured image 1280x796 vs assumed 1280 (was 1306 vs 1280, +2.0%); agent clicked Learn more at (640,530) from its screenshot and reached iana.org",
+      "history": [],
+      "at": "2026-11-06T23:38:17-07:00"
+    },
+    {
+      "id": "B22",
+      "cat": "intent",
+      "check": "**Page glow + Stop button** while the agent works",
+      "verify": "screenshot shows glow and Stop; a real click on Stop stops the agent",
+      "said": "see what kind of buttons it has, what abilities it has ... and implement that into our system",
+      "status": "pass",
+      "evidence": "Real Chrome: glow border and 'Stop ap1' on the Wikipedia page (docs/mockups/glow-stop-live.png); a CDP mouse click on Stop ended the task with 'Stopped.', group title went from hourglass ap1 to check ap1, overlay removed",
+      "history": [],
+      "at": "2026-11-06T23:50:16-07:00"
+    },
+    {
+      "id": "B23",
+      "cat": "intent",
+      "check": "**Composer controls**: model, effort, approve mode, attach, new",
+      "verify": "switch model from panel restarts agent on it; image attached is seen",
+      "said": "see what kind of buttons it has ... and implement that into our system",
+      "status": "pass",
+      "evidence": "Picked Haiku in the real panel menu: agent restarted with --model haiku and answered 'ready'; an attached green PNG sent over the panel connection was answered 'Green.'; menus render without overflow (docs/mockups/panel-composer-live.png)",
+      "history": [],
+      "at": "2026-11-06T23:53:29-07:00"
+    },
+    {
+      "id": "B24",
+      "cat": "function",
+      "check": "**Same Gmail task**: ours at least as capable as Claude's",
+      "verify": "recorded both at API level; ours reaches the same form, right box ticked",
+      "said": null,
+      "status": "pass",
+      "evidence": "Recorded side by side (docs/observe/compare.html): Claude ~106 s, ours ~30 s to the filled filter form; DOM check shows only 'Delete it' ticked on ours; final save not pressed on ours (blocked as a duplicate account rule)",
+      "history": [],
+      "at": "2026-11-07T12:39:28-07:00"
+    },
+    {
+      "id": "B25",
+      "cat": "function",
+      "check": "**Five-part task** right, not slower than Claude",
+      "verify": "both runs recorded; answers checked against live sites",
+      "said": null,
+      "status": "pass",
+      "evidence": "Claude ~110 s, ours ~60 s, every answer matches the live sites (curl); download flaw fixed and re-run shows one download with the first row read from the file",
+      "history": [],
+      "at": "2026-11-07T13:23:32-07:00"
+    }
+  ],
+  "rounds": [
+    {
+      "id": "R1",
+      "kind": "bug",
+      "by": "agent",
+      "cause": "bug",
+      "said": "page reading tools returned empty in real Chrome",
+      "ref": null,
+      "prompts": 1,
+      "missed": null,
+      "false_pass": false,
+      "at": "2026-11-06T23:25:45-07:00"
+    },
+    {
+      "id": "R2",
+      "kind": "bug",
+      "by": "agent",
+      "cause": "bug",
+      "said": "clicks missed the link: find picked the wrapper, and screenshot clicks were 2% off at 102% screen scale",
+      "ref": null,
+      "prompts": 1,
+      "missed": null,
+      "false_pass": false,
+      "at": "2026-11-06T23:38:17-07:00"
+    },
+    {
+      "id": "R3",
+      "kind": "bug",
+      "by": "agent",
+      "cause": "bug",
+      "said": "long task: agent downloaded the CSV 4 times and could not read it",
+      "ref": null,
+      "prompts": 1,
+      "missed": null,
+      "false_pass": false,
+      "at": "2026-11-07T13:23:31-07:00"
+    }
+  ],
+  "metrics": [],
+  "skips": {
+    "data": "no data import or report numbers in this project"
+  },
+  "dropped": [],
+  "page": {}
+}

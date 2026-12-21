@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# browser-agent: a terminal agent opens a browser with a browser agent in it, gives it a task and gets the answer back
+# in its own terminal (Drift, 2026-12-13). Built on agent-panel (hub, open-panel, message) and ap-dev test-browser.
+#
+#   browser-agent run "<task>" [--url URL] [--where auto|mine|hidden] [--close]
+#       opens a browser agent, sends the task, waits and prints the answer, then the agent's id for follow-ups.
+#       --where mine    the user's own browser (his logins; risky steps ask him in the side panel; it must be open)
+#       --where hidden  the hidden test browser on its own Windows desktop (test profile, no logins, never asks, never
+#                       on the user's screen); started if needed
+#       --where auto    (default) the user's browser when it is open, else the hidden one
+#       --close         close the agent after the answer (default: keep it for follow-ups)
+#   browser-agent say /apN "<text>"     a follow-up to an open agent; waits and prints its answer
+#   browser-agent shot [/apN]           a picture of the hidden browser (path printed), to see what it did
+#   browser-agent list                  the open browser agents
+#   browser-agent close /apN | all      close one agent (or every agent this tool opened) with its tabs
+#   browser-agent stop                  close this tool's agents and the hidden browser
+set -o pipefail
+AP=$HOME/agent-editor/tools/claude-code/agent-panel
+CLI="$AP/hub/agent-panel"
+STATE=${AP_STATE:-$HOME/.local/state/agent-panel}
+MINE="$STATE/browser-agent.opened"          # agents this tool opened: "<id> <where>" per line
+TOKEN=$(cat ~/.config/claude-web-bridge/token 2>/dev/null)
+# the answer comes back to this command, not pasted into the pane: a sender that is not a tmux pane makes the CLI wait
+export BB_SENDER="browser-agent:${TMUX_PANE:-shell}"
+die() { echo "browser-agent: $*" >&2; exit 1; }
+hub() { curl -s -m 10 -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:7778$1"; }
+
+ensure_hub() {
+  hub /agents >/dev/null || { "$AP/hub/agent-panel-hub" start >/dev/null; sleep 1; hub /agents >/dev/null || die "the agent hub does not start (agent-panel-hub start)"; }
+}
+# the user's own browser counts as open when the hub sees an extension connection that is not the test profile
+mine_open() { hub /agents | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if any(c.get('profile')!='Test' for c in d.get('chrome',[])) else 1)" 2>/dev/null; }
+hidden_open() { hub /agents | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if any(c.get('profile')=='Test' for c in d.get('chrome',[])) else 1)" 2>/dev/null; }
+
+open_agent() {   # $1 where, $2 url -> prints the agent id
+  local where=$1 url=$2 out
+  if [ "$where" = hidden ]; then
+    hidden_open || ap-dev test-browser start >/dev/null || die "the hidden test browser does not start (ap-dev test-browser status)"
+    out=$(python3 -I "$CLI" open-panel --test ${url:+--url "$url"} 2>&1) || die "could not open an agent: $out"
+  else
+    out=$(python3 -I "$CLI" open-panel ${url:+--url "$url"} 2>&1) || die "could not open an agent: $out"
+  fi
+  local id; id=$(grep -o '^/ap[0-9]*' <<<"$out" | head -1)
+  [ -n "$id" ] || die "no agent id in: $out"
+  echo "$id $where" >> "$MINE"
+  echo "$id"
+}
+
+say() {   # $1 id, $2 text -> waits for the answer and prints it
+  python3 -I "$CLI" message "$1" "$2" || die "no answer from $1"
+}
+
+cmd=${1:-}; shift || true
+case "$cmd" in
+  run)
+    task=; url=; where=auto; close=
+    while [ $# -gt 0 ]; do case "$1" in
+      --url) url=$2; shift 2;; --where) where=$2; shift 2;; --close) close=1; shift;;
+      *) task="${task:+$task }$1"; shift;; esac; done
+    [ -n "$task" ] || die 'usage: browser-agent run "<task>" [--url URL] [--where auto|mine|hidden] [--close]'
+    ensure_hub
+    if [ "$where" = auto ]; then mine_open && where=mine || where=hidden; fi
+    [ "$where" = mine ] && ! mine_open && die "the user's browser is not open (open it with the Browser icon, or use --where hidden)"
+    t0=$EPOCHREALTIME
+    id=$(open_agent "$where" "$url") || exit 1
+    echo "[$id in the $([ "$where" = mine ] && echo "user's browser" || echo "hidden test browser")]" >&2
+    say "$id" "$task"; rc=$?
+    printf '[%s answered in %.0f s]\n' "$id" "$(echo "$EPOCHREALTIME - $t0" | bc)" >&2
+    if [ -n "$close" ]; then python3 -I "$CLI" close-panel "$id" >/dev/null; sed -i "\#^$id #d" "$MINE"
+    else echo "[follow up: browser-agent say $id \"...\" · see it: browser-agent shot · close: browser-agent close $id]" >&2; fi
+    exit $rc;;
+  say)
+    [ $# -ge 2 ] || die 'usage: browser-agent say /apN "<text>"'
+    ensure_hub; id=$1; shift; say "$id" "$*";;
+  shot)
+    hidden_open || die "no hidden browser running (pictures of the user's own browser are not taken)"
+    ap-dev test-browser shot | grep -o '/[^ ]*\.png';;
+  list) python3 -I "$CLI" list;;
+  close)
+    [ "${1:-}" = all ] && set -- $(cut -d' ' -f1 "$MINE" 2>/dev/null)
+    for id in "$@"; do python3 -I "$CLI" close-panel "$id" >/dev/null && echo "closed $id"; sed -i "\#^$id #d" "$MINE" 2>/dev/null; done;;
+  stop)
+    for id in $(cut -d' ' -f1 "$MINE" 2>/dev/null); do python3 -I "$CLI" close-panel "$id" >/dev/null 2>&1 && echo "closed $id"; done
+    : > "$MINE"; hidden_open && ap-dev test-browser stop;;
+  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; [ -z "$cmd" ] || exit 1;;
+esac

@@ -1,0 +1,7 @@
+{
+  "id": "P-261129-d841",
+  "name": "New agents' editor tabs read just 'claude' (Mica, 2026-11-29): tab names come from Agent Files' index.json, whose full run now takes ~55 s and stops at its time cap after replies, so a new chat's tab never reaches the index.",
+  "opened": "2026-11-29",
+  "status": "open",
+  "domain": "agent-files"
+}

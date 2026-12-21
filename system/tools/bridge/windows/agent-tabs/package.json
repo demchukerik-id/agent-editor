@@ -1,0 +1,53 @@
+{
+  "name": "agent-tabs",
+  "displayName": "Agent Tabs",
+  "description": "Opens an editor terminal tab (VS Code or Agent Editor) attached to a tmux session when agent-spawn drops a request file, outlines each project's panes, and switches between work groups of tabs.",
+  "icon": "icon.png",
+  "publisher": "local",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "agentTabs.processQueue",
+        "title": "Agent Tabs: Process Queue Now"
+      },
+      {
+        "command": "agentTabs.workGroupCreate",
+        "title": "Agent Tabs: New Work Group"
+      },
+      {
+        "command": "agentTabs.workGroupSwitch",
+        "title": "Agent Tabs: Switch Work Group"
+      },
+      {
+        "command": "agentTabs.reattachAgentTabs",
+        "title": "Agent Tabs: Reattach Agent Tabs"
+      }
+    ],
+    "configuration": {
+      "title": "Agent Tabs",
+      "properties": {
+        "agentTabs.queueDir": {
+          "type": "string",
+          "default": "",
+          "description": "Directory watched for spawn requests. Empty means <home>/.claude/agent-tabs."
+        }
+      }
+    },
+    "views": {
+      "agentFilesSessions": [
+        {
+          "id": "agentTabs.groups",
+          "name": "Groups"
+        }
+      ]
+    }
+  }
+}

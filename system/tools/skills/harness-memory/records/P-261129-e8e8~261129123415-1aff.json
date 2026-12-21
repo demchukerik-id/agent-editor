@@ -1,0 +1,25 @@
+{
+  "aid": "261129123415-1aff",
+  "at": "2026-11-29",
+  "by": "Lark",
+  "model": "",
+  "domain": "hooks",
+  "what": "pinned-buddy-pin: Codex strip on unless PINNED_BUDDY_CODEX_STRIP=0 or pane option @pb-strip=0; agent-spawn: codex strip on by default (--no-strip turns it off, --strip kept as a no-op)",
+  "why": "the user wants Codex chats pinned like Claude chats, user-opened and spawned",
+  "files": [
+    "~/agent-editor/tools/claude-code/pinned-buddy/plugin/bin/pinned-buddy-pin",
+    "~/agent-editor/tools/bridge/scripts/agent-spawn"
+  ],
+  "predicted": [
+    "a default agent-spawn codex shows the strip with its mascot at once and after its first message; a user-opened codex gets it at its first message"
+  ],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "Codex pins now use the tall strip canvas (STRIP_H) and default to v1.0 like Claude pins: window capture shows Marlow's mascot with the same top gap as Echo's"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

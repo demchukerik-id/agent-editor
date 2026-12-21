@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>agent-panel cursor options</title>
+<!-- Six cursor designs for the browser agent, each animated live on a light and a dark page. -->
+<style>
+  body { margin: 0; padding: 20px 24px 40px; background: #F1E2D1; color: #541A1A; font: 14px/1.4 Consolas, monospace; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 18px; color: #8A6A5E; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 18px; }
+  .opt { border: 1px solid #CDB39A; background: #FAF2E8; padding: 10px 12px 12px; }
+  .opt h2 { font-size: 15px; margin: 0 0 2px; }
+  .opt .why { color: #8A6A5E; margin-bottom: 8px; min-height: 2.6em; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .page { position: relative; height: 170px; overflow: hidden; border-radius: 4px; font-family: "Segoe UI", sans-serif; }
+  .page.light { background: #fff; color: #222; border: 1px solid #ddd; }
+  .page.dark { background: #232323; color: #ddd; }
+  .page .t { position: absolute; left: 18px; top: 16px; font-size: 13px; font-weight: 600; }
+  .page .btn { position: absolute; left: 30px; top: 110px; padding: 6px 14px; border-radius: 4px; background: #1a73e8; color: #fff; font-size: 12px; }
+  .page.dark .btn { background: #8ab4f8; color: #111; }
+  .page .field { position: absolute; left: 150px; top: 56px; width: 100px; height: 24px; border: 1px solid #999; border-radius: 3px; font-size: 12px; padding: 3px 6px; box-sizing: border-box; }
+  .page.dark .field { border-color: #666; }
+  .cur { position: absolute; left: 0; top: 0; pointer-events: none; transition: transform .45s cubic-bezier(.3,.7,.3,1); z-index: 3; }
+  .ring { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; pointer-events: none; z-index: 2;
+          animation: ring .5s ease-out forwards; }
+  @keyframes ring { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+  .tag { position: absolute; white-space: nowrap; font: 600 11px/1 "Segoe UI", sans-serif; padding: 3px 6px; border-radius: 9px; color: #fff; }
+  .halo { position: absolute; border-radius: 50%; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.25); opacity: .55; } }
+</style>
+<h1>Agent cursor: six options</h1>
+<p class="sub">Each one is moving live on a white page and a dark page: glide, click ripple, then a click in the field. Pick a letter; mixes are fine ("C with the tag from B").</p>
+<div class="grid" id="grid"></div>
+
+<script>
+// Each option: svg markup (hot spot at 0,0 of the element), ring color, optional extra (tag, halo).
+const BURG = '#810B38';
+const OPTS = [
+  { k: 'A', name: 'Bold arrow', why: 'Today\'s arrow, bigger, thicker white edge and a soft shadow so it reads on any page.',
+    svg: `<svg width="36" height="36" viewBox="0 0 26 26" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));margin:-2px 0 0 -3px"><path d="M3 2 L3 21 L8.2 16.4 L11.6 24 L15 22.5 L11.7 15 L19 15 Z" fill="${BURG}" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`, ring: BURG },
+  { k: 'B', name: 'Arrow with name tag', why: 'Like shared cursors in Figma: a tag says which agent is clicking (ap1, ap2).',
+    svg: `<svg width="30" height="30" viewBox="0 0 26 26" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));margin:-2px 0 0 -3px"><path d="M3 2 L3 21 L8.2 16.4 L11.6 24 L15 22.5 L11.7 15 L19 15 Z" fill="${BURG}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span class="tag" style="left:20px;top:24px;background:${BURG};box-shadow:0 0 0 1.5px #fff">ap1</span>`, ring: BURG },
+  { k: 'C', name: 'Rounded pointer + glow', why: 'Softer, modern shape with a faint burgundy glow, close to Claude for Chrome\'s feel.',
+    svg: `<svg width="34" height="34" viewBox="0 0 32 32" style="filter:drop-shadow(0 0 6px rgba(129,11,56,.55)) drop-shadow(0 2px 2px rgba(0,0,0,.4));margin:-3px 0 0 -3px"><path d="M5 3.5c0-1 1.1-1.6 2-1l19 12.2c.9.6.6 2-.5 2.2l-7.6 1.3-4 6.8c-.6 1-2 .8-2.3-.3L5 3.5z" fill="${BURG}" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`, ring: BURG },
+  { k: 'D', name: 'Cream arrow', why: 'Your editor colors flipped: cream body, burgundy outline. Calm on white, bright on dark.',
+    svg: `<svg width="36" height="36" viewBox="0 0 26 26" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));margin:-2px 0 0 -3px"><path d="M3 2 L3 21 L8.2 16.4 L11.6 24 L15 22.5 L11.7 15 L19 15 Z" fill="#F1E2D1" stroke="${BURG}" stroke-width="2.2" stroke-linejoin="round"/></svg>`, ring: BURG },
+  { k: 'E', name: 'Target dot', why: 'No arrow: a dot with a pulsing halo marks the exact click point. Easy to see, never hides text.',
+    svg: `<span class="halo" style="left:-14px;top:-14px;width:28px;height:28px;background:rgba(129,11,56,.25)"></span><span style="position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:${BURG};box-shadow:0 0 0 2.5px #fff,0 2px 4px rgba(0,0,0,.5)"></span>`, ring: BURG },
+  { k: 'F', name: 'Arrow + tag + trail', why: 'B plus a short fading trail while it moves, so your eye follows it across the page.',
+    svg: `<svg width="30" height="30" viewBox="0 0 26 26" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));margin:-2px 0 0 -3px"><path d="M3 2 L3 21 L8.2 16.4 L11.6 24 L15 22.5 L11.7 15 L19 15 Z" fill="${BURG}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span class="tag" style="left:20px;top:24px;background:${BURG};box-shadow:0 0 0 1.5px #fff">ap1</span>`, ring: BURG, trail: true },
+];
+
+const grid = document.getElementById('grid');
+for (const o of OPTS) {
+  const box = document.createElement('div');
+  box.className = 'opt';
+  box.innerHTML = `<h2>${o.k}. ${o.name}</h2><div class="why">${o.why}</div><div class="pair">` +
+    ['light', 'dark'].map((m) => `<div class="page ${m}"><div class="t">Sales orders</div><div class="field"></div><div class="btn">Learn more</div><div class="cur">${o.svg}</div></div>`).join('') + '</div>';
+  grid.append(box);
+  box.querySelectorAll('.page').forEach((page) => run(page, o));
+}
+
+function run(page, o) {
+  const cur = page.querySelector('.cur');
+  const field = page.querySelector('.field');
+  const stops = [[60, 122, 'click'], [200, 68, 'type'], [230, 30, null], [90, 60, null]];
+  let i = 0;
+  const step = () => {
+    const [x, y, act] = stops[i++ % stops.length];
+    if (o.trail) trail(page, cur, x, y);
+    cur.style.transform = `translate(${x}px, ${y}px)`;
+    setTimeout(() => {
+      if (act) {
+        const r = document.createElement('div');
+        r.className = 'ring';
+        r.style.cssText = `left:${x}px;top:${y}px;border:2px solid ${o.ring};background:${o.ring}2e`;
+        page.append(r);
+        setTimeout(() => r.remove(), 600);
+      }
+      if (act === 'type') { field.textContent = ''; let n = 0; const s = 'SO-10422'; const t = setInterval(() => { field.textContent = s.slice(0, ++n); if (n >= s.length) clearInterval(t); }, 70); }
+    }, 460);
+    setTimeout(step, 1500);
+  };
+  setTimeout(step, 300);
+}
+
+function trail(page, cur, x, y) {
+  const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(cur.style.transform) || [0, 0, 0];
+  const [x0, y0] = [+m[1], +m[2]];
+  for (let k = 1; k <= 6; k++) {
+    const d = document.createElement('div');
+    const f = k / 7;
+    d.style.cssText = `position:absolute;left:${x0 + (x - x0) * f}px;top:${y0 + (y - y0) * f}px;width:6px;height:6px;margin:-3px;border-radius:50%;background:${BURG};opacity:0;pointer-events:none;transition:opacity .4s`;
+    page.append(d);
+    setTimeout(() => { d.style.opacity = String(.5 - k * .05); }, 60 * k);
+    setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 400); }, 60 * k + 350);
+  }
+}
+</script>

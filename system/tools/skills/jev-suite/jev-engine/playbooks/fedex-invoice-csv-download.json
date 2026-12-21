@@ -1,0 +1,103 @@
+{
+  "name": "fedex-invoice-csv-download",
+  "description": "FedEx Billing Online weekly export for the MMH FedEx reporting connector: log in through 1Password if needed (never types a password), open Invoices, tick the invoices dated {since} or later (at most 100; select-all ticks every invoice on the account, 157 on 2026-09-28, and DOWNLOAD refuses more than 100), DOWNLOAD (UP TO 100) -> Csv + All columns -> file name {fname} -> CREATE DOWNLOAD, then in the Download centre poll REFRESH until {fname} is COMPLETED and click it so Chrome saves {fname}.CSV to Downloads. Never clicks Pay Invoice. Surveyed 2026-09-28 by a Claude-in-Chrome agent plus a DOM read: the dialog's File type and Column set are native <select>s, set by the runner because Jev cannot click native options. Run with --account erik@mymagichealer.com.",
+  "start_url": "https://www.fedex.com/online/billing/cbs/invoices",
+  "params": [
+    "fname",
+    "since"
+  ],
+  "private": true,
+  "steps": [
+    {
+      "action": "op_fill",
+      "field": "#username",
+      "password": "#password",
+      "entry": "FedEx",
+      "skip_if": "!location.href.includes('secure-login')",
+      "expect_after": "1Password filled the FedEx User ID and Password"
+    },
+    {
+      "action": "wait_until",
+      "js": "!location.href.includes('secure-login') || (document.querySelector('#username') && document.querySelector('#username').value.length > 0 && document.querySelector('#password') && document.querySelector('#password').value.length > 0)",
+      "timeout": 12,
+      "skip_if": "!location.href.includes('secure-login')",
+      "expect_after": "1Password filled both fields (or the page already left the login)"
+    },
+    {
+      "action": "click",
+      "target": "LOG IN",
+      "optional": true,
+      "skip_if": "!location.href.includes('secure-login')",
+      "done_if": "!location.href.includes('secure-login')",
+      "expect_after": "FedEx is logging in: the login form is gone or a spinner shows"
+    },
+    {
+      "action": "wait_until",
+      "js": "!location.href.includes('secure-login')",
+      "timeout": 45,
+      "skip_if": "!location.href.includes('secure-login')",
+      "expect_after": "the login page is gone"
+    },
+    {
+      "action": "goto",
+      "url": "https://www.fedex.com/online/billing/cbs/invoices",
+      "skip_if": "location.href.endsWith('/cbs/invoices') && document.querySelectorAll('table tbody tr').length > 2",
+      "done_if": "location.href.includes('cbs/invoices') && document.querySelectorAll('table tbody tr').length > 2",
+      "done_wait": 25,
+      "expect_after": "the FedEx Billing Online Invoices page is open with the invoices table (ACCOUNT NUMBER, INVOICE NUMBER, DUE DATE, INVOICE DATE columns)"
+    },
+    {
+      "action": "wait_until",
+      "js": "document.querySelectorAll('table tbody tr').length > 2 && !!document.querySelector('#check_head') && !location.href.includes('secure-login')",
+      "timeout": 60,
+      "expect_after": "the invoices table has rows and its header select-all checkbox"
+    },
+    {
+      "action": "click_js",
+      "js": "(() => { const cb = document.querySelector('#check_head'); return cb && (cb.checked || cb.indeterminate || /([1-9]\\d*)\\s+Selected/i.test(document.body.innerText)) ? cb : null; })()",
+      "plain": true,
+      "optional": true,
+      "skip_if": "/\\b0\\s+Selected/i.test(document.body.innerText)",
+      "done_if": "/\\b0\\s+Selected/i.test(document.body.innerText)",
+      "expect_after": "no invoice is ticked: the toolbar counter reads 0 Selected"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const heads = [...document.querySelectorAll('table thead th')].map(h => (h.innerText || '').trim().toUpperCase()); const col = heads.findIndex(h => h === 'INVOICE DATE'); if (col < 0) return false; const iso = (s) => { const m = (s || '').match(/(\\d{2})\\/(\\d{2})\\/(\\d{4})/); return m ? m[3] + '-' + m[1] + '-' + m[2] : ''; }; const want = [...document.querySelectorAll('table tbody tr')].filter(tr => { const td = tr.querySelectorAll('td')[col]; const d = iso(td && td.innerText); return d && d >= '{since}'; }).slice(0, 100); if (!want.length) return false; for (const tr of want) { const cb = tr.querySelector('input[type=checkbox]'); if (cb && !cb.checked) cb.click(); } const m = document.body.innerText.match(/(\\d+)\\s+Selected/i); window.__jevWant = want.length; return !!m && Number(m[1]) === want.length; })()",
+      "timeout": 20,
+      "expect_after": "only the invoices dated {since} or later are ticked (at most 100) and the toolbar counter matches that number"
+    },
+    {
+      "action": "click",
+      "target": "DOWNLOAD (UP TO 100)",
+      "done_if": "/Prepare your report for download/i.test(document.body.innerText) && document.querySelectorAll('.fdx-c-modal select').length >= 2",
+      "expect_after": "a dialog titled Prepare your report for download is open with File type, Column set and File name fields and a CREATE DOWNLOAD button"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const d = [...document.querySelectorAll('.fdx-c-modal')].pop(); if (!d) return false; const [type, cols] = d.querySelectorAll('select'); const name = d.querySelector('input#default, input[type=text]'); if (!type || !cols || !name) return false; const pick = (sel, text) => { const o = [...sel.options].find(o => o.text.trim() === text); if (o && sel.value !== o.value) { sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); } }; pick(type, 'Csv'); pick(cols, 'All columns'); if (name.value !== '{fname}') { name.value = '{fname}'; name.dispatchEvent(new Event('input', { bubbles: true })); name.dispatchEvent(new Event('change', { bubbles: true })); } return type.options[type.selectedIndex].text.trim() === 'Csv' && cols.options[cols.selectedIndex].text.trim() === 'All columns' && name.value === '{fname}'; })()",
+      "timeout": 15,
+      "expect_after": "the dialog shows File type Csv, Column set All columns and File name {fname}. Native selects are set by the runner (Jev cannot click native options); this poll sets them and returns true once they read back"
+    },
+    {
+      "action": "click",
+      "target": "CREATE DOWNLOAD",
+      "scope": ".fdx-c-modal",
+      "done_if": "location.href.includes('download-centre')",
+      "expect_after": "the page moved to the Download centre (url contains /reporting/download-centre) and lists {fname}"
+    },
+    {
+      "action": "wait_until",
+      "js": "(() => { const row = [...document.querySelectorAll('tr, [role=row]')].find(r => (r.textContent || '').toLowerCase().includes('{fname}'.toLowerCase())); if (row && /COMPLETED/i.test(row.innerText)) return true; const now = Date.now(); if (!window.__jevRefreshAt || now - window.__jevRefreshAt > 15000) { const b = [...document.querySelectorAll('button, a')].find(x => /^\\s*REFRESH\\s*$/i.test(x.innerText || '')); if (b) { b.click(); window.__jevRefreshAt = now; } } return false; })()",
+      "timeout": 240,
+      "expect_after": "the Download centre row for {fname} reads COMPLETED. FedEx prepares the file in the background (about 20 s); this poll clicks REFRESH every 15 s until then. Names are shown in capitals, so the match ignores case."
+    },
+    {
+      "action": "click_js",
+      "js": "(() => { const row = [...document.querySelectorAll('tr, [role=row]')].find(r => (r.textContent || '').toLowerCase().includes('{fname}'.toLowerCase()) && /COMPLETED/i.test(r.textContent)); if (!row) return null; return [...row.querySelectorAll('button, a')].find(x => (x.textContent || '').toLowerCase().includes('{fname}'.toLowerCase())) || null; })()",
+      "plain": true,
+      "expect_after": "the file link for {fname} was clicked and the Download centre row still reads COMPLETED. A browser download leaves no trace on the page (Jev scored it 0.53 on 2026-09-28), so the runner settles this step and the caller checks Downloads for {fname}.CSV",
+      "done_if": "[...document.querySelectorAll('tr, [role=row]')].some(r => (r.textContent || '').toLowerCase().includes('{fname}'.toLowerCase()) && /COMPLETED/i.test(r.textContent))"
+    }
+  ]
+}

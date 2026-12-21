@@ -1,0 +1,24 @@
+{
+  "id": "P-261104-4316",
+  "name": "30-37% of the user's prompts were send-backs",
+  "opened": "2026-11-04",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-04",
+      "by": "pc-link and VS Code features",
+      "model": "",
+      "domain": "project process",
+      "what": "write the checks before building and pass `bench score` before saying done (`task-benchmark` skill). A lesson that only sits in a file gets skipped. A check in the gate does not.",
+      "why": "Reading both transcripts showed the same misses again and again: \"installed\" claimed while a cache ran the old code, no look at the real screen, one PC only, no restart after the last change, leftovers. The manifest-cache lesson above was already written and still missed.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

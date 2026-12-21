@@ -1,0 +1,10 @@
+{
+  "id": "P-261103-05d5",
+  "name": "tmux still counted a closing window's tab as attached",
+  "opened": "2026-11-03",
+  "status": "closed",
+  "domain": "project process",
+  "notes": [
+    "2026-11-29 closed: attempt 1 fixed, nothing missed"
+  ]
+}

@@ -1,0 +1,321 @@
+diff --git a/src/vs/workbench/workbench.common.main.ts b/src/vs/workbench/workbench.common.main.ts
+index ed717cd..8a9eb14 100644
+--- a/src/vs/workbench/workbench.common.main.ts
++++ b/src/vs/workbench/workbench.common.main.ts
+@@ -374,6 +374,7 @@ import './contrib/welcomeViews/common/newFile.contribution.js';
+ 
+ // Agent Editor
+ import './contrib/agentEditor/browser/agentEditor.contribution.js';
++import './contrib/mascotWheel/browser/mascotWheel.contribution.js';
+ 
+ // Onboarding (scenario engine)
+ import './contrib/onboarding/browser/onboarding.contribution.js';
+diff --git a/src/vs/workbench/contrib/mascotWheel/browser/mascotWheel.contribution.ts b/src/vs/workbench/contrib/mascotWheel/browser/mascotWheel.contribution.ts
+new file mode 100644
+index 0000000..6202c59
+--- /dev/null
++++ b/src/vs/workbench/contrib/mascotWheel/browser/mascotWheel.contribution.ts
+@@ -0,0 +1,303 @@
++/*---------------------------------------------------------------------------------------------
++ *  Agent Editor: the mascot wheel (mascot-wheel project, 2026-11-25).
++ *  Double-click an agent's mascot: the brass ring opens in the middle of the agent's window to change its voice,
++ *  colour, mascot or name (Erik, 2026-12-13; before, a press and drag opened a small wheel round the mascot).
++ *  This side finds the press on a mascot (the pin strip drawn at the top of an agent's terminal, or the mascot on
++ *  its terminal tab), holds it back, and hands it back as a click on release, so one click works as before. A second
++ *  press on the same mascot soon after opens the ring drawn by mascot-wheel.js (window.MascotWheel, a renderer script).
++ *  Reads and writes go through the mascot-wheel extension (mascotWheel.get / voices / apply), only once a wheel is
++ *  open. Between presses: one capture pointerdown listener per window, nothing else. Only terminals the Agent Canvas
++ *  knows as agents' (agentLooks, from 99-agent-canvas.patch) take part.
++ *--------------------------------------------------------------------------------------------*/
++
++import { addDisposableListener, onDidRegisterWindow } from '../../../../base/browser/dom.js';
++import { mainWindow } from '../../../../base/browser/window.js';
++import { getZoomFactor } from '../../../../base/browser/browser.js';
++import { Event } from '../../../../base/common/event.js';
++import { Disposable, DisposableStore } from '../../../../base/common/lifecycle.js';
++import { CommandsRegistry, ICommandService } from '../../../../platform/commands/common/commands.js';
++import { EditorActivation } from '../../../../platform/editor/common/editor.js';
++import { GroupsOrder, IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
++import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
++import { ITerminalInstance, ITerminalService } from '../../terminal/browser/terminal.js';
++import { agentLooks } from '../../terminal/browser/terminalCanvasHost.js';
++
++type Rect = { left: number; top: number; width: number; height: number };
++interface WheelOptions {
++	doc: Document; x: number; y: number; area?: Rect; agent: Promise<unknown>; font?: string; fontSize?: number;
++	mascotRect: Rect; grid?: { cols: number; rows: number }; labelRect: { left: number; top: number };
++	api: { voices(): Promise<unknown[]>; apply(change: object): Promise<{ ok: boolean; error?: string }> };
++}
++type Rect4 = { left: number; top: number; width: number; height: number };
++type AgentRef = { name: string; version?: string; color?: string };
++interface FlameControl {
++	targets(): { group: number; label: string; active: boolean; browser: boolean }[];
++	start(o: { g: HTMLElement; tab: string; page?: boolean; browser?: 'whole' | 'tab'; screen?: boolean; all?: boolean; mic?: boolean; tabId?: string; agent: AgentRef; by?: string; session?: string; capMin?: number; fps?: number; reason?: string; project?: string }): Promise<unknown>;
++	stop(): Promise<unknown>;
++	isLive(): boolean;
++	owner(): { by: string; session: string | null; id: string | null } | null;
++}
++declare const window: Window & {
++	MascotWheel?: { open(o: WheelOptions): unknown; isOpen(): boolean; FlameRec?: { control: FlameControl } };
++	agentFlameRecord?: { start(o: { target: string; label: string; rect?: Rect4; screen?: boolean; browser?: boolean; mixed?: boolean; by?: string; session?: string; capMin?: number; fps?: number; reason?: string; project?: string; mic?: boolean }): Promise<unknown>; stop(): Promise<unknown>; state(): Promise<unknown>; open(path: string): Promise<unknown>; browser(): Promise<unknown>; browserTab(id: string): Promise<unknown> };
++	agentMascotPress?: (instance: ITerminalInstance | undefined, e: PointerEvent, icon?: HTMLElement) => boolean;
++};
++
++const MOVE = 6;                       // px before a press becomes a drag: a drag is not a click
++const DOUBLE_MS = 450, DOUBLE_PX = 12; // a second press this soon and this close is a double-click
++const BLOCK = /^[▀-▟]$/;    // the strip draws its mascot in block and quarter-block characters
++const CANVAS_COLS = 11, MAX_ROWS = 4;  // pinned-buddy's mascot canvas: 22 pixels = 11 cells, 3 or 4 rows (sprites.ts)
++
++// The strip's mascot in this terminal, when the press is on it: the mascot canvas's cells on screen (11 across from
++// the left edge, the lit rows from the top), where the label beside it starts, and the terminal's font.
++function stripMascot(instance: ITerminalInstance, e: PointerEvent) {
++	const raw = instance.xterm?.raw;
++	const screen = raw?.element?.querySelector<HTMLElement>('.xterm-screen');
++	if (!raw || !screen) {
++		return undefined;
++	}
++	const r = screen.getBoundingClientRect();
++	const cw = r.width / raw.cols, ch = r.height / raw.rows;
++	const col = Math.floor((e.clientX - r.left) / cw), row = Math.floor((e.clientY - r.top) / ch);
++	const buf = raw.buffer.active;
++	const chars = (y: number, x: number) => buf.getLine(buf.viewportY + y)?.getCell(x)?.getChars() ?? '';
++	const blocks = (y: number) => Array.from({ length: CANVAS_COLS }, (_, x) => x).filter(x => BLOCK.test(chars(y, x))).length;
++	let rows = 0, count = 0;
++	for (let n; rows < Math.min(MAX_ROWS, raw.rows) && (n = blocks(rows)); rows++) {
++		count += n;   // only the strip's rows: the chat below can hold block characters too
++	}
++	// A mascot is several block characters in the top rows; a press beside them (between its pixels) counts too.
++	// A prompt with coloured segments or a tab line has none, so a plain terminal keeps its text selection.
++	if (count < 4 || col < 0 || row < 0 || col >= CANVAS_COLS || row >= rows) {
++		return undefined;
++	}
++	// the drawn mascot's own box, so the wheel centres on the mascot and not on its canvas (sprites are narrower)
++	let x0 = CANVAS_COLS, x1 = -1;
++	for (let y = 0; y < rows; y++) {
++		for (let x = 0; x < CANVAS_COLS; x++) {
++			if (BLOCK.test(chars(y, x))) {
++				x0 = Math.min(x0, x); x1 = Math.max(x1, x);
++			}
++		}
++	}
++	// the label: the first text right of the mascot; no label, no strip
++	for (let y = 0; y < rows; y++) {
++		const line = buf.getLine(buf.viewportY + y);
++		for (let x = CANVAS_COLS; x < Math.min(raw.cols, CANVAS_COLS + 12); x++) {
++			const c = line?.getCell(x)?.getChars() ?? '';
++			if (c.trim() && !BLOCK.test(c)) {
++				return {
++					rect: { left: r.left, top: r.top, width: CANVAS_COLS * cw, height: rows * ch }, grid: { cols: CANVAS_COLS, rows },
++					center: { x: r.left + (x0 + x1 + 1) / 2 * cw, y: r.top + rows * ch / 2 },
++					label: { left: r.left + x * cw, top: r.top + y * ch },
++					font: raw.options.fontFamily ?? 'monospace', size: raw.options.fontSize ?? 13,
++				};
++			}
++		}
++	}
++	return undefined;
++}
++
++class MascotWheel extends Disposable implements IWorkbenchContribution {
++	private held = this._register(new DisposableStore());   // the press being held: at most one
++	private lastClick: { instance: ITerminalInstance; time: number; x: number; y: number } | undefined;   // the click just handed back
++
++	constructor(@ITerminalService private readonly terminals: ITerminalService, @ICommandService private readonly commands: ICommandService) {
++		super();
++		// every window, the main one and popped-out ones
++		this._register(Event.runAndSubscribe(onDidRegisterWindow, ({ window: win, disposables }) => {
++			disposables.add(addDisposableListener(win, 'pointerdown', e => {
++				// nodeType, not instanceof: a popped-out window has its own Element
++				const target = e.target as Element | null;
++				if (e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || target?.nodeType !== 1) {
++					return;
++				}
++				// the mascot on an agent's terminal tab: the tab's own text is the terminal's title (agentCanvas.ts AgentTabs)
++				const icon = target.closest<HTMLElement>('.tab .agent-tab .monaco-icon-label-iconpath');
++				const title = icon?.closest('.tab')?.querySelector('.label-name')?.textContent;
++				this.press(this.terminals.instances.find(i => icon ? i.title === title : i.xterm?.raw.element?.contains(target)), e, icon ?? undefined);
++			}, true));
++		}, { window: mainWindow, disposables: this._store }));
++		// The flame recorder (Erik, 2026-12-13): the ring's soul is dropped on windows, browser tabs or the screen edge;
++		// mascot-wheel.js measures them in CSS pixels and this turns them into a screen area on the editor's monitor
++		// (physical pixels) for the recorder extension (agentRecorder.start with screenArea).
++		const area = (r?: Rect4, screen?: boolean) => {
++			const w = mainWindow, z = getZoomFactor(w), s = w.devicePixelRatio / z;   // system scale: device pixels per screen pixel
++			const sc = w.screen as unknown as { left?: number; top?: number; availLeft?: number; availTop?: number; width: number; height: number };
++			const monL = sc.left ?? sc.availLeft ?? 0, monT = sc.top ?? sc.availTop ?? 0, W = sc.width * s, H = sc.height * s;
++			if (screen || !r) { return { x: 0, y: 0, w: W, h: H }; }
++			const x0 = Math.max(0, (w.screenX - monL + r.left * z) * s), y0 = Math.max(0, (w.screenY - monT + r.top * z) * s);
++			const x1 = Math.min(W, (w.screenX - monL + (r.left + r.width) * z) * s), y1 = Math.min(H, (w.screenY - monT + (r.top + r.height) * z) * s);
++			// client: the same area in the window's own pixels (from its top-left, with the window's size): a window
++			// capture of an agent's recording cuts it out of the window's picture, wherever the window is on the screen
++			const k = w.devicePixelRatio, client = { x: Math.round(r.left * k), y: Math.round(r.top * k), w: Math.round(r.width * k), h: Math.round(r.height * k), cw: Math.round(w.innerWidth * k), ch: Math.round(w.innerHeight * k) };
++			return { x: x0, y: y0, w: Math.max(2, x1 - x0), h: Math.max(2, y1 - y0), client };
++		};
++		const cmd = (id: string, ...args: unknown[]) => Promise.resolve(this.commands.executeCommand(id, ...args)).catch(err => ({ ok: false, error: String(err?.message ?? err) }));
++		window.agentFlameRecord = {
++			// by/session: the agent that asked (rec start --target), else the user's own drag
++			start: o => cmd('agentRecorder.start', { by: o.by || 'user', session: o.session, capMin: o.capMin, fps: o.fps, reason: o.reason, project: o.project, mic: !!o.mic, target: o.target, label: o.label, screen: !!o.screen, browser: !!o.browser, mixed: !!o.mixed, quiet: !!o.by && o.by !== 'user', screenArea: area(o.rect, o.screen) }),
++			stop: () => cmd('agentRecorder.stop'),
++			state: () => cmd('agentRecorder.state'),
++			open: path => cmd('agentEditor.filePanel.open', path),   // the island's Video and Note buttons
++			// the editor's own browser: where its window and page are (monitor pixels from the extension, turned back into
++			// this page's CSS pixels: the inverse of area()), its tabs and the one in front
++			browserTab: id => cmd('agentRecorder.browserTab', id),
++			browser: () => cmd('agentRecorder.browser').then(res => {
++				const b = res as { ok?: boolean; window: Rect4; page: Rect4 } | undefined;
++				if (!b || b.ok === false) { return b; }
++				const w = mainWindow, z = getZoomFactor(w), s = w.devicePixelRatio / z;
++				const sc = w.screen as unknown as { left?: number; top?: number; availLeft?: number; availTop?: number };
++				const monL = sc.left ?? sc.availLeft ?? 0, monT = sc.top ?? sc.availTop ?? 0;
++				const css = (r: { left: number; top: number; width: number; height: number }) => ({ left: (r.left / s - (w.screenX - monL)) / z, top: (r.top / s - (w.screenY - monT)) / z, width: r.width / s / z, height: r.height / s / z });
++				return { ...b, window: { ...b.window, ...css(b.window) }, page: css(b.page) };
++			}),
++		};
++		this._register({ dispose: () => { delete window.agentFlameRecord; } });
++
++		// The Agent Canvas hands presses on its card labels' mascots here (agent-canvas.js onIconPress).
++		window.agentMascotPress = (instance, e, icon) => this.press(instance, e, icon);
++		this._register({ dispose: () => { delete window.agentMascotPress; } });
++	}
++
++	// A press on an agent's mascot: held until it moves (the wheel opens) or is let go (handed back as a click).
++	// icon: a mascot drawn as an element (terminal tab, canvas label), else the strip's mascot. True when taken.
++	private press(instance: ITerminalInstance | undefined, e: PointerEvent, icon?: HTMLElement): boolean {
++		const lib = window.MascotWheel;
++		// only a known agent's terminal (Agent Files indexes it within seconds of its pin; the tabs read it every
++		// 30 s): Claude Code's start logo or a progress bar at the top of a plain terminal looks like a strip too
++		if (!instance || !lib || lib.isOpen() || !agentLooks.has(instance.title)) {
++			return false;   // an open wheel closes on this press by itself
++		}
++		const strip = icon ? undefined : stripMascot(instance, e);
++		const ir = icon?.getBoundingClientRect();
++		const rect = strip?.rect ?? (ir && { left: ir.left, top: ir.top, width: ir.width, height: ir.height });
++		if (!rect) {
++			return false;
++		}
++		e.preventDefault();          // no text selection, no focus change, no mouse events for the terminal or tab
++		e.stopImmediatePropagation();
++		const tab = instance.title, start = { x: e.clientX, y: e.clientY };
++		const doc = (e.target as Element).ownerDocument, win = doc.defaultView ?? mainWindow;
++		const run = <T>(id: string, ...args: unknown[]) => Promise.resolve(this.commands.executeCommand<T>(id, ...args))
++			.catch(err => ({ ok: false, error: `the Mascot Wheel extension did not answer: ${err?.message ?? err}` }) as T);
++		this.held.clear();   // a press whose release never came (let go outside the window) ends here
++		const last = this.lastClick;
++		this.lastClick = undefined;
++		if (last && last.instance === instance && e.timeStamp - last.time < DOUBLE_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE_PX) {
++			// the agent's window: its terminal's box when it shows, else the whole window
++			const box = instance.xterm?.raw.element?.getBoundingClientRect();
++			const area = box && box.width > 80 && box.height > 80 ? { left: box.left, top: box.top, width: box.width, height: box.height }
++				: { left: 0, top: 0, width: win.innerWidth, height: win.innerHeight };
++			lib.open({
++				doc, x: area.left + area.width / 2, y: area.top + area.height / 2, area, agent: run('mascotWheel.get', tab),
++				mascotRect: rect, grid: strip?.grid, labelRect: strip?.label ?? { left: rect.left + rect.width + 10, top: rect.top },
++				font: strip?.font, fontSize: strip?.size,
++				api: {
++					voices: () => run<unknown[]>('mascotWheel.voices').then(v => Array.isArray(v) ? v : []),
++					apply: change => run<{ ok: boolean; error?: string }>('mascotWheel.apply', tab, change).then(v => v ?? { ok: false, error: 'no answer' }),
++				},
++			});
++			// the second press's own release and click belong to the ring's opening, not to what lies under it
++			const swallow = (ev: Event) => { ev.preventDefault(); ev.stopImmediatePropagation(); };
++			const once = new DisposableStore();
++			once.add(addDisposableListener(win, 'pointerup', swallow, true));
++			once.add(addDisposableListener(win, 'mouseup', swallow, true));
++			once.add(addDisposableListener(win, 'click', swallow, true));
++			once.add(addDisposableListener(win, 'dblclick', swallow, true));
++			setTimeout(() => once.dispose(), 500);
++			return true;
++		}
++		const held = this.held;
++		held.add(addDisposableListener(win, 'pointermove', m => {
++			if (m.pointerId !== e.pointerId) {
++				return;
++			}
++			if (!(m.buttons & 1)) {
++				held.clear();   // the release was lost: drop the press
++				return;
++			}
++			if (Math.hypot(m.clientX - start.x, m.clientY - start.y) <= MOVE) {
++				return;
++			}
++			held.clear();   // a drag is not a click: the press is dropped (the ring opens on a double-click)
++		}, true));
++		held.add(addDisposableListener(win, 'pointerup', u => {
++			if (u.pointerId !== e.pointerId) {
++				return;
++			}
++			held.clear();
++			this.lastClick = { instance, time: u.timeStamp, x: u.clientX, y: u.clientY };   // a press on it again soon opens the ring
++			// a click: what was pressed gets the mouse down and up it was held back from (the tab opens, the canvas card
++			// comes forward, the strip plays its animation); the browser's own click follows by itself
++			const at = { bubbles: true, cancelable: true, clientX: start.x, clientY: start.y, button: 0, view: win };
++			e.target?.dispatchEvent(new MouseEvent('mousedown', { ...at, buttons: 1 }));
++			e.target?.dispatchEvent(new MouseEvent('mouseup', at));
++			if (!icon) {
++				instance.focus();
++			}
++		}, true));
++		held.add(addDisposableListener(win, 'pointercancel', () => held.clear(), true));
++		return true;
++	}
++}
++
++registerWorkbenchContribution2('agentEditor.mascotWheel', MascotWheel, WorkbenchPhase.Eventually);
++
++// Agents record an editor window or a browser tab by name (rec start --target / --tab, through the recorder
++// extension's queue): the editor's own list of open windows and tabs, and a start that brings the named tab to the
++// front of its window without taking the keyboard focus, then records it through the flame recorder (outline, island,
++// following and stop as for the user's drag), owned by the agent that asked.
++const editorsOf = (groups: IEditorGroupsService) => groups.getGroups(GroupsOrder.GRID_APPEARANCE)
++	.flatMap((g, gi) => g.editors.map(ed => ({ g, gi, ed, name: ed.getName(), el: (g as unknown as { element?: HTMLElement }).element })));
++const isBrowserGroup = (el?: HTMLElement) => !!el?.querySelector('.agent-browser-page, .agent-browser-chrome, .agent-browser-float');
++// rect: the window (editor group) and page: its area under the tab bar, in physical pixels of the editor window's
++// client area (for live view: rec look crops the editor window's picture to them)
++const physRect = (r?: DOMRect) => { const k = mainWindow.devicePixelRatio; return r ? { x: Math.round(r.left * k), y: Math.round(r.top * k), w: Math.round(r.width * k), h: Math.round(r.height * k) } : null; };
++CommandsRegistry.registerCommand('agentEditor.recording.targets', accessor =>
++	editorsOf(accessor.get(IEditorGroupsService)).map(x => {
++		const box0 = x.el?.closest<HTMLElement>('.editor-group-container') ?? x.el, box = box0?.ownerDocument === mainWindow.document ? box0 : undefined;   // a popped-out window: no rect (its own window)
++		const r = box?.getBoundingClientRect(), bar = box?.querySelector('.title')?.getBoundingClientRect();
++		const page = r && bar ? new DOMRect(r.left, bar.bottom, r.width, Math.max(0, r.bottom - bar.bottom)) : r;
++		return { group: x.gi, label: x.name, active: x.g.activeEditor === x.ed, browser: isBrowserGroup(x.el), rect: physRect(r), page: physRect(page) };
++	}));
++CommandsRegistry.registerCommand('agentEditor.recording.flame', async (accessor, o: { op: 'start' | 'stop' | 'live'; names?: string[]; page?: boolean; browser?: 'whole' | 'tab'; screen?: boolean; all?: boolean; mic?: boolean; tabId?: string; agent?: AgentRef; by?: string; session?: string; capMin?: number; fps?: number; reason?: string; project?: string }) => {
++	const control = window.MascotWheel?.FlameRec?.control;
++	if (!control) {
++		return { ok: false, error: 'the flame recorder is not in this build' };
++	}
++	if (o?.op === 'stop') {
++		return control.stop().then(() => ({ ok: true }));
++	}
++	if (o?.all) {   // every editor window of the main area together
++		return control.start({ g: mainWindow.document.body, tab: '', all: true, mic: o.mic, agent: o.agent ?? { name: o.by ?? 'agent' }, by: o.by, session: o.session, capMin: o.capMin, fps: o.fps, reason: o.reason, project: o.project });
++	}
++	if (o?.screen) {   // the whole screen (what the user shows an agent): the outline at the screen's edge and the island, owned by the agent
++		return control.start({ g: mainWindow.document.body, tab: '', screen: true, mic: o.mic, agent: o.agent ?? { name: o.by ?? 'agent' }, by: o.by, session: o.session, capMin: o.capMin, fps: o.fps, reason: o.reason, project: o.project });
++	}
++	if (o?.browser) {   // the editor's own browser: whole, or one tab (the extension found it and checked it is in front); the
++		// flame recorder finds the browser's place itself, from where its native window is
++		return control.start({ g: mainWindow.document.body, tab: '', browser: o.browser, tabId: o.tabId, agent: o.agent ?? { name: o.by ?? 'agent' }, by: o.by, session: o.session, capMin: o.capMin, fps: o.fps, reason: o.reason, project: o.project });
++	}
++	if (o?.op === 'live') {
++		return { ok: true, live: control.isLive(), owner: control.owner() };
++	}
++	const all = editorsOf(accessor.get(IEditorGroupsService)), want = (o?.names ?? []).map(n => n.trim().toLowerCase()).filter(Boolean);
++	let hits = all.filter(x => want.includes(x.name.toLowerCase()));
++	if (!hits.length) {
++		hits = all.filter(x => want.some(w => x.name.toLowerCase().includes(w)));
++	}
++	if (hits.length !== 1) {
++		return { ok: false, ambiguous: hits.length > 1, error: hits.length ? `"${o.names?.[0]}" matches ${hits.length} windows or tabs` : `no window or tab named "${o?.names?.[0] ?? ''}" is open`, candidates: (hits.length ? hits : all).map(x => x.name) };
++	}
++	const { g, ed, el } = hits[0];
++	if (g.activeEditor !== ed) {
++		await g.openEditor(ed, { preserveFocus: true, activation: EditorActivation.PRESERVE });   // to the front of its window, the focus stays where the user is
++		await new Promise(r => setTimeout(r, 150));   // its page draws
++	}
++	const box = el?.closest<HTMLElement>('.editor-group-container') ?? el;
++	if (!box) {
++		return { ok: false, error: 'that window is not shown' };
++	}
++	return control.start({ g: box, tab: ed.getName(), page: !!o.page, agent: o.agent ?? { name: o.by ?? 'agent' }, by: o.by, session: o.session, capMin: o.capMin, fps: o.fps, reason: o.reason, project: o.project });
++});

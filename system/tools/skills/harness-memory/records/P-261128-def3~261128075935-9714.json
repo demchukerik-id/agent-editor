@@ -1,0 +1,27 @@
+{
+  "aid": "261128075935-9714",
+  "at": "2026-11-28",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "~/.claude/scripts/agents-busy (symlink ~/.local/bin/agents-busy): WORKING/idle per agent pane by name from the existing @tmax-agent pane state and pinned-buddy pin files; exit 1 when another agent works; shared memory rule check-busy-before-restart",
+  "why": "the per-pane state was already written by hooks but nothing read it; one command plus a memory rule makes every agent check before restarting",
+  "files": [
+    "~/.claude/scripts/agents-busy",
+    "~/agent-editor/tools/pc-link/memory/check-busy-before-restart.md",
+    "~/.claude/scripts/agents-busy",
+    "~/agent-editor/tools/pc-link/memory/check-busy-before-restart.md"
+  ],
+  "predicted": [
+    "an agent about to install runs agents-busy, sees other agents WORKING with exit 1, and waits instead of restarting; output names every live agent pane"
+  ],
+  "observed": {
+    "at": "2026-11-29",
+    "fixed": [
+      "agents-busy lists every agent WORKING/idle with its last hook and exits 0 when none works; Lark ran it before a test spawn on 2026-11-29"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

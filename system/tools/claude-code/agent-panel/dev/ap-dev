@@ -1,0 +1,348 @@
+#!/usr/bin/env bash
+# ap-dev: developer commands for the agent panel (browser agent). One command per routine step, one result line per step.
+#
+#   ap-dev install [--force]   put the current extension/ and hub/ code live:
+#     1 copy     only changed extension files, into every installed browser's tern-ui/agent folder
+#     2 hub      restart the hub only when a file it loads (hub.py, ws.py, mcp_server.py, panel_open.py,
+#                browser_prompt.md) is newer than the running hub; a restart gives every agent the new tool
+#                list and prompt on its next message (it resumes its conversation). Refused while an agent is
+#                working, unless --force.
+#     3 reload   reload the extension only if files were copied, the browser runs and developer mode is on
+#                (reloading with developer mode off can switch the extension off); else "loads on next start"
+#     4 connect  wait until the hub sees the extension again
+#   Exit 0 when every step is ok or skipped, 1 when a step failed.
+#
+#   ap-dev panel-shot [fixture|all] [--open]   the real side panel (extension/sidepanel.*) with made-up hub events,
+#     rendered headless at 500x900: runs the fixture's checks, saves a PNG, prints "PASS n/n <png>" per fixture.
+#     Fixtures: tests/panel/fixtures/*.json (tools, images, ask, commands; add one by copying a file). Default: all.
+#     --open shows the PNG in the image viewer.
+#
+#   ap-dev page-shot <page.html|url> [ms=1500] [WxH=1300x820] [--open]   any page or mockup in a hidden headless
+#     Chrome, captured after <ms> of real time (animations and page scripts run), prints "<document.title>  <png>".
+#     A page that sets its title to PASS... or FAIL... gives exit 0 or 1, so page scripts can be checks.
+#
+#   ap-dev stats ...   the dev-speed numbers (dev/ap-metrics; every run of a subcommand above writes one line to
+#     ~/.local/state/agent-panel/dev-events.jsonl, AP_DEV_EVENTS overrides, AP_DEV_TEST=1 marks test runs)
+#
+#   ap-dev clean   close every test agent (agent-panel open-panel --test) with its tabs; real agents stay.
+#
+#   ap-dev test-browser start|stop|status   a hidden Tern for live extension tests: own test profile, on a separate
+#     Windows desktop (never on the user's screen, never his keyboard or profile), debugging port 9413, the current
+#     extension loaded and connected to the hub as profile "Test". Test agents (open-panel --test) go to it while it
+#     runs. `install` also updates and reloads it. `shot` saves a picture of it: ap-dev test-browser shot [png].
+set -uo pipefail
+HERE="$(dirname "$(readlink -f "$0")")"
+AP="$(dirname "$HERE")"
+EXT="$AP/extension"
+HUB="$AP/hub"
+EXT_ID=$(tr -d '[:space:]' < "$EXT/EXTENSION_ID")
+PORT=${AP_CDP_PORT:-9412}
+export WSLENV="${WSLENV:+$WSLENV:}AP_SHOT_CHROME"   # Windows node sees the test override of the Chrome path
+BROWSERS=${AP_BROWSER_ROOT:-/mnt/c/Users/$(cmd.exe /c 'echo %USERNAME%' 2>/dev/null | tr -d '\r')/AppData/Local/AgentBrowser}
+USER_DATA="$BROWSERS/User Data"
+HUB_FILES="hub.py ws.py mcp_server.py panel_open.py browser_prompt.md"
+TOKEN_FILE="$HOME/.config/claude-web-bridge/token"
+fail=0
+say() { printf '%-8s %s\n' "$1" "$2"; }
+node_win() { (cd /mnt/c && cmd.exe /c node "$(wslpath -w "$HERE/cdp.mjs")" "$@" 2>&1 | tr -d '\r'); }
+hub_agents() { curl -s -m 3 -H "Authorization: Bearer $(cat "$TOKEN_FILE")" http://127.0.0.1:7778/agents; }
+
+install() {
+  local force=${1:-}; local t0=$SECONDS
+
+  # 1 copy
+  local dirs=() changed=() f d
+  for d in "$BROWSERS"/*/*/tern-ui/agent; do [ -d "$d" ] && dirs+=("$d"); done
+  if [ ${#dirs[@]} -eq 0 ]; then say copy "FAILED: no installed tern-ui/agent folder under $BROWSERS"; return 1; fi
+  for f in "$EXT"/*; do
+    f=$(basename "$f"); [ "$f" = EXTENSION_ID ] && continue
+    for d in "${dirs[@]}"; do
+      if ! cmp -s "$EXT/$f" "$d/$f"; then
+        # cp truncates and rewrites in place: folders that hard-link the same file both get it, which is intended
+        cp "$EXT/$f" "$d/$f" || { say copy "FAILED: $f -> $d"; return 1; }
+        cmp -s "$EXT/$f" "$d/$f" || { say copy "FAILED: $f differs after copy in $d"; return 1; }
+        [[ " ${changed[*]} " == *" $f "* ]] || changed+=("$f")
+      fi
+    done
+  done
+  if [ ${#changed[@]} -eq 0 ]; then say copy "up to date (${#dirs[@]} folders)"
+  else say copy "${#changed[@]} file(s) to ${#dirs[@]} folders: ${changed[*]}"; fi
+
+  # 2 hub
+  local pid started newer=()
+  pid=$(pgrep -f "^python3 -I $HUB/hub.py\$" | head -1)
+  if [ -z "$pid" ]; then
+    "$HUB/agent-panel-hub" start >/dev/null; pid=$(pgrep -f "^python3 -I $HUB/hub.py\$" | head -1)
+    [ -n "$pid" ] && say hub "was not running: started ($pid)" || { say hub "FAILED: could not start (see ~/.local/state/agent-panel/hub.log)"; fail=1; }
+  else
+    started=$(( $(date +%s) - $(ps -o etimes= -p "$pid" | tr -d ' ') ))
+    for f in $HUB_FILES; do [ -f "$HUB/$f" ] && [ "$(stat -c %Y "$HUB/$f")" -gt "$started" ] && newer+=("$f"); done
+    if [ ${#newer[@]} -eq 0 ]; then
+      say hub "unchanged, kept running ($pid)"
+    else
+      local busy
+      busy=$(hub_agents | python3 -c "import json,sys
+try: print(' '.join(a['id'] for a in json.load(sys.stdin)['agents'] if a.get('status') in ('working','busy') or a.get('busy')))
+except Exception: print('')")
+      if [ -n "$busy" ] && [ "$force" != --force ]; then
+        say hub "NOT restarted: ${newer[*]} changed, but $busy is working; rerun with --force when it is done"; fail=1
+      else
+        "$HUB/agent-panel-hub" restart >/dev/null; pid=$(pgrep -f "^python3 -I $HUB/hub.py\$" | head -1)
+        [ -n "$pid" ] && say hub "restarted ($pid): ${newer[*]} changed; agents get the new tools on their next message" \
+                      || { say hub "FAILED: restart did not come up (see ~/.local/state/agent-panel/hub.log)"; fail=1; }
+      fi
+    fi
+  fi
+
+  # 3 reload
+  local reloaded=0
+  if [ ${#changed[@]} -eq 0 ] && [ "$force" != --force ]; then
+    say reload "skipped: no extension file changed"
+  elif [ "$(node_win alive "$PORT")" != up ]; then
+    say reload "skipped: browser not running; loads on next start"
+  else
+    local profile dev
+    profile=$(powershell.exe -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | ? { \$_.CommandLine -like '*remote-debugging-port=$PORT*' -and \$_.CommandLine -notlike '*--type=*' } | Select -First 1).CommandLine" 2>/dev/null | tr -d '\r' | grep -o 'profile-directory="\?[^"]*' | sed 's/profile-directory="\?//')
+    # newer builds keep the switch in Secure Preferences (a protected pref), older ones in Preferences
+    dev=$(python3 -c "import json,sys
+v=None
+for f in sys.argv[1:]:
+    try: v=json.load(open(f,encoding='utf-8')).get('extensions',{}).get('ui',{}).get('developer_mode', v)
+    except Exception: pass
+print(bool(v))" "$USER_DATA/${profile:-Default}/Preferences" "$USER_DATA/${profile:-Default}/Secure Preferences")
+    if [ "$dev" != True ]; then
+      say reload "skipped: developer mode is off in profile '${profile:-Default}' (a reload could switch the extension off); loads on next start"
+    else
+      local r; r=$(node_win reload "$PORT" "$EXT_ID")
+      case "$r" in reloaded*) say reload "done in ${r#reloaded } ms"; reloaded=1;;
+                   *) say reload "FAILED: $r (check chrome://extensions: is the agent panel switched on?)"; fail=1;; esac
+    fi
+  fi
+
+  # 3b the hidden test browser, when it runs: fresh copy of the extension, then reload (it is ours, so always)
+  if [ "$(node_win alive "$TB_PORT")" = up ]; then
+    if [ ${#changed[@]} -gt 0 ] || [ "$force" = --force ]; then
+      tb_ext "$(tb_dir)/ap-test-browser" && { local r2; r2=$(node_win reload "$TB_PORT" "$EXT_ID")
+        case "$r2" in reloaded*) say test-br "updated and reloaded in ${r2#reloaded } ms";; *) say test-br "FAILED: reload: $r2"; fail=1;; esac; }
+    else say test-br "up to date"; fi
+  fi
+
+  # 4 connect
+  if [ "$(node_win alive "$PORT")" != up ]; then
+    say connect "skipped: browser not running"
+  else
+    local i n=0
+    for i in $(seq 1 40); do
+      n=$(hub_agents | python3 -c "import json,sys
+try: print(len(json.load(sys.stdin).get('chrome',[])))
+except Exception: print(0)")
+      [ "$n" -gt 0 ] && break; sleep 0.5
+    done
+    [ "$n" -gt 0 ] && say connect "hub sees the extension ($n browser connection(s))" \
+                   || { say connect "FAILED: hub does not see the extension after 20 s"; fail=1; }
+  fi
+  say total "$(( SECONDS - t0 )) s"
+  return $fail
+}
+
+panel_shot() {
+  local which=${1:-all} open=${2:-} t0=$SECONDS fail=0 fx name
+  local TP="$AP/tests/panel" WT; WT="$(wslpath -u "$(cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')")/ap-panel-test"
+  mkdir -p "$WT/shots"
+  cp "$EXT"/*.js "$EXT"/*.css "$EXT"/*.html "$EXT"/*.png "$WT/" 2>/dev/null
+  cp "$TP/stub.js" "$WT/"
+  local list=()
+  if [ "$which" = all ]; then for fx in "$TP"/fixtures/*.json; do list+=("$fx"); done
+  else fx="$TP/fixtures/$which.json"; [ -f "$fx" ] || { echo "no fixture $which (have: $(cd "$TP/fixtures" && ls *.json | sed 's/.json//' | tr '\n' ' '))"; return 2; }; list=("$fx"); fi
+  for fx in "${list[@]}"; do
+    name=$(basename "$fx" .json)
+    # the real sidepanel.html with the fixture and the stub put in before the panel's own module script
+    python3 -I - "$EXT/sidepanel.html" "$fx" "$WT/$name.html" <<'PY'
+import json, sys
+html, fx, out = sys.argv[1:]
+h = open(html, encoding='utf-8').read()
+tag = '<script src="sidepanel.js" type="module"></script>'
+assert tag in h, 'sidepanel.html no longer loads sidepanel.js the expected way'
+fixture = json.dumps(json.load(open(fx, encoding='utf-8'))).replace('</', '<\\/')
+h = h.replace(tag, f'<script>window.__FIXTURE = {fixture};</script>\n<script src="stub.js"></script>\n{tag}')
+open(out, 'w', encoding='utf-8').write(h)
+PY
+    local r; r=$(cd /mnt/c && cmd.exe /c node "$(wslpath -w "$TP/shot.mjs")" "$(wslpath -w "$WT/$name.html")?agent=ap1" "$(wslpath -w "$WT/shots/$name.png")" 500 900 2>&1 | tr -d '\r' | tail -1)
+    local res=${r%%$'\t'*} png=${r#*$'\t'}
+    [[ "$res" == PASS* ]] || fail=1
+    printf '%-9s %s  %s\n' "$name" "$res" "$( [ "$png" != "$r" ] && wslpath -u "$png")"
+    [ "$open" = --open ] && [ "$png" != "$r" ] && (cd /mnt/c && cmd.exe /c start "" "$png" >/dev/null 2>&1)
+  done
+  printf '%-9s %s\n' total "$(( SECONDS - t0 )) s"
+  return $fail
+}
+
+page_shot() {
+  local page=${1:?usage: ap-dev page-shot <page.html|url> [ms] [WxH] [--open]} ms=1500 size=1300x820 open= a
+  shift; for a in "$@"; do case "$a" in --open) open=1;; *x*) size=$a;; *[0-9]) ms=$a;; esac; done
+  local q= file=$page
+  if [[ ! "$page" =~ ^[a-z]+:// ]]; then
+    file=${page%%[?#]*}; q=${page:${#file}}   # keep ?query and #hash out of the file name
+    [ -f "$file" ] || { echo "no such file: $file"; return 2; }
+    page="$(wslpath -w "$(readlink -f "$file")")$q"
+  fi
+  local WT; WT="$(wslpath -u "$(cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')")/ap-panel-test/shots"; mkdir -p "$WT"
+  local name; name=$(basename "${file%%\?*}" | sed 's/[^A-Za-z0-9._-]/_/g; s/\.html\?$//'); name=${name:-page}
+  local t0=$SECONDS r
+  r=$(cd /mnt/c && cmd.exe /c node "$(wslpath -w "$AP/tests/panel/shot.mjs")" "$page" "$(wslpath -w "$WT/page-$name.png")" "${size%x*}" "${size#*x}" "$ms" 2>&1 | tr -d '\r' | tail -1)
+  local res=${r%%$'\t'*} png=${r#*$'\t'}
+  [ "$png" = "$r" ] && { echo "$r"; return 1; }
+  printf '%s  %s  (%s s)\n' "${res:-(no title)}" "$(wslpath -u "$png")" "$(( SECONDS - t0 ))"
+  [ -n "$open" ] && (cd /mnt/c && cmd.exe /c start "" "$png" >/dev/null 2>&1)
+  [[ "$res" == FAIL* ]] && return 1 || return 0
+}
+
+clean() {
+  local ids; ids=$(hub_agents | python3 -c "import json,sys
+try: print(' '.join(a['id'] for a in json.load(sys.stdin)['agents'] if a.get('test')))
+except Exception: print('')")
+  [ -z "$ids" ] && { say clean "no test agents"; return 0; }
+  local id r
+  for id in $ids; do
+    r=$(curl -s -m 20 -X POST -H "Authorization: Bearer $(cat "$TOKEN_FILE")" -H 'Content-Type: application/json' \
+        -d "{\"agent\":\"$id\",\"close_tabs\":true}" http://127.0.0.1:7778/close)
+    say clean "$id: $r"
+  done
+}
+
+TB_PORT=${AP_TEST_PORT:-9413}
+TB_DESK=ap-test
+tb_dir() { wslpath -u "$(cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')"; }
+tb_ext() {   # the test copy of the extension: the source files, the installed hub token, profile name "Test"
+  local W=$1 src; src=$(ls -d "$BROWSERS"/agent-chromium/*/tern-ui/agent 2>/dev/null | sort -V | tail -1)
+  mkdir -p "$W/ext"; cp "$EXT"/* "$W/ext/"
+  [ -f "$src/hub-token.json" ] && cp "$src/hub-token.json" "$W/ext/"
+  sed -i "s/profile: profile || 'Default'/profile: profile || 'Test'/" "$W/ext/background.js"
+  grep -q "profile || 'Test'" "$W/ext/background.js" || { say test-br "FAILED: could not set the test profile name in background.js"; return 1; }
+}
+test_browser() {
+  local W; W="$(tb_dir)/ap-test-browser"; mkdir -p "$W"
+  local DR="$W/DeskRun.exe"   # DeskRun: runs programs on a separate Windows desktop (agent-editor fast tools)
+  local CS=${AP_DESKRUN_CS:-$(wslpath -u "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")/OneDrive/Desktop/agent-editor/source-build/tools/fast/DeskRun.cs}
+  case "${1:-status}" in
+    start)
+      [ "$(node_win alive "$TB_PORT")" = up ] && { say test-br "already running on $TB_PORT"; return 0; }
+      if [ ! "$DR" -nt "$CS" ]; then
+        (cd "$(dirname "$CS")" && /mnt/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe /nologo /optimize+ /target:exe /platform:x64 \
+          "/out:$(wslpath -w "$DR")" /r:System.Drawing.dll DeskRun.cs | tr -d '\r') || { say test-br "FAILED: DeskRun build"; return 1; }
+      fi
+      tb_ext "$W" || return 1
+      local exe; exe=$(ls -d "$BROWSERS"/agent-chromium/*/chrome.exe | sort -V | tail -1)
+      local t0=$SECONDS
+      "$DR" run "$TB_DESK" "\"$(wslpath -w "$exe")\" --user-data-dir=\"$(wslpath -w "$W")\\profile\" --remote-debugging-port=$TB_PORT --no-first-run --no-default-browser-check --load-extension=\"$(wslpath -w "$W")\\ext\" --window-size=1280,900 about:blank" >/dev/null \
+        || { say test-br "FAILED: could not start on the hidden desktop"; return 1; }
+      local i n=0
+      for i in $(seq 1 60); do
+        n=$(hub_agents | python3 -c "import json,sys
+try: print(sum(c.get('profile')=='Test' for c in json.load(sys.stdin).get('chrome',[])))
+except Exception: print(0)"); [ "$n" -gt 0 ] && break; sleep 0.5
+      done
+      [ "$n" -gt 0 ] && say test-br "running on hidden desktop '$TB_DESK', port $TB_PORT, hub sees profile Test ($(( SECONDS - t0 )) s)" \
+                     || { say test-br "FAILED: started, but the hub does not see profile Test after 30 s"; return 1; };;
+    stop)
+      [ -x "$DR" ] && "$DR" close "$TB_DESK" >/dev/null 2>&1
+      local i; for i in $(seq 1 20); do [ "$(node_win alive "$TB_PORT")" = up ] || break; sleep 0.5; done
+      [ "$(node_win alive "$TB_PORT")" = up ] && { say test-br "FAILED: still running on $TB_PORT"; return 1; }
+      say test-br "stopped";;
+    status)
+      if [ "$(node_win alive "$TB_PORT")" = up ]; then
+        say test-br "running on $TB_PORT; extension worker: $(node_win worker "$TB_PORT" "$EXT_ID")"
+      else say test-br "not running (ap-dev test-browser start)"; fi;;
+    shot)
+      local png=${2:-$W/test-browser.png}
+      "$DR" shot "$TB_DESK" "$(wslpath -w "$png")" >/dev/null && say test-br "picture: $png" || { say test-br "FAILED: no window to capture"; return 1; };;
+    *) echo "usage: ap-dev test-browser start|stop|status|shot [png]"; return 2;;
+  esac
+}
+
+dispatch() {
+  case "${1:-}" in
+    install) install "${2:-}";;
+    clean) clean;;
+    test-browser) shift; test_browser "$@";;
+    page-shot) shift; page_shot "$@";;
+    panel-shot) shift; [ "${1:-}" = --open ] && set -- all --open; panel_shot "${1:-all}" "${2:-}";;
+    stats) shift; [ -x "$HERE/ap-metrics" ] || { echo "ap-metrics not installed yet"; return 2; }; "$HERE/ap-metrics" "$@";;
+    *) sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'; return 2;;
+  esac
+}
+
+# ---- dev events (schema v1, read by dev/ap-metrics): one line per run of any subcommand, written here so every new
+# subcommand is recorded for free. The writer never changes a command's exit code; a failed write warns on stderr.
+EVENTS=${AP_DEV_EVENTS:-$HOME/.local/state/agent-panel/dev-events.jsonl}
+write_event() {   # <cmd> <dur_s> <rc> <output file> <args...>
+  local err
+  err=$(python3 -I - "$@" "$EVENTS" "$EXT" <<'PY' 2>&1
+import hashlib, json, os, re, sys, time
+cmd, dur, rc, outf, *args = sys.argv[1:-2]
+events, ext = sys.argv[-2:]
+rc, out = int(rc), open(outf, encoding='utf-8', errors='replace').read()
+lines = out.splitlines()
+d, result = {}, 'pass' if rc == 0 else 'fail'
+broke = any('FAILED:' in l for l in lines)
+if cmd == 'install':
+    m = re.search(r'^copy\s+(\d+) file', out, re.M)
+    hub = next((l.split(None, 1)[1] for l in lines if l.startswith('hub ')), '')
+    rel = next((l.split(None, 1)[1] for l in lines if l.startswith('reload ')), '')
+    con = next((l.split(None, 1)[1] for l in lines if l.startswith('connect ')), '')
+    d = {'changed': int(m.group(1)) if m else 0,
+         'hub': 'refused' if hub.startswith('NOT restarted') else 'failed' if 'FAILED' in hub else hub.split()[0] if hub else '',
+         'reload': 'failed' if 'FAILED' in rel else rel.split()[0].rstrip(':') if rel else '',
+         'connect': 'failed' if 'FAILED' in con else 'skipped' if con.startswith('skipped') else 'ok' if con else ''}
+    result = 'error' if broke else 'fail' if d['hub'] == 'refused' or rc else 'pass'
+elif cmd == 'panel-shot':
+    rows = [l.split(None, 2) for l in lines if l and not l.startswith('total') and len(l.split()) >= 2]
+    rows = [r for r in rows if r[1].startswith(('PASS', 'FAIL'))]
+    failed = [r[0] for r in rows if r[1].startswith('FAIL')]
+    nopng = [r[0] for r in rows if '.png' not in (r[2] if len(r) > 2 else '')]
+    d = {'fixtures': len(rows), 'passed': len(rows) - len(failed), 'failed': failed}
+    result = 'error' if (rc == 2 or not rows or nopng) else 'fail' if failed else 'pass'
+elif cmd == 'page-shot':
+    t = lines[-1] if lines else ''
+    d = {'title': t.split('  ')[0] if '.png' in t else ''}
+    result = 'error' if '.png' not in t else 'fail' if rc else 'pass'
+elif cmd == 'test-browser':
+    d = {'action': args[0] if args else 'status'}
+    result = 'error' if broke or rc else 'pass'
+elif cmd == 'clean':
+    d = {'closed': sum(1 for l in lines if '"closed"' in l)}
+    result = 'error' if rc else 'pass'
+else:
+    result = 'error' if rc else 'pass'
+h = hashlib.sha256()
+for f in sorted(os.listdir(ext)):
+    q = os.path.join(ext, f)
+    if os.path.isfile(q):
+        h.update(open(q, 'rb').read())
+ev = {'v': 1, 'ts': round(time.time(), 3), 'src': 'ap-dev', 'cmd': cmd, 'dur_s': round(float(dur), 3), 'result': result,
+      'test': os.environ.get('AP_DEV_TEST') == '1', 'session': os.environ.get('CLAUDE_CODE_SESSION_ID', ''),
+      'pane': os.environ.get('TMUX_PANE', ''), 'ext_sha': h.hexdigest()[:8], 'd': d}
+os.makedirs(os.path.dirname(events) or '.', exist_ok=True)
+if os.path.exists(events) and os.path.getsize(events) > 5 * 1024 * 1024:
+    os.replace(events, events[:-6] + '.1.jsonl' if events.endswith('.jsonl') else events + '.1')
+with open(events, 'a') as f:
+    f.write(json.dumps(ev) + '\n')
+PY
+  ) || echo "metrics: could not write event (${err##*$'\n'})" >&2
+}
+
+case "${1:-}" in
+  ""|-h|--help|help|stats) dispatch "$@"; exit $?;;
+esac
+OUT=$(mktemp); T0=$EPOCHREALTIME
+dispatch "$@" | tee "$OUT"; RC=${PIPESTATUS[0]}
+DUR=$(python3 -c "print(${EPOCHREALTIME/,/.} - ${T0/,/.})")
+write_event "$1" "$DUR" "$RC" "$OUT" "${@:2}"
+if [ "$1" = install ]; then
+  if [ -x "$HERE/ap-metrics" ]; then   # one line only when the quick check finds something (exit 1 or 2)
+    q=$("$HERE/ap-metrics" quick 2>&1); qrc=$?; { [ $qrc -eq 1 ] || [ $qrc -eq 2 ]; } && echo "metrics  ${q%%$'\n'*}"
+  fi
+  grep -q '^copy *[0-9]* file' "$OUT" && command -v speed >/dev/null && speed install "$AP" >/dev/null 2>&1
+fi
+rm -f "$OUT"
+exit "$RC"

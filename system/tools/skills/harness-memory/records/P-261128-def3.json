@@ -1,0 +1,10 @@
+{
+  "id": "P-261128-def3",
+  "name": "agents cannot tell which other agents are mid-task before restarting the editor; installs (package.py --restart) interrupt running agents, and the user cannot see at a glance which agents are working",
+  "opened": "2026-11-28",
+  "status": "closed",
+  "domain": "",
+  "notes": [
+    "2026-11-29 closed: attempt 1 fixed, nothing missed"
+  ]
+}

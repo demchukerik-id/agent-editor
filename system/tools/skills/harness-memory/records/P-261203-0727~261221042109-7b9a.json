@@ -1,0 +1,28 @@
+{
+  "aid": "261221042109-7b9a",
+  "at": "2026-12-21",
+  "by": "Fig",
+  "model": "gpt-6.3-astra",
+  "domain": "",
+  "what": "Save the step 1 Jarvis header review and its screenshot.",
+  "why": "Erik asked to isolate the listening UI and remove the clock and mascot caption for testing.",
+  "files": [
+    "~/.agents/skills/html-file",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/log.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/report.md",
+    "~/.agents/skills/html-file/references/sessions/2026-12-21-jarvis-skydive/shots/v3-listening.png"
+  ],
+  "predicted": [
+    "Both header requests and a capture of the centered listening state are recorded."
+  ],
+  "observed": {
+    "at": "2026-12-21",
+    "fixed": [
+      "Recorded both requests, the step 1 preview and the alignment check."
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false,
+  "session": "01a2982d-3d7a-7390-9684-3695216a5c4e"
+}

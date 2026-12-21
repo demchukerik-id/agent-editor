@@ -1,0 +1,7 @@
+{
+  "id": "P-261214-4a4a",
+  "name": "after an editor restart a resumed Claude chat does not re-claim its tmux pane: its pin file keeps an older mtime while other sessions' pins (Dash, Frost) still name the same pane, so readers that take the newest pin per pane show the wrong agent or none",
+  "opened": "2026-12-14",
+  "status": "open",
+  "domain": "hooks"
+}

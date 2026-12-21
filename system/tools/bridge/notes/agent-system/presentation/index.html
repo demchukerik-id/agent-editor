@@ -1,0 +1,1173 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser agent system</title>
+<style>
+  /* work schema look: hairline frames, mono uppercase labels, corner brackets, matte palette,
+     violet for the one committing thing. Light (paper terminal) by default, dark on toggle. */
+  /* Dark: the night version of the light theme (same green-slate family, softer contrast, matte accents). */
+  :root {
+    --bg: #141a17; --bg-panel: #1b221e; --bg-hdr: #212a25; --bg-hover: #26302a;
+    --line: #34413a; --line-soft: #29332e;
+    --txt: #dbe5df; --txt-dim: #a1b2a8; --txt-dim2: #879a8f; --txt-faint: #5d6e64;
+    --hi: #eef4f0; --mid: #b4cfc1; --dim: #6d9180; --lo: #42564b;
+    --violet: #a698e0; --violet-hi: #c3b8f0; --violet-a: rgba(166,152,224,.15);
+    --cyan: #7bbfc9; --cyan-a: rgba(123,191,201,.13);
+    --red: #e3907d; --red-a: rgba(227,144,125,.13);
+    --gold: #d4b46a; --gold-a: rgba(212,180,106,.13);
+    --on-violet: #15131f;
+    --scan: rgba(255,255,255,.014); --wash: rgba(123,191,160,.06);
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  }
+  :root[data-theme="light"] {
+    --bg: #eef1ec; --bg-panel: #fbfcfa; --bg-hdr: #e4eae4; --bg-hover: #eff4ee;
+    --line: #c2cec6; --line-soft: #dde4dd;
+    --txt: #1b2b24; --txt-dim: #4a6459; --txt-dim2: #5f7a6d; --txt-faint: #8ba093;
+    --hi: #1b2b24; --mid: #2e5f49; --dim: #619a80; --lo: #a6c2b3;
+    --violet: #63549b; --violet-hi: #493d78; --violet-a: rgba(99,84,155,.11);
+    --cyan: #3f7d88; --cyan-a: rgba(63,125,136,.10);
+    --red: #a4503f; --red-a: rgba(164,80,63,.10);
+    --gold: #9a7a2e; --gold-a: rgba(154,122,46,.10);
+    --scan: rgba(27,43,36,.02); --wash: rgba(63,122,95,.05);
+    --on-violet: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); scroll-padding-top: 52px; overflow-x: hidden; }
+  body {
+    margin: 0; color: var(--txt); font: 13px/1.6 var(--mono); background: var(--bg); overflow-x: hidden;
+    background-image:
+      repeating-linear-gradient(to bottom, var(--scan) 0 1px, transparent 1px 3px),
+      radial-gradient(120% 50% at 50% 0%, var(--wash), transparent 70%);
+    background-attachment: fixed;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+  a { color: var(--cyan); }
+  code { color: var(--mid); background: var(--line-soft); padding: 1px 5px; }
+  .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* title bar */
+  .hdr { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: var(--bg-hdr);
+         border: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .hdr::before, .hdr::after { content: ""; position: absolute; top: 3px; width: 7px; height: 7px; border-top: 1px solid var(--dim); }
+  .hdr::before { left: 3px; border-left: 1px solid var(--dim); }
+  .hdr::after { right: 3px; border-right: 1px solid var(--dim); }
+  .hdr-title { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--mid); white-space: nowrap; }
+  .rule { flex: 1; height: 1px; min-width: 8px; background: repeating-linear-gradient(to right, var(--line) 0 4px, transparent 4px 7px); }
+  .pill { font-size: 9px; letter-spacing: .8px; text-transform: uppercase; padding: 2px 7px; border: 1px solid var(--line); color: var(--txt-dim); white-space: nowrap; }
+  .pill.ok { color: var(--cyan); border-color: var(--cyan); }
+  .btn { font: 9px var(--mono); letter-spacing: .7px; text-transform: uppercase; color: var(--txt-dim);
+         background: transparent; border: 1px solid var(--line); padding: 3px 7px; cursor: pointer; }
+  .btn:hover { color: var(--mid); border-color: var(--dim); }
+
+  /* hero */
+  .hero { border: 1px solid var(--line); border-top: none; background: var(--bg-panel); padding: 30px 24px 24px; }
+  .hero h1 { margin: 0 0 10px; font-size: 22px; letter-spacing: .4px; color: var(--hi); font-weight: 600; }
+  .hero p { margin: 0; color: var(--txt-dim); max-width: 760px; font-size: 13.5px; }
+  .hero p b { color: var(--txt); font-weight: 600; }
+  .trio { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; margin-top: 22px; border: 1px solid var(--line); }
+  .trio .s { padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start; }
+  .trio .s .ico { width: 22px; height: 22px; color: var(--violet); margin-top: 2px; }
+  .trio .s b { display: block; color: var(--hi); font-size: 12.5px; font-weight: 600; }
+  .trio .s span { color: var(--txt-dim); font-size: 11.5px; }
+  .trio .to { display: flex; align-items: center; color: var(--txt-faint); padding: 0 4px; border-left: 1px solid var(--line-soft); border-right: 1px solid var(--line-soft); background: var(--bg-hdr); }
+  @media (max-width: 760px) { .trio { grid-template-columns: 1fr; } .trio .to { display: none; } .trio .s + .to + .s { border-top: 1px solid var(--line-soft); } }
+
+  /* hero (option H1-E) */
+  .hero2 { padding: 44px 30px 34px; }
+  .hero2 h1 { margin: 0; font-size: 30px; line-height: 1.2; letter-spacing: .2px; max-width: 800px; }
+  .hero2 p { margin: 14px 0 0; font-size: 14px; max-width: 720px; }
+  .hero2 .chips3 { display: flex; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
+  .hero2 .chips3 span { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border: 1px solid var(--violet); color: var(--violet); background: var(--violet-a); }
+  @media (max-width: 640px) { .hero2 { padding: 28px 18px 24px; } .hero2 h1 { font-size: 22px; } }
+
+  /* sections */
+  nav.toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 6px; }
+  nav.toc a { font-size: 10px; letter-spacing: .8px; text-transform: uppercase; text-decoration: none; color: var(--txt-dim);
+              border: 1px solid var(--line); padding: 3px 8px; }
+  nav.toc a:hover { color: var(--mid); border-color: var(--dim); background: var(--bg-hover); }
+  section { margin-top: 34px; }
+  .label { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--txt-dim); display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+  .label::before { content: "▪"; color: var(--mid); }
+  .label:has(.step)::before { content: none; }
+  .label .step { display: inline-grid; place-items: center; width: 18px; height: 18px; background: var(--violet); color: var(--on-violet); font-size: 9.5px; letter-spacing: 0; }
+  .part { display: flex; align-items: center; gap: 12px; margin: 46px 0 -6px; font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--txt-dim2); }
+  .part i { flex: 1; height: 1px; background: var(--line); }
+  nav.toc .n2 { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-right: 6px; background: var(--violet); color: var(--on-violet); font-size: 8.5px; letter-spacing: 0; vertical-align: 1px; }
+  nav.toc .sep { width: 1px; background: var(--line); margin: 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 12px; color: var(--hi); font-weight: 600; letter-spacing: .3px; }
+  .note { font-size: 11px; color: var(--txt-dim); margin: 8px 0 0; max-width: 860px; }
+  .note b { color: var(--mid); font-weight: 600; }
+  .tag { font-size: 9px; letter-spacing: .8px; text-transform: uppercase; padding: 1px 6px; border: 1px solid var(--line); color: var(--txt-dim2); white-space: nowrap; }
+  .tag.v { color: var(--violet); border-color: var(--violet); }
+  .tag.c { color: var(--cyan); border-color: var(--cyan); }
+  .tag.g { color: var(--gold); border-color: var(--gold); }
+
+  /* diagram */
+  .diagram { border: 1px solid var(--line); background: var(--bg-panel); padding: 12px; overflow-x: auto; }
+  .diagram svg { display: block; width: 100%; min-width: 780px; height: auto; }
+  svg .box { fill: var(--bg-hdr); stroke: var(--line); }
+  svg .box.v { stroke: var(--violet); fill: var(--violet-a); }
+  svg .box.c { stroke: var(--cyan); fill: var(--cyan-a); }
+  svg .box.g { stroke: var(--gold); fill: var(--gold-a); }
+  svg .zone { fill: none; stroke: var(--line); stroke-dasharray: 4 3; }
+  svg .zt { fill: var(--txt-dim2); font: 9px var(--mono); letter-spacing: 1.2px; text-transform: uppercase; }
+  svg .hint { fill: var(--txt-faint); font: 9px var(--mono); letter-spacing: .6px; }
+  svg .tb { fill: var(--hi); font: 600 12px var(--mono); }
+  svg .s { fill: var(--txt-dim); font: 9.5px var(--mono); }
+  svg .wire { fill: none; stroke: var(--dim); stroke-width: 1.2; }
+  svg .wire.v { stroke: var(--violet); } svg .wire.c { stroke: var(--cyan); }
+  svg .wire.dash { stroke-dasharray: 4 3; }
+  svg .wl { fill: var(--txt-dim2); font: 9px var(--mono); }
+  svg .nc { fill: var(--violet); } svg .nt { fill: var(--on-violet); font: 600 9px var(--mono); }
+  .node { cursor: help; }
+  .node:hover .box { stroke: var(--mid); }
+  .legend { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-top: none; background: var(--bg-hdr); }
+  .legend > span { padding: 10px 14px; font-size: 11px; line-height: 1.45; color: var(--txt-dim); display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: center;
+                 border-right: 1px solid var(--line-soft); }
+  .legend > span:last-child { border-right: none; }
+  .legend > span > span { display: block; padding: 0; border: none; }
+  .legend span b { display: block; color: var(--hi); font-weight: 600; }
+  @media (max-width: 760px) { .legend { grid-template-columns: 1fr 1fr; } .legend > span { border-bottom: 1px solid var(--line-soft); } }
+  .legend span .bdg { margin-top: -1px; }
+
+  /* two kinds of MCP */
+  .intro2 { margin: -6px 0 14px; color: var(--txt-dim); font-size: 13px; max-width: 860px; }
+  .intro2 b { color: var(--txt); font-weight: 600; }
+  .every { display: flex; flex-wrap: wrap; align-items: stretch; border: 1px solid var(--line); background: var(--bg-hdr); }
+  .every > .lbl { padding: 12px 14px; font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--txt-dim2); display: flex; align-items: center; border-right: 1px solid var(--line-soft); }
+  .every > div:not(.lbl) { flex: 1 1 170px; padding: 11px 14px; display: flex; gap: 10px; align-items: center; border-right: 1px solid var(--line-soft); font-size: 12px; color: var(--txt); }
+  .every > div:last-child { border-right: none; }
+  .every .ico { color: var(--violet); }
+  .kinds { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-top: none; }
+  .kind { background: var(--bg-panel); }
+  .kind + .kind { border-left: 1px solid var(--line); }
+  .kind .top { padding: 16px 18px 10px; }
+  .kind .top b { display: block; font-size: 15px; color: var(--hi); font-weight: 600; }
+  .kind .top small { color: var(--txt-dim); font-size: 11.5px; }
+  .kind .pic { padding: 4px 18px 12px; }
+  .kind .pic svg { width: 100%; height: auto; display: block; }
+  .kind dl { margin: 0; border-top: 1px solid var(--line-soft); }
+  .kind dl > div { display: grid; grid-template-columns: 150px 1fr; padding: 8px 18px; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+  .kind dl > div:last-child { border-bottom: none; }
+  .kind dt { font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--txt-dim2); padding-top: 2px; }
+  .kind dd { margin: 0; color: var(--txt); }
+  .kind dd b.v { color: var(--violet); } .kind dd b.c { color: var(--cyan); }
+  svg .person { fill: none; stroke: var(--txt-dim); stroke-width: 1.4; }
+  svg .mcp { fill: var(--violet-a); stroke: var(--violet); }
+  svg .mcpt { fill: var(--violet); font: 600 10px var(--mono); letter-spacing: 1px; }
+  svg .chip { fill: var(--bg-hdr); stroke: var(--line); }
+  svg .chipt { fill: var(--txt); font: 10.5px var(--mono); }
+  svg .acct { fill: var(--txt-dim2); font: 9.5px var(--mono); }
+  svg .lnk { stroke: var(--dim); stroke-width: 1.1; fill: none; }
+  @media (max-width: 760px) { .kinds { grid-template-columns: 1fr; } .kind + .kind { border-left: none; border-top: 1px solid var(--line); } .kind dl > div { grid-template-columns: 120px 1fr; } }
+
+  /* access track */
+  .track6 { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid var(--line); background: var(--bg-panel); }
+  .stp { padding: 14px 14px 14px; border-right: 1px solid var(--line-soft); position: relative; display: flex; flex-direction: column; gap: 6px; }
+  .stp:last-child { border-right: none; }
+  .stp .n { font-size: 11px; color: var(--violet); }
+  .stp b { color: var(--hi); font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+  .stp p { margin: 0; color: var(--txt-dim); font-size: 11.5px; flex: 1; }
+  .stp .tag { align-self: flex-start; }
+  .stp:not(:last-child)::after { content: "›"; position: absolute; right: -6px; top: 12px; width: 11px; height: 18px; line-height: 16px; text-align: center;
+                                 background: var(--bg-panel); color: var(--txt-faint); font-size: 13px; z-index: 1; }
+  .owners { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid var(--line); border-top: none; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; }
+  .owners div { padding: 5px 14px; color: var(--violet); background: var(--violet-a); border-right: 1px solid var(--line-soft); }
+  .owners div:last-child { border-right: none; }
+  .owners div.p { color: var(--cyan); background: var(--cyan-a); }
+  .owners div.a { color: var(--gold); background: var(--gold-a); }
+  @media (max-width: 900px) { .track6 { grid-template-columns: repeat(2, 1fr); } .stp { border-bottom: 1px solid var(--line-soft); } .stp::after { display: none; } .owners { display: none; } }
+
+  /* admin controls */
+  .ctrl { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); }
+  .ctrl > div { padding: 18px 16px; background: var(--bg-panel); border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+  .ctrl > div:nth-child(4n) { border-right: none; }
+  .ctrl > div:nth-last-child(-n+4) { border-bottom: none; }
+  .ctrl .ic { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--violet); background: var(--violet-a); color: var(--violet); margin-bottom: 12px; }
+  .ctrl .ic .ico { width: 22px; height: 22px; stroke-width: 1.6; }
+  .ctrl .ic.r { border-color: var(--red); background: var(--red-a); color: var(--red); }
+  .ctrl b { display: block; color: var(--hi); font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+  .ctrl p { margin: 0; color: var(--txt-dim); font-size: 11.5px; line-height: 1.55; }
+  @media (max-width: 860px) { .ctrl { grid-template-columns: repeat(2, 1fr); } .ctrl > div { border-right: 1px solid var(--line-soft) !important; border-bottom: 1px solid var(--line-soft) !important; } }
+
+  /* approval page */
+  .connect { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; border: 1px solid var(--line); background: var(--bg-panel); }
+  .mock { padding: 26px; border-right: 1px solid var(--line-soft); display: grid; place-items: center; background: var(--bg-hdr); }
+  .win { width: 100%; max-width: 330px; border: 1px solid var(--line); background: var(--bg-panel); box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+  .win .bar { display: flex; gap: 5px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .win .bar i { width: 7px; height: 7px; border: 1px solid var(--dim); border-radius: 50%; }
+  .win .body { padding: 16px; }
+  .win .ttl { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--violet); margin-bottom: 2px; }
+  .win .app { color: var(--hi); font-size: 13px; margin-bottom: 12px; }
+  .fld { margin-bottom: 10px; }
+  .fld span { display: block; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--txt-dim2); margin-bottom: 3px; }
+  .fld div { border: 1px solid var(--line); padding: 6px 8px; font-size: 12px; color: var(--txt); background: var(--bg); }
+  .fld.hl div { border-color: var(--violet); }
+  .fld .m { float: right; color: var(--violet); font-size: 9px; letter-spacing: .6px; }
+  .win .go { margin-top: 14px; text-align: center; padding: 7px; border: 1px solid var(--violet); color: var(--violet); font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; background: var(--violet-a); }
+  .explain { padding: 22px 26px; display: flex; flex-direction: column; justify-content: center; gap: 0; }
+  .explain .row { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px dashed var(--line-soft); align-items: start; }
+  .explain .row:last-child { border-bottom: none; }
+  .explain .row .n { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--violet); color: var(--violet); font-size: 10px; }
+  .explain .row b { color: var(--hi); font-weight: 600; display: block; margin-bottom: 2px; }
+  .explain .row p { margin: 0; color: var(--txt-dim); font-size: 12px; }
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .examples span { font-size: 11px; border: 1px dashed var(--line); padding: 2px 8px; color: var(--mid); }
+  @media (max-width: 760px) { .connect { grid-template-columns: 1fr; } .mock { border-right: none; border-bottom: 1px solid var(--line-soft); } }
+
+  /* the sheet: wider than the page, in the real sheet's theme */
+  .bleed { width: min(1440px, calc(100vw - 32px)); position: relative; left: 50%; transform: translateX(-50%); }
+  .sheet { border: 1px solid var(--line); background: #fff; overflow-x: auto; }
+  .sg { width: 100%; min-width: 1000px; border-collapse: collapse; table-layout: fixed; font: 11.5px/1.3 "Roboto Mono", ui-monospace, Consolas, monospace; color: #1f1d2b; }
+  .sg td { padding: 6px 10px; border-bottom: 1px solid #e7e4f0; white-space: nowrap; height: 26px; overflow: hidden; text-overflow: ellipsis; }
+  .sg .ttl td { background: #1c1a26; color: #f3f1ff; font-weight: 700; font-size: 12px; height: 34px; letter-spacing: .3px; }
+  .sg .upd td { color: #6b6880; font-style: italic; font-size: 10.5px; border-bottom: none; }
+  .sg .sec td { background: #eeecf4; color: #4b4277; font-weight: 700; border-bottom: 2px solid #4b4277; height: 30px; }
+  .sg .hd td { background: #f7f6fb; color: #6b6880; font-weight: 700; font-size: 10px; border-bottom: 1px solid #a8a2c4; }
+  .sg .gap td { border-bottom: none; height: 10px; padding: 0; }
+  .sg .day td { background: #e8e5f1; color: #363059; font-weight: 700; border-bottom: 2px solid #4b4277; }
+  .sg .past td { background: #f4f3f8; color: #6b6880; font-weight: 700; }
+  .sg .past .pm { display: inline-block; width: 12px; height: 12px; line-height: 10px; text-align: center; border: 1px solid #9aa0a6; background: #fff; margin-right: 6px; font-size: 10px; }
+  .sg .tl { font-weight: 700; padding: 2px 7px; }
+  .sg .tl.sh { color: #188038; background: #e6f4ea; } .sg .tl.dr { color: #1a73e8; background: #e8f0fe; }
+  .sg .ok { color: #2e7d4f; } .sg .bad { color: #b3261e; } .sg .amb { color: #9a5b00; } .sg .dim { color: #6b6880; }
+  .sg .lnk { color: #4b4277; text-decoration: underline; }
+  .sg [data-tip] { cursor: help; }
+  .sg [data-tip]:hover { outline: 2px solid #9788c6; outline-offset: -2px; }
+  .sg .mark { display: inline-block; width: 18px; height: 18px; line-height: 16px; text-align: center; background: #fff; color: #4b4277; border: 1px solid #4b4277; font-size: 9.5px; font-weight: 700; margin-left: 10px; vertical-align: 0; cursor: pointer; font-family: inherit; padding: 0; }
+  .sg .mark:hover, .sg .mark.on { background: #4b4277; color: #fff; }
+  .sg .ttl .mark { display: none; }
+  .sg tr.fold { display: none; } .sg tr.fold.on { display: table-row; }
+  .sg tr.fold td { color: #6b6880; }
+  .sg .past td { cursor: pointer; }
+  .sg .past:hover td { background: #ebe9f3; }
+  .sheettabs { display: flex; background: #f8f9fa; border-top: 1px solid #e2e3e3; font: 11px Arial, sans-serif; }
+  .sheettabs span { padding: 6px 14px; color: #5f6368; }
+  .sheettabs span.on { background: #e1e9f7; color: #0b57d0; font-weight: 700; border-bottom: 3px solid #0b57d0; }
+
+  /* the explainer under the sheet: one tab per numbered part */
+  .xtabs { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--line); border-top: none; background: var(--bg-hdr); }
+  .xtabs button { font: 11px var(--mono); letter-spacing: .6px; text-align: left; padding: 10px 14px; background: transparent; border: none; border-right: 1px solid var(--line-soft);
+                  color: var(--txt-dim); cursor: pointer; display: flex; gap: 10px; align-items: center; border-bottom: 2px solid transparent; }
+  .xtabs button:last-child { border-right: none; }
+  .xtabs button i { font-style: normal; display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--violet); color: var(--violet); font-size: 9.5px; }
+  .xtabs button.on { color: var(--hi); background: var(--bg-panel); border-bottom-color: var(--violet); }
+  .xtabs button.on i { background: var(--violet); color: var(--on-violet); }
+  .xtabs button:hover { color: var(--mid); }
+  .xpanel { display: none; border: 1px solid var(--line); border-top: none; background: var(--bg-panel); padding: 18px; }
+  .xpanel.on { display: block; }
+  .xpanel > p.lead2 { margin: 0 0 14px; color: var(--txt-dim); max-width: 900px; }
+  .xpanel > p.lead2 b { color: var(--txt); font-weight: 600; }
+  @media (max-width: 760px) { .xtabs { grid-template-columns: 1fr 1fr; } }
+
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line-soft); }
+  .facts div { padding: 12px 14px; border-right: 1px solid var(--line-soft); font-size: 12px; color: var(--txt-dim); }
+  .facts div:last-child { border-right: none; }
+  .facts b { display: block; color: var(--hi); font-weight: 600; margin-bottom: 2px; }
+  @media (max-width: 760px) { .facts { grid-template-columns: 1fr; } .facts div { border-right: none; border-bottom: 1px solid var(--line-soft); } }
+
+  .lanes { border: 1px solid var(--line-soft); }
+  .lane { display: grid; grid-template-columns: 160px 1fr; border-bottom: 1px solid var(--line-soft); }
+  .lane:last-child { border-bottom: none; }
+  .lane .who { padding: 12px 14px; border-right: 1px solid var(--line-soft); background: var(--bg-hdr); }
+  .lane .who b { display: block; color: var(--hi); font-size: 12.5px; }
+  .lane .who small { color: var(--txt-dim); font-size: 10.5px; }
+  .lane .tr { padding: 12px 14px; overflow-x: auto; display: flex; align-items: center; }
+  .flow { display: flex; align-items: center; min-width: 600px; width: 100%; }
+  .flow.short { width: 66%; }
+  .st { border: 1px solid var(--line); padding: 6px 10px; font-size: 11.5px; white-space: nowrap; background: var(--bg-panel); cursor: help; }
+  .st.g { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-a); }
+  .st.y { border-color: var(--gold); color: var(--gold); background: var(--gold-a); }
+  .st.x { border-color: var(--dim); color: var(--txt-dim); }
+  .st.v { border-color: var(--violet); color: var(--violet); background: var(--violet-a); }
+  .arr { flex: 1; min-width: 60px; display: flex; flex-direction: column; align-items: center; color: var(--txt-dim2); font-size: 9.5px; }
+  .arr::after { content: ""; display: block; width: 100%; height: 1px; margin-top: 3px; background: var(--dim); }
+  .arr span { white-space: nowrap; }
+  .arr.fast span { color: var(--violet); }
+  .signals { display: grid; grid-template-columns: 1fr 200px 200px; border: 1px solid var(--line-soft); border-top: none; font-size: 12px; }
+  .signals > div { padding: 7px 14px; border-bottom: 1px solid var(--line-soft); }
+  .signals > div:nth-last-child(-n+3) { border-bottom: none; }
+  .signals .h { font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--txt-dim2); background: var(--bg-hdr); }
+  .signals .y { color: var(--cyan); } .signals .n { color: var(--red); }
+  .signals > div:nth-child(3n+2), .signals > div:nth-child(3n) { text-align: center; border-left: 1px solid var(--line-soft); }
+  @media (max-width: 640px) { .lane { grid-template-columns: 1fr; } .lane .who { border-right: none; } .signals { grid-template-columns: 1fr 90px 90px; } }
+
+  .events { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line-soft); }
+  .ev { display: grid; grid-template-columns: 26px 1fr; gap: 6px; padding: 10px 14px; border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+  .ev:nth-child(3n) { border-right: none; }
+  .ev:nth-last-child(-n+3) { border-bottom: none; }
+  .ev .e { font-size: 14px; line-height: 1.35; }
+  .ev b { color: var(--hi); font-weight: 600; font-size: 12px; }
+  .ev p { margin: 1px 0 0; color: var(--txt-dim); font-size: 11.5px; }
+  .ev.off b { color: var(--txt-dim); }
+  @media (max-width: 760px) { .events { grid-template-columns: 1fr; } .ev { border-right: none !important; border-bottom: 1px solid var(--line-soft) !important; } }
+
+  .cycle { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line-soft); }
+  .cycle > div { padding: 14px; border-right: 1px solid var(--line-soft); }
+  .cycle > div:last-child { border-right: none; }
+  .cycle .when { font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--violet); margin-bottom: 8px; }
+  .mini { border: 1px solid #e7e4f0; font: 10px/1.3 "Roboto Mono", ui-monospace, monospace; color: #1f1d2b; background: #fff; }
+  .mini div { padding: 4px 7px; border-bottom: 1px solid #f0eef6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini .dy { background: #e8e5f1; color: #363059; font-weight: 700; border-bottom: 2px solid #4b4277; }
+  .mini .ps { background: #f4f3f8; color: #6b6880; font-weight: 700; }
+  .mini .new { outline: 2px solid #9788c6; outline-offset: -2px; }
+  .cycle p { margin: 8px 0 0; font-size: 11.5px; color: var(--txt-dim); }
+  @media (max-width: 760px) { .cycle { grid-template-columns: 1fr; } .cycle > div { border-right: none; border-bottom: 1px solid var(--line-soft); } }
+
+  /* number badges (custom, square, like the step numbers) */
+  .bdg { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--violet); color: var(--violet);
+         background: var(--bg-panel); font-size: 9.5px; font-weight: 600; flex: none; font-style: normal; }
+  svg .bx { fill: var(--bg-panel); stroke: var(--violet); }
+  svg .bxt { fill: var(--violet); font: 600 9.5px var(--mono); }
+  .stage { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--violet); }
+  .stage:first-of-type { margin-top: 0; }
+  .stage span { color: var(--txt-dim2); letter-spacing: .6px; text-transform: none; font-size: 11px; }
+
+  /* annotated sheet row: the real cells, with what each one means underneath */
+  .anno { border: 1px solid var(--line-soft); overflow-x: auto; background: #fff; }
+  .anno table { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; font: 11px/1.3 "Roboto Mono", ui-monospace, monospace; color: #1f1d2b; }
+  .anno .hd td { background: #f7f6fb; color: #6b6880; font-weight: 700; font-size: 9.5px; padding: 5px 10px; border-bottom: 1px solid #a8a2c4; }
+  .anno .rw td { padding: 7px 10px; border-bottom: 1px solid #e7e4f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .anno .cap td { padding: 0 10px 12px; vertical-align: top; font: 11px/1.45 var(--mono); color: var(--txt-dim); background: var(--bg-panel); white-space: normal; }
+  .anno .cap td::before { content: ""; display: block; width: 1px; height: 12px; background: var(--violet); margin: 0 0 6px 8px; }
+  .anno .cap td::after { content: ""; display: block; }
+  .anno .cap b { display: block; color: var(--hi); font-weight: 600; font-size: 11px; }
+  .anno .tl { font-weight: 700; padding: 2px 7px; }
+  .anno .tl.sh { color: #188038; background: #e6f4ea; } .anno .tl.dr { color: #1a73e8; background: #e8f0fe; }
+  .anno .ok { color: #2e7d4f; } .anno .bad { color: #b3261e; } .anno .amb { color: #9a5b00; }
+  .anno .lnk { color: #4b4277; text-decoration: underline; }
+  .chips { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line-soft); border-top: none; }
+  .chips > div { padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); font-size: 11.5px; color: var(--txt-dim); }
+  .chips > div:nth-child(4n) { border-right: none; }
+  .chips > div:nth-last-child(-n+4) { border-bottom: none; }
+  .chips .ico { width: 18px; height: 18px; color: var(--violet); margin-top: 1px; }
+  .chips .ico.r { color: var(--red); } .chips .ico.g { color: var(--cyan); } .chips .ico.y { color: var(--gold); }
+  .chips b { display: block; color: var(--hi); font-weight: 600; font-size: 12px; }
+  @media (max-width: 760px) { .chips { grid-template-columns: 1fr 1fr; } .chips > div { border-right: 1px solid var(--line-soft) !important; border-bottom: 1px solid var(--line-soft) !important; } }
+
+  /* blocked: a chat mock next to can / can't */
+  .blocked { display: grid; grid-template-columns: 1.1fr 1fr; border: 1px solid var(--line); background: var(--bg-panel); }
+  .chat { padding: 20px; border-right: 1px solid var(--line-soft); background: var(--bg-hdr); display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 88%; padding: 9px 12px; font-size: 12px; line-height: 1.5; border: 1px solid var(--line); background: var(--bg-panel); }
+  .msg.me { align-self: flex-end; border-color: var(--cyan); background: var(--cyan-a); }
+  .msg.ai { align-self: flex-start; }
+  .msg small { display: block; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--txt-dim2); margin-bottom: 3px; }
+  .msg .stop { color: var(--red); font-weight: 600; }
+  .cando { padding: 18px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-content: center; }
+  .cando h4 { margin: 0 0 8px; font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: normal; }
+  .cando h4.y { color: var(--cyan); } .cando h4.n { color: var(--red); }
+  .cando ul { margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--txt); }
+  .cando li { padding: 4px 0; border-bottom: 1px dashed var(--line-soft); display: flex; gap: 8px; align-items: center; }
+  .cando li .ico { width: 14px; height: 14px; }
+  .cando .y .ico { color: var(--cyan); } .cando .n .ico { color: var(--red); }
+  .cando p { grid-column: 1 / -1; margin: 0; font-size: 11.5px; color: var(--txt-dim); }
+  @media (max-width: 760px) { .blocked { grid-template-columns: 1fr; } .chat { border-right: none; border-bottom: 1px solid var(--line-soft); } }
+
+  /* someone leaves */
+  .leave { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); background: var(--bg-panel); }
+  .leave > div { padding: 16px 18px; }
+  .leave > div + div { border-left: 1px solid var(--line); }
+  .leave h3 { margin: 0 0 10px; font-size: 13px; color: var(--hi); font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .leave ol { margin: 0; padding: 0; list-style: none; counter-reset: l; }
+  .leave li { counter-increment: l; display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px dashed var(--line-soft); font-size: 12px; color: var(--txt-dim); }
+  .leave li:last-child { border-bottom: none; }
+  .leave li::before { content: counter(l); display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--violet); color: var(--violet); font-size: 9.5px; }
+  .leave li b { color: var(--txt); font-weight: 600; }
+  @media (max-width: 760px) { .leave { grid-template-columns: 1fr; } .leave > div + div { border-left: none; border-top: 1px solid var(--line); } }
+
+  /* known limits */
+  .limits { border: 1px solid var(--line); background: var(--bg-panel); }
+  .limits > div { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
+  .limits > div:last-child { border-bottom: none; }
+  .limits .ic2 { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--gold); color: var(--gold); background: var(--gold-a); }
+  .limits .ic2 .ico { width: 15px; height: 15px; }
+  .limits b { display: block; color: var(--hi); font-weight: 600; font-size: 12.5px; }
+  .limits p { margin: 2px 0 0; color: var(--txt-dim); font-size: 12px; }
+  .limits .st2 { font-size: 9px; letter-spacing: .8px; text-transform: uppercase; margin-left: 8px; padding: 1px 6px; border: 1px solid var(--line); color: var(--txt-dim2); font-weight: normal; }
+  .limits .st2.open { color: var(--gold); border-color: var(--gold); }
+
+  .limits3 { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); background: var(--bg-panel); }
+  .limits3 > div { padding: 18px; border-right: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 10px; }
+  .limits3 > div:last-child { border-right: none; }
+  .limits3 .ic2 { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--gold); color: var(--gold); background: var(--gold-a); }
+  .limits3 .ic2 .ico { width: 18px; height: 18px; }
+  .limits3 b { color: var(--hi); font-weight: 600; font-size: 12.5px; line-height: 1.4; }
+  .limits3 p { margin: 0; color: var(--txt-dim); font-size: 12px; line-height: 1.6; }
+  .limits3 .what { margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--line-soft); font-size: 11px; color: var(--txt-dim2); }
+  .limits3 .what em { font-style: normal; color: var(--mid); }
+  @media (max-width: 760px) { .limits3 { grid-template-columns: 1fr; } .limits3 > div { border-right: none; border-bottom: 1px solid var(--line-soft); } }
+
+  /* where things are: grouped rows */
+  .wl2 { border: 1px solid var(--line); background: var(--bg-panel); }
+  .wl2 .grp { padding: 7px 16px; background: var(--bg-hdr); border-bottom: 1px solid var(--line); font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--txt-dim2); }
+  .wl2 .grp + .row, .wl2 .row + .row { border-top: none; }
+  .wl2 .row { display: grid; grid-template-columns: 34px 230px 1fr 90px; gap: 14px; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--line-soft); }
+  .wl2 .row:last-child { border-bottom: none; }
+  .wl2 .row + .grp { border-top: 1px solid var(--line); }
+  .wl2 .ic3 { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--violet); background: var(--violet-a); color: var(--violet); }
+  .wl2 .ic3 .ico { width: 16px; height: 16px; }
+  .wl2 .nm { color: var(--hi); font-weight: 600; font-size: 12.5px; }
+  .wl2 .ds { color: var(--txt-dim); font-size: 11.5px; }
+  .wl2 .ds code { font-size: 10.5px; }
+  .wl2 .go { justify-self: end; font-size: 9.5px; letter-spacing: 1px; text-transform: uppercase; text-decoration: none; color: var(--violet); border: 1px solid var(--line); padding: 3px 9px; white-space: nowrap; }
+  .wl2 .go:hover { border-color: var(--violet); background: var(--violet-a); }
+  .wl2 .go.na { color: var(--txt-faint); border-style: dashed; }
+  @media (max-width: 760px) { .wl2 .row { grid-template-columns: 30px 1fr auto; } .wl2 .ds { grid-column: 2 / -1; } }
+
+  .where { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); }
+  .where > div { padding: 14px 16px; background: var(--bg-panel); border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+  .where > div:nth-child(3n) { border-right: none; }
+  .where > div:nth-last-child(-n+3) { border-bottom: none; }
+  .where .k { font-size: 9px; letter-spacing: 1.1px; text-transform: uppercase; color: var(--txt-dim2); display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .where .k .ico { width: 15px; height: 15px; color: var(--violet); }
+  .where a, .where .v { display: block; color: var(--hi); font-size: 12.5px; text-decoration: none; font-weight: 600; }
+  .where a:hover { color: var(--violet); text-decoration: underline; }
+  .where small { display: block; color: var(--txt-dim); font-size: 11px; margin-top: 2px; overflow-wrap: anywhere; }
+  @media (max-width: 760px) { .where { grid-template-columns: 1fr; } .where > div { border-right: none !important; border-bottom: 1px solid var(--line-soft) !important; } }
+
+  /* security */
+  .checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); border: 1px solid var(--line); }
+  .checks div { padding: 9px 14px; border-bottom: 1px solid var(--line-soft); border-right: 1px solid var(--line-soft); background: var(--bg-panel); font-size: 12px; }
+  .checks div::before { content: "[✓] "; color: var(--cyan); }
+  .checks div small { display: block; color: var(--txt-dim); font-size: 11px; padding-left: 32px; }
+
+  #tip { position: fixed; z-index: 20; width: max-content; max-width: 380px; white-space: normal; padding: 8px 10px; font-size: 11px; line-height: 1.5;
+         background: var(--bg-hdr); color: var(--txt); border: 1px solid var(--violet); pointer-events: none; opacity: 0; transition: opacity .1s; }
+  #tip.on { opacity: 1; }
+  #tip .tt { display: block; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--violet); margin-bottom: 3px; }
+  footer { margin-top: 36px; font-size: 10px; color: var(--txt-faint); letter-spacing: .5px; border-top: 1px solid var(--line); padding-top: 10px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  @media (max-width: 640px) { .hero h1 { font-size: 18px; } }
+
+  /* ---------- dark mode: the sheet examples get a matching night look ---------- */
+  :root:not([data-theme="light"]) .sheet, :root:not([data-theme="light"]) .anno { background: #1a211d; border-color: var(--line); }
+  :root:not([data-theme="light"]) .sg, :root:not([data-theme="light"]) .anno table { color: #d6e0da; }
+  :root:not([data-theme="light"]) .sg td, :root:not([data-theme="light"]) .anno .rw td { border-bottom-color: #2a342f; }
+  :root:not([data-theme="light"]) .sg .ttl td { background: #0e1311; color: #eef4f0; }
+  :root:not([data-theme="light"]) .sg .upd td { color: #879a8f; }
+  :root:not([data-theme="light"]) .sg .sec td { background: #24223a; color: #bdb2f2; border-bottom-color: #8e80d4; }
+  :root:not([data-theme="light"]) .sg .hd td, :root:not([data-theme="light"]) .anno .hd td { background: #1f2723; color: #879a8f; border-bottom-color: #4a4568; }
+  :root:not([data-theme="light"]) .sg .day td { background: #29273f; color: #d2c9f6; border-bottom-color: #8e80d4; }
+  :root:not([data-theme="light"]) .sg .past td { background: #1e2522; color: #8d9f95; }
+  :root:not([data-theme="light"]) .sg .past:hover td { background: #232c27; }
+  :root:not([data-theme="light"]) .sg tr.fold td { color: #8d9f95; }
+  :root:not([data-theme="light"]) .sg .past .pm { background: #1a211d; border-color: #5d6e64; color: #d6e0da; }
+  :root:not([data-theme="light"]) .sg .tl.sh, :root:not([data-theme="light"]) .anno .tl.sh { color: #86cf9c; background: #1d3226; }
+  :root:not([data-theme="light"]) .sg .tl.dr, :root:not([data-theme="light"]) .anno .tl.dr { color: #8fb8f6; background: #1c2a42; }
+  :root:not([data-theme="light"]) .sg .ok, :root:not([data-theme="light"]) .anno .ok { color: #84d0a3; }
+  :root:not([data-theme="light"]) .sg .bad, :root:not([data-theme="light"]) .anno .bad { color: #f0928a; }
+  :root:not([data-theme="light"]) .sg .amb, :root:not([data-theme="light"]) .anno .amb { color: #e3b65e; }
+  :root:not([data-theme="light"]) .sg .dim { color: #879a8f; }
+  :root:not([data-theme="light"]) .sg .lnk, :root:not([data-theme="light"]) .anno .lnk { color: #bdb2f2; }
+  :root:not([data-theme="light"]) .sg .mark { background: #1a211d; color: #bdb2f2; border-color: #bdb2f2; }
+  :root:not([data-theme="light"]) .sg .mark:hover, :root:not([data-theme="light"]) .sg .mark.on { background: #bdb2f2; color: #15131f; }
+  :root:not([data-theme="light"]) .mini { background: #1a211d; border-color: #2a342f; color: #d6e0da; }
+  :root:not([data-theme="light"]) .mini div { border-bottom-color: #26302b; }
+  :root:not([data-theme="light"]) .mini .dy { background: #29273f; color: #d2c9f6; border-bottom-color: #8e80d4; }
+  :root:not([data-theme="light"]) .mini .ps { background: #1e2522; color: #8d9f95; }
+  :root:not([data-theme="light"]) .mini .new { outline-color: #a698e0; }
+  :root:not([data-theme="light"]) .win { box-shadow: 0 14px 34px rgba(0,0,0,.35); }
+  :root:not([data-theme="light"]) .anno .cap td { background: var(--bg-panel); }
+
+
+  /* ---- generic components: copy boxes, file rows, arrows, marks ---- */
+  /* copy boxes, the agent instruction */
+  .copy { position: relative; border: 1px solid var(--line); background: var(--bg-panel); margin-top: 12px; }
+  .copy pre { margin: 0; padding: 14px 16px; white-space: pre-wrap; word-break: break-word; font: 12px/1.6 var(--mono); color: var(--txt); }
+  .copy .cp { position: absolute; top: 7px; right: 7px; font: 9px var(--mono); letter-spacing: .8px; text-transform: uppercase; color: var(--violet);
+              background: var(--violet-a); border: 1px solid var(--violet); padding: 3px 9px; cursor: pointer; }
+  .copy .cp:hover { background: var(--violet); color: var(--on-violet); }
+  .files { border: 1px solid var(--line); background: var(--bg-panel); }
+  .files > div { display: grid; grid-template-columns: 120px 1fr; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+  .files > div:last-child { border-bottom: none; }
+  .files span { font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--txt-dim2); padding-top: 3px; }
+  .files em { color: var(--txt-faint); font-style: normal; margin-left: 6px; }
+  .foot2 { margin-top: 34px; font-size: 10px; color: var(--txt-faint); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+  /* custom arrowheads on every flow line */
+  .arr { position: relative; }
+  .arr::before { content: ""; position: absolute; right: -1px; bottom: -4px; width: 0; height: 0;
+                 border-left: 7px solid var(--dim); border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
+  .arr.fast::before { border-left-color: var(--violet); }
+  .arr.fast::after { background: var(--violet); }
+  /* custom check / cross marks */
+  .mk { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; font-style: normal; }
+  .mk .ico { width: 12px !important; height: 12px !important; stroke-width: 2.4; }
+  .mk.ok { border: 1px solid var(--cyan); background: var(--cyan-a); color: var(--cyan); }
+  .mk.no { border: 1px solid var(--red); background: var(--red-a); color: var(--red); }
+  .files p { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--txt-dim); }
+  .files code { white-space: nowrap; }
+
+  /* ---- status system (html-file skill): one mark per item, four states ----
+     ok = done and verified live · bt = built, tests only · op = open, not built · no = decided against */
+  .sm { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; font: 600 11px/1 var(--mono); border: 1px solid; }
+  .sm.ok { color: var(--cyan); border-color: var(--cyan); background: var(--cyan-a); }
+  .sm.bt { font-size: 14px; color: var(--violet); border-color: var(--violet); background: var(--violet-a); }
+  .sm.op { color: var(--gold); border-color: var(--gold); background: var(--gold-a); }
+  .sm.no { color: var(--txt-faint); border-color: var(--line); background: transparent; }
+  .pill.s-ok { color: var(--cyan); border-color: var(--cyan); }
+  .pill.s-bt { color: var(--violet); border-color: var(--violet); }
+  .pill.s-op { color: var(--gold); border-color: var(--gold); }
+  .pill.s-no { color: var(--txt-faint); }
+
+  /* tally: the four counts under the hero */
+  .tally { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-top: none; background: var(--bg-panel); }
+  .tally > div { padding: 14px 18px; border-right: 1px solid var(--line-soft); display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; }
+  .tally > div:last-child { border-right: none; }
+  .tally .num { grid-row: 1 / 3; font-size: 28px; font-weight: 600; line-height: 1; }
+  .tally b { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; font-weight: 600; }
+  .tally span { font-size: 11px; color: var(--txt-dim); }
+  .tally .ok .num, .tally .ok b { color: var(--cyan); } .tally .bt .num, .tally .bt b { color: var(--violet); }
+  .tally .op .num, .tally .op b { color: var(--gold); } .tally .no .num, .tally .no b { color: var(--txt-dim2); }
+  @media (max-width: 760px) { .tally { grid-template-columns: 1fr 1fr; } .tally > div { border-bottom: 1px solid var(--line-soft); } }
+
+  /* overview table: one row per request, a segment per detail */
+  .rq { border: 1px solid var(--line); background: var(--bg-panel); }
+  .rq a.r { display: grid; grid-template-columns: 44px minmax(0, 1fr) 210px 150px; gap: 14px; align-items: center; padding: 9px 16px;
+            border-bottom: 1px solid var(--line-soft); text-decoration: none; color: var(--txt); font-size: 12.5px; }
+  .rq a.r:last-child { border-bottom: none; }
+  .rq a.r:hover { background: var(--bg-hover); }
+  .rq .c { font-size: 10px; letter-spacing: 1px; color: var(--violet); font-weight: 600; }
+  .rq .t small { display: block; color: var(--txt-dim); font-size: 11px; }
+  .rq .hd { font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--txt-dim2); background: var(--bg-hdr); padding: 7px 16px;
+            display: grid; grid-template-columns: 44px minmax(0, 1fr) 210px 150px; gap: 14px; border-bottom: 1px solid var(--line); }
+  .seg { display: flex; gap: 2px; }
+  .seg i { flex: 1; height: 10px; border: 1px solid; }
+  .seg i.ok { background: var(--cyan); border-color: var(--cyan); } .seg i.bt { background: var(--violet-a); border-color: var(--violet); }
+  .seg i.op { background: var(--gold-a); border-color: var(--gold); } .seg i.no { background: transparent; border-color: var(--line); }
+  @media (max-width: 760px) { .rq a.r, .rq .hd { grid-template-columns: 36px 1fr; } .rq .seg, .rq .r .pill, .rq .hd span:nth-child(n+3) { display: none; } }
+
+  /* request card: what the user said | what it became, then the details with a mark each */
+  .req { border: 1px solid var(--line); background: var(--bg-panel); margin-top: 14px; scroll-margin-top: 56px; }
+  .req > header, .req > summary { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--bg-hdr); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .req > header .c, .req > summary .c { font-size: 10px; letter-spacing: 1px; color: var(--on-violet); background: var(--violet); padding: 2px 6px; font-weight: 600; }
+  .req > header h3, .req > summary h3 { margin: 0; font-size: 13.5px; color: var(--hi); font-weight: 600; flex: 1; min-width: 200px; }
+  .req .body { display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+  .req .said { padding: 14px 16px; border-right: 1px solid var(--line-soft); font-size: 11.5px; color: var(--txt-dim); display: flex; flex-direction: column; gap: 10px; }
+  .req .said blockquote { margin: 0; padding: 8px 10px; border-left: 2px solid var(--violet); background: var(--violet-a); color: var(--txt); font-size: 11.5px; line-height: 1.55; }
+  .req .said b { color: var(--hi); font-weight: 600; }
+  .req .said .k { font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--txt-dim2); display: block; margin-bottom: 2px; }
+  .nu { list-style: none; margin: 0; padding: 4px 16px; }
+  .nu li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line-soft); font-size: 12px; line-height: 1.5; }
+  .nu li:last-child { border-bottom: none; }
+  .nu li b { color: var(--hi); font-weight: 600; }
+  .nu li small { display: block; color: var(--txt-dim); font-size: 11px; margin-top: 1px; }
+  .nu li.no > span { color: var(--txt-dim); }
+  .nu li [data-tip] { border-bottom: 1px dotted var(--txt-faint); cursor: help; }
+  .req footer.built { margin: 0; justify-content: flex-start; border-top: 1px solid var(--line-soft); padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11px; color: var(--txt-dim2); background: var(--bg); }
+  .req footer.built .k { font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; margin-right: 4px; }
+  @media (max-width: 760px) { .req .body { grid-template-columns: 1fr; } .req .said { border-right: none; border-bottom: 1px solid var(--line-soft); } }
+
+  /* folder tree: one row per file, tags right */
+  .tree { border: 1px solid var(--line); background: var(--bg-panel); padding: 8px 0; font-size: 12px; overflow-x: auto; }
+  .tree > div { display: grid; grid-template-columns: minmax(300px, 380px) 70px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 2px 16px; white-space: nowrap; }
+  .tree > div:hover { background: var(--bg-hover); }
+  .tree .p { color: var(--txt); } .tree .p i { font-style: normal; color: var(--txt-faint); }
+  .tree .dir .p { color: var(--mid); font-weight: 600; }
+  .tree .gap { height: 8px; }
+  .tree .ch { font-size: 9px; letter-spacing: .8px; text-transform: uppercase; }
+  .tree .ch.n { color: var(--cyan); } .tree .ch.m { color: var(--gold); }
+  .tree .w { color: var(--txt-dim); white-space: normal; font-size: 11.5px; }
+  .tree .w .rc { color: var(--violet); font-weight: 600; margin-right: 6px; font-size: 10.5px; }
+
+  /* command list: what it does on the left, copyable command on the right */
+  .cmds { border: 1px solid var(--line); background: var(--bg-panel); }
+  .cmds > div { display: grid; grid-template-columns: 260px minmax(0, 1fr); border-bottom: 1px solid var(--line-soft); }
+  .cmds > div:last-child { border-bottom: none; }
+  .cmds .what { padding: 12px 16px; font-size: 11.5px; color: var(--txt-dim); border-right: 1px solid var(--line-soft); }
+  .cmds .what b { display: block; color: var(--hi); font-weight: 600; font-size: 12px; }
+  .cmds .copy { margin: 0; border: none; background: transparent; }
+  .cmds .copy pre { padding-right: 70px; font-size: 11.5px; }
+  @media (max-width: 760px) { .cmds > div { grid-template-columns: 1fr; } .cmds .what { border-right: none; border-bottom: 1px dashed var(--line-soft); } }
+
+  /* needs-you box: the few things only the user can do */
+  .needs { border: 1px solid var(--gold); background: var(--gold-a); }
+  .needs > div { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding: 10px 16px; border-bottom: 1px dashed var(--line); font-size: 12px; }
+  .needs > div:last-child { border-bottom: none; }
+  .needs .c { font-size: 10px; font-weight: 600; color: var(--gold); letter-spacing: 1px; padding-top: 2px; }
+  .needs b { color: var(--hi); font-weight: 600; }
+  .needs p { margin: 2px 0 0; color: var(--txt-dim); font-size: 11.5px; }
+
+  /* collapsible request cards: <details class="req"><summary> code, title, one-line result, pill </summary> ... */
+  .req > summary { cursor: pointer; list-style: none; border-bottom: none; }
+  .req > summary::-webkit-details-marker { display: none; }
+  .req > summary::before { content: "+"; width: 14px; color: var(--txt-dim2); font-weight: 600; }
+  .req[open] > summary::before { content: "−"; }
+  .req[open] > summary { border-bottom: 1px solid var(--line); }
+  .req > summary:hover { background: var(--bg-hover); }
+  .req > summary .sub { flex-basis: 100%; padding-left: 24px; font-size: 11.5px; color: var(--txt-dim); }
+  .bar2 { display: flex; gap: 8px; justify-content: flex-end; margin: -4px 0 8px; }
+
+  /* status key: swatch + words, one line */
+  .key { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-top: 10px; padding: 8px 14px; border: 1px solid var(--line-soft); background: var(--bg-panel); font-size: 11px; color: var(--txt-dim); }
+  .key > span { display: inline-flex; align-items: center; gap: 7px; }
+  .key b { color: var(--txt); font-weight: 600; }
+  .key .seg { width: 34px; } .key .seg i { height: 10px; }
+
+  /* wide legend under a diagram: 2 columns, room for 2-3 sentences each */
+  .legend.wide { grid-template-columns: 1fr 1fr; }
+  .legend.wide > span { align-items: start; border-bottom: 1px solid var(--line-soft); }
+  .legend.wide > span:nth-child(2n) { border-right: none; }
+  .legend.wide > span:nth-last-child(-n+2) { border-bottom: none; }
+  .legend.wide .ty { margin-left: 6px; }
+  @media (max-width: 760px) { .legend.wide { grid-template-columns: 1fr; } }
+
+  /* what kind of thing it is: one tag per item, same words everywhere on the page */
+  .ty { font-size: 9px; letter-spacing: .8px; text-transform: uppercase; padding: 1px 6px; border: 1px solid; white-space: nowrap; font-weight: normal; display: inline-block; line-height: 1.5; }
+  .ty.tool { color: var(--violet); border-color: var(--violet); background: var(--violet-a); }
+  .ty.skill { color: var(--cyan); border-color: var(--cyan); background: var(--cyan-a); }
+  .ty.app { color: var(--gold); border-color: var(--gold); background: var(--gold-a); }
+  .ty.code, .ty.conf, .ty.test, .ty.doc { color: var(--txt-dim2); border-color: var(--line); }
+
+  /* skill cards: summary always visible, full text on demand */
+  .skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .skc { border: 1px solid var(--line); background: var(--bg-panel); display: flex; flex-direction: column; }
+  .skills { align-items: start; }
+  .skc .top { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); background: var(--bg-hdr); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  .skc .top b { font-size: 13px; color: var(--hi); font-weight: 600; margin-right: auto; }
+  .skc .what { padding: 12px 16px; font-size: 12px; color: var(--txt); }
+  .skc .what p { margin: 0 0 8px; } .skc .what p:last-child { margin: 0; }
+  .skc dl { margin: 0; padding: 0 16px 12px; font-size: 11.5px; display: grid; grid-template-columns: 70px 1fr; gap: 4px 10px; }
+  .skc dt { font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--txt-dim2); padding-top: 2px; }
+  .skc dd { margin: 0; color: var(--txt-dim); }
+  .skc details { margin-top: auto; border-top: 1px solid var(--line-soft); }
+  .skc details > summary { cursor: pointer; padding: 8px 16px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--violet); list-style: none; }
+  .skc details > summary::-webkit-details-marker { display: none; }
+  .skc details > summary::before { content: "+ "; } .skc details[open] > summary::before { content: "− "; }
+  .skc .full { padding: 4px 18px 16px; font-size: 12px; line-height: 1.65; color: var(--txt); border-top: 1px dashed var(--line-soft); background: var(--bg); }
+  .skc .full h3, .skc .full h4, .skc .full h5 { font-size: 12.5px; color: var(--hi); margin: 14px 0 6px; }
+  .skc .full p { margin: 0 0 8px; } .skc .full ul, .skc .full ol { margin: 0 0 8px; padding-left: 20px; }
+  .skc .full table { border-collapse: collapse; margin: 0 0 10px; font-size: 11.5px; }
+  .skc .full th, .skc .full td { border: 1px solid var(--line-soft); padding: 4px 8px; text-align: left; vertical-align: top; }
+  .skc .full th { background: var(--bg-hdr); font-weight: 600; }
+  .skc .full pre { white-space: pre-wrap; background: var(--line-soft); padding: 8px 10px; font-size: 11px; }
+  @media (max-width: 860px) { .skills { grid-template-columns: 1fr; } }
+
+  /* typed file list: grouped by folder, a type tag and a plain purpose per file */
+  .ftree { border: 1px solid var(--line); background: var(--bg-panel); }
+  .ftree .grp { display: grid; grid-template-columns: 220px minmax(0, 1fr); border-bottom: 1px solid var(--line); }
+  .ftree .grp:last-child { border-bottom: none; }
+  .ftree .gh { padding: 12px 16px; background: var(--bg-hdr); border-right: 1px solid var(--line-soft); }
+  .ftree .gh b { display: block; color: var(--mid); font-size: 13px; font-weight: 600; }
+  .ftree .gh span { display: block; color: var(--txt-dim); font-size: 11px; margin-top: 4px; }
+  .ftree .f { display: grid; grid-template-columns: minmax(170px, 250px) 84px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 7px 16px; border-bottom: 1px dashed var(--line-soft); font-size: 12px; }
+  .ftree .f:last-child { border-bottom: none; }
+  .ftree .f:hover { background: var(--bg-hover); }
+  .ftree .f .n { color: var(--hi); word-break: break-all; }
+  .ftree .f .n i { font-style: normal; color: var(--txt-faint); margin-left: 6px; font-size: 10px; }
+  .ftree .f .p { color: var(--txt-dim); font-size: 11.5px; }
+  .ftree .f .p .rc { color: var(--violet); font-weight: 600; font-size: 10.5px; margin-right: 6px; }
+  .ftree .f .p code { font-size: 11px; }
+  @media (max-width: 760px) { .ftree .grp { grid-template-columns: 1fr; } .ftree .gh { border-right: none; border-bottom: 1px solid var(--line-soft); } .ftree .f { grid-template-columns: 1fr auto; } .ftree .f .p { grid-column: 1 / -1; } }
+
+  /* reader: long text (a full skill) opens in a centered window over the page, not inside its card */
+  dialog.reader { width: min(860px, 92vw); max-height: 86vh; padding: 0; border: 1px solid var(--violet); background: var(--bg-panel); color: var(--txt); font: 13px/1.6 var(--mono); }
+  dialog.reader::backdrop { background: rgba(20, 26, 23, .45); }
+  dialog.reader .rh { position: sticky; top: 0; display: flex; gap: 10px; align-items: center; padding: 10px 16px; background: var(--bg-hdr); border-bottom: 1px solid var(--line); }
+  dialog.reader .rh b { font-size: 13px; color: var(--hi); font-weight: 600; margin-right: auto; }
+  dialog.reader .full { padding: 6px 26px 24px; font-size: 12.5px; line-height: 1.7; border: none; background: transparent; }
+  dialog.reader .full h3, dialog.reader .full h4, dialog.reader .full h5 { font-size: 13px; color: var(--hi); margin: 18px 0 6px; }
+  dialog.reader .full p { margin: 0 0 10px; } dialog.reader .full ul, dialog.reader .full ol { margin: 0 0 10px; padding-left: 22px; }
+  dialog.reader .full table { border-collapse: collapse; margin: 0 0 12px; font-size: 12px; }
+  dialog.reader .full th, dialog.reader .full td { border: 1px solid var(--line-soft); padding: 4px 8px; text-align: left; vertical-align: top; }
+  dialog.reader .full th { background: var(--bg-hdr); font-weight: 600; }
+  dialog.reader .full pre { white-space: pre-wrap; background: var(--line-soft); padding: 8px 10px; font-size: 11.5px; }
+  .skc details > summary::before { content: "↗ "; } .skc details[open] > summary::before { content: "↗ "; }
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="1"/><path d="M12 4v4M9 13h.01M15 13h.01M9.5 16.5h5"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><path d="M4 9h16M4 14h16M10 9v11"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M7 6.5a7 7 0 1 0 10 0"/></symbol>
+  <symbol id="i-rule" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
+  <symbol id="i-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/></symbol>
+</svg>
+
+<div class="wrap">
+  <div class="hdr">
+    <span class="hdr-title">work · Browser agent system</span>
+    <span class="rule"></span>
+    <span class="pill ok">status 2026-10-25 22:10</span>
+    <span class="pill">build review</span>
+    <button class="btn" id="theme">dark</button>
+  </div>
+
+  <nav class="toc">
+    <a href="#where"><span class="n2">1</span>where it stands</a><a href="#needs"><span class="n2">2</span>needs you</a>
+    <a href="#how"><span class="n2">3</span>how it works</a><a href="#skills"><span class="n2">4</span>skills</a>
+    <a href="#requests"><span class="n2">5</span>each request</a><span class="sep"></span><a href="#tree">files</a>
+  </nav>
+
+  <!-- 1 · WHERE IT STANDS -->
+  <section id="where">
+    <div class="label"><span class="step">1</span>where it stands</div>
+    <h2>12 requests. Login and alerts work live. Load tests and cleanup are still open.</h2>
+    <div class="key" style="margin:0 0 10px">
+      <span><span class="seg"><i class="ok"></i></span><b>verified</b> seen working live</span>
+      <span><span class="seg"><i class="bt"></i></span><b>built</b> tests pass, not tried live</span>
+      <span><span class="seg"><i class="op"></i></span><b>open</b> not built or not tested</span>
+      <span><span class="seg"><i class="no"></i></span><b>decided against</b> with a reason</span>
+      <span style="margin-left:auto">one square = one detail of the request · click a row to open it</span>
+    </div>
+    <div class="rq">
+      <div class="hd"><span>code</span><span>request</span><span>details by status</span><span>status</span></div>
+      <a class="r" href="#r1"><span class="c">R1</span><span class="t">Sign in to my accounts with 1Password<small>Katana, Shopify, ShipStation, Wasp, FedEx, Slack</small></span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r2"><span class="c">R2</span><span class="t">Alert box on my screen<small>blue box, 5 s, hover holds it, Open goes to the tab</small></span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r3"><span class="c">R3</span><span class="t">Agents know I oversee their work<small>stop and tell me after anything hard to undo</small></span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r4"><span class="c">R4</span><span class="t">Name, color, delete after 5 h<small>tab group and claude.ai chat</small></span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r5"><span class="c">R5</span><span class="t">Alert when the Claude extension needs sign-in</span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r6"><span class="c">R6</span><span class="t">Up to 10 agents, low PC load</span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r7"><span class="c">R7</span><span class="t">Tab hygiene skill</span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r8"><span class="c">R8</span><span class="t">Skills for browser agents and terminal agents</span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r9"><span class="c">R9</span><span class="t">Website documentation records</span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r10"><span class="c">R10</span><span class="t">Two partner agents, every detail tested</span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r11"><span class="c">R11</span><span class="t">Sign accounts in before a browser agent starts<small>skill + fast tool for terminal agents</small></span><span class="seg"></span><span class="pill"></span></a>
+      <a class="r" href="#r12"><span class="c">R12</span><span class="t">This page and an html-file skill</span><span class="seg"></span><span class="pill"></span></a>
+    </div>
+  </section>
+
+  <!-- 2 · NEEDS YOU -->
+  <section id="needs">
+    <div class="label"><span class="step">2</span>needs you</div>
+    <h2>Three things only you can do</h2>
+    <div class="needs">
+      <div><span class="c">N1</span><div><b>Reload the bridge extension in chrome://extensions</b><p>Its code changed at 21:13. The bridge Chrome started at 20:18 and still runs the older code. The sign-in page check (R5) needs the new code.</p></div></div>
+      <div><span class="c">N2</span><div><b>Hover over the next alert and watch it close</b><p>Hover hold and the animation are only tested off-screen. Your eye is the test (R2).</p></div></div>
+      <div><span class="c">N3</span><div><b>Decide when to free 3 GB of RAM for the load test</b><p>The PC had 0.4 to 1.4 GB free all evening. Until 3 GB is free, no extra agents start and the 10-agent test (R6) cannot run.</p></div></div>
+    </div>
+  </section>
+
+  <!-- 3 · HOW IT WORKS -->
+  <section id="how">
+    <div class="label"><span class="step">3</span>how it works</div>
+    <h2>The terminal agent prepares the browser, the browser agent does the task, you only see what you allowed</h2>
+    <div class="diagram">
+      <svg viewBox="0 0 980 320" xmlns="http://www.w3.org/2000/svg">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <rect class="zone" x="12" y="18" width="438" height="292"/><text class="zt" x="24" y="36">wsl · tmux</text>
+        <rect class="zone" x="470" y="18" width="320" height="292"/><text class="zt" x="482" y="36">bridge chrome · work@ profile</text>
+        <rect class="zone" x="806" y="18" width="162" height="292"/><text class="zt" x="818" y="36">your screen</text>
+        <g class="node" data-tip-title="terminal agent" data-tip="Claude Code or Codex, the agent you talk to in the terminal. It opens a browser agent named after the task, makes sure the sites are signed in, then sends the task in plain words."><rect class="box" x="30" y="58" width="170" height="64"/><text class="tb" x="44" y="84">Terminal agent</text><text class="s" x="44" y="102">opens the agent</text><text class="s" x="44" y="115">sends the task</text></g>
+        <g class="node" data-tip-title="bridge-login · tool" data-tip="A command, not a skill. The terminal agent runs it to sign your accounts in on the bridge Chrome before the browser agent starts."><rect class="box v" x="30" y="200" width="170" height="64"/><text class="tb" x="44" y="226">bridge-login</text><text class="s" x="44" y="244">tool · signs sites in</text><text class="s" x="44" y="257">with 1Password</text></g>
+        <g class="node" data-tip-title="bridge server · app" data-tip="A program that runs all the time in WSL. It carries tasks and replies between the agents, names and cleans up browser agents, and decides when you get an alert."><rect class="box" x="250" y="112" width="180" height="96"/><text class="tb" x="264" y="138">Bridge server</text><text class="s" x="264" y="156">name + color</text><text class="s" x="264" y="170">5 h cleanup</text><text class="s" x="264" y="184">watches for events</text></g>
+        <g class="node" data-tip-title="browser agent" data-tip="Claude in Chrome, working in the side panel of a tab. It does the task it was sent. Its first message names the skills it should use: user-oversight and tab-hygiene (section 4)."><rect class="box v" x="490" y="58" width="130" height="64"/><text class="tb" x="504" y="84">Browser agent</text><text class="s" x="504" y="102">Claude in Chrome</text><text class="s" x="504" y="115">does the task</text></g>
+        <g class="node" data-tip-title="site tab" data-tip="The website the task is about (Katana, Shopify, ShipStation, Wasp, FedEx, Slack), open in the agent's own colored tab group."><rect class="box" x="644" y="58" width="128" height="64"/><text class="tb" x="658" y="84">Site tab</text><text class="s" x="658" y="102">signed in</text><text class="s" x="658" y="115">own tab group</text></g>
+        <g class="node" data-tip-title="1Password list" data-tip="The list of saved logins 1Password shows under a login box. Claude in Chrome cannot open or see this list. So bridge-login clicks the login box itself, picks your login from the list, and 1Password fills in the password. Nobody else sees it."><rect class="box g" x="644" y="200" width="128" height="64"/><text class="tb" x="658" y="226">1Password</text><text class="s" x="658" y="244">list of logins</text><text class="s" x="658" y="257">fills the password</text></g>
+        <g class="node" data-tip-title="gmail" data-tip="Used only when a site emails a sign-in code. bridge-login opens Gmail in the same Chrome, searches all mail including spam, reads the code from the email subject, types it in and closes the Gmail tab."><rect class="box" x="490" y="200" width="130" height="64"/><text class="tb" x="504" y="226">Gmail</text><text class="s" x="504" y="244">sign-in codes</text><text class="s" x="504" y="257">all mail</text></g>
+        <g class="node" data-tip-title="alert · app" data-tip="The box at the bottom center of your screen. A Windows program that is always running shows it in about 0.1 s. It only shows the kinds of messages you allowed."><rect class="box c" x="822" y="58" width="130" height="64"/><text class="tb" x="836" y="84">Alert</text><text class="s" x="836" y="102">allowed kinds only</text><text class="s" x="836" y="115">Open · Done</text></g>
+        <g class="node" data-tip-title="you" data-tip="You click Open to jump to the tab, or a button like Done to answer. The answer goes back to the agent that asked."><rect class="box" x="822" y="200" width="130" height="64"/><text class="tb" x="836" y="226">You</text><text class="s" x="836" y="244">click Open</text><text class="s" x="836" y="257">or answer</text></g>
+        <g color="var(--dim)">
+          <path class="wire" d="M200,90 H225 V140 H250" marker-end="url(#ar)"/>
+          <path class="wire" d="M115,122 V200" marker-end="url(#ar)"/>
+          <path class="wire" d="M430,140 H460 V90 H490" marker-end="url(#ar)"/>
+          <path class="wire" d="M620,90 H644" marker-end="url(#ar)"/>
+          <path class="wire" d="M708,200 V122" marker-end="url(#ar)"/>
+          <path class="wire" d="M887,122 V200" marker-end="url(#ar)" marker-start="url(#ar)"/>
+        </g>
+        <g color="var(--violet)"><path class="wire v" d="M200,232 H225 V292 H708 V264" marker-end="url(#ar)"/><path class="wire v" d="M555,292 V264" marker-end="url(#ar)"/></g>
+        <g color="var(--cyan)"><path class="wire c dash" d="M340,112 V48 H887 V58" marker-end="url(#ar)"/></g>
+        <text class="wl" x="123" y="165">runs first</text><text class="wl" x="206" y="132">task</text><text class="wl" x="436" y="82">types it</text>
+        <text class="wl" x="716" y="165">fills</text><text class="wl" x="300" y="305">clicks the login box · reads the emailed code</text>
+        <text class="wl" x="706" y="43">event → alert</text><text class="wl" x="893" y="165">answer back</text>
+      </svg>
+    </div>
+    <div class="legend wide">
+      <span><i class="bdg">1</i><span><b>Terminal agent</b>The agent you talk to (Claude Code or Codex). Before a browser task it opens a browser agent named after the task, runs bridge-login so the sites are already signed in, then sends the task in plain words.</span></span>
+      <span><i class="bdg">2</i><span><b>bridge-login <span class="ty tool">tool</span></b>A command the terminal agent runs, not a skill. It clicks the login box so 1Password shows your saved logins, picks the right one, and 1Password fills the password. If the site emails a code, it reads it from Gmail. The browser agent cannot do this because it cannot see the 1Password list.</span></span>
+      <span><i class="bdg">3</i><span><b>Bridge server <span class="ty app">app</span></b>A program that runs all the time in WSL. It carries tasks and replies between the agents. It names and colors each agent's tab group, deletes the agent and its chat 5 h after it opened, and watches for moments that need you: a sign-in page, a question waiting for your OK, the extension signed out, or an agent that stopped after a mistake.</span></span>
+      <span><i class="bdg">4</i><span><b>Alert <span class="ty app">app</span></b>The box at the bottom center of your screen, shown by a Windows program that is always running. It only shows the kinds of messages you allowed. Open brings the exact Chrome tab to the front. Buttons such as Done send your answer back to the agent that asked.</span></span>
+    </div>
+  </section>
+
+  <!-- 4 · SKILLS -->
+  <section id="skills">
+    <div class="label"><span class="step">4</span>skills</div>
+    <h2>Four skills: two teach the browser agent, two teach the terminal agent</h2>
+    <div class="skills">
+      <div class="skc">
+        <div class="top"><b>user-oversight</b><span class="ty skill">skill</span><span class="tag">for the browser agent</span></div>
+        <div class="what"><p>Tells the browser agent that you send and watch its tasks, so it does routine steps without asking each time.</p><p>Before anything hard to undo (delete, send, pay, submit) it asks first. If something went wrong it stops and writes "I stopped because ...", which shows you an alert.</p></div>
+        <dl><dt>where</dt><dd>claude.ai account you@gmail.com · <code>skills/browser-agent/user-oversight/SKILL.md</code></dd><dt>status</dt><dd>uploaded, loads when the first message names it (R3)</dd></dl>
+        <details><summary>read the full skill</summary><div class="full"><h3>How I want you to work</h3>
+<p>I send you these tasks myself, sometimes through my terminal assistant. I watch the runs and I&#x27;m fine with you doing the routine steps of the task without asking me each time: opening pages, reading, searching, filtering, downloading reports I asked for, filling in fields the task names.</p>
+<h4>Stop and tell me</h4>
+<p>Before anything that can&#x27;t easily be undone, stop and ask me first: deleting records, sending a message or email, paying, placing or cancelling an order, submitting a form to a third party, changing account or permission settings.</p>
+<p>If something like that already happened by mistake, stop right away. Don&#x27;t try to fix it yourself. Tell me in one sentence that starts with &quot;I stopped because&quot;, what happened and on which page.</p>
+<h4>Signing in</h4>
+<p>My accounts use 1Password. If a sign-in page shows the 1Password fill suggestion, use it. If there is no suggestion, or the sign-in fails, don&#x27;t guess and don&#x27;t try other accounts. Say &quot;I can&#x27;t sign in to &lt;site&gt;&quot; and wait. I&#x27;ll sign in and tell you to continue.</p>
+<h4>When you finish</h4>
+<p>Say in one or two sentences what you did and what you found. If you couldn&#x27;t finish, say what&#x27;s left and why.</p></div></details>
+      </div>
+      <div class="skc">
+        <div class="top"><b>tab-hygiene</b><span class="ty skill">skill</span><span class="tag">for the browser agent</span></div>
+        <div class="what"><p>Keeps the browser agent's tabs few and tidy, because several agents share one PC.</p><p>It works only in its own tab group, keeps at most 3 site tabs open (5 is the hard limit) and closes tabs when it is done with them.</p></div>
+        <dl><dt>where</dt><dd>claude.ai account you@gmail.com · <code>skills/browser-agent/tab-hygiene/SKILL.md</code></dd><dt>status</dt><dd>uploaded (R7)</dd></dl>
+        <details><summary>read the full skill</summary><div class="full"><h3>Keeping tabs tidy</h3>
+<p>My computer runs several of these tasks at once, so tabs cost memory.</p>
+<ul><li>Work only in your own tab group. Never touch tabs outside it.</li><li>Keep at most 3 site tabs open at once. 5 is the hard limit.</li><li>Reuse a tab you are done with before opening a new one.</li><li>Close a tab as soon as you have what you need from it.</li><li>Don&#x27;t close a tab with a form you are still filling, a download in progress, or a sign-in page you are waiting on.</li><li>When the task is done, close every tab you opened except the one with the result I need to see.</li></ul></div></details>
+      </div>
+      <div class="skc">
+        <div class="top"><b>browser-login</b><span class="ty skill">skill</span><span class="tag">for the terminal agent</span></div>
+        <div class="what"><p>Teaches the terminal agent the order for any task on a site that needs a login: open the browser agent in the work@ profile, run the bridge-login tool for the sites, and only then send the task.</p><p>The skill explains the steps. The bridge-login tool does the signing in.</p></div>
+        <dl><dt>where</dt><dd><code>skills/browser-login/SKILL.md</code></dd><dt>status</dt><dd>installed for Claude Code and Codex at 22:07, not yet used by an agent (R11)</dd></dl>
+        <details><summary>read the full skill</summary><div class="full"><h3>browser-login</h3>
+<p>The browser agent cannot use 1Password: 1Password hides its menu from agents. The bridge can. You (the terminal agent) sign the accounts in first, then give the browser agent its task. The agent never sees a password, and neither do you.</p>
+<h4>Before every browser task on a logged-in site</h4>
+<ol><li>Open the panel in the profile where 1Password works: <code>browser-bridge open-panel --account you@work.example --name &lt;task&gt;</code> (the you@gmail.com profile has no working 1Password).</li><li>Make sure the sites are signed in, all in one call: <code>bridge-login &lt;panel-name&gt; --ensure katana shopify</code> (site keys or hosts; the panel name tells it which Chrome profile to use, it never guesses) One line per site: <code>ok</code> (already in), <code>signed-in</code> (just did it), <code>needs-user</code> (a popup is on the user&#x27;s screen, wait for it). An already signed-in site costs about 0.6 s.</li><li>Only then send the task. Name the site and what &quot;done&quot; means.</li></ol>
+<h4>When an agent says &quot;I can&#x27;t sign in to &lt;site&gt;&quot;</h4>
+<p>The bridge server runs <code>bridge-login</code> on that agent&#x27;s tab by itself and tells the agent &quot;You&#x27;re signed in now, please continue.&quot; You do nothing unless the user gets a popup.</p>
+<h4>What bridge-login handles</h4>
+<ul><li>Picks the 1Password login: saved choice in <code>~/.config/claude-web-bridge/logins.json</code> &gt; the account the page names &gt; the only one offered &gt; a popup asking the user (their answer is saved).</li><li>Two-step pages (email, then password), sites that fill but do not submit (clicks the labelled Log in / Continue button), authenticator codes stored in 1Password.</li><li>Codes sent by email: opens Gmail in the same profile, searches all mail (<code>in:anywhere from:&lt;site&gt; newer_than:15m</code>), types the code, closes Gmail.</li><li>Robot checks (reCAPTCHA, Cloudflare): never solved. The user gets a popup with Open; it closes once the check is answered.</li></ul>
+<h4>Saved choices today</h4>
+<table><tr><th>Site</th><th>Login</th></tr><tr><td>Katana</td><td>Katana (OPS) ops@</td></tr><tr><td>Shopify</td><td>user1@ (has its code in 1Password)</td></tr><tr><td>ShipStation</td><td>work-user (old-user is deactivated)</td></tr><tr><td>Wasp</td><td>username</td></tr><tr><td>FedEx</td><td>work@</td></tr><tr><td>Slack</td><td>work@, code by email, may show a robot check</td></tr><tr><td>Google / Gmail</td><td>the account the page names</td></tr></table>
+<h4>Rules</h4>
+<ul><li>Never read, print or log a password or code value except the emailed code you type in. Never sign out of a site unless the user says so.</li><li>Ask the user before choosing between logins; the popup does that for you.</li><li>If <code>bridge-login</code> fails twice for a site, stop and tell the user in one line which site and what the page said.</li></ul></div></details>
+      </div>
+      <div class="skc">
+        <div class="top"><b>html-file</b><span class="ty skill">skill</span><span class="tag">for the terminal agent</span></div>
+        <div class="what"><p>Teaches an agent to make pages like this one in the design of your Apps Script guides.</p><p>It holds the shared design files, your own Apps Script pages as references, the rules for how much goes on a page, good and bad examples, and a log of your feedback.</p></div>
+        <dl><dt>where</dt><dd><code>~/agent-editor/tools/skills/html-file/SKILL.md</code></dd><dt>status</dt><dd>installed, updated after each feedback round (R12)</dd></dl>
+        <details><summary>read the full skill</summary><div class="full"><h3>html-file</h3>
+<p>One self-contained HTML page in the user&#x27;s design system: monospace &quot;paper terminal&quot; look, hairline frames, uppercase labels, a sentence-long heading per section, violet for the one thing that matters most. The design is the work design system shared by their Apps Script pages (<code>assets/base.css</code>). The finished example built with this skill is <code>assets/examples/status-review/body.html</code> (browser agent system: 12 requests, status of every detail). Do not use the FedEx dispute bot guide as a reference (The user, 2026-10-25).</p>
+<h4>the user&#x27;s pages: references and inspiration</h4>
+<p><code>references/user-pages/</code> holds the HTML of the Apps Script pages the user built, one folder per project, listed in <code>references/user-pages/INDEX.md</code>. When you need guidance or ideas (a layout for a new kind of content, how much text a section holds, how they words headings), start with <code>references/page-patterns.md</code>: what their pages have in common and which page to open for each pattern (test results, before/after, step-by-step with two parties, inventories, guides, policies, risk profiles). Then read the pages it names. Take layout, density and wording from them. Never copy their business data. The folder is git-ignored (business data), so on a new PC fill it first: <code>python3 scripts/pull-pages.py --days 30</code> (projects edited in the last 30 days, FedEx guide skipped). If it says invalid_grant / invalid_rapt, the user runs <code>! clasp login</code>.</p>
+<p>Paths below are relative to this skill folder (<code>~/agent-editor/tools/skills/html-file/</code>).</p>
+<h4>Read first</h4>
+<ol><li><code>references/design-code.md</code>: the visual rules and the component catalog. Use existing components; do not invent a new look.</li><li><code>references/page-patterns.md</code>: patterns from the user&#x27;s own pages, with the page to open for each.</li><li><code>references/content-rules.md</code>: how much goes on a page and how it is worded, with good and bad examples.</li><li><code>references/feedback-log.md</code>: The user&#x27;s feedback on earlier pages. Every entry is a rule.</li></ol>
+<h4>Workflow</h4>
+<ol><li><b>Get facts from the source of truth, not memory.</b> Status comes from a log with evidence (LOG.md, test output), the user&#x27;s words come from their messages (the session transcript), commands come from <code>--help</code> you ran. Note what you could not verify and mark it as not verified on the page.</li><li><b>Decide the order by what the user needs first:</b> header bar and TOC (no hero), where it stands (status key and one row per item), what needs them, how it works (one diagram with a wide legend), the skills (summary + full text), the details as collapsible cards, then the files grouped by folder with a type tag per file. Add commands, decided-against or next sections only when the user asks for them.</li><li><b>Write the source</b> in a new folder: <code>body.html</code> (starts with <code>&lt;div class=&quot;wrap&quot;&gt;</code>) and an optional <code>page.css</code> for components this page alone needs. Copy the example&#x27;s structure.</li><li><b>Build:</b> <code>python3 scripts/build.py &lt;src-dir&gt; &lt;src-dir&gt;/index.html &quot;&lt;Title&gt;&quot;</code>. It inlines <code>assets/base.css</code>, <code>assets/components.css</code>, <code>assets/icons.svg</code> and <code>assets/page.js</code>, so the page works offline and can be pushed to Apps Script as one <code>Index.html</code>.</li><li><b>Look at it yourself</b> before the user sees it: full-page screenshot with headless Windows Chrome, crop into ~1800 px slices with ffmpeg, read every slice. Check: no overlapping SVG labels, no stretched rows, no empty gaps, counts match the cards, light theme. (Headless Chrome cannot render narrower than ~500 px, so a 390 px phone check needs a real browser; say it was not checked.)</li><li><b>Show the user:</b> <code>explorer.exe &quot;$(wslpath -w index.html)&quot;</code>. Never publish to claude.ai or upload anywhere unless they say so. Print the full absolute path.</li><li><b>Feedback rounds:</b> change the page first, then add the lesson to <code>references/feedback-log.md</code> (and to the rules or CSS here if it applies to every page), so the next page starts right.</li><li><b>Apps Script</b> only when asked: put the built file in a clasp project as <code>Index.html</code> with a <code>doGet</code> that serves it: <code>HtmlService.createHtmlOutputFromFile(&#x27;Index&#x27;).setTitle(...)</code>. If clasp prints <code>invalid_rapt</code>, the user runs <code>! clasp login</code>.</li></ol>
+<h4>Status system (for any &quot;what was built&quot; page)</h4>
+<p>Every detail of every item gets exactly one state, as a class on its <code>&lt;li&gt;</code> inside <code>.nu</code>: <code>ok</code> verified live · <code>bt</code> built, tests only · <code>op</code> open · <code>no</code> decided against (always with the reason). <code>page.js</code> draws the marks and computes the tally, the overview bars and each card&#x27;s pill from those classes, so numbers can never disagree with the cards. Never type a count by hand.</p>
+<h4>Words</h4>
+<ul><li>Say what kind of thing every item is: tool, skill, app, code or settings (<code>.ty</code> tags). Same words everywhere.</li><li>The on-screen box is an &quot;alert&quot;, not a &quot;popup&quot;.</li><li>Tooltips and legends explain in plain words what a part does for the user. No unexplained technical terms.</li></ul>
+<h4>Files</h4>
+<ul><li><code>assets/base.css</code>: The user&#x27;s design tokens and base components, shared by their Apps Script pages.</li><li><code>assets/components.css</code>: copy boxes, file rows, marks, plus the status system, status key, collapsible request cards, skill cards, type tags, typed file list, wide legend, needs-you box.</li><li><code>assets/icons.svg</code>: the icon sprite (<code>&lt;use href=&quot;#i-check&quot;/&gt;</code> etc.).</li><li><code>assets/page.js</code>: theme toggle, in-page scrolling, copy buttons, hover tips, status computation.</li><li><code>scripts/build.py</code>: builds one file. <code>&lt;!--md:/abs/path.md--&gt;</code> in body.html includes that Markdown file rendered (headings, lists, tables, code).</li><li><code>assets/examples/status-review/body.html</code>: finished example.</li><li><code>scripts/pull-pages.py</code>: copies the user&#x27;s recent Apps Script pages into <code>references/user-pages/</code>.</li><li><code>references/user-pages/</code>: The user&#x27;s pages, for reference (see above).</li></ul></div></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 · EACH REQUEST -->
+  <section id="requests">
+    <div class="label"><span class="step">5</span>each request</div>
+    <h2>Your words, what they became, and the status of every detail</h2>
+    <div class="bar2"><button class="btn" data-all="details.req" data-open="1">open all</button><button class="btn" data-all="details.req" data-open="0">close all</button></div>
+
+    <details class="req" id="r1">
+      <summary><span class="c">R1</span><h3>Sign in to my accounts with 1Password</h3><span class="pill"></span><span class="sub">The bridge signs in for the browser agent. Passwords never pass through any agent.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"when ever i work i have 1password logged in ... if 1password is unavailable he need to start the website. if it's unavailable then i should receive a message"</blockquote>
+          <div><span class="k">became</span>The browser agent cannot use 1Password, so <b>the bridge-login tool signs in for it</b> through the 1Password list.</div></div>
+        <ul class="nu">
+          <li class="no"><span><b>The agent clicks the 1Password fill itself.</b> <span data-tip="5 tries, also after a page refresh and after you restarted 1Password: the agent sees only the 1Password icon. Its clicks do not open the list and its screenshots never show it.">Its clicks never open the list.</span></span></li>
+          <li class="ok"><span><b>The bridge does the login.</b> It clicks the login box, 1Password shows the saved logins, the bridge picks one, 1Password fills and submits. <span data-tip="LOG 2026-10-25: Katana, Wasp, FedEx, ShipStation (work-user), Shopify (user1@, with the authenticator code) all signed in this way.">5 sites by hand</span></span></li>
+          <li class="ok"><span><b>Only the you@work.example profile</b> has working 1Password. Login tasks open the agent there.</span></li>
+          <li class="ok"><span><b>Saved login per site</b> in <code>logins.json</code>. When several fit, an alert asks you once and saves the answer. <span data-tip="ShipStation: old-user was deactivated, the alert asked, you answered work-user.">Used once</span></span></li>
+          <li class="ok"><span><b>Codes sent by email</b> are read from Gmail and typed in. <span data-tip="Slack: 1Password filled work@, you ticked the robot check, the bridge opened Gmail, read 'Slack confirmation code: [code]' from the subject and typed it.">Slack signed in</span></span></li>
+          <li class="bt"><span><b>Search all mail, including spam</b>, not only the inbox. In the tool, not used live yet.</span></li>
+          <li class="ok"><span><b>Robot checks go to you.</b> An alert with Open. It closes by itself once the box is ticked. The bridge never solves them.</span></li>
+          <li class="bt"><span><b>Automatic loop:</b> the agent says "I can't sign in to &lt;site&gt;", the server runs bridge-login and tells the agent "You're signed in now, please continue." <span data-tip="test_detector_events: 12 tests with a fake login tool, 3 runs in a row. Not yet triggered by a real agent.">Tests only</span></span></li>
+          <li class="bt"><span><b>Last fallback:</b> if the login still fails, a sign-in alert with Open to that tab.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r2">
+      <summary><span class="c">R2</span><h3>Alert box on my screen</h3><span class="pill"></span><span class="sub">A Windows program that is always running shows the box about 0.1 s after an agent asks.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"poping up for 5 seconds if ... my mouse hovers over it, the message should stay ... make sure that the animation is smooth ... a button that ... puts google chrome up front and correct tab"</blockquote>
+          <div><span class="k">became</span>The <b>alert</b>, sent with the <code>bridge-notify</code> command. Called "popup" until 2026-10-25.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>Rounded blue box, bottom center.</b> On your screen since the first questions from agents.</span></li>
+          <li class="bt"><span><b>5 s, hover holds it</b> until the mouse leaves. <span data-tip="tests/test_notify_host.py 6/6, three runs, shown off-screen. Your own hover is the real test (N2).">Off-screen tests only</span></span></li>
+          <li class="op"><span><b>Smooth animation.</b> <span data-tip="Measured at 240 Hz: usually one missed frame (8 ms) right at the start, plus rare single misses. Target: no gap after the first frame. claude-pane-21 is working on it.">One dropped frame at the start</span></span></li>
+          <li class="ok"><span><b>Open brings the exact tab forward.</b> The first try opened the wrong tab. Fixed, and your retest passed.</span></li>
+          <li class="ok"><span><b>Only messages you allowed.</b> 7 kinds in <code>notify.json</code>. Any other kind is refused and logged.</span></li>
+          <li class="ok"><span><b>Questions with answer buttons.</b> Your click is typed back into the agent that asked.</span></li>
+          <li class="ok"><span><b>DO alert</b> (you act, then confirm): stays until you click Done. You clicked Open and Done.</span></li>
+          <li class="bt"><span><b>LOOK alert</b> (you only need to see a tab): closes 3 s after Open. Tests only.</span></li>
+          <li class="ok"><span><b>Closes by itself when your action is detected</b> (box ticked, login page gone). A tab merely being in front never counts as done.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r3">
+      <summary><span class="c">R3</span><h3>Agents know I oversee and authorize their work</h3><span class="pill"></span><span class="sub">The user-oversight skill, plus an alert that stays when an agent stops after a mistake.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"even though the message comes from you, i'm over looking the actions and authorize them ... if there is an action done accidentally ... agent can stop and notify me"</blockquote>
+          <div><span class="k">became</span>The <b>user-oversight</b> skill (section 4), written in your voice.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>user-oversight skill</b> on the claude.ai account you@gmail.com. <span data-tip="Test X1: in a fresh chat, 'Please use my user-oversight skill' loads it and the agent uses the skill's exact phrases.">Loads when named</span> in the first message of a new chat.</span></li>
+          <li class="no"><span><b>Skills on the ops@ account</b> (work profile). You answered No. Agents there get the same text as an attached file.</span></li>
+          <li class="ok"><span><b>Attaching a file to the agent works.</b> <span data-tip="G1 run 1: the file was set on the panel's file input, the chip showed, the agent quoted the unique line zebra-1792984807.">Agent quoted a line from it</span></span></li>
+          <li class="op"><span><b>An attach command</b> for terminal agents is not built yet.</span></li>
+          <li class="bt"><span><b>"I stopped because ..."</b> gives you an alert that stays, with Open. The staged mistake test is not run yet.</span></li>
+          <li class="ok"><span><b>Agents run in "Automatically approve"</b> mode, as you approved.</span></li>
+          <li class="op"><span><b>New agents inherit that mode.</b> Not checked yet.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r4">
+      <summary><span class="c">R4</span><h3>Name each agent after its task, color its group, delete it after 5 h</h3><span class="pill"></span><span class="sub">open-panel --name, and a cleanup check in the server every minute. The 5 h count starts at open.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"named over the task that he is doing ... colored (group in chrome) ... after 5h of that agent being opened i want that agent to be removed. both as tab (group) in chrome and chat in claude.ai"</blockquote>
+          <div><span class="k">became</span>The <code>--name</code> option of open-panel, and a cleanup check in the bridge server.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>Task name on the agent and its tab group.</b> <span data-tip="lead-p1-check2: group renamed and colored blue within 3 s.">Live in 3 s</span></span></li>
+          <li class="ok"><span><b>Colors may repeat</b> (your call; Chrome has 9).</span></li>
+          <li class="bt"><span><b>Least-used color</b> for each new group. 3 agents getting 3 colors is not tested yet.</span></li>
+          <li class="bt"><span><b>Deleted 5 h after open</b>, chat and tab group. An agent mid-reply is deleted right after it finishes. <span data-tip="24 cleanup tests. Codex's review found 7 bugs (closing other agents' tabs, deleting a panel reused after a Chrome restart, and others), all fixed with tests. The live 2-minute test is not run.">24 tests, not run live</span></span></li>
+          <li class="bt"><span><b>Past 5 h but waiting for your OK:</b> one alert that stays. Deleted after you answer.</span></li>
+          <li class="no"><span><b>Keep agents with a reply in the last 10 min.</b> Dropped because it conflicts with "5 h from open".</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r5">
+      <summary><span class="c">R5</span><h3>Alert when the Claude extension needs me to sign in</h3><span class="pill"></span><span class="sub">Two checks in the bridge. One alert for all agents, never one per agent.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"when the claude extension panel if i need to login into it for agent to continue working then i should receive a popup notification there too"</blockquote>
+          <div><span class="k">became</span>Two checks in the bridge server and the bridge extension.</div></div>
+        <ul class="nu">
+          <li class="bt"><span><b>Signed-out check:</b> a side panel without its claude.ai page for 5 s, then one read of the page text. <span data-tip="Testing it means signing out of claude.ai, which stops every agent in that profile. It must run in a separate test profile, never in yours.">Live test needs a test profile</span></span></li>
+          <li class="bt"><span><b>Sign-in page check:</b> when an agent's group goes idle on a page with a password box (it checks the box exists, never reads it). Needs the extension reload (N1).</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r6">
+      <summary><span class="c">R6</span><h3>Up to 10 browser agents with minimal load on the PC</h3><span class="pill"></span><span class="sub">A 3 GB free-RAM rule before any extra agent, and a tool that measures the real load.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"making sure we can have maybe up 10 browser agents running at the same time ... is there a way to go around it ... if we can't achieve that yet we can stop this idea for now"</blockquote>
+          <div><span class="k">became</span>The <code>bridge-ram-check</code> and <code>bridge-load</code> tools.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>No new Chrome settings needed.</b> The two that keep hidden windows working were already in the bridge launcher.</span></li>
+          <li class="op"><span><b>Agents keep working when covered, minimized or on another desktop.</b> The live tests are not run.</span></li>
+          <li class="ok"><span><b>RAM rule: 3 GB free</b>, else a plain message. <span data-tip="Live: 1.5 GB free, the check refused with a plain message.">Refused live at 1.5 GB</span></span></li>
+          <li class="op"><span><b>That message as an alert when opening an agent is refused.</b> Not connected yet.</span></li>
+          <li class="ok"><span><b>Load measuring</b>: one process, a reading every 2 s, under 0.5% CPU.</span></li>
+          <li class="op"><span><b>Proven maximum (1, 2, 3, 5, 8, 10 agents).</b> Blocked: the PC had 0.4 to 1.4 GB free (N3).</span></li>
+          <li class="no"><span><b>Headless Chrome, spoofing, extra settings.</b> Unsafe or unsupported. Only setups that pass tests count.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r7">
+      <summary><span class="c">R7</span><h3>Tab hygiene skill</h3><span class="pill"></span><span class="sub">The tab-hygiene skill. Enforcement by the extension is planned, not built.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"we also need to have a skill for browser agent to keep his tabs clean and organized"</blockquote>
+          <div><span class="k">became</span>The <b>tab-hygiene</b> skill (section 4).</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>tab-hygiene skill</b> on claude.ai: own group only, at most 3 site tabs (5 hard limit), reuse before opening, close when done.</span></li>
+          <li class="op"><span><b>The extension unloads idle tabs</b> an agent owns and protects the ones in use. Not built.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r8">
+      <summary><span class="c">R8</span><h3>Skills for browser agents and for terminal agents</h3><span class="pill"></span><span class="sub">Two browser-agent skills on claude.ai, one terminal skill installed, one still to write.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"we can have 2 skills 1 for browser agent and 1 for you ... browser agents should always get skill that are best fit for them"</blockquote>
+          <div><span class="k">became</span>The skills in section 4.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>Browser agents:</b> user-oversight and tab-hygiene, uploaded to you@gmail.com.</span></li>
+          <li class="ok"><span><b>Rule found:</b> name the skill in the first message of a new chat. A chat started before the upload cannot load it.</span></li>
+          <li class="bt"><span><b>Terminal agents: browser-login</b> skill installed at 22:07, not yet used by an agent.</span></li>
+          <li class="op"><span><b>Terminal agents: browser-agent-ops</b> (open, name, send the task, read events, delete). Not written.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r9">
+      <summary><span class="c">R9</span><h3>Website documentation records</h3><span class="pill"></span><span class="sub">Deferred by you until real use shows what is worth keeping.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"decide which information worth recording and which is not. this decision can come later not right now. after some testing used of browser agents. dont rush"</blockquote>
+          <div><span class="k">became</span>Only short notes are collected for now.</div></div>
+        <ul class="nu">
+          <li class="no"><span><b>Recorded site docs, made automatically after 5 visits in 2 days.</b> Deferred. <code>OBSERVATIONS.md</code> has 2 Katana notes.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r10">
+      <summary><span class="c">R10</span><h3>Two partner agents, every detail tested</h3><span class="pill"></span><span class="sub">claude-pane-21 builds, codex-pane-22 builds and reviews, the lead reruns every test.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"create 1 claude agent and 1 codex agents ... even the smallest ones need to be looked through ... test all features and make sure they all work"</blockquote>
+          <div><span class="k">became</span>A team of three: lead claude-pane-20, claude-pane-21, codex-pane-22.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>claude-pane-21:</b> alert, event checks, names and cleanup. <b>codex-pane-22:</b> load measuring, RAM rule, bridge-login, reviews.</span></li>
+          <li class="ok"><span><b>Reviews caught 7 bugs</b> in the cleanup code before it ran on your agents. All fixed with tests.</span></li>
+          <li class="op"><span><b>Nothing committed yet.</b> 11 changed and about 30 new files in browser-claude-bridge.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r11">
+      <summary><span class="c">R11</span><h3>Sign accounts in before a browser agent starts</h3><span class="pill"></span><span class="sub">The bridge-login tool with --ensure, and the browser-login skill that tells agents when to run it.</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"a skill for terminal agent to make sure to get those accounts opened for browser agents ... a tool that will allow you to do this process as fast as possible"</blockquote>
+          <div><span class="k">became</span>A tool: <code>bridge-login &lt;agent&gt; --ensure &lt;sites&gt;</code>. A skill: browser-login (section 4).</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>The tool checks each site and signs in only when needed.</b> All 5 sites in one call take 13 to 18 s. <span data-tip="Final run: Katana, Shopify, ShipStation, Wasp, FedEx, 3 runs in a row, all pass (18.45, 12.85, 13.07 s, 23 MB RAM). 41 tests. Wasp fresh sign-in passed. Two runs at once are kept apart by a lock.">3 runs in a row passed</span></span></li>
+          <li class="bt"><span><b>browser-login skill</b>: open the agent in the work@ profile, run the tool, then send the task. Installed, not yet used by an agent.</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="req" id="r12">
+      <summary><span class="c">R12</span><h3>This page and an html-file skill</h3><span class="pill"></span><span class="sub">This page, in your Apps Script design, and the html-file skill (section 4).</span></summary>
+      <div class="body">
+        <div class="said"><blockquote>"easy for me a human to follow, process the information, see pieces of information that is most important"</blockquote>
+          <div><span class="k">became</span>Round 2 of this page after your feedback.</div></div>
+        <ul class="nu">
+          <li class="ok"><span><b>Built in the work design system</b> your Apps Script pages share.</span></li>
+          <li class="ok"><span><b>Your own pages inside the skill</b> as references for agents: 30 Apps Script pages (FedEx guide left out), with a guide to which page shows which pattern.</span></li>
+          <li class="bt"><span><b>This page.</b> Round 2, waiting for your feedback.</span></li>
+          <li class="bt"><span><b>html-file skill</b>, updated after each round of feedback.</span></li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
+  <div class="part">reference<i></i></div>
+
+  <!-- FILES -->
+  <section id="tree">
+    <div class="label">files</div>
+    <h2>Where everything sits, and what kind of thing each file is</h2>
+    <div class="key" style="margin:0 0 10px">
+      <span><span class="ty tool">tool</span> a command you or an agent runs</span>
+      <span><span class="ty skill">skill</span> instructions an agent reads</span>
+      <span><span class="ty app">app</span> runs by itself in the background</span>
+      <span><span class="ty code">code</span> part of a tool or app</span>
+      <span><span class="ty conf">settings</span> a file you can edit</span>
+    </div>
+    <div class="ftree">
+      <div class="grp"><div class="gh"><b>scripts/</b><span>commands</span><span>~/agent-editor/tools/bridge/scripts/</span></div><div>
+        <div class="f" data-tip-title="how to use" data-tip="~/agent-editor/tools/bridge/scripts/bridge-login katana-export --ensure katana shopify"><span class="n">bridge-login<i>new</i></span><span><span class="ty tool">tool</span></span><span class="p"><span class="rc">R1 R11</span>signs sites in with 1Password, reads emailed codes</span></div>
+        <div class="f"><span class="n">_bridge_login.py<i>new</i></span><span><span class="ty code">code</span></span><span class="p"><span class="rc">R1</span>the inside of bridge-login</span></div>
+        <div class="f" data-tip-title="how to use" data-tip='bridge-notify --kind request --from %20 "Unlock 1Password" --button Done'><span class="n">bridge-notify<i>new</i></span><span><span class="ty tool">tool</span></span><span class="p"><span class="rc">R2</span>sends you an alert, gets your answer back</span></div>
+        <div class="f" data-tip-title="how to use" data-tip="~/agent-editor/tools/bridge/scripts/bridge-ram-check katana-export"><span class="n">bridge-ram-check<i>new</i></span><span><span class="ty tool">tool</span></span><span class="p"><span class="rc">R6</span>says no when less than 3 GB is free</span></div>
+        <div class="f" data-tip-title="how to use" data-tip="~/agent-editor/tools/bridge/scripts/bridge-load --samples 3"><span class="n">bridge-load<i>new</i></span><span><span class="ty tool">tool</span></span><span class="p"><span class="rc">R6</span>measures RAM and CPU every 2 s</span></div>
+        <div class="f" data-tip-title="how to use" data-tip="browser-bridge open-panel --account you@work.example --name katana-export"><span class="n">browser-bridge · bridge-open-panel<i>changed</i></span><span><span class="ty tool">tool</span></span><span class="p"><span class="rc">R4</span>opens an agent with <code>--name</code></span></div>
+        <div class="f"><span class="n">bridge-close-panel<i>changed</i></span><span><span class="ty tool">tool</span></span><span class="p"><span class="rc">R4</span>deletes an agent without taking your screen</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>server/</b><span>the bridge server</span><span>~/agent-editor/tools/bridge/server/</span></div><div>
+        <div class="f"><span class="n">server.py<i>changed</i></span><span><span class="ty app">app</span></span><span class="p"><span class="rc">R2–R5</span>names, 5 h cleanup, events, alert answers, sign-in loop</span></div>
+        <div class="f"><span class="n">panel_meta.py<i>new</i></span><span><span class="ty code">code</span></span><span class="p"><span class="rc">R4</span>remembers each agent's name and open time</span></div>
+        <div class="f"><span class="n">detectors.py<i>new</i></span><span><span class="ty code">code</span></span><span class="p"><span class="rc">R3 R5</span>spots waiting, signed out, sign-in page, stopped</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>windows/</b><span>runs on Windows</span><span>~/agent-editor/tools/bridge/windows/</span></div><div>
+        <div class="f"><span class="n">notify/host.cs · send.cs<i>new</i></span><span><span class="ty app">app</span></span><span class="p"><span class="rc">R2</span>the alert program, always running</span></div>
+        <div class="f"><span class="n">bridge-load.ps1<i>new</i></span><span><span class="ty code">code</span></span><span class="p"><span class="rc">R6</span>Windows side of bridge-load</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>ui/extension/</b><span>the bridge's own Chrome extension</span><span>~/agent-editor/tools/bridge/ui/extension/</span></div><div>
+        <div class="f"><span class="n">background.js<i>changed</i></span><span><span class="ty app">app</span></span><span class="p"><span class="rc">R4</span>reports each agent's tabs to the server</span></div>
+        <div class="f"><span class="n">login_watch.js<i>new</i></span><span><span class="ty code">code</span></span><span class="p"><span class="rc">R5</span>spots a sign-in page on an idle agent (needs N1)</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>skills/</b><span>section 4</span><span>~/agent-editor/tools/bridge/skills/</span></div><div>
+        <div class="f"><span class="n">browser-agent/user-oversight/<i>new</i></span><span><span class="ty skill">skill</span></span><span class="p"><span class="rc">R3</span>browser agent · also on claude.ai</span></div>
+        <div class="f"><span class="n">browser-agent/tab-hygiene/<i>new</i></span><span><span class="ty skill">skill</span></span><span class="p"><span class="rc">R7</span>browser agent · also on claude.ai</span></div>
+        <div class="f"><span class="n">browser-login/<i>new</i></span><span><span class="ty skill">skill</span></span><span class="p"><span class="rc">R11</span>terminal agent · installed</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>your settings</b><span>~/.config/claude-web-bridge/ and config/</span></div><div>
+        <div class="f"><span class="n">notify.json<i>new</i></span><span><span class="ty conf">settings</span></span><span class="p"><span class="rc">R2</span>which alerts you allow</span></div>
+        <div class="f"><span class="n">logins.json<i>new</i></span><span><span class="ty conf">settings</span></span><span class="p"><span class="rc">R1</span>which login to use per site</span></div>
+        <div class="f"><span class="n">config/login-sites.json<i>new</i></span><span><span class="ty conf">settings</span></span><span class="p"><span class="rc">R11</span>each site's login page and signed-in page</span></div>
+        <div class="f"><span class="n">panel-meta.json<i>new</i></span><span><span class="ty code">code</span></span><span class="p"><span class="rc">R4</span>written by the server: open agents and open times</span></div>
+      </div></div>
+      <div class="grp"><div class="gh"><b>other</b><span>~/agent-editor/tools/bridge/</span></div><div>
+        <div class="f"><span class="n">tests/<i>new</i></span><span><span class="ty code">code</span></span><span class="p">12 test suites for all of the above</span></div>
+        <div class="f"><span class="n">notes/agent-system/<i>new</i></span><span><span class="ty conf">notes</span></span><span class="p">plan, log, research, evidence, this page</span></div>
+      </div></div>
+    </div>
+    <p class="note">Hover a tool to see how to run it.</p>
+  </section>
+
+  <footer class="foot2"><span>work IT · browser agent system · lead claude-pane-20 · claude-pane-21 · codex-pane-22 · every status from notes/agent-system/LOG.md</span><span>updated 2026-10-25 22:10</span></footer>
+</div>
+
+<div id="tip"></div>
+<script>
+  // Theme toggle (light default), in-page TOC scrolling, copy buttons, hover tips.
+  const root = document.documentElement, btn = document.getElementById("theme");
+  const apply = (t) => { if (t === "light") root.setAttribute("data-theme", "light"); else root.removeAttribute("data-theme");
+                         btn.textContent = t === "light" ? "dark" : "light"; };
+  let theme = "light"; apply(theme);
+  btn.onclick = () => { theme = theme === "light" ? "dark" : "light"; apply(theme); };
+  document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => {
+    const t = document.querySelector(a.getAttribute("href")); if (!t) return;
+    e.preventDefault(); t.scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+  document.querySelectorAll(".copy .cp").forEach((b) => b.addEventListener("click", () => {
+    navigator.clipboard.writeText(b.parentElement.querySelector("pre").innerText).then(() => { b.textContent = "copied"; setTimeout(() => b.textContent = "copy", 1200); });
+  }));
+  const tip = document.getElementById("tip");
+  const place = (e) => { const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + pad, y = e.clientY + pad;
+    if (x + w > innerWidth - 8) x = e.clientX - w - pad; if (y + h > innerHeight - 8) y = e.clientY - h - pad;
+    tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px"; };
+  document.addEventListener("pointerover", (e) => { const el = e.target.closest("[data-tip]"); if (!el) return;
+    tip.replaceChildren(); const tt = document.createElement("span"); tt.className = "tt"; tt.textContent = el.dataset.tipTitle || "evidence";
+    tip.append(tt, document.createTextNode(el.dataset.tip)); tip.classList.add("on"); place(e); });
+  document.addEventListener("pointermove", (e) => { if (tip.classList.contains("on")) place(e); });
+  document.addEventListener("pointerout", (e) => { const el = e.target.closest("[data-tip]"); if (el && !el.contains(e.relatedTarget)) tip.classList.remove("on"); });
+
+  // Status: every detail is an <li class="ok|bt|op|no"> inside a .req card. Marks, overview bars,
+  // card pills and the tally are all computed from those, so the counts can never disagree with the cards.
+  const MARK = { ok: "✓", bt: "◐", op: "○", no: "✕" }, ORDER = ["ok", "bt", "op", "no"];
+  const NAME = { ok: "done · verified", bt: "built · not tested live", op: "open", no: "decided against" };
+  document.querySelectorAll(".nu li").forEach((li) => { const s = ORDER.find((k) => li.classList.contains(k)); if (!s) return;
+    const m = document.createElement("i"); m.className = "sm " + s; m.textContent = MARK[s]; m.title = NAME[s]; li.prepend(m); });
+  const total = { ok: 0, bt: 0, op: 0, no: 0 };
+  document.querySelectorAll(".req").forEach((card) => {
+    const st = [...card.querySelectorAll(".nu li")].map((li) => ORDER.find((k) => li.classList.contains(k))).filter(Boolean);
+    st.forEach((s) => total[s]++);
+    const n = (k) => st.filter((s) => s === k).length;
+    // card status: all decided against -> no; any open -> op; any built-untested -> bt; else ok
+    const overall = st.every((s) => s === "no") ? "no" : n("op") ? "op" : n("bt") ? "bt" : "ok";
+    const label = overall === "ok" ? "done · verified" : overall === "no" ? "decided against"
+      : `${n("ok")} of ${st.length - n("no")} verified`;
+    const pill = card.querySelector(":scope > summary .pill, :scope > header .pill"); if (pill) { pill.className = "pill s-" + overall; pill.textContent = label; }
+    const row = document.querySelector(`.rq a.r[href="#${card.id}"]`); if (!row) return;
+    row.querySelector(".seg").innerHTML = ORDER.flatMap((k) => Array(n(k)).fill(`<i class="${k}" title="${NAME[k]}"></i>`)).join("");
+    const rp = row.querySelector(".pill"); rp.className = "pill s-" + overall; rp.textContent = label;
+  });
+  ORDER.forEach((k) => { const el = document.querySelector(`.tally .${k} .num`); if (el) el.textContent = total[k]; });
+  // Reader: "read the full skill" opens the card's hidden text in a centered window (Esc, the x or a click outside closes it).
+  const reader = document.createElement("dialog"); reader.className = "reader";
+  reader.innerHTML = '<div class="rh"><b></b><span class="tags"></span><button class="btn" data-close>close ✕</button></div><div class="full"></div>';
+  document.body.append(reader);
+  reader.querySelector("[data-close]").onclick = () => reader.close();
+  reader.addEventListener("click", (e) => { if (e.target === reader) reader.close(); });
+  document.querySelectorAll(".skc details > summary").forEach((sm) => sm.addEventListener("click", (e) => {
+    e.preventDefault(); const card = sm.closest(".skc");
+    reader.querySelector(".rh b").textContent = card.querySelector(".top b").textContent;
+    reader.querySelector(".rh .tags").replaceChildren(...[...card.querySelectorAll(".top .ty, .top .tag")].map((t) => t.cloneNode(true)));
+    reader.querySelector(".full").innerHTML = sm.parentElement.querySelector(".full").innerHTML;
+    reader.showModal(); reader.scrollTop = 0; }));
+  // Collapsible cards: a click on an overview row opens its card; buttons open or close all.
+  document.querySelectorAll('.rq a.r[href^="#"]').forEach((a) => a.addEventListener("click", () => {
+    const d = document.querySelector(a.getAttribute("href")); if (d && d.tagName === "DETAILS") d.open = true; }));
+  document.querySelectorAll("[data-all]").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(b.dataset.all).forEach((d) => d.open = b.dataset.open === "1"); }));
+</script>
+
+</body>
+</html>

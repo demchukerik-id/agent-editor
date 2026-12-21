@@ -1,0 +1,28 @@
+{
+  "aid": "261205164503-8c57",
+  "at": "2026-12-05",
+  "by": "demch",
+  "model": "",
+  "domain": "",
+  "what": "one-app phase 1: ~/.codex, ~/.claude, ~/.local/state/pinned-buddy, 12 agent dirs in ~/.config and ~/.tmux.conf moved into ~/agent-editor/{codex,claude,state,tmux.conf}; a symlink left at every old path; ~/.claude.json left in place (Claude writes it by atomic rename, which would replace a link); backup in ~/agent-editor-backup/2026-12-05 (3 tars, counts match)",
+  "why": "Erik 2026-12-05: everything inside one app; links keep the ~45 hard-coded readers working until phase 3",
+  "files": [
+    "~/.claude",
+    "~/.codex",
+    "~/.tmux.conf",
+    "~/.config",
+    "~/.local/state/pinned-buddy"
+  ],
+  "predicted": [
+    "every agent, hook, pin, voice and tmux keeps working with no visible change; tested: claude -p chat writes into the new home, codex login status OK, pins write to the new state, tmux conf reloads, board/sim/tmux-bridge work"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [
+      "checked 2026-12-18: ~/.claude, ~/.codex, ~/.tmux.conf, ~/.local/state/pinned-buddy resolve into ~/agent-editor/{claude,codex,tmux.conf,state}; 12 ~/.config links resolve; codex login status OK; tmux source-file OK; pin state files written today 17:46"
+    ],
+    "missed": [],
+    "note": ""
+  },
+  "backfilled": false
+}

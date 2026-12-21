@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# agent-workgroup — work groups of editor tabs (agent-tabs workgroups.js). The user, 2026-11-01.
+# One group of tabs shows at a time; hidden groups keep running.
+#
+# Usage:
+#   agent-workgroup create [name]   make a new group (default: next free group-NN) and switch the
+#                                   editor window to it, with one fresh terminal
+#   agent-workgroup switch <name>   show another group
+#   agent-workgroup list            the groups, * marks the one showing
+#
+# create and switch drop a request for the agent-tabs extension and wait up to 20 s for it.
+set -euo pipefail
+if [ $# -eq 0 ] || [ "$1" = -h ] || [ "$1" = --help ]; then
+  sed -n '2,/^$/{/^#/s/^# \{0,1\}//p}' "$0"; exit 0
+fi
+here="$(dirname "$(readlink -f "$0")")"
+# shellcheck source=/dev/null
+source "$here/_winenv.sh"
+QUEUE="$AGENT_TABS_DIR"
+STATE="${AGENT_WORKGROUPS_FILE:-${WSL_USERPROFILE}/.claude/agent-workgroups.json}"
+
+current() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["current"])' "$STATE" 2>/dev/null || echo group-01; }
+
+list() {
+  python3 -I - "$STATE" <<'PY'
+import json, sys
+try:
+    s = json.load(open(sys.argv[1]))
+except (OSError, ValueError):
+    s = {"current": "group-01", "groups": {"group-01": {}}}
+for name in sorted(s["groups"]):
+    g = s["groups"][name]
+    n = sum(len(c["tabs"]) for c in g.get("columns", []))
+    print(("* " if name == s["current"] else "  ") + name + (f"  ({n} tabs saved)" if name != s["current"] else ""))
+PY
+}
+
+request() {   # request ACTION NAME: queue it, then wait for the shown group to change
+  local before; before=$(current)
+  mkdir -p "$QUEUE"
+  # caller: this agent's session keeps running when its group is put away (agent-freeze).
+  local caller=""; [ -n "${TMUX_PANE:-}" ] && caller=$(tmux display-message -p -t "$TMUX_PANE" '#S' 2>/dev/null)
+  printf '{"action":"%s","name":"%s","caller":"%s"}\n' "$1" "$2" "$caller" > "$QUEUE/workgroup-$(date +%s%N).json"
+  for _ in $(seq 40); do
+    sleep 0.5
+    local now; now=$(current)
+    if [ "$now" != "$before" ]; then echo "showing $now"; return 0; fi
+  done
+  echo "agent-workgroup: $EDITOR_NAME did not switch in 20 s (is the window open? see $QUEUE/state/agent-tabs.log)" >&2
+  return 1
+}
+
+case "$1" in
+  list) list ;;
+  create)
+    name="${2:-}"
+    [[ -z "$name" || "$name" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "agent-workgroup: bad name '$name'" >&2; exit 2; }
+    request work-group-create "$name" ;;
+  switch)
+    [[ "${2:-}" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "usage: agent-workgroup switch <name>" >&2; exit 2; }
+    [ "$2" = "$(current)" ] && { echo "showing $2"; exit 0; }
+    request work-group-switch "$2" ;;
+  *) echo "agent-workgroup: unknown command '$1' (create, switch, list)" >&2; exit 2 ;;
+esac

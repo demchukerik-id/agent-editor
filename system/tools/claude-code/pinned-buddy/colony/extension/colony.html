@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Colony</title>
+<style>
+[hidden] { display: none !important; }
+/* The editor's theme colors. The fallbacks are only for the page opened as a plain file (tests). */
+:root { --burgundy: var(--vscode-button-background, #810B38); --page: var(--vscode-editor-background, #F1E2D1);
+  --bar: var(--vscode-sideBar-background, #DCC3AA); --line: var(--vscode-widget-border, var(--vscode-panel-border, #C6A88E));
+  --ink: var(--vscode-foreground, #541A1A); --dim: var(--vscode-descriptionForeground, #806454);
+  --soft: var(--vscode-editorWidget-background, #E9D5C1); --select: var(--vscode-list-inactiveSelectionBackground, #DFC0BA);
+  --ok: var(--vscode-charts-green, #426449); --fail: var(--vscode-charts-red, #B04A5A); --run: var(--vscode-charts-orange, #C98E3A); }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 13px/1.4 var(--vscode-font-family, "Segoe UI", system-ui, sans-serif); display: flex; flex-direction: column; overflow: hidden; }
+.sprite { display: block; image-rendering: pixelated; shape-rendering: crispEdges; }
+.main { flex: 1; min-height: 0; display: flex; }
+.left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/* date picker */
+.days { flex: none; display: flex; align-items: baseline; gap: 10px; padding: 16px 44px 0; }
+.days button { font: inherit; border: 0; background: none; color: var(--dim); padding: 0 2px; cursor: pointer; }
+.days button:hover { color: var(--burgundy); }
+.days .arrow { font-size: 18px; line-height: 1; }
+.days .date { position: relative; font-size: 15px; font-weight: 600; cursor: pointer; }
+.days .date:hover { color: var(--burgundy); }
+.cal { color: var(--ink); position: absolute; top: calc(100% + 8px); left: -10px; z-index: 10; width: 252px; padding: 12px; background: var(--page); border: 1.5px solid var(--line); box-shadow: 0 6px 18px rgba(84, 26, 26, .12); font-size: 12px; font-weight: 400; cursor: default; }
+.cal[hidden] { display: none; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-head b { font-weight: 600; font-size: 13px; }
+.cal-head button { font-size: 16px; line-height: 1; padding: 2px 6px !important; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.cal-grid i { font-style: normal; color: var(--dim); font-size: 10px; letter-spacing: .06em; padding: 2px 0 4px; }
+.cal-grid button { height: 30px; padding: 0 !important; color: var(--ink) !important; font-variant-numeric: tabular-nums; border: 1px solid transparent !important; }
+.cal-grid button:hover { border-color: var(--line) !important; background: var(--soft) !important; }
+.cal-grid button.now { color: var(--burgundy) !important; font-weight: 700; border-bottom: 2px solid var(--burgundy) !important; }
+.cal-grid button.on { background: var(--burgundy) !important; color: var(--page) !important; border-color: var(--burgundy) !important; }
+.days .clock { color: var(--dim); font-variant-numeric: tabular-nums; }
+.days #today { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The flow, placed like the drawing: prep box, two next boxes side by side, a line into work. */
+.flow { flex: 1; min-height: 0; position: relative; display: grid; padding: 24px 44px 36px;
+  grid-template-columns: 200px 250px 1fr 210px; grid-template-rows: 1fr 1fr 150px; column-gap: 60px; row-gap: 28px; }
+.flow.narrow { padding: 24px 24px 36px; grid-template-columns: 170px 200px minmax(0, 1fr) 170px; column-gap: 36px; }
+#wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.box { position: relative; border: 1.5px solid var(--line); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-height: 0; background: var(--page); }
+.prep-auto { grid-area: 1 / 1; } .prep-you { grid-area: 2 / 1; }
+.next-auto { grid-area: 1 / 2; } .next-you { grid-area: 2 / 2; }
+.work { grid-area: 1 / 3 / 3 / 4; border-color: var(--run); justify-content: center; }
+.done { grid-area: 1 / 4 / 3 / 5; align-self: center; max-height: 100%; overflow: hidden; border-color: var(--ok); }
+.done:empty, .prep-auto:empty, .prep-you:empty { min-height: 60px; }
+.stopped { grid-area: 3 / 3; justify-self: start; align-self: end; width: 330px; border: 0; padding: 0; background: none; }
+.flow.narrow .stopped { width: 290px; }
+
+.ag { display: flex; align-items: center; gap: 10px; padding: 3px 4px; margin: 0 -4px; cursor: pointer; }
+.ag:hover { background: var(--soft); }
+.ag.sel { background: var(--select); }
+.ag .spr { width: 30px; flex: none; display: flex; justify-content: center; }
+.ag b { flex: 1; font-weight: 600; }
+.ag time { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.next { display: flex; align-items: center; gap: 12px; position: relative; }
+.slot { flex: 1; min-width: 0; border: 1.5px solid var(--line); background: var(--page); padding: 10px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; }
+.slot:hover { border-color: var(--burgundy); }
+.slot.sel { border-color: var(--burgundy); background: var(--select); }
+.slot b { font-weight: 600; }
+.slot time { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.slot.empty { border-style: dashed; cursor: default; min-height: 74px; }
+
+.seats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.flow.narrow .seats { gap: 8px; }
+.seat { border: 1.5px solid var(--run); padding: 14px 12px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; min-height: 112px; }
+.seat:hover { background: var(--soft); }
+.seat.sel { background: var(--select); }
+.seat b { font-weight: 600; }
+.seat.free { border-style: dashed; border-color: var(--line); cursor: default; background: none; }
+.bar { width: 100%; display: flex; gap: 3px; }
+.bar span { flex: 1; height: 4px; background: var(--line); }
+.bar i { display: block; height: 100%; background: var(--run); transition: width 1s linear; }
+.bob { animation: bob 1.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-2px); } }
+
+.stopped { display: flex; flex-direction: column; gap: 8px; }
+.stop { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1.5px solid var(--fail); border-left-width: 5px; background: var(--page); cursor: pointer; }
+.stop:hover { background: var(--soft); } .stop.sel { background: var(--select); }
+.stop .spr { width: 30px; flex: none; display: flex; justify-content: center; filter: saturate(.5); }
+.stop b { display: block; font-weight: 600; }
+.stop small { display: block; color: var(--fail); font-size: 12px; }
+.stop .fix { margin-left: auto; font: inherit; font-size: 12px; padding: 3px 10px; border: 1px solid var(--fail); background: none; color: var(--fail); cursor: pointer; }
+
+/* The side panel, read top to bottom: who and how it is, its last runs, its steps, its numbers, the details. */
+.side { width: 0; flex: none; overflow: hidden; border-left: 1.5px solid var(--line); background: var(--soft); transition: width .2s ease; }
+.side.open { width: 340px; }
+.side .in { width: 340px; height: 100%; display: flex; flex-direction: column; overflow: auto; }
+.side section { padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.side .head { display: flex; gap: 14px; align-items: flex-start; padding-top: 18px; }
+.side .head > div { min-width: 0; }
+.side .head .name { display: block; font-size: 18px; line-height: 1.2; }
+.side .head .job { display: block; color: var(--dim); }
+.side .state { display: flex; align-items: baseline; gap: 7px; margin-top: 9px; font-variant-numeric: tabular-nums; }
+.side .state i { width: 8px; height: 8px; flex: none; align-self: center; }
+.side .state b { font-weight: 600; white-space: nowrap; }
+.side .state span { color: var(--dim); font-size: 12px; }
+.side .x { margin-left: auto; align-self: flex-start; border: 0; background: none; font: inherit; font-size: 16px; color: var(--dim); cursor: pointer; padding: 0; }
+.side .x:hover { color: var(--ink); }
+.side h3 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.steps li { display: flex; gap: 10px; align-items: flex-start; }
+.steps li small { display: block; font-weight: 400; font-size: 12px; margin-top: 2px; }
+.steps li i { width: 16px; height: 16px; flex: none; margin-top: 1px; border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; line-height: 1; }
+.steps li.s-done { color: var(--dim); }
+.steps li.s-done i { background: var(--ok); border-color: var(--ok); color: var(--page); }
+.steps li.s-cur { font-weight: 600; }
+.steps li.s-cur i { border-color: var(--run); background: var(--run); }
+.steps li.s-bad { color: var(--fail); font-weight: 600; }
+.steps li.s-bad i { background: var(--fail); border-color: var(--fail); color: var(--page); }
+.nums { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.nums div { background: var(--page); padding: 8px 10px; }
+.nums b { display: block; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nums span { color: var(--dim); font-size: 11px; }
+.runs { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 8px; }
+.runs h3 { margin: 0; } .runs span { font-size: 11px; color: var(--dim); }
+.strip { display: flex; gap: 3px; }
+.strip i { flex: 1; height: 14px; }
+.side dl { margin: 0; display: grid; grid-template-columns: 82px 1fr; gap: 6px 10px; }
+.side dt { color: var(--dim); } .side dd { margin: 0; }
+.side button.b { flex: 1; font: inherit; font-size: 12px; padding: 6px 10px; border: 1px solid var(--line); background: var(--page); color: var(--ink); cursor: pointer; }
+.side button.b:hover { border-color: var(--burgundy); }
+.side button.main { background: var(--burgundy); border-color: var(--burgundy); color: var(--page); }
+@media (prefers-reduced-motion: reduce) { .bob { animation: none; } .side { transition: none; } }
+
+.prep-auto, .prep-you, .done { overflow: auto; scrollbar-width: thin; }
+.stopped { max-height: 100%; overflow: auto; scrollbar-width: thin; }
+.ag, .stop { flex-shrink: 0; }
+.flow.narrow .ag { gap: 6px; }
+.ag b { min-width: 0; overflow-wrap: anywhere; }
+.paused { filter: grayscale(1); opacity: .6; }
+.seat { position: relative; min-width: 0; }
+.seat b, .slot b { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+.seat .ask { position: absolute; right: 6px; top: 4px; color: var(--fail); font-weight: 700; }
+.bar span { overflow: hidden; }
+.bar i { width: 0; }
+.bar .complete i { width: 100%; }
+.bar .current i { width: 45%; animation: progress 1.5s ease-in-out infinite alternate; }
+@keyframes progress { to { transform: translateX(120%); } }
+.detail { display: block; color: var(--dim); font-size: 12px; margin-top: 4px; }
+.request { margin: 8px 0 0; color: var(--fail); }
+.side dd, .steps div, .request { overflow-wrap: anywhere; min-width: 0; }
+#empty { flex: 1; display: grid; align-content: center; justify-content: center; gap: 10px; padding: 44px; }
+#empty p { margin: 0; color: var(--dim); }
+#empty code { color: var(--ink); }
+#message { margin: 10px 44px 0; color: var(--fail); }
+@media (prefers-reduced-motion: reduce) { .bar .current i { animation: none; width: 50%; } }
+</style>
+<body>
+<div class="main">
+  <div class="left">
+    <div class="days">
+      <button id="prev" class="arrow" title="Day before">‹</button>
+      <span class="date" title="Pick a day"><span id="dayname"></span><div class="cal" id="cal" hidden></div></span>
+      <button id="nextday" class="arrow" title="Day after">›</button>
+      <span class="clock" id="clock"></span>
+      <button id="today" hidden>Back to today</button>
+    </div>
+    <p id="message" role="status" hidden></p>
+    <div id="empty"><b>No agents scheduled</b><p>Add one with <code>colony add &lt;file.json&gt;</code>,<br>or ask any agent to schedule a job.</p></div>
+    <div class="flow" id="flow" hidden>
+      <svg id="wires"></svg>
+      <section class="box prep-auto" id="prep-auto" title="Getting ready, on their own"></section>
+      <section class="box prep-you" id="prep-you" title="Getting ready, with you"></section>
+      <div class="next next-auto" id="next-auto"></div>
+      <div class="next next-you" id="next-you"></div>
+      <section class="box work" id="work"><div class="seats"></div></section>
+      <section class="box stopped" id="stopped"></section>
+      <section class="box done" id="done" title="Done"></section>
+    </div>
+  </div>
+  <aside class="side" id="side"><div class="in"></div></aside>
+</div>
+<script>
+window.onerror = (message) => { document.title = "ERROR: " + message }
+addEventListener("unhandledrejection", e => { document.title = "ERROR: " + (e.reason?.message || e.reason) })
+// Sprite rows and eyes copied from plugin/hooks/sprites.ts.
+const COLORS = {"olive": "#7A7F3A", "straw": "#C8B06A", "cherry": "#B04A5A", "heather": "#9A88A8", "steel": "#6E86A0", "rose": "#C08A8A", "sage": "#7FA08A", "plum": "#7E4A6E", "amber": "#C98E3A"}
+const MASCOTS = {"morel": {"rows": ["....dd....", "...dbbd...", "..bbdbbb..", ".dbbbbbbd.", "ddbbbbbbdd", "...bbbb..."], "eyes": [[3, 3], [6, 3]], "color": "olive"}, "inkcap": {"rows": [".....bbbb.....", "...bbbbbbbb...", ".bbbbbbbbbbbb.", "bbbbbbbbbbbbbb", "k.k.k.ll.k.k.k", "......ll......"], "eyes": [[5, 2], [8, 2]], "color": "steel"}, "puff": {"rows": ["....bbbbbb....", ".bbbbbbbbdbbb.", "bbbbbbbbbbbbbb", "bbbbbbbbbbbbbb", ".bbbbbbbbbbbb.", "....bbbbbb...."], "eyes": [[5, 3], [8, 3]], "color": "heather"}, "chanty": {"rows": [".bbb...bbb...bbb.", "bbbbbbbbbbbbbbbbb", "...bbbbbbbbbbb...", ".....bbbbbbb.....", ".......bbb.......", "........b........"], "eyes": [[7, 2], [9, 2]], "color": "straw"}, "enoki": {"rows": ["......bbbbbb......", ".bbb..bbbbbb..bbb.", "..w.....ww.....w..", "...wbb..ww..bbw...", "....w.w.ww.w.w....", ".....wwwwwwww....."], "eyes": [[7, 1], [10, 1]], "color": "steel"}, "deathcap": {"rows": ["...bbbbbb...", ".bbbbbbbbbb.", "bbbbbbbbbbbb", "....wwww....", "..wwwwwwww..", "...wwwwww..."], "eyes": [[4, 1], [7, 1]], "color": "olive"}, "parasol": {"rows": ["..bbbdbbbbbdbb..", "bbbbbbbbbbbbbbbb", ".....wwwwww.....", "....wwwwwwww....", "......wwww......", "......wwww......"], "eyes": [[6, 2], [9, 2]], "color": "straw"}, "chicken": {"rows": ["....................", "......bbbbbbbbbbbb..", "..bbbbbbbbbbbbbbbbbb", "..ddddbbbbbbbbdddd..", "bbbbbbbbbbbbbbbbbb..", "..dddddddddddddd...."], "eyes": [[8, 2], [11, 2]], "color": "straw"}, "sakura": {"rows": ["...llbbbb...", ".llbbbbbbbd.", "lbbbbbbbbbdd", ".bbdbbbbddd.", ".....kk.....", "....kkkk...."], "eyes": [[4, 2], [7, 2]], "color": "cherry"}}
+// Rendering consumes the engine view; only the displayed clock advances between views.
+const $ = s => document.querySelector(s)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const fixture = new URLSearchParams(location.search).get('fixture')
+const host = !fixture && typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null
+// The hour of the shown day. In the editor, today runs on the real clock: the snapshot is rewritten only when
+// something happened, so its own time can be hours old. A fixture keeps its fixed time.
+const clock = () => host && view.today && view.day === iso(new Date()) ? (Date.now() - date(view.day).getTime()) / 3600000 : (Number(view.now) || 0) + (Date.now() - received) / 3600000
+const send = msg => { if (host) host.postMessage(msg) }
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const date = s => new Date(...s.split('-').map((v, i) => +v - (i === 1 ? 1 : 0)))
+let view = null, text = null, day = new Date(), now = 0, received = 0, AGENTS = [], byId = {}, selected = location.hash.slice(1) || null
+const isToday = () => !!view?.today
+const fmt = h => { const m = Math.max(0, Math.round((Number(h) || 0) * 60)); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') }
+const mins = h => { const m = Math.max(0, Math.round(h * 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min` }
+const shade = (hex, amt) => { const n = parseInt(hex.slice(1), 16), mix = c => Math.round(amt < 0 ? c * (1 + amt) : c + (255 - c) * amt); return `rgb(${mix(n >> 16 & 255)},${mix(n >> 8 & 255)},${mix(n & 255)})` }
+const sprite = (mascot, color, px = 2, cls = '') => {
+  const m = MASCOTS[mascot] || MASCOTS.morel, hex = COLORS[color] || COLORS[m.color] || COLORS.olive
+  const pal = { b: shade(hex, 0), d: shade(hex, -.35), l: shade(hex, .45), k: shade(hex, -.8), w: 'rgb(203,187,166)' }
+  let r = ''
+  m.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${pal[ch] || pal.b}"/>` }))
+  m.eyes.forEach(([x, y]) => { r += `<rect x="${x}" y="${y}" width="1" height="1" fill="#000"/>` })
+  return `<svg class="sprite ${cls}" width="${m.rows[0].length * px}" height="${m.rows.length * px * 2}" viewBox="0 0 ${m.rows[0].length} ${m.rows.length}" preserveAspectRatio="none" aria-hidden="true">${r}</svg>`
+}
+const by = (where, you) => AGENTS.filter(a => a.where === where && (you === undefined || !!a.you === you)).sort((a, b) => (a.ended ?? a.at) - (b.ended ?? b.at))
+const when = a => a.at >= 24 ? 'tmrw ' + fmt(a.at) : fmt(a.at)
+const inText = h => !isToday() ? fmt(h) : h - now <= 0 ? 'due' : 'in ' + mins(h - now)
+const classes = a => (a.id === selected ? ' sel' : '') + (a.paused ? ' paused' : '')
+const row = (a, right) => `<div class="ag${classes(a)}" data-id="${esc(a.id)}" title="${esc(a.job)}"><span class="spr">${sprite(a.mascot, a.color)}</span><b>${esc(a.name)}</b>${right}</div>`
+const step = a => Math.max(0, Math.min(a.steps.length, Number(a.step) || 0))
+
+function accept(next) {
+  const nextText = JSON.stringify(next)
+  if (!next || !Array.isArray(next.agents) || !/^\d{4}-\d{2}-\d{2}$/.test(next.day)) throw new Error('Invalid Colony view')
+  $('#message').hidden = true
+  if (text === nextText) return
+  text = nextText; view = next; day = date(next.day)
+  received = Date.now(); now = clock()
+  AGENTS = next.agents.map(a => ({ ...a, steps: a.steps || [], last14: a.last14 || [] }))
+  byId = Object.fromEntries(AGENTS.map(a => [a.id, a]))
+  if (!byId[selected]) selected = null
+  $('#message').hidden = true
+  draw(); requestAnimationFrame(wires)
+  document.body.dataset.loaded = 'true'
+}
+
+function draw() {
+  $('#dayname').textContent = day.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+  $('#today').hidden = isToday()
+  $('#clock').textContent = isToday() ? fmt(now) : ''
+  $('#empty').hidden = !!AGENTS.length
+  $('#flow').hidden = !AGENTS.length
+  $('#prep-auto').innerHTML = by('prep', false).map(a => row(a, `<time>${when(a)}</time>`)).join('')
+  $('#prep-you').innerHTML = by('prep', true).map(a => row(a, `<time>${when(a)}</time>`)).join('')
+  for (const [id, you] of [['#next-auto', false], ['#next-you', true]]) {
+    const next = by('next', you)
+    $(id).innerHTML = [0, 1].map(i => next[i] ? `<div class="slot${classes(next[i])}" data-id="${esc(next[i].id)}" title="${esc(next[i].job)}">${sprite(next[i].mascot, next[i].color)}<b>${esc(next[i].name)}</b><time data-at="${next[i].at}">${inText(next[i].at)}</time></div>` : '<div class="slot empty"></div>').join('')
+  }
+  const work = by('work')
+  $('#work .seats').innerHTML = Array.from({length: Math.max(1, Math.min(20, view?.seats || 4))}, (_, i) => {
+    const a = work[i]
+    if (!a) return '<div class="seat free"></div>'
+    return `<div class="seat${classes(a)}" data-id="${esc(a.id)}" title="${esc(a.job)}">${a.ask ? `<span class="ask" title="${esc(a.ask)}" aria-label="Needs you">!</span>` : ''}${sprite(a.mascot, a.color, 3, a.paused ? '' : 'bob')}<b>${esc(a.name)}</b><div class="bar" title="${esc(step(a) < a.steps.length ? `Step ${step(a) + 1} of ${a.steps.length}: ${a.steps[step(a)]}` : 'Steps complete')}">${a.steps.map((_, j) => `<span class="${j < step(a) ? 'complete' : j === step(a) ? 'current' : ''}"><i></i></span>`).join('')}</div></div>`
+  }).join('')
+  $('#stopped').innerHTML = by('stopped').map(a => `<div class="stop${classes(a)}" data-id="${esc(a.id)}"><span class="spr">${sprite(a.mascot, a.color)}</span><div><b>${esc(a.name)}</b><small>${esc(a.short)}</small></div><button class="fix" data-cmd="open" data-agent="${esc(a.id)}">${esc(a.fix || 'Open')}</button></div>`).join('')
+  $('#done').innerHTML = by('done').map(a => row(a, `<time>${fmt(a.ended ?? a.at + a.len)}</time>`)).join('')
+  side()
+}
+
+function side() {
+  const el = $('#side')
+  el.classList.toggle('open', !!selected)
+  $('#flow').classList.toggle('narrow', !!selected)
+  if (!selected) { el.querySelector('.in').innerHTML = ''; return }
+  const a = byId[selected], ok = a.last14.filter(v => v === 1).length
+  const S = a.paused ? ['Paused', 'var(--dim)'] : {
+    work: ['At work', 'var(--run)'],
+    stopped: ['Stopped', 'var(--fail)'],
+    done: ['Done', 'var(--ok)'],
+    next: ['Next up', 'var(--dim)'],
+    prep: ['Getting ready', 'var(--dim)'],
+  }[a.where] || ['Waiting', 'var(--dim)']
+  const mark = i => a.where === 'done' ? 'done' : a.where === 'work' ? (i < step(a) ? 'done' : i === step(a) ? 'cur' : '')
+    : a.where === 'stopped' ? (i < (a.failStep ?? step(a)) ? 'done' : i === (a.failStep ?? step(a)) ? 'bad' : '') : ''
+  el.querySelector('.in').innerHTML = `
+    <section class="head${a.paused ? ' paused' : ''}">${sprite(a.mascot, a.color, 4)}<div><b class="name">${esc(a.name)}</b><span class="job">${esc(a.job)}</span>
+      <div class="state"><i style="background:${S[1]}"></i><b style="color:${S[1]}">${S[0]}</b></div>${a.skipped?.length ? `<span class="detail skipped">Skipped ${a.skipped.map(fmt).join(', ')}</span>` : ''}${a.ask ? `<p class="request">${esc(a.ask)}</p>` : ''}</div><button class="x" data-close title="Close">✕</button></section>
+    <section><div class="nums"><div><b>${Math.round(a.len * 60)} min</b><span>usual run</span></div><div><b>${esc(a.tokens ?? 0)}k</b><span>tokens today</span></div></div></section>
+    <section><dl><dt>Schedule</dt><dd>${esc(a.every)}</dd><dt>Skill</dt><dd>${esc(a.skill)}</dd></dl></section>
+    <section><div class="runs"><h3>Last 14 runs</h3><span>${ok} worked, ${a.last14.length - ok} failed</span></div>
+      <div class="strip">${a.last14.map(v => `<i style="background:${v ? 'var(--ok)' : 'var(--fail)'}"></i>`).join('')}</div></section>
+    <section><h3>Steps</h3><ol class="steps">${a.steps.map((s, i) => { const m = mark(i); return `<li class="${m ? 's-' + m : ''}"><i>${m === 'done' ? '✓' : m === 'bad' ? '!' : ''}</i><div>${esc(s)}${m === 'bad' ? `<small>${esc(a.why)}</small>` : ''}</div></li>` }).join('')}</ol></section>`
+}
+// Lines as in the drawing: next boxes into work, work to done, and an elbow down to stopped.
+function wires() {
+  const base = $('#flow').getBoundingClientRect(), r = id => { const b = $(id).getBoundingClientRect(); return { l: b.left - base.left, r: b.right - base.left, t: b.top - base.top, b: b.bottom - base.top, cx: (b.left + b.right) / 2 - base.left, cy: (b.top + b.bottom) / 2 - base.top } }
+  const na = r('#next-auto'), ny = r('#next-you'), w = r('#work'), s = r('#stopped'), d = r('#done')
+  const still = !isToday() || matchMedia('(prefers-reduced-motion: reduce)').matches, x = s.l + 60
+  const paths = [[`M${na.r},${na.cy} H${w.l}`, 'var(--line)'], [`M${ny.r},${ny.cy} H${w.l}`, 'var(--line)'], [`M${w.r},${d.cy} H${d.l}`, 'var(--ok)']]
+  if (by('stopped').length) paths.push([`M${w.cx},${w.b} V${(w.b + s.t) / 2} H${x} V${s.t}`, 'var(--fail)'])
+  $('#wires').innerHTML = paths.map(([p, c], i) => `<path id="p${i}" d="${p}" fill="none" stroke="${c}" stroke-width="2"/>` +
+    (still ? '' : `<circle r="3.5" fill="${c}"><animateMotion dur="${3 + i * .4}s" repeatCount="indefinite"><mpath href="#p${i}"/></animateMotion></circle>`)).join('')
+}
+
+const go = d => { $('#cal').hidden = true; send({type: 'day', day: iso(d)}) }
+const shift = n => { const d = new Date(day); d.setDate(d.getDate() + n); go(d) }
+$('#prev').onclick = () => shift(-1)
+$('#nextday').onclick = () => shift(1)
+$('#today').onclick = () => go(new Date())
+// The day picker: a month in the page's own look. Monday first, today marked, the shown day filled.
+let calMonth = null
+function cal() {
+  const m = calMonth, first = new Date(m.getFullYear(), m.getMonth(), 1), start = (first.getDay() + 6) % 7
+  const days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), cells = []
+  for (let i = 0; i < start; i++) cells.push('<span></span>')
+  for (let d = 1; d <= days; d++) {
+    const date = new Date(m.getFullYear(), m.getMonth(), d), k = iso(date)
+    cells.push(`<button data-day="${k}" class="${k === iso(day) ? 'on' : ''}${k === iso(new Date()) ? ' now' : ''}">${d}</button>`)
+  }
+  $('#cal').innerHTML = `<div class="cal-head"><button data-month="-1" title="Month before">‹</button><b>${m.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</b><button data-month="1" title="Month after">›</button></div>
+    <div class="cal-grid">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(w => `<i>${w}</i>`).join('')}${cells.join('')}</div>`
+}
+$('#dayname').onclick = e => { e.stopPropagation(); const c = $('#cal'); c.hidden = !c.hidden; if (!c.hidden) { calMonth = new Date(day.getFullYear(), day.getMonth(), 1); cal() } }
+$('#cal').onclick = e => {
+  e.stopPropagation()
+  const mb = e.target.closest('[data-month]'), db = e.target.closest('[data-day]')
+  if (mb) { calMonth.setMonth(calMonth.getMonth() + +mb.dataset.month); cal() }
+  if (db) { const [y, mo, d] = db.dataset.day.split('-').map(Number); $('#cal').hidden = true; go(new Date(y, mo - 1, d)) }
+}
+document.addEventListener('click', () => { $('#cal').hidden = true })
+addEventListener('keydown', e => { if (e.key === 'Escape') $('#cal').hidden = true })
+
+document.addEventListener('click', e => {
+  const cmd = e.target.closest('[data-cmd]')
+  if (cmd) { send({type: 'cmd', cmd: cmd.dataset.cmd, id: cmd.dataset.agent}); return }
+  if (e.target.closest('[data-close]')) { selected = null; draw(); setTimeout(wires, 220); return }
+  const card = e.target.closest('[data-id]')
+  if (card) { selected = selected === card.dataset.id ? null : card.dataset.id; draw(); setTimeout(wires, 220) }
+})
+$('#side').addEventListener('transitionend', wires)
+addEventListener('resize', wires)
+addEventListener('message', e => {
+  if (e.data?.type === 'view') accept(e.data.view)
+  else if (e.data?.type === 'error') { $('#message').textContent = e.data.text; $('#message').hidden = !e.data.text }
+})
+setInterval(() => {
+  if (!isToday()) return
+  now = clock()
+  $('#clock').textContent = fmt(now)
+  document.querySelectorAll('[data-at]').forEach(el => { el.textContent = inText(Number(el.dataset.at)) })
+  if (selected && byId[selected]?.where === 'next' && !byId[selected].paused) $('#side .detail').textContent = inText(byId[selected].at)
+}, 1000)
+if (fixture) {
+  if (!/^[a-z0-9-]+$/.test(fixture)) throw new Error('Invalid fixture name')
+  fetch(`../tests/fixtures/${fixture}.json`).then(r => { if (!r.ok) throw new Error('Fixture unavailable'); return r.json() }).then(accept)
+} else send({type: 'ready'})
+</script>
+</html>

@@ -1,0 +1,26 @@
+{
+  "aid": "261213020346-f31e",
+  "at": "2026-12-13",
+  "by": "Vale v1.0",
+  "model": "claude-fable-5-2",
+  "domain": "hooks",
+  "what": "agent-orient digest: first line now starts 'agent-orient: live picture ...' instead of '[agent-orient] live picture ...'",
+  "why": "a live Codex agent (Sparrow) got no start digest and a headless Codex run showed one SessionStart hook Failed; the digest exits 0 in 0.3 s by hand, but its output starts with '[', which Codex seems to parse as JSON; the hook that does arrive (agent-peer-intro) starts with a plain word",
+  "files": [
+    "~/agent-editor/claude/scripts/agent-orient"
+  ],
+  "predicted": [
+    "a fresh Codex session reports the start digest with the waiting-results line, and no SessionStart hook shows Failed"
+  ],
+  "observed": {
+    "at": "2026-12-13",
+    "fixed": [
+      "fresh headless Codex session: all 6 SessionStart hooks Completed (one Failed before), ORIENT=yes with 'Harness records waiting for an observed result: 30'"
+    ],
+    "missed": [
+      "agent-board --changes also prints a first line starting with '[' on Codex's UserPromptSubmit; likely dropped the same way, not changed or tested here"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

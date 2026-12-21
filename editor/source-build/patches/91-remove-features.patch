@@ -1,0 +1,403 @@
+diff --git a/src/vs/workbench/browser/parts/editor/editorGroupWatermark.ts b/src/vs/workbench/browser/parts/editor/editorGroupWatermark.ts
+index a63f37ce..e0101642 100644
+--- a/src/vs/workbench/browser/parts/editor/editorGroupWatermark.ts
++++ b/src/vs/workbench/browser/parts/editor/editorGroupWatermark.ts
+@@ -39,9 +39,6 @@ const openFolder: WatermarkEntry = { text: localize('watermark.openFolder', "Ope
+ const openFileOrFolder: WatermarkEntry = { text: localize('watermark.openFileFolder', "Open File or Folder"), id: 'workbench.action.files.openFileFolder' };
+ const openRecent: WatermarkEntry = { text: localize('watermark.openRecent', "Open Recent"), id: 'workbench.action.openRecent' };
+ const newUntitledFile: WatermarkEntry = { text: localize('watermark.newUntitledFile', "New Untitled Text File"), id: 'workbench.action.files.newUntitledFile' };
+-const findInFiles: WatermarkEntry = { text: localize('watermark.findInFiles', "Find in Files"), id: 'workbench.action.findInFiles' };
+-const toggleTerminal: WatermarkEntry = { text: localize({ key: 'watermark.toggleTerminal', comment: ['toggle is a verb here'] }, "Toggle Terminal"), id: 'workbench.action.terminal.toggleTerminal', when: { web: ContextKeyExpr.equals('terminalProcessSupported', true) } };
+-const startDebugging: WatermarkEntry = { text: localize('watermark.startDebugging', "Start Debugging"), id: 'workbench.action.debug.start', when: { web: ContextKeyExpr.equals('terminalProcessSupported', true) } };
+ const openSettings: WatermarkEntry = { text: localize('watermark.openSettings', "Open Settings"), id: 'workbench.action.openSettings' };
+ 
+ const baseEntries: WatermarkEntry[] = [
+@@ -62,9 +59,6 @@ const workspaceEntries: WatermarkEntry[] = [
+ 
+ const otherEntries: WatermarkEntry[] = [
+ 	gotoFile,
+-	findInFiles,
+-	startDebugging,
+-	toggleTerminal,
+ 	openSettings,
+ ];
+ 
+diff --git a/src/vs/workbench/browser/parts/globalCompositeBar.ts b/src/vs/workbench/browser/parts/globalCompositeBar.ts
+index d0f5bd1b..92974ce6 100644
+--- a/src/vs/workbench/browser/parts/globalCompositeBar.ts
++++ b/src/vs/workbench/browser/parts/globalCompositeBar.ts
+@@ -860,7 +860,7 @@ function simpleActivityContextMenuActions(storageService: IStorageService, isAcc
+ }
+ 
+ export function isAccountsActionVisible(storageService: IStorageService): boolean {
+-	return storageService.getBoolean(AccountsActivityActionViewItem.ACCOUNTS_VISIBILITY_PREFERENCE_KEY, StorageScope.PROFILE, true);
++	return storageService.getBoolean(AccountsActivityActionViewItem.ACCOUNTS_VISIBILITY_PREFERENCE_KEY, StorageScope.PROFILE, false);
+ }
+ 
+ function setAccountsActionVisible(storageService: IStorageService, visible: boolean) {
+diff --git a/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts b/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts
+new file mode 100644
+index 00000000..769566a8
+--- /dev/null
++++ b/src/vs/workbench/contrib/agentEditor/browser/agentEditor.contribution.ts
+@@ -0,0 +1,53 @@
++/*---------------------------------------------------------------------------------------------
++ *  Copyright (c) Microsoft Corporation. All rights reserved.
++ *  Licensed under the MIT License. See License.txt in the project root for license information.
++ *--------------------------------------------------------------------------------------------*/
++
++// Agent Editor: default settings, gear-menu items of built-in extensions, and the services kept
++// code still injects after the Search, Run/Debug and Testing contributions were removed (null
++// services as in src/vs/sessions).
++
++import { localize } from '../../../../nls.js';
++import { MenuId, MenuRegistry } from '../../../../platform/actions/common/actions.js';
++import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
++import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
++import { Registry } from '../../../../platform/registry/common/platform.js';
++import { IDebugService } from '../../debug/common/debug.js';
++import { IDebugVisualizerService } from '../../debug/common/debugVisualizers.js';
++import { NullDebugService, NullDebugVisualizerService } from '../../debug/common/nullDebugService.js';
++import { SearchViewModelWorkbenchService } from '../../search/browser/searchTreeModel/searchModel.js';
++import { ISearchViewModelWorkbenchService } from '../../search/browser/searchTreeModel/searchViewModelWorkbenchService.js';
++import { NullTestProfileService, NullTestResultService, NullTestService } from '../../testing/common/nullTestingService.js';
++import { ITestProfileService } from '../../testing/common/testProfileService.js';
++import { ITestResultService } from '../../testing/common/testResultService.js';
++import { ITestService } from '../../testing/common/testService.js';
++
++Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerDefaultConfigurations([{
++	overrides: {
++		'window.menuBarVisibility': 'hidden',
++		'window.commandCenter': false,
++		'window.title': ' ',
++		'workbench.layoutControl.enabled': false,
++		'workbench.secondarySideBar.defaultVisibility': 'hidden',
++		'workbench.editor.editorActionsLocation': 'hidden',
++		'editor.minimap.enabled': false,
++		'breadcrumbs.enabled': false,
++		'extensions.autoUpdate': false,
++		'extensions.autoCheckUpdates': false,
++		'update.mode': 'none',
++	}
++}]);
++
++// Commands come from built-in extensions, which cannot contribute to the gear menu themselves.
++MenuRegistry.appendMenuItem(MenuId.GlobalActivity, {
++	command: { id: 'voiceLibrary.open', title: localize('voiceLibrary', "Voice Library") },
++	group: '2_configuration',
++	order: 8
++});
++
++registerSingleton(ISearchViewModelWorkbenchService, SearchViewModelWorkbenchService, InstantiationType.Delayed);
++registerSingleton(IDebugService, NullDebugService, InstantiationType.Delayed);
++registerSingleton(IDebugVisualizerService, NullDebugVisualizerService, InstantiationType.Delayed);
++registerSingleton(ITestService, NullTestService, InstantiationType.Delayed);
++registerSingleton(ITestProfileService, NullTestProfileService, InstantiationType.Delayed);
++registerSingleton(ITestResultService, NullTestResultService, InstantiationType.Delayed);
+diff --git a/src/vs/workbench/contrib/quickaccess/browser/quickAccess.contribution.ts b/src/vs/workbench/contrib/quickaccess/browser/quickAccess.contribution.ts
+index 051836b9..6764cb74 100644
+--- a/src/vs/workbench/contrib/quickaccess/browser/quickAccess.contribution.ts
++++ b/src/vs/workbench/contrib/quickaccess/browser/quickAccess.contribution.ts
+@@ -88,15 +88,6 @@ MenuRegistry.appendMenuItem(MenuId.MenubarGoMenu, {
+ 	order: 1
+ });
+ 
+-MenuRegistry.appendMenuItem(MenuId.GlobalActivity, {
+-	group: '1_command',
+-	command: {
+-		id: ShowAllCommandsAction.ID,
+-		title: localize('commandPalette', "Command Palette...")
+-	},
+-	order: 1
+-});
+-
+ MenuRegistry.appendMenuItem(MenuId.EditorContext, {
+ 	group: 'z_commands',
+ 	when: EditorContextKeys.editorSimpleInput.toNegated(),
+diff --git a/src/vs/workbench/contrib/snippets/browser/commands/configureSnippets.ts b/src/vs/workbench/contrib/snippets/browser/commands/configureSnippets.ts
+index 115c37ad..1f830baf 100644
+--- a/src/vs/workbench/contrib/snippets/browser/commands/configureSnippets.ts
++++ b/src/vs/workbench/contrib/snippets/browser/commands/configureSnippets.ts
+@@ -279,7 +279,6 @@ export class ConfigureSnippetsAction extends SnippetsAction {
+ 			f1: true,
+ 			menu: [
+ 				{ id: MenuId.MenubarPreferencesMenu, group: '2_configuration', order: 5 },
+-				{ id: MenuId.GlobalActivity, group: '2_configuration', order: 5 },
+ 			]
+ 		});
+ 	}
+diff --git a/src/vs/workbench/contrib/tasks/browser/task.contribution.ts b/src/vs/workbench/contrib/tasks/browser/task.contribution.ts
+index 1ad6a06d..013beaba 100644
+--- a/src/vs/workbench/contrib/tasks/browser/task.contribution.ts
++++ b/src/vs/workbench/contrib/tasks/browser/task.contribution.ts
+@@ -360,15 +360,6 @@ class UserTasksGlobalActionContribution extends Disposable implements IWorkbench
+ 	private registerActions() {
+ 		const id = 'workbench.action.tasks.openUserTasks';
+ 		const title = nls.localize('tasks', "Tasks");
+-		this._register(MenuRegistry.appendMenuItem(MenuId.GlobalActivity, {
+-			command: {
+-				id,
+-				title
+-			},
+-			when: TaskExecutionSupportedContext,
+-			group: '2_configuration',
+-			order: 6
+-		}));
+ 		this._register(MenuRegistry.appendMenuItem(MenuId.MenubarPreferencesMenu, {
+ 			command: {
+ 				id,
+diff --git a/src/vs/workbench/workbench.common.main.ts b/src/vs/workbench/workbench.common.main.ts
+index 199aca70..ed717cd8 100644
+--- a/src/vs/workbench/workbench.common.main.ts
++++ b/src/vs/workbench/workbench.common.main.ts
+@@ -228,14 +228,9 @@ import './contrib/speech/browser/speech.contribution.js';
+ import './contrib/chat/browser/chat.shared.contribution.js';
+ import './contrib/chat/browser/chat.contribution.js';
+ import './contrib/chat/browser/agentSessions/agentHost/agentHost.contribution.js';
+-import './contrib/chat/browser/remoteAgentHost/remoteAgentHost.contribution.js';
+-import './contrib/chat/browser/chat.view.contribution.js';
+ import './contrib/inlineChat/browser/inlineChat.contribution.js';
+ 
+-// Copilot Voice
+-import './contrib/agentsVoice/browser/agentsVoice.contribution.js';
+ import './contrib/mcp/browser/mcp.contribution.js';
+-import './contrib/mcp/browser/mcp.view.contribution.js';
+ import './contrib/chat/browser/chatSessions/chatSessions.contribution.js';
+ import './contrib/chat/browser/contextContrib/chatContext.contribution.js';
+ import './contrib/imageCarousel/browser/imageCarousel.contribution.js';
+@@ -246,9 +241,6 @@ import './contrib/interactive/browser/interactive.contribution.js';
+ // repl
+ import './contrib/replNotebook/browser/repl.contribution.js';
+ 
+-// Testing
+-import './contrib/testing/browser/testing.contribution.js';
+-
+ // Logs
+ import './contrib/logs/common/logs.contribution.js';
+ 
+@@ -268,11 +260,8 @@ import './contrib/bulkEdit/browser/preview/bulkEdit.contribution.js';
+ import './contrib/inlineCompletions/browser/renameSymbolTrackerService.js';
+ 
+ // Search
+-import './contrib/search/browser/search.contribution.js';
+-import './contrib/search/browser/searchView.js';
+-
+-// Search Editor
+-import './contrib/searchEditor/browser/searchEditor.contribution.js';
++import './contrib/search/browser/searchQuickAccess.contribution.js';
++import './contrib/search/browser/search.common.contribution.js';
+ 
+ // Sash
+ import './contrib/sash/browser/sash.contribution.js';
+@@ -282,18 +271,9 @@ import './contrib/git/browser/git.contributions.js';
+ import './contrib/github/browser/githubLinkPresentation.contribution.js';
+ 
+ // SCM
+-import './contrib/scm/browser/scm.contribution.js';
+ import './contrib/scm/browser/quickDiff.contribution.js';
+ import './contrib/scm/browser/scm.service.contribution.js';
+ 
+-// Debug
+-import './contrib/debug/browser/debug.contribution.js';
+-import './contrib/debug/browser/debugEditorContribution.js';
+-import './contrib/debug/browser/breakpointEditorContribution.js';
+-import './contrib/debug/browser/callStackEditorContribution.js';
+-import './contrib/debug/browser/repl.js';
+-import './contrib/debug/browser/debugViewlet.js';
+-
+ // Markers
+ import './contrib/markers/browser/markers.contribution.js';
+ 
+@@ -389,15 +369,14 @@ import './contrib/surveys/browser/nps.contribution.js';
+ import './contrib/surveys/browser/languageSurveys.contribution.js';
+ 
+ // Welcome
+-import './contrib/welcomeGettingStarted/browser/gettingStarted.contribution.js';
+-import './contrib/welcomeAgentSessions/browser/agentSessionsWelcome.contribution.js';
+-import './contrib/welcomeWalkthrough/browser/walkThrough.contribution.js';
+ import './contrib/welcomeViews/common/viewsWelcome.contribution.js';
+ import './contrib/welcomeViews/common/newFile.contribution.js';
+ 
++// Agent Editor
++import './contrib/agentEditor/browser/agentEditor.contribution.js';
++
+ // Onboarding (scenario engine)
+ import './contrib/onboarding/browser/onboarding.contribution.js';
+-import './contrib/chat/browser/onboarding/modelPickerTryout.contribution.js';
+ import './contrib/codeEditor/browser/diffEditorTryout.contribution.js';
+ 
+ // Call Hierarchy
+@@ -408,7 +387,6 @@ import './contrib/typeHierarchy/browser/typeHierarchy.contribution.js';
+ 
+ // Outline
+ import './contrib/codeEditor/browser/outline/documentSymbolsOutline.js';
+-import './contrib/outline/browser/outline.contribution.js';
+ 
+ // Language Detection
+ import './contrib/languageDetection/browser/languageDetection.contribution.js';
+@@ -419,23 +397,13 @@ import './contrib/languageStatus/browser/languageStatus.contribution.js';
+ // Authentication
+ import './contrib/authentication/browser/authentication.contribution.js';
+ 
+-// User Data Sync
+-import './contrib/userDataSync/browser/userDataSync.contribution.js';
+-
+ // User Data Profiles
+ import './contrib/userDataProfile/browser/userDataProfile.contribution.js';
+ 
+-// Continue Edit Session
+-import './contrib/editSessions/browser/editSessions.contribution.js';
+-
+-// Remote Coding Agents
+-import './contrib/remoteCodingAgents/browser/remoteCodingAgents.contribution.js';
+-
+ // Code Actions
+ import './contrib/codeActions/browser/codeActions.contribution.js';
+ 
+ // Timeline
+-import './contrib/timeline/browser/timeline.contribution.js';
+ import './contrib/timeline/browser/timeline.service.contribution.js';
+ 
+ // Local History
+diff --git a/src/vs/workbench/workbench.desktop.main.ts b/src/vs/workbench/workbench.desktop.main.ts
+index 5278709d..c5a2cdae 100644
+--- a/src/vs/workbench/workbench.desktop.main.ts
++++ b/src/vs/workbench/workbench.desktop.main.ts
+@@ -156,8 +156,6 @@ import './contrib/terminal/electron-browser/terminal.contribution.js';
+ // Themes
+ import './contrib/themes/browser/themes.test.contribution.js';
+ import './services/themes/electron-browser/themes.contribution.js';
+-// User Data Sync
+-import './contrib/userDataSync/electron-browser/userDataSync.contribution.js';
+ 
+ // Tags
+ import './contrib/tags/electron-browser/workspaceTagsService.js';
+@@ -190,15 +188,8 @@ import './contrib/mergeEditor/electron-browser/mergeEditor.contribution.js';
+ // Multi Diff Editor
+ import './contrib/multiDiffEditor/browser/multiDiffEditor.contribution.js';
+ 
+-// Remote Tunnel
+-import './contrib/remoteTunnel/electron-browser/remoteTunnel.contribution.js';
+-
+ // Chat
+ import './contrib/chat/electron-browser/chat.contribution.js';
+-import './contrib/chat/electron-browser/tunnelHost.contribution.js';
+-
+-// Copilot Voice
+-import './contrib/agentsVoice/electron-browser/agentsVoiceNativeCommands.js';
+ 
+ // Encryption
+ import './contrib/encryption/electron-browser/encryption.contribution.js';
+diff --git a/src/vs/workbench/browser/parts/editor/editor.contribution.ts b/src/vs/workbench/browser/parts/editor/editor.contribution.ts
+index 5f4cad34..053d30ab 100644
+--- a/src/vs/workbench/browser/parts/editor/editor.contribution.ts
++++ b/src/vs/workbench/browser/parts/editor/editor.contribution.ts
+@@ -53,7 +53,7 @@ import {
+ 	SPLIT_EDITOR_RIGHT, SPLIT_EDITOR_UP, TOGGLE_KEEP_EDITORS_COMMAND_ID, UNPIN_EDITOR_COMMAND_ID, setup as registerEditorCommands, REOPEN_WITH_COMMAND_ID,
+ 	TOGGLE_LOCK_GROUP_COMMAND_ID, UNLOCK_GROUP_COMMAND_ID, SPLIT_EDITOR_IN_GROUP, JOIN_EDITOR_IN_GROUP, FOCUS_FIRST_SIDE_EDITOR, FOCUS_SECOND_SIDE_EDITOR, TOGGLE_SPLIT_EDITOR_IN_GROUP_LAYOUT, LOCK_GROUP_COMMAND_ID,
+ 	SPLIT_EDITOR, TOGGLE_MAXIMIZE_EDITOR_GROUP, MOVE_EDITOR_INTO_NEW_WINDOW_COMMAND_ID, COPY_EDITOR_INTO_NEW_WINDOW_COMMAND_ID, MOVE_EDITOR_GROUP_INTO_NEW_WINDOW_COMMAND_ID, COPY_EDITOR_GROUP_INTO_NEW_WINDOW_COMMAND_ID,
+-	NEW_EMPTY_EDITOR_WINDOW_COMMAND_ID, MOVE_EDITOR_INTO_RIGHT_GROUP, MOVE_EDITOR_INTO_LEFT_GROUP, MOVE_EDITOR_INTO_ABOVE_GROUP, MOVE_EDITOR_INTO_BELOW_GROUP
++	MOVE_EDITOR_INTO_RIGHT_GROUP, MOVE_EDITOR_INTO_LEFT_GROUP, MOVE_EDITOR_INTO_ABOVE_GROUP, MOVE_EDITOR_INTO_BELOW_GROUP
+ } from './editorCommands.js';
+ import { DIFF_SWAP_SIDES, DIFF_VIEW_MODE_INLINE_TEMPORARY, GOTO_NEXT_CHANGE, GOTO_PREVIOUS_CHANGE, SET_DIFF_VIEW_MODE_AUTOMATIC, SET_DIFF_VIEW_MODE_INLINE, SET_DIFF_VIEW_MODE_SIDE_BY_SIDE, TOGGLE_DIFF_IGNORE_TRIM_WHITESPACE, TOGGLE_DIFF_SIDE_BY_SIDE } from './diffEditorCommands.js';
+ import { inQuickPickContext, getQuickNavigateHandler } from '../../quickaccess.js';
+@@ -355,14 +355,9 @@ MenuRegistry.appendMenuItem(MenuId.EmptyEditorGroup, { command: { id: LOCK_GROUP
+ MenuRegistry.appendMenuItem(MenuId.EmptyEditorGroup, { command: { id: UNLOCK_GROUP_COMMAND_ID, title: localize('unlockGroupAction', "Unlock Group"), icon: Codicon.lock, toggled: ContextKeyExpr.true() }, group: 'navigation', order: 10, when: ActiveEditorGroupLockedContext });
+ MenuRegistry.appendMenuItem(MenuId.EmptyEditorGroup, { command: { id: CLOSE_EDITOR_GROUP_COMMAND_ID, title: localize('closeGroupAction', "Close Group"), icon: Codicon.close }, group: 'navigation', order: 20, when: ContextKeyExpr.or(IsAuxiliaryWindowContext, EditorPartMultipleEditorGroupsContext) });
+ 
+-// Empty Editor Group Context Menu
+-MenuRegistry.appendMenuItem(MenuId.EmptyEditorGroupContext, { command: { id: SPLIT_EDITOR_UP, title: localize('splitUp', "Split Up") }, group: '2_split', order: 10 });
+-MenuRegistry.appendMenuItem(MenuId.EmptyEditorGroupContext, { command: { id: SPLIT_EDITOR_DOWN, title: localize('splitDown', "Split Down") }, group: '2_split', order: 20 });
+-MenuRegistry.appendMenuItem(MenuId.EmptyEditorGroupContext, { command: { id: SPLIT_EDITOR_LEFT, title: localize('splitLeft', "Split Left") }, group: '2_split', order: 30 });
+-MenuRegistry.appendMenuItem(MenuId.EmptyEditorGroupContext, { command: { id: SPLIT_EDITOR_RIGHT, title: localize('splitRight', "Split Right") }, group: '2_split', order: 40 });
+-MenuRegistry.appendMenuItem(MenuId.EmptyEditorGroupContext, { command: { id: NEW_EMPTY_EDITOR_WINDOW_COMMAND_ID, title: localize('newWindow', "New Window") }, group: '3_window', order: 10 });
+-MenuRegistry.appendMenuItem(MenuId.EmptyEditorGroupContext, { command: { id: TOGGLE_LOCK_GROUP_COMMAND_ID, title: localize('toggleLockGroup', "Lock Group"), toggled: ActiveEditorGroupLockedContext }, group: '4_lock', order: 10, when: IsAuxiliaryWindowContext.toNegated() /* already a primary action for aux windows */ });
+-MenuRegistry.appendMenuItem(MenuId.EmptyEditorGroupContext, { command: { id: CLOSE_EDITOR_GROUP_COMMAND_ID, title: localize('close', "Close") }, group: '5_close', order: 10, when: MultipleEditorGroupsContext });
++// Empty Editor Group Context Menu: one entry (Agent Editor). "New Window" opens a terminal in this group, which
++// starts on the picker (terminal, claude or codex). Splits, lock, close, new file and open file are not offered here.
++MenuRegistry.appendMenuItem(MenuId.EmptyEditorGroupContext, { command: { id: 'workbench.action.createTerminalEditorSameGroup', title: localize('newWindow', "New Window") }, group: '1_window', order: 10 });
+ 
+ // Editor Tab Container Context Menu
+ MenuRegistry.appendMenuItem(MenuId.EditorTabsBarContext, { command: { id: SPLIT_EDITOR_UP, title: localize('splitUp', "Split Up") }, group: '2_split', order: 10 });
+diff --git a/src/vs/workbench/contrib/files/browser/fileActions.contribution.ts b/src/vs/workbench/contrib/files/browser/fileActions.contribution.ts
+index c525a5e5..45d9cf1c 100644
+--- a/src/vs/workbench/contrib/files/browser/fileActions.contribution.ts
++++ b/src/vs/workbench/contrib/files/browser/fileActions.contribution.ts
+@@ -669,8 +669,8 @@ MenuRegistry.appendMenuItem(MenuId.ExplorerContext, {
+ 	when: ContextKeyExpr.and(ExplorerRootContext.toNegated(), ExplorerResourceMoveableToTrash.toNegated())
+ });
+ 
+-// Empty Editor Group / Editor Tabs Container Context Menu
+-for (const menuId of [MenuId.EmptyEditorGroupContext, MenuId.EditorTabsBarContext]) {
++// Editor Tabs Container Context Menu (the empty editor group's menu has one entry only: see editor.contribution.ts)
++for (const menuId of [MenuId.EditorTabsBarContext]) {
+ 	MenuRegistry.appendMenuItem(menuId, { command: { id: NEW_UNTITLED_FILE_COMMAND_ID, title: nls.localize('newFile', "New Text File") }, group: '1_file', order: 10 });
+ 	MenuRegistry.appendMenuItem(menuId, { command: { id: 'workbench.action.quickOpen', title: nls.localize('openFile', "Open File...") }, group: '1_file', order: 20 });
+ }
+diff --git a/src/vs/workbench/contrib/terminal/browser/terminalMenus.ts b/src/vs/workbench/contrib/terminal/browser/terminalMenus.ts
+index 576424a1..3301ec0f 100644
+--- a/src/vs/workbench/contrib/terminal/browser/terminalMenus.ts
++++ b/src/vs/workbench/contrib/terminal/browser/terminalMenus.ts
+@@ -219,16 +219,6 @@ export function setupTerminalMenus(): void {
+ 		when: TerminalContextKeys.processSupported
+ 	});
+ 
+-	MenuRegistry.appendMenuItem(MenuId.EmptyEditorGroupContext, {
+-		command: {
+-			id: TerminalCommandId.CreateTerminalEditorSameGroup,
+-			title: terminalStrings.new
+-		},
+-		group: '1_zzz_file',
+-		order: 30,
+-		when: TerminalContextKeys.processSupported
+-	});
+-
+ 	MenuRegistry.appendMenuItems(
+ 		[
+ 			{
+diff --git a/src/vs/workbench/contrib/terminal/browser/terminal.contribution.ts b/src/vs/workbench/contrib/terminal/browser/terminal.contribution.ts
+index 4a994f9f..ed351a44 100644
+--- a/src/vs/workbench/contrib/terminal/browser/terminal.contribution.ts
++++ b/src/vs/workbench/contrib/terminal/browser/terminal.contribution.ts
+@@ -4,7 +4,6 @@
+  *--------------------------------------------------------------------------------------------*/
+ 
+ import { getFontSnippets } from '../../../../base/browser/fonts.js';
+-import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
+ import { Schemas } from '../../../../base/common/network.js';
+ import { URI } from '../../../../base/common/uri.js';
+ import * as nls from '../../../../nls.js';
+@@ -124,10 +123,7 @@ Registry.as<IViewsRegistry>(ViewContainerExtensions.ViewsRegistry).registerViews
+ 	openCommandActionDescriptor: {
+ 		id: TerminalCommandId.Toggle,
+ 		mnemonicTitle: nls.localize({ key: 'miToggleIntegratedTerminal', comment: ['&& denotes a mnemonic'] }, "&&Terminal"),
+-		keybindings: {
+-			primary: KeyMod.CtrlCmd | KeyCode.Backquote,
+-			mac: { primary: KeyMod.WinCtrl | KeyCode.Backquote }
+-		},
++		// no key (Agent Editor): the terminal view lives in the bottom panel, which is never shown
+ 		order: 3
+ 	}
+ }], VIEW_CONTAINER);
+diff --git a/src/vs/workbench/contrib/terminal/common/terminalConfiguration.ts b/src/vs/workbench/contrib/terminal/common/terminalConfiguration.ts
+index 655d5372..a60e9cf6 100644
+--- a/src/vs/workbench/contrib/terminal/common/terminalConfiguration.ts
++++ b/src/vs/workbench/contrib/terminal/common/terminalConfiguration.ts
+@@ -121,7 +121,7 @@ export const terminalConfiguration: IStringDictionary<IConfigurationPropertySche
+ 			localize('terminal.integrated.defaultLocation.editor', "Create terminals in the editor"),
+ 			localize('terminal.integrated.defaultLocation.view', "Create terminals in the terminal view")
+ 		],
+-		default: 'view',
++		default: 'editor',   // Agent Editor has no bottom panel
+ 		description: localize('terminal.integrated.defaultLocation', "Controls where newly created terminals will appear."),
+ 		agentsWindow: { default: 'view', readOnly: true },
+ 	},
+@@ -360,7 +360,7 @@ export const terminalConfiguration: IStringDictionary<IConfigurationPropertySche
+ 	},
+ 	[TerminalSettingId.TerminalTitle]: {
+ 		'type': 'string',
+-		'default': '${process}',
++		'default': '${sequence}',   // Agent Editor: a tab is named by what runs in it (an agent's name, a console, "new")
+ 		'markdownDescription': terminalTitle
+ 	},
+ 	[TerminalSettingId.TerminalDescription]: {

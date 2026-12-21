@@ -1,0 +1,7 @@
+{
+  "id": "P-261220-7e4a",
+  "name": "mascot strip missing after a resume: pinned-buddy-claim runs unawaited at session start and rewrites the pin file while syncStrip writes the mascot frames; when it wins, the pin has no frames and strip.py crashes (KeyError 'idle'), so the chat shows no mascot",
+  "opened": "2026-12-20",
+  "status": "open",
+  "domain": "pinned-buddy"
+}

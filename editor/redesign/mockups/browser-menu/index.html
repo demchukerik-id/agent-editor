@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Browser menu · mockup</title>
+<style>
+  :root { --ui: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace; --bg: #171311; --panel: #12161f; --bar: #0e121a;
+    --line: #3b4651; --steel: #56697a; --dim: #7d8791; --txt: #d6dde3; --cy: #7cc8ea; --amber: #e2a23c; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0b0d10; color: var(--txt); font: 12px var(--ui); overflow: hidden; }
+  button { font: inherit; color: inherit; }
+
+  /* made-by line */
+  .mk { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid #20262c; color: var(--dim); white-space: nowrap; }
+  .mk b { color: var(--txt); font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; padding: 2px 8px 2px 6px; border: 1px solid #7a7f3a; border-radius: 3px; color: #c9cd8a; cursor: default; }
+  .chip small { color: var(--dim); }
+  .chip svg { width: 30px; height: 16px; }
+
+  /* the stage: an editor pane with the browser's floating window on it */
+  .stage { position: absolute; top: 30px; bottom: 44px; left: 0; right: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; }
+  .bw { width: min(980px, 92vw); height: min(620px, 82vh); background: var(--panel); border: 1px solid var(--steel); box-shadow: 0 14px 36px rgba(0, 0, 0, .5); display: flex; flex-direction: column; position: relative; }
+  .trow { height: 34px; background: var(--bar); display: flex; align-items: stretch; border-bottom: 1px solid #1c232c; }
+  .tb { width: 240px; margin: 5px 0 0 34px; background: var(--panel); border: 1px solid #2a3440; border-bottom: 0; display: flex; align-items: center; gap: 9px; padding: 0 10px; color: #dfe5ea; }
+  .tb i { width: 10px; height: 10px; background: var(--cy); clip-path: polygon(35% 0, 65% 0, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0 65%, 0 35%, 35% 35%); }
+  .tb span { margin-left: auto; color: var(--dim); }
+  .plus { align-self: center; margin-left: 12px; color: var(--dim); font-size: 15px; }
+  .wc { margin-left: auto; display: flex; align-items: center; gap: 26px; padding-right: 18px; color: #aab4bd; font-size: 13px; }
+  .tool { height: 38px; background: var(--panel); display: flex; align-items: center; gap: 12px; padding: 0 8px 0 12px; border-bottom: 1px solid #1c232c; color: #8f9aa5; font-size: 14px; }
+  .addr { flex: 1; height: 26px; border: 1px solid #2f3a46; background: #0c1017; display: flex; align-items: center; padding: 0 10px; color: #6f7a85; font-size: 12px; }
+  .ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.4; stroke-linecap: square; }
+  #dots { all: unset; cursor: pointer; width: 28px; height: 26px; display: flex; align-items: center; justify-content: center; color: #aab4bd; border: 1px solid transparent; }
+  #dots:hover { color: #fff; } #dots.on { border-color: var(--amber); color: #f0c98a; }
+  .page { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #5d6772; letter-spacing: .18em; font-size: 11px; }
+  .page b { color: #c3ccd4; font-size: 15px; font-weight: 500; letter-spacing: .06em; }
+  .page u { text-decoration: none; color: var(--amber); }
+
+  /* the menu: the editor's own look (flat dark panel, one steel line, mono text, amber marker) */
+  .mw { position: absolute; top: 74px; right: 6px; display: none; }
+  .mw.open { display: block; }
+  .menu { position: relative; width: 252px; background: var(--bar); border: 1px solid var(--steel); padding: 12px 0 0; font: 13px var(--ui); box-shadow: 0 10px 28px rgba(0, 0, 0, .55); }
+  .siz1 .menu { width: 290px; font-size: 14px; }
+  .menu > em, .sub > em { position: absolute; top: -8px; left: 12px; padding: 0 6px; background: var(--bar); color: var(--dim); font-style: normal; font-size: 11px; }
+  .row { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 12px 5px 0; color: #aab2ba; }
+  .siz1 .row { padding-top: 8px; padding-bottom: 8px; }
+  .row::before { content: '  '; white-space: pre; width: 24px; text-align: right; color: var(--amber); }
+  .row.on { color: #fff; background: rgba(124, 200, 234, .07); }
+  .row.on::before { content: '❯ '; }
+  .row .ico { width: 15px; height: 15px; color: #7d8791; } .row.on .ico { color: var(--cy); }
+  .row span { white-space: nowrap; }
+  .row small { margin-left: auto; font-size: 11px; color: #5d6772; }
+  .key1 .row small.k { display: none; }
+  .row small.go { color: #6f7a85; font-size: 13px; } .row.on small.go { color: var(--amber); }
+  .sep { height: 0; margin: 7px 12px 6px 24px; border-top: 1px dashed #55616d; }
+  .hint { margin-top: 7px; padding: 5px 12px 6px 24px; border-top: 1px solid #232b35; color: #5d6772; font-size: 11px; white-space: nowrap; }
+  .sub { position: absolute; right: calc(100% + 4px); width: 300px; background: var(--bar); border: 1px solid var(--steel); padding: 12px 0 6px; font: 13px var(--ui); box-shadow: 0 10px 28px rgba(0, 0, 0, .55); display: none; }
+  .sub.open { display: block; }
+
+  /* option tags: next to the part they change */
+  .opt { position: absolute; display: flex; align-items: center; gap: 5px; white-space: nowrap; font: 11px var(--ui); color: var(--amber); }
+  .opt button { all: unset; cursor: pointer; padding: 1px 6px; border: 1px solid #a8782c; border-radius: 3px; color: #f0c98a; }
+  .opt button.on { background: var(--amber); color: #1a1408; font-weight: 600; }
+  .opt button.pick::after { content: ' •'; }
+  .opt::after { content: ''; width: 14px; border-top: 1px dotted #a8782c; }
+  .opt.under::after { display: none; }
+  body.notags .opt { display: none; }
+
+  /* demo buttons */
+  .demo { position: absolute; bottom: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-top: 1px solid #20262c; background: #0b0d10; }
+  .demo button { all: unset; cursor: pointer; padding: 4px 10px; border: 1px solid #323d48; border-radius: 3px; color: #c3ccd4; }
+  .demo button:hover { border-color: var(--cy); color: #fff; }
+  .demo label { margin-left: auto; color: var(--dim); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .toast { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); padding: 6px 14px; border: 1px solid var(--steel); background: var(--bar); color: #dfe5ea; opacity: 0; transition: opacity .15s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+  .badge { position: absolute; right: 10px; bottom: 54px; display: flex; align-items: center; gap: 7px; color: #6f7a85; font-size: 11px; }
+  .badge svg { width: 30px; height: 16px; }
+</style>
+</head>
+<body>
+<div class="mk"><b>Browser menu</b><span>mockup · made by</span>
+  <span class="chip" title="Meadow v1.0 built this whole page on 2026-12-09"><svg preserveAspectRatio="none" width="20" height="6" viewBox="0 0 20 6" shape-rendering="crispEdges"><rect x="6" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="7" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="8" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="9" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="10" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="11" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="12" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="13" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="14" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="15" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="16" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="17" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="2" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="3" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="4" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="5" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="6" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="7" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="8" y="2" width="1" height="1" fill="#000000"/><rect x="9" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="10" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="11" y="2" width="1" height="1" fill="#000000"/><rect x="12" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="13" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="14" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="15" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="16" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="17" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="18" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="19" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="2" y="3" width="1" height="1" fill="#4f5326"/><rect x="3" y="3" width="1" height="1" fill="#4f5326"/><rect x="4" y="3" width="1" height="1" fill="#4f5326"/><rect x="5" y="3" width="1" height="1" fill="#4f5326"/><rect x="6" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="7" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="8" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="9" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="10" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="11" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="12" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="13" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="14" y="3" width="1" height="1" fill="#4f5326"/><rect x="15" y="3" width="1" height="1" fill="#4f5326"/><rect x="16" y="3" width="1" height="1" fill="#4f5326"/><rect x="17" y="3" width="1" height="1" fill="#4f5326"/><rect x="0" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="1" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="2" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="3" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="4" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="5" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="6" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="7" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="8" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="9" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="10" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="11" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="12" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="13" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="14" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="15" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="16" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="17" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="2" y="5" width="1" height="1" fill="#4f5326"/><rect x="3" y="5" width="1" height="1" fill="#4f5326"/><rect x="4" y="5" width="1" height="1" fill="#4f5326"/><rect x="5" y="5" width="1" height="1" fill="#4f5326"/><rect x="6" y="5" width="1" height="1" fill="#4f5326"/><rect x="7" y="5" width="1" height="1" fill="#4f5326"/><rect x="8" y="5" width="1" height="1" fill="#4f5326"/><rect x="9" y="5" width="1" height="1" fill="#4f5326"/><rect x="10" y="5" width="1" height="1" fill="#4f5326"/><rect x="11" y="5" width="1" height="1" fill="#4f5326"/><rect x="12" y="5" width="1" height="1" fill="#4f5326"/><rect x="13" y="5" width="1" height="1" fill="#4f5326"/><rect x="14" y="5" width="1" height="1" fill="#4f5326"/><rect x="15" y="5" width="1" height="1" fill="#4f5326"/></svg>Meadow <small>v1.0 · whole page</small></span>
+  <span id="upd"></span></div>
+
+<div class="stage">
+  <div class="bw" id="bw">
+    <div class="trow"><div class="tb"><i></i>New tab<span>✕</span></div><div class="plus">+</div><div class="wc"><span>—</span><span>☐</span><span>✕</span></div></div>
+    <div class="tool"><span>←</span><span>→</span><span>⟳</span><div class="addr">search or type a url</div>
+      <svg class="ico" viewBox="0 0 18 18"><circle cx="9" cy="7" r="3"/><path d="M3 16c1-4 11-4 12 0"/></svg>
+      <button id="dots" title="Menu"><svg class="ico" viewBox="0 0 18 18"><path d="M9 4v.5M9 9v.5M9 14v.5" stroke-width="2.2"/></svg></button></div>
+    <div class="page" id="page"><b>New tab</b><span>CLICK THE <u>⋮</u> BUTTON</span></div>
+
+    <div class="mw" id="mw">
+      <div class="menu" id="menu"><em>menu</em><div id="rows"></div><div class="hint">↑ ↓ Enter · Esc close</div></div>
+      <div class="sub" id="sub"><em id="subt"></em><div id="subrows"></div></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="badge" title="Made by Meadow v1.0"><svg preserveAspectRatio="none" width="20" height="6" viewBox="0 0 20 6" shape-rendering="crispEdges"><rect x="6" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="7" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="8" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="9" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="10" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="11" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="12" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="13" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="14" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="15" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="16" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="17" y="1" width="1" height="1" fill="#7a7f3a"/><rect x="2" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="3" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="4" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="5" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="6" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="7" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="8" y="2" width="1" height="1" fill="#000000"/><rect x="9" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="10" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="11" y="2" width="1" height="1" fill="#000000"/><rect x="12" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="13" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="14" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="15" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="16" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="17" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="18" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="19" y="2" width="1" height="1" fill="#7a7f3a"/><rect x="2" y="3" width="1" height="1" fill="#4f5326"/><rect x="3" y="3" width="1" height="1" fill="#4f5326"/><rect x="4" y="3" width="1" height="1" fill="#4f5326"/><rect x="5" y="3" width="1" height="1" fill="#4f5326"/><rect x="6" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="7" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="8" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="9" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="10" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="11" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="12" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="13" y="3" width="1" height="1" fill="#7a7f3a"/><rect x="14" y="3" width="1" height="1" fill="#4f5326"/><rect x="15" y="3" width="1" height="1" fill="#4f5326"/><rect x="16" y="3" width="1" height="1" fill="#4f5326"/><rect x="17" y="3" width="1" height="1" fill="#4f5326"/><rect x="0" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="1" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="2" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="3" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="4" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="5" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="6" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="7" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="8" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="9" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="10" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="11" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="12" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="13" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="14" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="15" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="16" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="17" y="4" width="1" height="1" fill="#7a7f3a"/><rect x="2" y="5" width="1" height="1" fill="#4f5326"/><rect x="3" y="5" width="1" height="1" fill="#4f5326"/><rect x="4" y="5" width="1" height="1" fill="#4f5326"/><rect x="5" y="5" width="1" height="1" fill="#4f5326"/><rect x="6" y="5" width="1" height="1" fill="#4f5326"/><rect x="7" y="5" width="1" height="1" fill="#4f5326"/><rect x="8" y="5" width="1" height="1" fill="#4f5326"/><rect x="9" y="5" width="1" height="1" fill="#4f5326"/><rect x="10" y="5" width="1" height="1" fill="#4f5326"/><rect x="11" y="5" width="1" height="1" fill="#4f5326"/><rect x="12" y="5" width="1" height="1" fill="#4f5326"/><rect x="13" y="5" width="1" height="1" fill="#4f5326"/><rect x="14" y="5" width="1" height="1" fill="#4f5326"/><rect x="15" y="5" width="1" height="1" fill="#4f5326"/></svg>Meadow v1.0 · browser menu</div>
+
+<div class="demo">
+  <button data-d="1">1 Open menu</button><button data-d="2">2 Arrow keys</button><button data-d="3">3 History</button><button data-d="4">4 Bookmarks</button><button data-d="5">5 Exit</button><button data-d="0">Reset</button>
+  <label><input type="checkbox" id="tg" checked> option tags</label>
+</div>
+
+<script>
+const IC = {
+  ext: '<path d="M3 6h3V4.5a1.5 1.5 0 0 1 3 0V6h3v3h1.5a1.5 1.5 0 0 1 0 3H12v3H3z"/>',
+  bm: '<path d="M9 2.5l2 4.2 4.5.6-3.3 3.1.8 4.5L9 12.7l-4 2.2.8-4.5L2.5 7.3 7 6.7z"/>',
+  dl: '<path d="M9 3v8M5.5 8L9 11.5 12.5 8M3.5 14.5h11"/>',
+  hi: '<circle cx="9" cy="9" r="6"/><path d="M9 5.5V9l2.5 1.5"/>',
+  set: '<circle cx="9" cy="9" r="2.2"/><path d="M9 2.5v2M9 13.5v2M2.5 9h2M13.5 9h2M4.4 4.4l1.4 1.4M12.2 12.2l1.4 1.4M4.4 13.6l1.4-1.4M12.2 5.8l1.4-1.4"/>',
+  exit: '<path d="M7 3H3.5v12H7M8 9h7M12 6l3 3-3 3"/>',
+};
+const ITEMS = [
+  { id: 'ext', name: 'Extensions', opens: 'the Extensions page', sub: [['Manage extensions', ''], ['Visit web store', '']] },
+  { id: 'bm', name: 'Bookmarks', key: 'Ctrl+Shift+O', opens: 'the Bookmark manager', sub: [['Bookmark this tab', 'Ctrl+D'], ['Show bookmarks bar', 'Ctrl+Shift+B'], ['Bookmark manager', 'Ctrl+Shift+O']] },
+  { id: 'dl', name: 'Downloads', key: 'Ctrl+J', opens: 'the Downloads page' },
+  { id: 'hi', name: 'History', key: 'Ctrl+H', opens: 'the History page', sub: [['History page', 'Ctrl+H'], ['Reopen closed tab', 'Ctrl+Shift+T']] },
+  { id: 'set', name: 'Settings', opens: 'the Settings page' },
+  { id: 'exit', name: 'Exit', opens: '', sepBefore: true },
+];
+// open choices: [state key, label, [options], my pick, the row the tag sits beside (null = above the menu)]
+const OPTS = [['sub', 'sub lists', ['1 open the page', '2 keep sub lists'], 0, 'hi'], ['key', 'shortcuts', ['1 show', '2 hide'], 0, 'dl'], ['siz', 'size', ['1 compact', '2 roomy'], 0, null]];
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const st = Object.assign({ sub: 0, key: 0, siz: 0, tags: true }, JSON.parse(sessionStorage.getItem('bm1') || '{}'));
+let open = false, at = 0, subAt = -1, last = '';   // subAt: -1 = the sub list is closed
+const ico = (id) => `<svg class="ico" viewBox="0 0 18 18">${IC[id]}</svg>`;
+
+function paint() {
+  const mw = $('#mw');
+  mw.className = 'mw' + (open ? ' open' : '') + ' siz' + st.siz + ' key' + st.key;
+  $('#dots').classList.toggle('on', open);
+  $('#rows').innerHTML = ITEMS.map((it, i) => (it.sepBefore ? '<div class="sep"></div>' : '') +
+    `<button class="row${i === at ? ' on' : ''}" data-i="${i}" data-id="${it.id}">${ico(it.id)}<span>${it.name}</span>` +
+    (st.sub && it.sub ? '<small class="go">›</small>' : it.key ? `<small class="k">${it.key}</small>` : '') + '</button>').join('');
+  const it = ITEMS[at], sub = $('#sub'), showSub = open && st.sub === 1 && subAt >= 0 && it.sub;
+  sub.classList.toggle('open', !!showSub);
+  if (showSub) {
+    $('#subt').textContent = it.name.toLowerCase();
+    $('#subrows').innerHTML = it.sub.map((s, i) => `<button class="row${i === subAt ? ' on' : ''}" data-s="${i}"><span>${s[0]}</span>${s[1] ? `<small class="k">${s[1]}</small>` : ''}</button>`).join('');
+    sub.style.top = $(`.row[data-id="${it.id}"]`).offsetTop - 12 + 'px';
+  }
+  document.body.classList.toggle('notags', !st.tags);
+  $('#tg').checked = st.tags;
+  $$('.opt').forEach((o) => o.remove());
+  if (open) OPTS.forEach(([k, label, names, pick, row]) => {
+    const o = document.createElement('div'); o.className = 'opt';
+    o.innerHTML = `<span>${label}</span>` + names.map((n, i) => `<button data-k="${k}" data-v="${i}" class="${st[k] === i ? 'on' : ''}${pick === i ? ' pick' : ''}">${n}</button>`).join('');
+    mw.appendChild(o);
+    const r = row && $(`.row[data-id="${row}"]`);
+    const subOpen = $('#sub').classList.contains('open');
+    if (r) { o.style.right = (subOpen ? $('#menu').offsetWidth + $('#sub').offsetWidth + 10 : $('#menu').offsetWidth + 6) + 'px'; o.style.top = r.offsetTop + (r.offsetHeight - 18) / 2 + 'px'; }
+    else { o.style.right = '0'; o.style.top = $('#menu').offsetHeight + 8 + 'px'; o.classList.add('under'); }
+  });
+  sessionStorage.setItem('bm1', JSON.stringify(st));
+}
+function toast(t) { last = t; const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1600); }
+function show(v) { open = v; if (v) { at = 0; } subAt = -1; paint(); }
+function act(i, s) {
+  const it = ITEMS[i];
+  if (it.id === 'exit') { show(false); $('#page').innerHTML = '<b>Browser closed</b><span>ALL WINDOWS CLOSE, THE SESSION IS SAVED</span>'; toast('Exit: the browser closes'); return; }
+  if (st.sub === 1 && it.sub && s === undefined) { at = i; subAt = 0; paint(); return; }
+  const what = s !== undefined ? it.sub[s][0] : it.name;
+  show(false); $('#page').innerHTML = `<b>${what}</b><span>${s !== undefined ? 'DONE FROM THE ' + it.name.toUpperCase() + ' LIST' : 'OPENS ' + it.opens.toUpperCase() + ' IN A TAB'}</span>`; toast(what);
+}
+$('#dots').onclick = (e) => { e.stopPropagation(); show(!open); };
+$('#mw').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const o = e.target.closest('.opt button'); if (o) { st[o.dataset.k] = +o.dataset.v; subAt = -1; paint(); return; }
+  const s = e.target.closest('[data-s]'); if (s) return act(at, +s.dataset.s);
+  const r = e.target.closest('[data-i]'); if (r) act(+r.dataset.i);
+});
+$('#mw').addEventListener('mousemove', (e) => {
+  const s = e.target.closest('[data-s]'); if (s) { if (subAt !== +s.dataset.s) { subAt = +s.dataset.s; paint(); } return; }
+  const r = e.target.closest('[data-i]'); if (r && +r.dataset.i !== at) { at = +r.dataset.i; subAt = -1; if (st.sub === 1 && ITEMS[at].sub) subAt = 0; paint(); }
+});
+document.addEventListener('click', () => { if (open) show(false); });
+document.addEventListener('keydown', (e) => {
+  if (!open) return;
+  const it = ITEMS[at], inSub = st.sub === 1 && subAt >= 0 && it.sub && $('#sub').classList.contains('open');
+  if (e.key === 'Escape') { if (inSub) { subAt = -1; paint(); } else show(false); }
+  else if (e.key === 'ArrowDown') { if (inSub) subAt = (subAt + 1) % it.sub.length; else at = (at + 1) % ITEMS.length; paint(); }
+  else if (e.key === 'ArrowUp') { if (inSub) subAt = (subAt + it.sub.length - 1) % it.sub.length; else at = (at + ITEMS.length - 1) % ITEMS.length; paint(); }
+  else if (e.key === 'ArrowLeft' && st.sub === 1 && it.sub && !inSub) { subAt = 0; paint(); }   // the sub list opens to the left
+  else if (e.key === 'ArrowRight' && inSub) { subAt = -1; paint(); }
+  else if (e.key === 'Enter') { if (inSub) act(at, subAt); else act(at); }
+  else return;
+  e.preventDefault();
+});
+$('.demo').addEventListener('click', (e) => e.stopPropagation());   // the bar under the window never closes the menu
+$('#tg').onchange = (e) => { st.tags = e.target.checked; paint(); };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const reset = () => { open = false; at = 0; subAt = -1; $('#page').innerHTML = '<b>New tab</b><span>CLICK THE <u>⋮</u> BUTTON</span>'; paint(); };
+const key = (k) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+async function demo(n) {
+  if (n === 0) { Object.assign(st, { sub: 0, key: 0, siz: 0, tags: true }); return reset(); }
+  reset(); await wait(150); show(true);
+  if (n === 2) { for (const k of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp']) { await wait(350); key(k); } }
+  if (n === 3 || n === 4) { const i = n === 3 ? 3 : 1; await wait(350); at = i; paint(); await wait(450); act(i); if (st.sub === 1) { await wait(600); key('ArrowDown'); await wait(450); key('Enter'); } }
+  if (n === 5) { await wait(350); at = 5; paint(); await wait(450); act(5); }
+}
+$$('.demo button').forEach((b) => b.onclick = (e) => { e.stopPropagation(); demo(+b.dataset.d); });
+$('#upd').textContent = '· updated ' + new Date(document.lastModified).toLocaleString('en-US', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace('/', '-').replace(',', '');
+paint();
+if (location.hash === '#open') show(true);
+if (location.hash === '#sub') { st.sub = 1; show(true); at = 1; subAt = 0; paint(); }
+
+// self-test: index.html#test runs every click and key and writes the result into the page title
+if (location.hash === '#test') (async () => {
+  const errs = []; window.onerror = (m) => errs.push(String(m));
+  const ok = (name, v) => { if (!v) errs.push('FAIL ' + name); };
+  try {
+    Object.assign(st, { sub: 0, key: 0, siz: 0, tags: true }); reset();
+    $('#dots').click(); ok('menu opens', $('#mw').classList.contains('open'));
+    ok('six rows in order', $$('#rows .row span').map((s) => s.textContent).join() === 'Extensions,Bookmarks,Downloads,History,Settings,Exit');
+    ok('three tags', $$('.opt').length === 3);
+    key('ArrowDown'); key('ArrowDown'); ok('arrow keys move', at === 2 && $('#rows .row.on span').textContent === 'Downloads');
+    key('ArrowUp'); key('ArrowUp'); key('ArrowUp'); ok('wraps to Exit', at === 5);
+    key('Escape'); ok('Esc closes', !open);
+    $('#dots').click(); $('#rows .row[data-id="hi"]').click(); ok('History opens its page', !open && last === 'History');
+    $('#dots').click(); document.body.click(); ok('click outside closes', !open);
+    $('#dots').click(); $('.opt button[data-k="sub"][data-v="1"]').click(); ok('sub lists on', st.sub === 1 && $$('#rows small.go').length === 3);
+    $('#rows .row[data-id="bm"]').click(); ok('sub list shows', $('#sub').classList.contains('open') && $$('#subrows .row').length === 3 && open);
+    key('ArrowDown'); key('Enter'); ok('sub item acts', !open && last === 'Show bookmarks bar');
+    $('#dots').click(); key('ArrowDown'); key('ArrowLeft'); ok('left arrow opens sub', $('#sub').classList.contains('open')); key('Escape'); ok('Esc closes sub first', open && !$('#sub').classList.contains('open'));
+    $('.opt button[data-k="key"][data-v="1"]').click(); ok('dl hint exists', !!$('#rows .row[data-id="dl"] small')); ok('shortcuts hidden', getComputedStyle($('#rows .row[data-id="dl"] small') || document.body).display === 'none');
+    $('.opt button[data-k="siz"][data-v="1"]').click(); ok('roomy is wider', $('#menu').offsetWidth === 290);
+    $('#tg').click(); ok('tags exist', !!$('.opt')); ok('tags switch', getComputedStyle($('.opt') || document.body).display === 'none'); $('#tg').click();
+    $('#rows .row[data-id="exit"]').click(); ok('Exit closes', !open && last.startsWith('Exit'));
+    for (const n of [1, 2, 3, 4, 5, 0]) await demo(n);
+    ok('reset restores picks', st.sub === 0 && st.key === 0 && st.siz === 0);
+    const m = $('#bw').getBoundingClientRect(); show(true); const r = $('#menu').getBoundingClientRect();
+    ok('rows stay inside the menu', $$('#rows .row').every((x) => x.getBoundingClientRect().right <= r.right)); ok('tags clear of the menu button', $$('.opt').every((o) => { const a = o.getBoundingClientRect(), b = $('#dots').getBoundingClientRect(); return a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom; }));
+    ok('menu inside the window', r.right <= m.right && r.bottom <= m.bottom && r.left >= m.left);
+  } catch (e) { errs.push('THROW ' + e.message); }
+  document.title = errs.length ? 'TEST ' + errs.join(' | ') : 'TEST OK';
+})();
+
+// live reload: the open tab reloads itself when index.version.js changes
+let seen = null;
+setInterval(() => { const s = document.createElement('script'); s.src = 'index.version.js?' + Date.now();
+  s.onload = () => { s.remove(); if (seen === null) seen = window.PAGE_VERSION; else if (window.PAGE_VERSION !== seen) location.reload(); }; s.onerror = () => s.remove(); document.head.appendChild(s); }, 1000);
+</script>
+</body>
+</html>

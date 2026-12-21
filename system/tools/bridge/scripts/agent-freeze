@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""agent-freeze — pause the idle agents of a hidden work group, resume them in a moment.
+
+    agent-freeze freeze <session>... [--except <session>]   pause each idle agent of a hidden group
+    agent-freeze thaw <session>...                          resume them
+    agent-freeze thaw --visible                             resume all but hidden work groups' sessions
+    agent-freeze thaw-pane <%N>                             resume the session of one pane (before a message)
+    agent-freeze tick                                       pause hidden sessions that went idle, resume shown ones
+    agent-freeze status
+
+Erik, 2026-11-07: the sessions of a work group he is not looking at should not run in the
+background, and come back quickly when he switches to it. A paused agent keeps its memory and
+its tmux session; it uses no CPU and no wakeups, and resumes in milliseconds.
+
+How: tmux puts every pane in its own systemd scope (cgroup v2), and writing 1 to the scope's
+cgroup.freeze stops every process in it. Not SIGSTOP: most agents run as a job of an interactive
+bash, which takes the terminal back from a stopped job, so after SIGCONT the agent stayed in the
+background and the next message ran as a bash command (review, 2026-11-07). A frozen cgroup is
+invisible to job control. A scope that holds any process outside its pane (this script, its
+caller) is never frozen.
+
+Paused only when the session is in a hidden work group, shows in no tab, and every agent pane in
+it is idle: its @tmax-agent state (agent_status.py hook, Claude and Codex) is not "working", and
+nothing runs in the background (Argus: a paused shell, Monitor or subagent would lose its work):
+no shell under the agent, no child started after its MCP servers (LATE_S), no subagent transcript
+written in the last SUBAGENT_S. Otherwise it is pending, and `tick` (agent-reaper, every 5 min)
+pauses it once idle. A message resumes it (tmux-bridge, remote-bridge: thaw-pane), and tick
+leaves it running for MESSAGE_S so the reply is not cut off.
+State: ~/.local/state/agent-freeze.json (scope paths), removed when nothing is paused.
+"""
+import fcntl
+import glob
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+STATE = Path.home() / ".local/state/agent-freeze.json"
+LOCK = Path.home() / ".cache/agent-freeze.lock"
+CGROUP = Path("/sys/fs/cgroup")
+SHELLS = {"bash", "sh", "dash", "zsh"}
+LATE_S = 60          # MCP servers start with the agent; a child started later is a tool's process
+SUBAGENT_S = 120     # a background subagent writes its transcript at least this often
+MESSAGE_S = 120      # a resumed agent gets this long to take and answer a message
+
+
+def tmux(*args):
+    r = subprocess.run(["tmux", *args], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def table():
+    """pid -> (ppid, comm, start ticks)."""
+    out = {}
+    for d in Path("/proc").iterdir():
+        if d.name.isdigit():
+            try:
+                stat = (d / "stat").read_text()
+                f = stat.rsplit(")", 1)[1].split()
+                out[int(d.name)] = (int(f[1]), stat[stat.index("(") + 1:stat.rindex(")")], int(f[19]))
+            except (OSError, IndexError, ValueError):
+                pass
+    return out
+
+
+def tree(root, procs):
+    """root and every process under it."""
+    kids = {}
+    for pid, (ppid, _, _) in procs.items():
+        kids.setdefault(ppid, []).append(pid)
+    out, todo = [], [root]
+    while todo:
+        pid = todo.pop()
+        out.append(pid)
+        todo.extend(kids.get(pid, []))
+    return out
+
+
+def sessions():
+    """session -> {"attached": n, "panes": [(pane_pid, state)]} for panes an agent runs in."""
+    out = {}
+    fmt = "#{session_name}\t#{session_attached}\t#{pane_pid}\t#{@tmax-agent}"
+    for line in tmux("list-panes", "-a", "-F", fmt).splitlines():
+        name, attached, pid, agent = (line.split("\t") + [""] * 4)[:4]
+        s = out.setdefault(name, {"attached": int(attached or 0), "panes": []})
+        try:
+            state = json.loads(agent).get("state") if agent else None
+        except ValueError:
+            state = None
+        if state and state != "plain":      # plain: the agent ended
+            s["panes"].append((int(pid), state))
+    return out
+
+
+def background(root, procs, hz=os.sysconf("SC_CLK_TCK")):
+    """Why the agent in the pane whose shell is root still has work running, or None."""
+    agents = [p for p in tree(root, procs)[1:] if procs[p][1] in ("claude", "codex", "node")
+              and procs.get(procs[p][0], (0, ""))[1] in SHELLS]
+    if not agents:
+        return None
+    agent = agents[0]
+    for pid in tree(agent, procs)[1:]:
+        ppid, comm, start = procs[pid]
+        if comm in SHELLS:
+            return f"shell {pid} running"
+        if ppid == agent and (start - procs[agent][2]) / hz > LATE_S:
+            return f"process {pid} ({comm}) started after the agent's servers"
+    try:
+        sid = json.loads((Path.home() / f".claude/sessions/{agent}.json").read_text()).get("sessionId")
+    except (OSError, ValueError):
+        sid = None
+    for f in glob.glob(str(Path.home() / f".claude/projects/*/{sid}/subagents/*.jsonl")) if sid else []:
+        if time.time() - os.path.getmtime(f) < SUBAGENT_S:
+            return "a background subagent is writing"
+    return None
+
+
+def scope_of(root, procs):
+    """The pane's own cgroup, if it holds only the pane's processes; else None."""
+    try:
+        rel = Path(f"/proc/{root}/cgroup").read_text().strip().split("::", 1)[1]
+        scope = CGROUP / rel.lstrip("/")
+        inside = {int(p) for p in (scope / "cgroup.procs").read_text().split()}
+    except (OSError, IndexError, ValueError):
+        return None
+    # Both ways: nothing else in the scope, and no pane process left outside it (tmux moves the pane
+    # into its scope just after the fork, so a child forked first can stay in the server's cgroup).
+    if not scope.name.endswith(".scope") or inside != set(tree(root, procs)):
+        return None
+    return scope
+
+
+def set_frozen(scope, on):
+    try:
+        (Path(scope) / "cgroup.freeze").write_text("1" if on else "0")
+    except OSError:
+        pass                                 # the scope is gone: its processes ended
+
+
+def load():
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save(st):
+    if not st.get("frozen") and not st.get("pending"):
+        STATE.unlink(missing_ok=True)        # nothing paused: thaw-pane stays a single stat
+        return
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(st, indent=1))
+    os.replace(tmp, STATE)
+
+
+def why_running(name, s, st, procs):
+    if time.time() - st["messaged"].get(name, 0) < MESSAGE_S:
+        return "answering a message"
+    for root, state in s["panes"]:
+        why = "working" if state == "working" else background(root, procs)
+        if why:
+            return why
+    return None
+
+
+def freeze(st, names, live, hidden):
+    """Pause each named session that may be paused now; the rest stay pending."""
+    procs, done = table(), []
+    for name in names:
+        s = live.get(name)
+        if not s or not s["panes"] or name in st["frozen"] or name not in hidden or s["attached"]:
+            continue
+        scopes = [scope_of(root, procs) for root, _ in s["panes"]]
+        why = why_running(name, s, st, procs) or (None in scopes and "its pane shares a cgroup with other processes")
+        if why:
+            if name not in st["pending"]:
+                st["pending"].append(name)
+            st["why"][name] = why
+            continue
+        st["frozen"][name] = [str(p) for p in scopes]
+        save(st)                             # recorded before it is paused: never stopped unrecorded
+        for p in scopes:
+            set_frozen(p, True)
+        for _ in range(100):                 # the kernel freezes each task as it next runs
+            if all("frozen 1" in (p / "cgroup.events").read_text() for p in scopes):
+                break
+            time.sleep(0.01)
+        st["pending"] = [x for x in st["pending"] if x != name]
+        st["why"].pop(name, None)
+        done.append(name)
+    return done
+
+
+def thaw(st, names):
+    done = []
+    for name in names:
+        st["pending"] = [x for x in st["pending"] if x != name]
+        st["why"].pop(name, None)
+        for p in st["frozen"].pop(name, []):
+            set_frozen(p, False)
+            done.append(name)
+    return sorted(set(done))
+
+
+def hidden_sessions():
+    env = os.environ.get("AGENT_WORKGROUPS_FILE")
+    files = [Path(env)] if env else list(Path("/mnt/c/Users").glob("*/.claude/agent-workgroups.json"))
+    names = set()
+    for f in files:
+        try:
+            names |= set(json.loads(f.read_text()).get("hiddenSessions") or [])
+        except (OSError, ValueError):
+            pass
+    return names
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "thaw-pane" and not STATE.exists():
+        return 0                             # runs before every typed message: one stat
+    LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with open(LOCK, "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        st = {"frozen": {}, "pending": [], "why": {}, "messaged": {}, **load()}
+        if cmd == "freeze":
+            skip = {rest[rest.index("--except") + 1]} if "--except" in rest[:-1] else set()
+            rest = [s for s in rest if s != "--except" and s not in skip]
+            done = freeze(st, rest, sessions(), hidden_sessions())
+            print("frozen:", " ".join(done) or "-", "| pending:", " ".join(st["pending"]) or "-")
+        elif cmd == "thaw":
+            if rest == ["--visible"]:
+                hidden = hidden_sessions()
+                rest = [s for s in [*st["frozen"], *st["pending"]] if s not in hidden]
+            print("thawed:", " ".join(thaw(st, rest)) or "-")
+        elif cmd == "thaw-pane":
+            name = tmux("display-message", "-p", "-t", rest[0], "#{session_name}").strip() if rest else ""
+            if name in st["frozen"] or name in st["pending"]:
+                was = name in st["frozen"]
+                thaw(st, [name])
+                st["pending"].append(name)   # paused again by tick once idle
+                st["messaged"][name] = time.time()
+                if was:
+                    print(f"thawed {name}")
+        elif cmd == "tick":
+            live, hidden = sessions(), hidden_sessions()
+            # Shown again (a switch, a reopened tab) or ended: resume it, forget it.
+            thaw(st, [s for s in [*st["frozen"], *st["pending"]]
+                      if s not in hidden or s not in live or live[s]["attached"]])
+            for name in [s for s in st["frozen"] if not all(Path(p).is_dir() for p in st["frozen"][s])]:
+                del st["frozen"][name]       # a pane ended or WSL restarted: its scope is gone
+            st["messaged"] = {k: v for k, v in st["messaged"].items() if time.time() - v < MESSAGE_S}
+            freeze(st, list(st["pending"]), live, hidden)
+        elif cmd == "status":
+            print(json.dumps({k: (sorted(v) if k == "frozen" else v) for k, v in st.items() if k != "messaged"}))
+            return 0
+        else:
+            print(f"agent-freeze: unknown command {cmd!r}", file=sys.stderr)
+            return 2
+        save(st)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

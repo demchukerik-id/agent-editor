@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Browser agent panel: terminal agent look</title>
+<style>
+  /* colours measured on the terminal agent tab: ground #161519, box line #646362 */
+  :root { --mono: Consolas, "Cascadia Mono", monospace; --term: #161519; --line: #646362; --text: #cfc9c1; --dim: #8b857e; --faint: #5d5853;
+    --agent: #c9a3c0; --amber: #e2a23c; --wait: #d98a3a; --auto: #e8c547; --cy: #5fb3d9; --ok: #7fbf7a; --rec: #b07a9f; --browser: #12161f; --bar: #0e121a; }
+  html, body { margin: 0; height: 100%; background: #0b0d12; color: var(--text); font: 13px/1.5 var(--mono); overflow: hidden; }
+  .stage { display: grid; grid-template-rows: 1fr 46px; height: 100%; }
+  /* the browser window around the panel (stand-in) */
+  .win { display: grid; grid-template-rows: 34px 38px 1fr; margin: 14px 14px 0; border: 1px solid #2a3440; min-height: 0; background: var(--browser); }
+  .tabs { background: var(--bar); display: flex; align-items: flex-end; padding: 0 8px; gap: 2px; }
+  .tabs .t { height: 28px; padding: 0 12px; display: flex; align-items: center; gap: 8px; color: #8f9aa5; font-size: 12px; border: 1px solid transparent; border-bottom: 0; }
+  .tabs .t.on { background: var(--browser); color: #fff; border-color: #56697a; }
+  .tool { display: flex; align-items: center; gap: 10px; padding: 0 10px; border-bottom: 1px solid #2a3440; color: #8f9aa5; }
+  .tool .addr { flex: 1; height: 26px; border: 1px solid #2a3440; background: #0c1017; display: flex; align-items: center; padding: 0 9px; color: #c9d1d9; font-size: 12px; }
+  .tool .pbtn { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid transparent; cursor: pointer; }
+  .tool .pbtn.on { border-color: #56697a; color: #fff; }
+  .body { display: grid; grid-template-columns: 1fr var(--pw, 420px); min-height: 0; }
+  .page { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #6b777e; overflow: hidden; }
+  .page .q { width: 60%; height: 34px; border: 1px solid #3b4754; display: flex; align-items: center; padding: 0 12px; }
+  .page .hl { outline: 2px solid var(--agent); outline-offset: 3px; }
+  .closed .body { grid-template-columns: 1fr 0; } .closed .panel { display: none; }
+
+  /* the panel = a terminal agent tab */
+  .panel { background: var(--term); border-left: 1px solid #2a2629; display: grid; grid-template-rows: auto auto 1fr auto; min-height: 0; position: relative; }
+  .tabhead { height: 26px; display: flex; align-items: flex-end; gap: 2px; padding: 0 6px; background: #111013; border-bottom: 1px solid #2a2629; }
+  .tabhead .tt { height: 22px; padding: 0 10px; display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--dim); border: 1px solid transparent; border-bottom: 0; cursor: pointer; }
+  .tabhead .tt.on { color: var(--agent); background: var(--term); border-color: #4a4048; }
+  .tabhead .tt b { font-weight: 400; color: var(--faint); }
+  .tabhead .plus { color: var(--faint); padding: 0 8px 3px; cursor: pointer; }
+  .head { display: grid; grid-template-columns: 52px 1fr; gap: 14px; padding: 12px 14px 6px 16px; align-items: center; }
+  .head canvas { width: 44px; height: 44px; image-rendering: pixelated; }
+  .head .nm { color: var(--agent); } .head .nm i { font-style: normal; color: var(--dim); }
+  .head .sub { color: var(--text); }
+  .note { grid-column: 1 / 3; border: 1px solid var(--line); padding: 6px 10px 2px; position: relative; margin-top: 8px; }
+  .note .cnt { position: absolute; top: -9px; left: 14px; background: var(--term); padding: 0 5px; color: var(--dim); font-size: 11px; }
+  .note .x { position: absolute; top: -10px; right: 10px; background: var(--term); padding: 0 4px; color: var(--dim); cursor: pointer; }
+  .note .st { text-align: right; color: var(--wait); margin: 0 -4px -10px 0; } .note .st span { background: var(--term); padding: 0 4px; }
+  .note .st.work span { color: var(--cy); } .note .st.done span { color: var(--ok); }
+  .log { overflow: auto; padding: 8px 16px 10px; min-height: 0; }
+  .log > div { margin: 0 0 10px; white-space: pre-wrap; word-break: break-word; }
+  .meta { color: var(--dim); } .meta .s { color: var(--rec); }
+  .you { background: #232126; padding: 2px 8px; color: var(--text); } .you::before { content: '❯ '; color: var(--dim); }
+  .tool-call { color: var(--text); } .tool-call::before { content: '● '; color: var(--ok); } .tool-call em { font-style: normal; color: var(--dim); }
+  .tool-call .r { display: block; color: var(--dim); padding-left: 14px; } .tool-call .r::before { content: '⎿  '; }
+  .say::before { content: '● '; color: var(--text); }
+  .recap { border: 1px solid var(--rec); padding: 6px 10px; color: var(--rec); }
+  .ask { border: 1px solid var(--amber); padding: 6px 10px; } .ask .a { color: var(--amber); }
+  .ask .btns { display: flex; gap: 8px; margin-top: 6px; } .ask .btns span { border: 1px solid var(--line); padding: 0 8px; cursor: pointer; } .ask .btns span:hover { border-color: var(--amber); color: #fff; }
+  .working { color: var(--wait); } .working b { font-weight: 400; color: var(--dim); }
+  .foot { border-top: 1px solid #3a3639; padding: 6px 16px 8px; }
+  .prompt { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid #3a3639; }
+  .prompt span { color: var(--dim); } .prompt textarea { flex: 1; background: none; border: 0; color: var(--text); font: inherit; resize: none; outline: none; height: 20px; }
+  .status { display: flex; gap: 6px; margin-top: 6px; color: var(--dim); flex-wrap: wrap; } .status .auto { color: var(--auto); } .status .cy { color: var(--cy); }
+  .status .act { cursor: pointer; } .status .act:hover { color: #fff; }
+  .pane { color: var(--rec); }
+  .acct { grid-column: 1 / 3; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12px; margin-top: 4px; }
+  .acct .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .acct .tok { border: 1px solid var(--line); padding: 0 6px; color: var(--text); }
+  .menu { position: absolute; left: 16px; bottom: 74px; background: #1d1b20; border: 1px solid var(--line); padding: 4px 0; min-width: 220px; }
+  .menu div { padding: 2px 12px; cursor: pointer; } .menu div:hover { background: #2a272d; } .menu .on::before { content: '✓ '; color: var(--ok); }
+  /* option variants */
+  .o-head-compact .head canvas { width: 26px; height: 26px; } .o-head-compact .head { grid-template-columns: 30px 1fr; padding-top: 8px; } .o-head-compact .note { display: none; }
+  .o-acct-token .acct .one { display: none; } .acct .tokrow { display: none; } .o-acct-token .acct .tokrow { display: contents; }
+  .o-tabs-off .tabhead { display: none; }
+  /* review bar */
+  .bottom { background: #0d1016; border-top: 1px solid #1c232c; display: flex; align-items: center; gap: 10px; padding: 0 12px; white-space: nowrap; overflow: hidden; color: #8f9aa5; font-size: 12px; }
+  .bottom button { font: 12px var(--mono); background: none; border: 1px solid #56697a; color: var(--text); height: 26px; padding: 0 10px; cursor: pointer; } .bottom button b { color: var(--amber); font-weight: 400; margin-right: 6px; }
+  .tag { font: 11px var(--mono) !important; color: var(--amber) !important; border: 1px solid var(--amber) !important; padding: 0 7px !important; height: 22px !important; }
+  .tag.pick { border-style: dotted !important; } .tag.on { background: rgba(226, 162, 60, .16) !important; }
+  .grp { display: flex; align-items: center; gap: 5px; }
+  .badge { margin-left: auto; display: flex; align-items: center; gap: 7px; color: #6f7a85; font-size: 11px; }
+  .badge canvas { width: 22px; height: 12px; image-rendering: pixelated; }
+</style></head>
+<body>
+<div class="stage" id="app">
+  <div class="win" id="win">
+    <div class="tabs"><span class="t on">✚ mymagichealer.com · orders</span><span class="t">✚ New tab</span></div>
+    <div class="tool"><span>←</span><span>→</span><span>↻</span><div class="addr">mymagichealer.com/admin/orders</div><span class="pbtn on" id="pbtn" title="Browser agent panel">▣</span><span>⋮</span></div>
+    <div class="body">
+      <div class="page"><div style="letter-spacing:.24em;font-size:10px">ORDERS</div><div class="q" id="field">search orders</div><div>(the page the agent works on)</div></div>
+      <div class="panel" id="panel">
+        <div class="tabhead"><span class="tt on" data-a="0">Wren <b>v1.0</b></span><span class="tt" data-a="1">Pike <b>v1.0</b></span><span class="plus" title="New browser agent">+</span></div>
+        <div>
+          <div class="head">
+            <canvas id="sprite" width="11" height="11"></canvas>
+            <div><div class="nm">Wren <i>v1.0</i></div><div class="sub">find late orders · mymagichealer</div></div>
+            <div class="note"><span class="cnt">1/1</span><span class="x">✕</span><div id="notetext">Read 42 orders, 3 are late. Waiting for your OK to tag them.</div><div class="st" id="notest"><span>waiting on you</span></div></div>
+            <div class="acct"><span class="dot"></span><span class="one">one Claude account · same as your terminal agents</span><span class="tokrow"><span>bridge token</span><span class="tok">••••••••••••</span><span>· profile Default</span></span></div>
+          </div>
+        </div>
+        <div class="log" id="log"></div>
+        <div class="foot">
+          <div class="prompt"><span>❯</span><textarea id="input" placeholder="Type to the agent…"></textarea></div>
+          <div class="status"><span class="auto act" id="mode">⏵⏵ auto mode on</span><span>·</span><span class="cy act" id="model">Opus 5.5</span><span>·</span><span class="act">＋ attach</span><span>·</span><span class="act" id="stop">■ stop</span></div>
+          <div class="status"><span class="pane">0:browser-wren</span><span>· this tab</span></div>
+        </div>
+        <div class="menu" id="menu" hidden></div>
+      </div>
+    </div>
+  </div>
+  <div class="bottom">
+    <button id="d1"><b>1</b>run a task</button><button id="d2"><b>2</b>agent asks you</button><button id="d3"><b>3</b>panel on/off</button>
+    <span class="grp">header: <button class="tag pick on" data-o="head" data-v="">terminal (name, task, note box)</button><button class="tag" data-o="head" data-v="compact">compact</button></span>
+    <span class="grp">sign-in: <button class="tag pick on" data-o="acct" data-v="">one account (final)</button><button class="tag" data-o="acct" data-v="token">bridge token (today)</button></span>
+    <span class="grp">agent tabs: <button class="tag pick on" data-o="tabs" data-v="">on</button><button class="tag" data-o="tabs" data-v="off">off</button></span>
+    <div class="badge" title="Made by Drift v1.0"><canvas id="maker" width="11" height="6"></canvas>Drift v1.0 · browser agent panel mockup</div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id), app = $('app'), log = $('log');
+// pixel mascots: rows of palette letters
+function draw(c, rows, pal) { const g = c.getContext('2d'); rows.forEach((r, y) => [...r].forEach((k, x) => { if (pal[k]) { g.fillStyle = pal[k]; g.fillRect(x, y, 1, 1); } })); }
+const WREN = ['...aaaaa...', '..aaaaaaa..', '.aaabaaabaa', 'aaaaaaaaaaa', 'aaaaaaaaaaa', '..ccccccc..', '....ccc....', '....ccc....', '....ccc....', '...ccccc...', '...........'];
+draw($('sprite'), WREN, { a: '#b07aa6', b: '#1a1719', c: '#d8cbbd' });
+draw($('maker'), ['..aaaaaaa..', '.aaabaaabaa', 'aaaaaaaaaaa', '...ccccc...', '....ccc....', '....ccc....'], { a: '#a3423e', b: '#f0e0d0', c: '#d8cbbd' });
+const add = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; log.append(d); log.scrollTop = log.scrollHeight; return d; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const note = (text, st, cls = '') => { $('notetext').textContent = text; $('notest').className = 'st ' + cls; $('notest').firstChild.textContent = st; };
+function seed() {
+  log.innerHTML = '';
+  add('meta', '<span class="s">✻</span> Started in this tab · 3:52 AM');
+  add('you', 'find the orders from last week that are not shipped yet');
+  add('tool-call', 'Navigate <em>mymagichealer.com/admin/orders</em><span class="r">loaded · 42 orders</span>');
+  add('tool-call', 'Read page <em>order table</em><span class="r">3 orders without a label: #10412, #10437, #10451</span>');
+  add('say', 'Three orders from last week have no shipping label yet. I can tag them "late" so the team sees them.');
+  add('meta', '<span class="s">✻</span> Worked for 48s · done 3:53 AM');
+  add('recap', '※recap: You want last week\'s unshipped orders. 3 found; next, tag them late after your OK.');
+  note('Read 42 orders, 3 are late. Waiting for your OK to tag them.', 'waiting on you');
+}
+seed();
+async function runTask() {
+  seed(); log.querySelector('.recap')?.remove();
+  add('you', 'yes, tag them late');
+  note('Tagging 3 orders late.', 'working', 'work');
+  const w = add('working', '✻ Tagging… <b>(3s · esc to stop)</b>');
+  $('field').classList.add('hl');
+  for (const n of ['#10412', '#10437', '#10451']) { await wait(700); w.before(Object.assign(document.createElement('div'), { className: 'tool-call', innerHTML: `Click <em>${n} › Tags › late</em><span class="r">tag added</span>` })); log.scrollTop = log.scrollHeight; }
+  await wait(500); w.remove(); $('field').classList.remove('hl');
+  add('say', 'Done: #10412, #10437 and #10451 are tagged late.');
+  add('meta', '<span class="s">✻</span> Worked for 4s · done 3:54 AM');
+  note('3 late orders tagged. Nothing waiting.', 'done', 'done');
+}
+function askUser() {
+  const d = add('ask', '<span class="a">? Wren asks</span>  Order #10451 is a gift with a note. Tag it late too?<div class="btns"><span>1 yes</span><span>2 no, skip it</span><span>3 type an answer</span></div>');
+  note('Asks: tag the gift order #10451 too?', 'waiting on you');
+  d.querySelectorAll('.btns span').forEach(b => b.onclick = () => { d.querySelector('.btns').replaceWith(Object.assign(document.createElement('div'), { className: 'meta', textContent: '⎿  you chose: ' + b.textContent.slice(2) })); note('Answer received, continuing.', 'working', 'work'); });
+}
+$('d1').onclick = runTask; $('d2').onclick = askUser;
+$('d3').onclick = $('pbtn').onclick = () => { app.classList.toggle('closed'); $('pbtn').classList.toggle('on', !app.classList.contains('closed')); };
+$('input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && e.target.value.trim()) { e.preventDefault(); add('you', e.target.value.replace(/</g, '&lt;')); e.target.value = ''; add('say', '(the agent answers here)'); } };
+const menu = (anchor, rows) => { const m = $('menu'); m.innerHTML = rows.map(r => `<div class="${r[1] ? 'on' : ''}">${r[0]}</div>`).join(''); m.hidden = !m.hidden; m.onclick = e => { if (anchor === $('model')) anchor.textContent = e.target.textContent; else anchor.textContent = '⏵⏵ ' + e.target.textContent; m.hidden = true; }; };
+$('model').onclick = () => menu($('model'), [['Opus 5.5', true], ['Sonnet 5.5'], ['Haiku 5.5']]);
+$('mode').onclick = () => menu($('mode'), [['auto mode on', true], ['ask before each action'], ['plan only']]);
+$('stop').onclick = () => { log.querySelector('.working')?.remove(); add('meta', '⎿  stopped by you'); note('Stopped.', 'waiting on you'); };
+document.querySelectorAll('.tabhead .tt').forEach(t => t.onclick = () => { document.querySelectorAll('.tabhead .tt').forEach(x => x.classList.toggle('on', x === t)); });
+document.querySelectorAll('.tag').forEach(t => t.onclick = () => {
+  document.querySelectorAll(`.tag[data-o="${t.dataset.o}"]`).forEach(o => { o.classList.toggle('on', o === t); app.classList.remove('o-' + t.dataset.o + '-' + o.dataset.v); });
+  if (t.dataset.v) app.classList.add('o-' + t.dataset.o + '-' + t.dataset.v);
+});
+// self-test: index.html#test writes the result into the title
+if (location.hash === '#test') (async () => {
+  const f = [], ok = (n, v) => v || f.push(n);
+  ok('panel ground is the terminal colour', getComputedStyle($('panel')).backgroundColor === 'rgb(22, 21, 25)');
+  await runTask(); ok('task runs and ends done', $('notest').textContent === 'done' && log.querySelectorAll('.tool-call').length >= 5);
+  askUser(); ok('ask shows buttons', !!log.querySelector('.ask .btns'));
+  $('d3').click(); ok('panel closes', getComputedStyle($('panel')).display === 'none'); $('d3').click();
+  document.querySelector('.tag[data-v="token"]').click(); ok('token option', getComputedStyle(document.querySelector('.acct .one')).display === 'none');
+  document.title = f.length ? 'TEST FAIL: ' + f.join('; ') : 'TEST OK (5 checks)';
+})();
+</script>
+</body></html>

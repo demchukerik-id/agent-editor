@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""agent-board: what every live agent is doing right now, one line each, from what is already kept current.
+
+Sources (nothing for agents to report by hand): the pinned-buddy pins (~/.local/state/pinned-buddy/*.json: name,
+version, subline, the current note and its status), the pane option @tmax-agent (working / idle, written by the
+agent hooks), and the project outlines (agent-projects.json). A note is the agent's current step; one that has not
+changed for over 45 minutes while the agent is idle is marked "note 2h old", so nobody repeats it as news.
+
+  agent-board              the whole board
+  agent-board --changes    only agents whose line changed since this pane last looked (all of them the first
+                           time); prints nothing when nothing changed. The prompt hook runs this, so every
+                           agent hears about other agents' progress before it speaks, at a few lines per prompt.
+"""
+import glob, hashlib, json, os, re, subprocess, sys, time
+from pathlib import Path
+
+PINS = Path.home() / '.local/state/pinned-buddy'
+SEEN = Path.home() / '.local/state/agent-board'
+me = os.environ.get('TMUX_PANE', '')
+changes = '--changes' in sys.argv
+
+
+def run(*a):
+    try:
+        return subprocess.run(a, capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return ''
+
+
+def ago(t):
+    s = max(0, time.time() - t)
+    return f'{int(s // 60)}m' if s < 3600 else f'{s / 3600:.0f}h' if s < 86400 else f'{s / 86400:.0f}d'
+
+
+panes = {}   # pane -> (session, state)
+for line in run('tmux', 'list-panes', '-a', '-F', '#{pane_id}\t#{session_name}\t#{@tmax-agent}').splitlines():
+    pane, session, raw = (line.split('\t') + ['', ''])[:3]
+    panes[pane] = (session, raw)
+
+pins = {}    # pane -> (pin, mtime): the newest open pin per pane
+week = time.time() - 7 * 86400
+for f in PINS.glob('*.json'):
+    try:
+        m = f.stat().st_mtime
+        if m < week:
+            continue
+        d = json.loads(f.read_text())
+    except Exception:
+        continue
+    p = d.get('pane')
+    # ('closed' in a pin is the list of notes the user closed with its x, not a closed pin)
+    if p in panes and d.get('name') and (p not in pins or m > pins[p][1]):
+        pins[p] = (d, m)
+
+projects = {}  # pane -> project name (main gets a crown)
+try:
+    found = os.environ.get('AGENT_PROJECTS_FILE') or next(iter(glob.glob('/mnt/c/Users/*/.claude/agent-projects.json')), '')
+    data = json.loads(Path(found).read_text())
+    for name, pr in data.get('projects', {}).items():
+        if pr.get('main'):
+            projects[pr['main']] = name + ' ♛'
+        for m in pr.get('members', []):
+            if m.get('pane') and not m.get('gone'):
+                projects.setdefault(m['pane'], name)
+except Exception:
+    pass
+
+rows = {}
+for pane, (pin, mtime) in sorted(pins.items(), key=lambda x: x[1][0].get('name', '')):
+    session, raw = panes[pane]
+    try:
+        state = json.loads(raw).get('state', '') if raw.startswith('{') else raw
+    except Exception:
+        state = raw
+    working = 'work' in str(state)
+    notes = pin.get('notes') or []
+    note = notes[-1] if notes else {}
+    text = re.sub(r'\s+', ' ', note.get('text') or '').strip()
+    if len(text) > 140:
+        text = text[:137] + '...'
+    status = (note.get('status') or '').strip()
+    old = (not working) and time.time() - mtime > 45 * 60
+    now = f'now: {text}' + (f' ({status})' if status else '') + (f' [note {ago(mtime)} old]' if old else '') if text else 'now: (no note)'
+    who = f"{pin['name']} {pin.get('version', '')}".strip() + (' (you)' if pane == me else '')
+    parts = [who, 'WORKING' if working else 'idle', pin.get('subline') or '(no subline)', now]
+    if projects.get(pane):
+        parts.append('project ' + projects[pane])
+    rows[pane] = ' · '.join(parts)
+
+if not changes:
+    print('\n'.join(rows.values()) or 'no agents')
+    sys.exit(0)
+
+# --changes: compare a fingerprint of each line without its WORKING/idle word (that flips every prompt)
+key = re.sub(r'[^\w%-]', '_', me or 'none')
+SEEN.mkdir(parents=True, exist_ok=True)
+seen_file = SEEN / f'{key}.json'
+try:
+    seen = json.loads(seen_file.read_text())
+except Exception:
+    seen = {}
+fp = {p: hashlib.sha1(re.sub(r' · (WORKING|idle) · ', ' · ', r).encode()).hexdigest()[:12] for p, r in rows.items()}
+out = [rows[p] for p in rows if p != me and seen.get(p) != fp[p]]
+gone = [p for p in seen if p not in rows and p != me]
+seen_file.write_text(json.dumps(fp))
+if out or gone:
+    print('agent-board: other agents, changed since you last looked (current truth; trust it over what you remember):')
+    if out:
+        print('\n'.join('- ' + r for r in out))
+    if gone:
+        print(f'- {len(gone)} agent(s) you saw before have closed.')

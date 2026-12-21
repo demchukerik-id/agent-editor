@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New chat start info · mockup</title>
+<style>
+  :root { --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace; --bg: #1b1c24; --line: #3d4049; --strong: #949494; --dim: #7d828c; --faint: #555a63; --on: #d7d7d7; --gold: #e0a43c; --amber: #e2a23c; --ag: #a3ad4e; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0b0d10; color: var(--on); font: 13px/20px var(--mono); overflow: hidden; }
+  button { font: inherit; color: inherit; }
+  .mk { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid #20262c; color: var(--dim); white-space: nowrap; font-size: 12px; }
+  .mk b { color: var(--on); font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 5px; border: 1px solid #c98e3a; border-radius: 3px; color: #f0c98a; } .chip small { color: var(--dim); }
+  .win { position: absolute; top: 30px; bottom: 44px; left: 0; right: 0; background: var(--bg); display: flex; flex-direction: column; }
+  .tabs { height: 26px; background: #14151b; border-bottom: 1px solid #674a24; display: flex; align-items: flex-end; padding-left: 8px; gap: 2px; }
+  .tab { height: 22px; padding: 0 14px; color: var(--faint); font-size: 12px; line-height: 21px; } .tab.on { background: var(--bg); border: 1px solid #674a24; border-bottom: 0; color: var(--ag); font-weight: 600; } .tab small { color: #9c8f84; font-weight: 400; }
+  .opt { display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 10.5px; line-height: 16px; padding: 8px 24px 0; }
+  .opt em { font-style: normal; color: var(--amber); margin-right: 2px; }
+  .opt button { all: unset; cursor: pointer; background: rgba(226, 162, 60, .1); border: 1px solid rgba(226, 162, 60, .55); color: #f0c98a; border-radius: 3px; padding: 1px 7px; }
+  .opt button.on { background: var(--amber); color: #1a1408; font-weight: 600; } .opt button.pick::after { content: " •"; }
+  .notags .opt { display: none; }
+
+  /* the agent's page: strip on top, chat below, input at the foot */
+  .strip { height: 84px; display: flex; align-items: center; gap: 22px; padding: 0 24px; position: relative; }
+  .masc { width: 66px; height: 44px; }
+  .who b { color: var(--ag); font-weight: 600; } .who small { color: var(--dim); font-size: inherit; } .who div { color: var(--dim); }
+  .chat { flex: 1; position: relative; padding: 6px 24px; overflow: hidden; }
+  .said { color: var(--on); background: #2a2b33; padding: 0 8px; margin-bottom: 8px; display: none; } .reply { color: var(--dim); display: none; } .talk .said, .talk .reply { display: block; }
+  .inp { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 24px; padding: 2px 0; color: var(--dim); } .mode { padding: 2px 26px 10px; color: var(--gold); }
+  .info { display: none; } .gone .info.leaves { display: none !important; }
+
+  /* 1 card: a box at the top of the chat, the agent's name on its edge */
+  .d1 .i1 { display: block; position: relative; width: 470px; margin: 14px 0 0 0; border: 1px solid var(--line); padding: 12px 16px 10px; }
+  .lab { position: absolute; top: -11px; left: 12px; padding: 0 8px; background: var(--bg); color: #ece6e1; } .lab small { color: var(--dim); }
+  .rowk { display: flex; color: var(--on); } .rowk i { font-style: normal; width: 96px; color: var(--faint); } .rowk small { color: var(--dim); font-size: inherit; }
+  .keys { margin-top: 6px; padding-top: 6px; border-top: 1px solid #2c2f37; color: var(--dim); } kbd { font: inherit; color: #e6e0da; }
+  /* 2 lines: no box, two faint lines under the name in the strip */
+  .d2 .i2 { display: block; }
+  /* 3 rail: one ruled line under the strip, the facts along it */
+  .d3 .i3 { display: flex; align-items: center; gap: 12px; color: var(--dim); white-space: nowrap; margin-top: 4px; }
+  .i3::before, .i3::after { content: ''; height: 1px; background: #34373f; } .i3::before { width: 14px; } .i3::after { flex: 1; } .i3 b { font-weight: 400; color: var(--on); } .i3 u { text-decoration: none; color: var(--faint); }
+  /* 4 centre: the facts in the middle of the empty chat, large mascot */
+  .d4 .i4 { display: flex; flex-direction: column; align-items: center; position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-58%); }
+  .i4 .masc { width: 132px; height: 88px; margin-bottom: 14px; } .i4 h3 { margin: 0 0 12px; font: inherit; color: var(--ag); font-weight: 600; } .i4 h3 small { color: var(--dim); font-weight: 400; font-size: inherit; }
+  .i4 .grid { display: grid; grid-template-columns: auto auto; column-gap: 22px; } .i4 .grid i { font-style: normal; color: var(--faint); text-align: right; } .i4 .grid span small { color: var(--dim); font-size: inherit; }
+  .i4 .keys { border: 0; margin-top: 12px; }
+  /* 5 box: the same facts as labelled cells in the box beside the mascot (today's place) */
+  .d5 .i5 { display: grid; grid-template-columns: repeat(5, auto); column-gap: 26px; position: relative; border: 1px solid var(--strong); padding: 7px 14px 6px; margin-left: 10px; }
+  .i5 div { display: flex; flex-direction: column; line-height: 18px; } .i5 i { font-style: normal; color: var(--faint); font-size: 11px; } .i5 .st { position: absolute; right: 12px; bottom: -11px; background: var(--bg); padding: 0 6px; color: var(--dim); }
+
+  .demo { position: absolute; bottom: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-top: 1px solid #20262c; font-size: 12px; }
+  .demo button { background: #1a2027; border: 1px solid #36404a; border-radius: 4px; padding: 5px 11px; cursor: pointer; } .demo button:hover { border-color: #7cc8ea; }
+  .demo label { margin-left: auto; color: var(--dim); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="mk"><b>New chat start info</b><span>mockup · made by</span>
+  <span class="chip" title="Nimbus v1.0 built this whole page on 2026-12-12"><svg width="14" height="12" viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M1 0h5v1h1v1H0V1h1z" fill="#c98e3a"/><path d="M2 2h3v3H2z" fill="#cbbba6"/></svg>Nimbus <small>v1.0 · whole page</small></span>
+  <span>what a chat shows about itself when it opens</span></div>
+
+<div class="win" id="win">
+  <div class="tabs"><div class="tab">new</div><div class="tab on" id="tab"></div></div>
+  <div class="opt" data-o="d"><em>start info</em></div>
+  <div class="opt" data-o="stay"><em>after your first message</em></div>
+  <div class="strip">
+    <svg class="masc" viewBox="0 0 9 6" shape-rendering="crispEdges"><path d="M2 0h5v1h2v2H8v1H7v1H2V4H0V2h1V1h1z" fill="#8f9a3c"/><path d="M3 1h1v1H3zM5 1h1v1H5z" fill="#1b1c24"/></svg>
+    <div class="who"><span id="name"></span><div class="info leaves i2" id="i2"></div></div>
+    <div class="info leaves i5" id="i5"></div>
+  </div>
+  <div class="chat" id="chat">
+    <div class="info leaves i3" id="i3"></div>
+    <div class="info leaves i1" id="i1"></div>
+    <div class="info leaves i4" id="i4"></div>
+    <div class="said">&gt; add a dark mode switch to the settings page</div>
+    <div class="reply">● Reading the settings page…</div>
+  </div>
+  <div class="inp">❯ <span id="typed"></span></div>
+  <div class="mode">⏵⏵ auto mode on</div>
+</div>
+
+<div class="demo">
+  <button data-d="claude">1 New Claude chat</button><button data-d="codex">2 New Codex chat</button><button data-d="resume">3 Resumed chat</button><button data-d="say">4 Send the first message</button>
+  <label><input type="checkbox" id="tags" checked> show the options</label>
+</div>
+
+<script>
+const KIND = {
+  claude: { name: 'Zephyr', tool: 'claude', ver: '2.1.346', model: 'fable 5.2', ctx: '1m context', effort: 'medium', acct: 'alex@gmail.com', dir: 'project', state: 'new chat' },
+  codex: { name: 'Pike', tool: 'codex', ver: '0.169.0', model: 'gpt-6.1-sol', ctx: '', effort: 'high', acct: 'alex@work.com', dir: 'project', state: 'new chat' },
+  resume: { name: 'Juniper', tool: 'claude', ver: '2.1.346', model: 'fable 5.2', ctx: '1m context', effort: 'medium', acct: 'alex@gmail.com', dir: 'agent-editor', state: 'resumed · 2 hours ago' },
+};
+const OPT = { d: [['1', '1 card in the chat'], ['2', '2 lines under the name'], ['3', '3 one ruled line'], ['4', '4 centre of the page'], ['5', '5 labelled box by the mascot']], stay: [['gone', 'goes away'], ['stay', 'stays']] };
+const PICK = { d: '1', stay: 'gone' }, o = { ...PICK };
+let kind = 'claude', talk = false;
+const $ = (s) => document.querySelector(s);
+function paint() {
+  const k = KIND[kind], m = [k.model, k.ctx].filter(Boolean).join(' · ');
+  $('#win').className = `win d${o.d}` + (talk ? ' talk' : '') + (talk && o.stay === 'gone' ? ' gone' : '') + ($('#tags').checked ? '' : ' notags');
+  document.querySelectorAll('.opt').forEach((el) => { const key = el.dataset.o;
+    el.innerHTML = `<em>${el.querySelector('em').textContent}</em>` + OPT[key].map(([v, t]) => `<button data-v="${v}" class="${o[key] === v ? 'on' : ''}${PICK[key] === v ? ' pick' : ''}">${t}</button>`).join('');
+    el.querySelectorAll('button').forEach((b) => b.onclick = () => { o[key] = b.dataset.v; paint(); }); });
+  $('#tab').innerHTML = `${k.name} <small>v1.0</small>`; $('#name').innerHTML = `<b>${k.name}</b> <small>v1.0</small>`;
+  $('#i1').innerHTML = `<span class="lab">${k.name} <small>v1.0 · ${k.state}</small></span><div class="rowk"><i>harness</i>${k.tool}&nbsp;<small>${k.ver}</small></div><div class="rowk"><i>model</i>${k.model}&nbsp;<small>${k.ctx ? `· ${k.ctx} ` : ''}·</small>&nbsp;${k.effort} effort</div><div class="rowk"><i>account</i>${k.acct}</div><div class="keys"><kbd>Esc</kbd> stop what it is doing · <kbd>Shift+Tab</kbd> change mode</div>`;
+  $('#i2').innerHTML = `${k.tool} ${k.ver} · ${m} · ${k.effort} effort<br>${k.acct} · ${k.state}`;
+  $('#i3').innerHTML = `<b>${k.tool}</b> ${k.ver} <u>·</u> <b>${k.model}</b> ${k.ctx} <u>·</u> <b>${k.effort}</b> effort <u>·</u> ${k.acct} <u>·</u> ${k.state}`;
+  $('#i4').innerHTML = `<svg class="masc" viewBox="0 0 9 6" shape-rendering="crispEdges"><path d="M2 0h5v1h2v2H8v1H7v1H2V4H0V2h1V1h1z" fill="#8f9a3c"/><path d="M3 1h1v1H3zM5 1h1v1H5z" fill="#1b1c24"/></svg><h3>${k.name} <small>v1.0 · ${k.state}</small></h3><div class="grid"><i>harness</i><span>${k.tool} <small>${k.ver}</small></span><i>model</i><span>${m} · ${k.effort} effort</span><i>account</i><span>${k.acct}</span></div><div class="keys">type your first message to begin</div>`;
+  $('#i5').innerHTML = `<div><i>harness</i>${k.tool} ${k.ver}</div><div><i>model</i>${m} · ${k.effort} effort</div><div><i>account</i>${k.acct}</div><span class="st">${k.state}</span>`;
+}
+document.querySelectorAll('.demo button').forEach((b) => b.onclick = () => { const d = b.dataset.d; if (d === 'say') talk = !talk; else { kind = d; talk = false; } paint(); });
+addEventListener('keydown', (e) => { if (/^[1-5]$/.test(e.key)) { o.d = e.key; paint(); } });
+$('#tags').onchange = paint; paint();
+let seen = null;   // live reload: the open tab reloads itself when index.version.js changes
+setInterval(() => { const s = document.createElement('script'); s.src = 'index.version.js?' + Date.now();
+  s.onload = () => { s.remove(); if (seen === null) seen = window.PAGE_VERSION; else if (window.PAGE_VERSION !== seen) location.reload(); }; s.onerror = () => s.remove(); document.head.appendChild(s); }, 1000);
+</script>
+</body>
+</html>

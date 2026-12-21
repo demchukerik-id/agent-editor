@@ -1,0 +1,24 @@
+{
+  "aid": "261213160653-ea83",
+  "at": "2026-12-13",
+  "by": "Drift v1.0",
+  "model": "claude-opus-5-5",
+  "domain": "",
+  "what": "editor-restart --sessions: asks every agent, snapshots setup (setup-restore current + loose non-tmux chats mapped to their tab label), detached runner closes editor, kills agent sessions, reopens, resumes each chat via setup-restore restore with that snapshot; requester detection fixed (TMUX_PANE without TMUX ignored); tool map + shared memory updated",
+  "why": "Erik 2026-12-13: restart editor and agent sessions, everything back in current state; any agent should do it efficiently",
+  "files": [
+    "~/agent-editor/tools/claude-code/agent-lifecycle/bin/editor-restart,~/.claude/scripts/agent-orient,~/agent-editor/tools/pc-link/memory/check-busy-before-restart.md"
+  ],
+  "predicted": [
+    "after one run all 6 chats (5 tmux + this plain-tab chat) are back in their columns with their conversations, pins unchanged, log says 6/6"
+  ],
+  "observed": {
+    "at": "2026-12-18",
+    "fixed": [],
+    "missed": [
+      "the only --sessions run r1213-160656 (Dash, 2026-12-13 16:06) stopped: state still 'restarting', log has one line ('restarting the editor and 6 sessions'), no 6/6; Drift's transcript has no resume after 16:07 and its pane %397 stayed the same on Dec 14 (not closed/resumed); Dash's plain-tab chat 4150c474 ends at 16:07:35 and was never resumed. Code with --sessions still present in editor-restart"
+    ],
+    "note": ""
+  },
+  "backfilled": false
+}

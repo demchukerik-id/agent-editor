@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Browser agent tab groups: three designs</title>
+<style>
+  :root { --mono: Consolas, "Cascadia Mono", monospace; --amber: #e2a23c; --bar: #0e121a; --ground: #12161f; --line: #2a3440; --ag: #7A7F3A; --ag2: #7E4A6E; }
+  html, body { margin: 0; height: 100%; background: #0b0d12; color: #cfc9c1; font: 13px var(--mono); overflow: hidden; }
+  .stage { display: grid; grid-template-rows: 1fr 46px; height: 100%; }
+  .win { margin: 14px 14px 0; border: 1px solid var(--line); background: var(--ground); display: grid; grid-template-rows: 36px 38px 1fr; min-height: 0; }
+  .strip { background: var(--bar); display: flex; align-items: flex-end; gap: 2px; padding: 0 8px; position: relative; }
+  .tab { height: 28px; min-width: 120px; max-width: 170px; padding: 0 10px; display: flex; align-items: center; gap: 7px; color: #8f9aa5; font-size: 12px; white-space: nowrap; overflow: hidden; position: relative; }
+  .tab.on { background: var(--ground); color: #fff; border: 1px solid #56697a; border-bottom: 0; }
+  .tab i { width: 12px; height: 12px; flex: none; background: #56697a; clip-path: polygon(36% 0, 64% 0, 64% 36%, 100% 36%, 100% 64%, 64% 64%, 64% 100%, 36% 100%, 36% 64%, 0 64%, 0 36%, 36% 36%); }
+  /* the group chip: mascot + name, three designs */
+  .grp { height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; margin-right: 2px; cursor: pointer; position: relative; font-size: 12px; }
+  .grp canvas { width: 14px; height: 18px; image-rendering: pixelated; }
+  .grp .st { font-size: 11px; }
+  /* V1 filled chip in the agent's colour */
+  .v1 .grp { background: color-mix(in srgb, var(--c) 85%, #000); color: #f2ecd9; border-radius: 0; margin-bottom: 3px; height: 24px; }
+  .v1 .grp .st { color: #f2ecd9cc; }
+  .v1 .tab.g { box-shadow: inset 0 -2px 0 var(--c); }
+  /* V2 open chip: mascot and name in the agent's colour, a thin line under the group's tabs */
+  .v2 .grp { color: color-mix(in srgb, var(--c) 55%, #fff); border-bottom: 2px solid var(--c); }
+  .v2 .tab.g { border-bottom: 2px solid var(--c) !important; }
+  .v2 .tab.g.on { border-bottom-color: var(--c) !important; }
+  /* V3 terminal bracket: [ mascot ap1 ✻ ], the group's tabs get a small mark on the left */
+  .v3 .grp { color: #cfc9c1; } .v3 .grp::before { content: '['; color: var(--c); } .v3 .grp::after { content: ']'; color: var(--c); }
+  .v3 .grp b { font-weight: 400; color: color-mix(in srgb, var(--c) 50%, #fff); }
+  .v3 .tab.g::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; background: var(--c); }
+  .work .st { color: #d98a3a !important; }
+  .tool { display: flex; align-items: center; gap: 10px; padding: 0 10px; border-bottom: 1px solid var(--line); color: #8f9aa5; }
+  .tool .addr { flex: 1; height: 26px; border: 1px solid var(--line); background: #0c1017; display: flex; align-items: center; padding: 0 9px; color: #c9d1d9; font-size: 12px; }
+  .page { margin: 10px; background: #fff; color: #333; font: 14px "Segoe UI", sans-serif; display: flex; align-items: center; justify-content: center; position: relative; }
+  #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
+  .bottom { background: #0d1016; border-top: 1px solid #1c232c; display: flex; align-items: center; gap: 10px; padding: 0 12px; white-space: nowrap; overflow: hidden; color: #8f9aa5; font-size: 12px; }
+  .bottom button { font: 12px var(--mono); background: none; border: 1px solid #56697a; color: #cfc9c1; height: 26px; padding: 0 10px; cursor: pointer; } .bottom button b { color: var(--amber); font-weight: 400; margin-right: 6px; }
+  .tag { color: var(--amber) !important; border: 1px solid var(--amber) !important; height: 22px !important; padding: 0 7px !important; font-size: 11px !important; }
+  .tag.on { background: rgba(226, 162, 60, .16) !important; } .tag.pick { border-style: dotted !important; }
+  .grpx { display: flex; align-items: center; gap: 5px; } .badge { margin-left: auto; color: #6f7a85; font-size: 11px; }
+</style></head>
+<body>
+<div class="stage v2" id="app">
+  <div class="win">
+    <div class="strip" id="strip">
+      <div class="grp" id="g1" style="--c: var(--ag)"><canvas width="17" height="22"></canvas><b>ap1</b><span class="st">✓</span></div>
+      <div class="tab g on" style="--c: var(--ag)" id="t1"><i></i>Orders · Shopify</div>
+      <div class="tab g" style="--c: var(--ag)" id="t2"><i></i>Order #10451</div>
+      <div class="grp" id="g2" style="--c: var(--ag2)"><canvas width="17" height="22"></canvas><b>ap2</b><span class="st">✓</span></div>
+      <div class="tab g" style="--c: var(--ag2)"><i></i>Inbox · Gmail</div>
+      <div class="tab"><i></i>New tab</div>
+    </div>
+    <div class="tool"><span>←</span><span>→</span><span>↻</span><div class="addr" id="addr">admin.shopify.com/orders/10451</div><span>⋮</span></div>
+    <div class="page" id="page">(the order page, in the group's second tab)</div>
+  </div>
+  <div class="bottom">
+    <button id="d1"><b>1</b>agent works</button><button id="d2"><b>2</b>it finishes here: soul flies back to its group</button>
+    <span class="grpx">design: <button class="tag" data-v="v1">1 filled chip</button><button class="tag pick on" data-v="v2">2 open, line under tabs</button><button class="tag" data-v="v3">3 terminal brackets</button></span>
+    <span class="badge">Drift v1.0 · tab groups: mascot + name</span>
+  </div>
+</div>
+<canvas id="fx"></canvas>
+<script>
+// A group chip is the agent's mascot and its name (three designs to pick from). While the agent works, its soul is out
+// on the page (under its arrow) and the chip's mascot spot is empty with a turning ✻; when it finishes in a tab that is
+// not the group's first tab, the soul does not jump: its pixels fly up from the page into its group's chip and land.
+const $ = (id) => document.getElementById(id), app = $('app');
+const ROWS = ['.........l.......', '........bl.......', '.......bbl.......', '......bbl........', '......bbl........', '.....dbbbl.......', '.....dbbbl..b....', '...b.dbbbbl.bb...',
+  '...bbdbbbblbbb...', '..dbbbbbllbbbd...', '..dbbbblwlbbbdb..', '.dbbbblwwllbbbd..', '.dbbblwwwwllbbd..', '.dbblwwwwwwwlbbd.', '.dbblwkwwwkwlbbd.', '.ddblwkwwwkwlbbd.',
+  '..dbblwwwwwlbbd..', '..ddbblwwwlbbdd..', '...ddbblllbbdd...', '.....ddbbbdd.....', '.......ddd.......'];
+const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f)))).join(',') + ')'; };
+const palOf = (base) => ({ b: shade(base, 1.18), d: shade(base, .72), l: shade(base, 1.5), w: '#d8c7a0', k: '#1a1a1e' });
+const P1 = palOf('#7A7F3A'), P2 = palOf('#7E4A6E');
+function draw(cv, pal, show = true) { const g = cv.getContext('2d'); g.clearRect(0, 0, 17, 22); if (!show) return; ROWS.forEach((r, y) => [...r].forEach((c, x) => { if (pal[c]) { g.fillStyle = pal[c]; g.fillRect(x, y + 1, 1, 1); } })); }
+const c1 = $('g1').querySelector('canvas'), c2 = $('g2').querySelector('canvas');
+draw(c1, P1); draw(c2, P2);
+const fx = $('fx'), fctx = fx.getContext('2d');
+const size = () => { const d = devicePixelRatio || 1; fx.width = innerWidth * d; fx.height = innerHeight * d; fctx.setTransform(d, 0, 0, d, 0, 0); fctx.imageSmoothingEnabled = false; };
+size(); addEventListener('resize', size);
+const ease = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+let spinT = 0, onPage = false, rest = 0;
+const SPIN = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'];
+const where = () => { const r = $('page').getBoundingClientRect(); return { x: r.left + r.width * .55, y: r.top + r.height * .35 }; };
+function drawPage(now) {   // the soul resting under its arrow on the page while it works
+  fctx.clearRect(0, 0, innerWidth, innerHeight); const T = where(), bob = Math.sin(now / 1000 * 4.4) * 2;
+  ROWS.forEach((r, y) => [...r].forEach((c, x) => { if (P1[c]) { fctx.fillStyle = P1[c]; fctx.fillRect(Math.round(T.x - 34 + x * 2.4), Math.round(T.y + 26 + y * 2.4 + bob), 3, 3); } }));
+  fctx.save(); fctx.translate(T.x, T.y); fctx.beginPath(); fctx.moveTo(0, 0); fctx.lineTo(0, 18); fctx.lineTo(4.8, 13.6); fctx.lineTo(8.4, 21); fctx.lineTo(11.2, 19.8); fctx.lineTo(7.6, 12.6); fctx.lineTo(13.6, 12.6); fctx.closePath();
+  fctx.fillStyle = P1.b; fctx.fill(); fctx.strokeStyle = '#fff'; fctx.lineWidth = 1.5; fctx.stroke(); fctx.restore();
+  if (onPage) rest = requestAnimationFrame(drawPage);
+}
+function work() {
+  if (onPage) return;
+  $('g1').classList.add('work'); draw(c1, P1, false);
+  let i = 0; spinT = setInterval(() => { $('g1').querySelector('.st').textContent = SPIN[i++ % SPIN.length]; }, 120);
+  $('t2').classList.add('on'); $('t1').classList.remove('on');
+  onPage = true; rest = requestAnimationFrame(drawPage);
+}
+// the soul's pixels fly from the page up into the group chip, top of the flame first, and land with a ring
+function finish() {
+  if (!onPage) return; onPage = false; cancelAnimationFrame(rest);
+  const T = where(), cr = c1.getBoundingClientRect(), PW = cr.width / 17, PH = cr.height / 22, t0 = performance.now(), parts = [];
+  ROWS.forEach((r, y) => [...r].forEach((c, x) => { if (!P1[c]) return;
+    parts.push({ c: P1[c], from: [T.x - 34 + x * 2.4, T.y + 26 + y * 2.4, 2.4], to: [cr.left + x * PW, cr.top + (y + 1) * PH, PW], t: t0 + y * 26 + Math.random() * 60, dur: 820 + Math.random() * 220, arc: 30 + Math.random() * 40 }); }));
+  const step = (now) => {
+    fctx.clearRect(0, 0, innerWidth, innerHeight); let moving = 0;
+    for (const p of parts) { const u = Math.max(0, Math.min(1, (now - p.t) / p.dur)), e = ease(u); if (u < 1) moving++;
+      const x = p.from[0] + (p.to[0] - p.from[0]) * e, y = p.from[1] + (p.to[1] - p.from[1]) * e - Math.sin(e * Math.PI) * p.arc, s = p.from[2] + (p.to[2] - p.from[2]) * e;
+      fctx.fillStyle = p.c; fctx.fillRect(Math.round(x), Math.round(y), Math.ceil(s), Math.ceil(s)); }
+    if (moving) return requestAnimationFrame(step);
+    fctx.clearRect(0, 0, innerWidth, innerHeight); clearInterval(spinT); draw(c1, P1); $('g1').classList.remove('work'); $('g1').querySelector('.st').textContent = '✓'; ring(cr);
+  };
+  requestAnimationFrame(step);
+}
+function ring(cr) {
+  const cx = cr.left + cr.width / 2, cy = cr.bottom - 2, t0 = performance.now(), cols = [P1.b, P1.l, P1.d];
+  const step = (now) => { const u = (now - t0) / 500; fctx.clearRect(0, 0, innerWidth, innerHeight); if (u > 1) return;
+    for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; fctx.globalAlpha = 1 - u; fctx.fillStyle = cols[i % 3]; fctx.fillRect(cx + Math.cos(a) * 16 * ease(u), cy + Math.sin(a) * 6 * ease(u), 2, 2); } fctx.globalAlpha = 1; requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+$('d1').onclick = work; $('d2').onclick = finish;
+document.querySelectorAll('.tag').forEach((t) => t.onclick = () => { document.querySelectorAll('.tag').forEach((o) => o.classList.toggle('on', o === t)); app.classList.remove('v1', 'v2', 'v3'); app.classList.add(t.dataset.v); });
+const q = new URLSearchParams(location.search);
+if (q.get('v')) { app.classList.remove('v2'); app.classList.add(q.get('v')); }
+if (q.has('working')) setTimeout(work, 100);
+if (location.hash === '#test') (async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); work(); await w(600); const out = $('g1').classList.contains('work'); finish(); await w(2200);
+  document.title = out && !onPage && $('g1').querySelector('.st').textContent === '✓' ? 'PASS soul out while working, back in its group chip after' : 'FAIL'; })();
+</script>
+</body></html>

@@ -1,0 +1,263 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook codex",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.claude/skills/harness-memory/scripts/hook.sh\" ] || exit 0; sh \"$HOME/.claude/skills/harness-memory/scripts/hook.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "[ -f '/home/demch/agent-editor/tools/claude-code/first-source/load-communication.sh' ] || exit 0; bash '/home/demch/agent-editor/tools/claude-code/first-source/load-communication.sh'",
+            "timeout": 10,
+            "type": "command"
+          },
+          {
+            "type": "command",
+            "command": "bash '/home/demch/.claude/hooks/agent-peer-intro.sh'",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook codex",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.bun/bin:$PATH\" '/home/demch/agent-editor/tools/claude-code/pinned-buddy/plugin/bin/pinned-buddy-pin' --attach",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/scripts/agent-orient\" ] || exit 0; \"$HOME/.claude/scripts/agent-orient\" digest",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook codex",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(setsid '/home/demch/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py' index --quiet >/dev/null 2>&1 &)",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/scripts/agent-voice\" ] || exit 0; \"$HOME/.claude/scripts/agent-voice\" hook stop",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.claude/skills/harness-memory/scripts/hook.sh\" ] || exit 0; sh \"$HOME/.claude/skills/harness-memory/scripts/hook.sh\" stop",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/scripts/agent-tab-front\" ] || exit 0; \"$HOME/.claude/scripts/agent-tab-front\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "[ -f '/home/demch/agent-editor/tools/claude-code/first-source/load-communication.sh' ] || exit 0; bash '/home/demch/agent-editor/tools/claude-code/first-source/load-communication.sh'",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook codex",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh '/home/demch/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/prompt-hook.sh'",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/scripts/agent-voice\" ] || exit 0; \"$HOME/.claude/scripts/agent-voice\" hook prompt",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.smux/bin/tmux-bridge\" ] || exit 0; \"$HOME/.smux/bin/tmux-bridge\" inbound",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/scripts/agent-board\" ] || exit 0; \"$HOME/.claude/scripts/agent-board\" --changes",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook codex",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.bun/bin:$PATH\" '/home/demch/agent-editor/tools/claude-code/pinned-buddy/plugin/bin/pinned-buddy-pin' --detach",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook codex",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook codex",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/scripts/agent-voice\" ] || exit 0; \"$HOME/.claude/scripts/agent-voice\" hook notify",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook codex",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook codex",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$HOME/.local/share/tmax/agent_status.py\" ] || exit 0; python3 \"$HOME/.local/share/tmax/agent_status.py\" hook codex",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(setsid '/home/demch/agent-editor/tools/claude-code/pinned-buddy/agent-files/indexer/agent_files.py' index --quiet >/dev/null 2>&1 &)",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

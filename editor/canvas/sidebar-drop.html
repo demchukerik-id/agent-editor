@@ -1,0 +1,760 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sidebar drop · carry the mascot (three animations)</title>
+<style>
+  :root{--bg:#15110f;--card:#161312;--frame:#5a4c43;--tab:#1d1916;--fg:#d9ccbf;--dim:#9c8f84;--cy:#e9c48f;--side:#1a1613;
+    --snap:cubic-bezier(.16,1,.3,1)}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:12px/1.4 system-ui,sans-serif;overflow:hidden}
+  body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!important}
+  #bar{position:fixed;left:0;right:0;top:22px;min-height:40px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:6px 14px;
+    background:#1b1714;border-bottom:1px solid #2c2520;z-index:100;box-sizing:border-box}
+  #bar b.h{font:600 10px system-ui;letter-spacing:.1em;color:#8d8076;text-transform:uppercase;margin-right:4px}
+  .seg{display:flex;gap:2px;align-items:center}
+  .seg button{font:11px ui-monospace,Consolas,monospace;background:#241f1b;color:#cfc4b8;border:1px solid #3a322c;padding:4px 9px;cursor:pointer}
+  .seg button:first-of-type{border-radius:3px 0 0 3px}.seg button:last-of-type{border-radius:0 3px 3px 0}
+  .seg button.on{background:#3a2f22;border-color:var(--cy);color:#fbeedb}
+  .seg button sup{color:var(--cy);margin-left:3px}
+  .plain{font:11px ui-monospace,Consolas,monospace;background:none;color:#8d8076;border:1px solid #3a322c;border-radius:3px;padding:4px 9px;cursor:pointer}
+  .maker{margin-left:auto;display:flex;align-items:center;gap:7px;font:11px ui-monospace,Consolas,monospace;color:#8d8076;
+    border:1px solid #2f2823;border-radius:4px;padding:3px 9px 3px 6px;background:#17130f}
+  .maker canvas{image-rendering:pixelated}.maker b{color:#d8c27e;font-weight:600}
+  #info{position:fixed;left:14px;bottom:7px;right:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:11px ui-monospace,Consolas,monospace;color:#8d8076;z-index:100}
+  #info span{color:#f3e2c6}
+  #side{position:fixed;left:0;top:63px;bottom:28px;width:236px;background:var(--side);border-right:1px solid #2c2520;padding:10px 0;box-sizing:border-box;z-index:5}
+  #side h4{margin:0 14px 8px;font:600 10px system-ui;letter-spacing:.14em;color:#8d8076}
+  .row{display:flex;align-items:center;gap:10px;padding:6px 12px;cursor:grab;font:12px ui-monospace,Consolas,monospace;white-space:nowrap}
+  .row:hover{background:#231d19}
+  .row .pic{width:60px;height:36px;display:flex;align-items:flex-end;justify-content:center;flex:none;position:relative}
+  .row .pic canvas{image-rendering:pixelated}
+  .row.lifted .pic canvas{visibility:hidden}
+  .row.lifted .pic::after{content:'';position:absolute;left:16px;right:16px;bottom:-1px;height:5px;border-radius:50%;background:#000;opacity:.4}
+  .row b{color:var(--c);font-weight:600}.row small{color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+  #view{position:fixed;left:236px;right:0;top:63px;bottom:28px;padding:4px;box-sizing:border-box;display:flex}
+  .split{flex:1;display:flex;gap:4px;min-width:0;min-height:0}
+  .split.col{flex-direction:column}
+  .group{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+  .strip{height:28px;flex:none;display:flex;align-items:flex-end;padding-left:2px;gap:2px}
+  .tab{height:25px;display:flex;align-items:center;gap:7px;padding:0 10px 0 6px;border-radius:4px 4px 0 0;background:var(--tab);opacity:.5;
+    font:12px/1 ui-monospace,Consolas,monospace;white-space:nowrap}
+  .tab canvas{image-rendering:pixelated}
+  .tab.active{opacity:1;box-shadow:0 0 0 1px var(--card),0 0 0 2px color-mix(in srgb,var(--c) 60%,var(--card))}
+  .tab b{color:var(--c);font-weight:600}
+  .body{flex:1;min-height:0;background:var(--card);box-shadow:0 0 0 1px var(--card),0 0 0 2px var(--frame);overflow:hidden;position:relative}
+  .body pre{margin:0;padding:8px 10px;font:12px/1.5 ui-monospace,Consolas,monospace;color:#a89c90;white-space:pre-wrap}
+  .body pre u{text-decoration:none;color:var(--c)}
+  .group.two .body{box-shadow:0 0 0 1px var(--card),0 0 0 2px #b4553f}
+  .blocks{position:absolute;inset:0;display:grid;pointer-events:none;z-index:3}
+  .blocks i{background:var(--bg)}
+  #fx{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:95;pointer-events:none}
+  #hl{position:fixed;z-index:80;pointer-events:none;opacity:.001;will-change:opacity;border-radius:2px;
+    background:#f0c88a14;box-shadow:inset 0 0 0 1.5px #e9c48f,inset 0 0 18px #f0c88a26,0 0 14px #e9c48f2e;
+    transition:left .32s var(--snap),top .32s var(--snap),width .32s var(--snap),height .32s var(--snap),opacity .16s}
+  #hl.on{opacity:1}
+  #hl span{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap;
+    font:11px ui-monospace,Consolas,monospace;color:#fbeedb;background:#1b1714e6;border:1px solid #e9c48f80;border-radius:4px;padding:3px 9px}
+</style>
+
+<div id="madeby" style="position:fixed;left:0;right:0;top:0;height:22px;display:flex;align-items:center;gap:10px;padding:0 14px;background:#120f0d;border-bottom:1px solid #2c2520;z-index:101;font:11px ui-monospace,Consolas,monospace;color:#8d8076"><b style="color:#f3e2c6">Sidebar drop</b> · built by <b style="color:#d8c27e">Quill v1.0</b> (whole page: drop light, three carry animations, spore float) · 2026-11-29 · last updated <span id="lastmod"></span></div>
+<div id="bar" data-switch data-default="spore">
+  <b class="h">Animation</b>
+  <div class="seg" id="anim">
+    <button data-v="pluck">pluck &amp; swing</button>
+    <button data-v="spore" class="on" data-chosen>spore float<sup>your pick</sup></button>
+    <button data-v="hop">hop along</button>
+  </div>
+  <b class="h">Drop</b>
+  <div class="seg" id="mode">
+    <button data-v="beside" class="on">beside (own window)</button>
+    <button data-v="into">into (2nd tab)</button>
+  </div>
+  <button class="plain" id="slow">slow motion: off</button>
+  <button class="plain" id="reset">reset</button>
+  <div class="maker" id="maker" title="Made by the agent Quill v1.0 (Agent Editor tabs &amp; drag-drop)">made by <b>Quill v1.0</b> · sidebar drop</div>
+</div>
+
+<div id="side"><h4>AGENT SESSIONS</h4></div>
+<div id="view"></div>
+<div id="hl"></div>
+<canvas id="fx"></canvas>
+<div id="info"><span id="why" data-reason></span></div>
+
+<script>
+const MASCOTS = {"Echo":[[null,null,null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null,null,null],[null,null,null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null,null,null],[null,"#6e86a0","#6e86a0","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#000000","#6e86a0","#6e86a0","#6e86a0","#6e86a0",null],["#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0","#6e86a0"],["#161b20",null,"#161b20",null,"#161b20",null,"#afbccb","#afbccb",null,"#161b20",null,"#161b20",null,"#161b20"],[null,null,null,null,null,null,"#afbccb","#afbccb",null,null,null,null,null,null]],"Cinder":[[null,null,null,null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null],[null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a"],[null,null,"#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a",null,null],["#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null],[null,null,"#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a","#7d5a5a",null,null,null,null]],"Marlow":[[null,"#b04a5a","#b04a5a","#b04a5a",null,null,null,"#b04a5a","#b04a5a","#b04a5a",null,null,null,"#b04a5a","#b04a5a","#b04a5a",null],["#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a"],[null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#000000","#b04a5a","#000000","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null],[null,null,null,null,null,"#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a","#b04a5a",null,null,null,null,null],[null,null,null,null,null,null,null,"#b04a5a","#b04a5a","#b04a5a",null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,"#b04a5a",null,null,null,null,null,null,null,null]],"Lark":[[null,null,"#7fa08a","#7fa08a","#7fa08a","#53685a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#53685a","#7fa08a","#7fa08a",null,null],["#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a","#7fa08a"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]],"Quill":[[null,null,"#c8b06a","#c8b06a","#c8b06a","#827245","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#827245","#c8b06a","#c8b06a",null,null],["#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a","#c8b06a"],[null,null,null,null,null,"#cbbba6","#000000","#cbbba6","#cbbba6","#000000","#cbbba6",null,null,null,null,null],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null],[null,null,null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null,null,null]],"Nova":[[null,null,null,"#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a",null,null,null],[null,"#c08a8a","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#000000","#c08a8a","#c08a8a","#c08a8a",null],["#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a","#c08a8a"],[null,null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null,null],[null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null],[null,null,null,"#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6","#cbbba6",null,null,null]],"Otter":[[null,null,null,null,null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null],[null,null,"#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#000000","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a"],[null,null,"#4f5326","#4f5326","#4f5326","#4f5326","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#4f5326","#4f5326","#4f5326","#4f5326",null,null],["#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a","#7a7f3a",null,null],[null,null,"#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326","#4f5326",null,null,null,null]]};
+const AG = {
+  Echo:['#8ea3bb','v1.0'], Cinder:['#d6a3a3','v1.0'], Marlow:['#d0707f',''], Lark:['#9cbca6','v2.0'],
+  Quill:['#d8c27e','v1.0'], Nova:['#d6a3a3','v1.0'], Otter:['#a9ae62','v1.0'],
+};
+const WHY = {
+  pluck: 'Pluck & swing: they are mushrooms, so grabbing one pulls it out of the side bar like out of soil (crumbs fly), it hangs from the pointer by its cap and swings with real weight, then drops, bounces twice and becomes the new window\'s tab icon.',
+  spore: 'Spore float (your pick): springs throughout, a soft body that breathes, blinks and looks where it goes; a quiet disk of code characters in the black hole colours turns around it, some the other way, and now and then one slips off; it drifts down, the disk spirals into it, and it streams into its tab.',
+  hop: 'Hop along: the mascot jumps out and follows the pointer on its own feet, hop by hop, facing where it goes; on release it leaps into place with a flip and a stomp, and the window bounces open.',
+};
+const LINES = ['● Ran 3 shell commands', '● Reading the log…', '✻ Crunched for 21s · done 12:43', '› '];
+const $ = (s) => document.querySelector(s);
+let mode = 'beside', anim = 'spore', SLOW = 1;
+
+// ---------- sprites ----------
+const SPR = {};   // one canvas pixel per mascot pixel
+for (const n of Object.keys(MASCOTS)) {
+  const px = MASCOTS[n], c = document.createElement('canvas'); c.width = px[0].length; c.height = px.length;
+  const g = c.getContext('2d'); px.forEach((row, y) => row.forEach((v, x) => { if (v) { g.fillStyle = v === '#000000' ? '#0d0b0a' : v; g.fillRect(x, y, 1, 1); } }));
+  SPR[n] = c;
+}
+const PW = 4.5, PH = 9;   // carried size: one mascot pixel is 4.5 x 9 screen pixels (side bar: 3 x 6)
+function sprite(name, pw, ph) {
+  const s = SPR[name], c = document.createElement('canvas'); c.width = s.width; c.height = s.height;
+  c.getContext('2d').drawImage(s, 0, 0); c.style.width = s.width * pw + 'px'; c.style.height = s.height * ph + 'px'; return c;
+}
+const colorsOf = (n) => [...new Set(MASCOTS[n].flat().filter((v) => v && v !== '#000000'))];
+$('#maker').prepend(sprite('Quill', 1.5, 3));
+$('#lastmod').textContent = new Date(document.lastModified).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+// ---------- the grid ----------
+let tree;
+const fresh = () => ({ dir: 'row', kids: [
+  { dir: 'col', kids: [{ tabs: ['Echo'] }, { tabs: ['Lark'] }] },
+  { dir: 'col', kids: [{ tabs: ['Cinder'] }, { tabs: ['Marlow'] }] },
+] });
+function render(born) {
+  const before = new Map([...document.querySelectorAll('.group')].map((g) => [g.dataset.k, g.getBoundingClientRect()]));
+  const view = $('#view'); view.innerHTML = '';
+  const build = (n) => {
+    if (n.tabs) {
+      const g = document.createElement('div'); g.className = 'group' + (n.tabs.length > 1 ? ' two' : ''); g._leaf = n; g.dataset.k = n.tabs.join('+');
+      if (n === born) g.dataset.born = '1';
+      const a = n.active || n.tabs[0];
+      g.style.setProperty('--c', AG[a][0]);
+      const strip = document.createElement('div'); strip.className = 'strip';
+      for (const t of n.tabs) {
+        const tab = document.createElement('div'); tab.className = 'tab' + (t === a ? ' active' : ''); tab.style.setProperty('--c', AG[t][0]); tab.dataset.t = t;
+        tab.append(sprite(t, 1, 2)); tab.insertAdjacentHTML('beforeend', `<b>${t}</b>`); strip.append(tab);
+      }
+      g.append(strip);
+      g.insertAdjacentHTML('beforeend', `<div class="body"><pre><u>${a} ${AG[a][1]}</u>\n\n${LINES.join('\n')}${n.tabs.length > 1 ? `\n\n<span style="color:#e08a70">${n.tabs.filter((t) => t !== a).join(', ')} is hidden behind this tab</span>` : ''}</pre></div>`);
+      return g;
+    }
+    const s = document.createElement('div'); s.className = 'split' + (n.dir === 'col' ? ' col' : '');
+    n.kids.forEach((k) => s.appendChild(build(k)));
+    return s;
+  };
+  view.appendChild(build(tree));
+  // windows that stay glide from their old box to the new one (FLIP), as the editor's columns do
+  for (const g of view.querySelectorAll('.group:not([data-born])')) {
+    const a = before.get(g.dataset.k); if (!a) continue;
+    const b = g.getBoundingClientRect(); if (Math.abs(a.left - b.left) + Math.abs(a.top - b.top) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height) < 1) continue;
+    g.style.transformOrigin = '0 0';
+    g.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})` }, { transform: 'none' }],
+      { duration: 420 * SLOW, easing: 'cubic-bezier(.16,1,.3,1)' });
+  }
+  const open = new Set(); (function walk(n) { n.tabs ? n.tabs.forEach((t) => open.add(t)) : n.kids.forEach(walk); })(tree);
+  const side = $('#side'); side.innerHTML = '<h4>AGENT SESSIONS</h4>';
+  for (const n of Object.keys(AG)) {
+    const row = document.createElement('div'); row.className = 'row'; row.dataset.a = n; row.style.setProperty('--c', AG[n][0]);
+    const pic = document.createElement('div'); pic.className = 'pic'; pic.append(sprite(n, 3, 6));
+    row.append(pic); row.insertAdjacentHTML('beforeend', `<b>${n}</b><small>${AG[n][1]}${open.has(n) ? '' : ' · no window'}</small>`);
+    side.append(row);
+  }
+  return view.querySelector('.group[data-born]');
+}
+function target(x, y) {
+  const g = document.elementFromPoint(x, y)?.closest('.group'); if (!g) return null;
+  const r = g.getBoundingClientRect();
+  if (mode === 'into') return { g, side: 'center', rect: r };
+  const d = { left: (x - r.left) / r.width, right: (r.right - x) / r.width, top: (y - r.top) / r.height, bottom: (r.bottom - y) / r.height };
+  const side = Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a));
+  const h = { left: [r.left, r.top, r.width / 2, r.height], right: [r.left + r.width / 2, r.top, r.width / 2, r.height],
+    top: [r.left, r.top, r.width, r.height / 2], bottom: [r.left, r.top + r.height / 2, r.width, r.height / 2] }[side];
+  return { g, side, rect: { left: h[0], top: h[1], width: h[2], height: h[3] } };
+}
+// put the agent in the tree; returns the new window (or the window it joined)
+function place(name, t) {
+  (function remove(n) {
+    if (n.tabs) { n.tabs = n.tabs.filter((x) => x !== name); if (n.active === name) delete n.active; return; }
+    n.kids.forEach(remove);
+    n.kids = n.kids.filter((k) => !(k.tabs && !k.tabs.length));
+    n.kids = n.kids.map((k) => (k.kids && k.kids.length === 1 ? k.kids[0] : k));
+  })(tree);
+  const leaf = t.g._leaf;
+  if (t.side === 'center') { leaf.tabs.push(name); leaf.active = name; render(); return [...document.querySelectorAll('.group')].find((g) => g._leaf === leaf); }
+  const born = { tabs: [name] }, dir = t.side === 'left' || t.side === 'right' ? 'row' : 'col', before = t.side === 'left' || t.side === 'top';
+  (function put(n) {
+    if (!n.kids) return false;
+    const i = n.kids.indexOf(leaf);
+    if (i >= 0) {
+      if (n.dir === dir) n.kids.splice(before ? i : i + 1, 0, born);
+      else n.kids[i] = { dir, kids: before ? [born, leaf] : [leaf, born] };
+      return true;
+    }
+    return n.kids.some(put);
+  })(tree);
+  return render(born);
+}
+
+// ---------- window reveals, one per animation ----------
+function reveal(g, style, at) {
+  if (!g || !g.dataset.born) return;
+  const r = g.getBoundingClientRect(), ox = at.x - r.left, oy = at.y - r.top;
+  if (style === 'circle') {
+    const R = Math.hypot(Math.max(ox, r.width - ox), Math.max(oy, r.height - oy));
+    g.animate([{ clipPath: `circle(0px at ${ox}px ${oy}px)` }, { clipPath: `circle(${R}px at ${ox}px ${oy}px)` }],
+      { duration: 520 * SLOW, easing: 'cubic-bezier(.3,0,.1,1)' });
+  } else if (style === 'pixels') {
+    // drawn on the effects layer, not as DOM cells (160 animated elements cost a 63 ms frame)
+    const cols = 16, rows = 10, cells = [];
+    for (let i = 0; i < cols * rows; i++) {
+      const cx = (i % cols + .5) / cols * r.width, cy = (Math.floor(i / cols) + .5) / rows * r.height;
+      cells.push({ i, at: Math.hypot(cx - ox, cy - oy) / Math.hypot(r.width, r.height) * .42 + Math.random() * .09 });
+    }
+    COVERS.push({ r, cols, rows, cells, t: 0 }); kick();
+  } else if (style === 'slam') {
+    g.style.transformOrigin = `${ox}px ${oy}px`;
+    g.animate([{ transform: 'scale(.2,.05)', opacity: 0 }, { transform: 'scale(1.025,1.04)', opacity: 1, offset: .62 }, { transform: 'scale(.995,.99)', offset: .82 }, { transform: 'none' }],
+      { duration: 520 * SLOW, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  }
+}
+function shake(g) { g && g.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-3px,1px)' }, { transform: 'translate(3px,-1px)' }, { transform: 'translate(-2px,0)' }, { transform: 'translate(1px,0)' }, { transform: 'none' }], { duration: 260 * SLOW }); }
+
+// ---------- the effects layer: the carried mascot, its shadow, particles ----------
+const fx = $('#fx'), ctx = fx.getContext('2d');
+function sizeFx() { const d = devicePixelRatio || 1; fx.width = innerWidth * d; fx.height = innerHeight * d; ctx.setTransform(d, 0, 0, d, 0, 0); ctx.imageSmoothingEnabled = false; }
+addEventListener('resize', sizeFx); sizeFx();
+const parts = [], COVERS = [];
+function puff(x, y, n, o = {}) {
+  for (let i = 0; i < n; i++) {
+    const a = o.angle != null ? o.angle + (Math.random() - .5) * (o.spread ?? 1) : Math.random() * Math.PI * 2, sp = (o.speed ?? 120) * (.55 + Math.random() * .6);
+    parts.push({ x, y, vx: Math.cos(a) * sp * (o.flat ? 1 : 1), vy: Math.sin(a) * sp * (o.flat ?? 1), g: o.g ?? 0, drag: o.drag ?? 2.5, life: 0,
+      max: (o.life ?? .5) * (.7 + Math.random() * .6), size: o.size ?? 3, color: o.colors ? o.colors[i % o.colors.length] : '#e9c48f', pull: o.pull });
+  }
+}
+const ease = { out: (t) => 1 - Math.pow(1 - t, 3), inOut: (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), back: (t) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2) };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
+
+// the carried thing: drawn from its anchor point (ax, ay in 0..1 of the sprite) at x, y
+const C = { on: false };
+// soft textures drawn once (a gradient made every frame cost frame time)
+const soft = (inner, outer) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; };
+const SHADOW = soft('rgba(0,0,0,.55)', 'rgba(0,0,0,0)'), GLOWS = {};
+const glowOf = (tint) => GLOWS[tint] || (GLOWS[tint] = soft(tint + '55', tint + '00'));
+function drawMascot() {
+  if (!C.on || C.hidden) return;
+  const w = C.spr.width * PW * C.k, h = C.spr.height * PH * C.k;
+  // shadow on the ground line
+  if (C.shadow > 0) {
+    const sw = Math.max(0, w * .55 * C.shadowScale);
+    ctx.globalAlpha = C.shadow * C.alpha; ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(SHADOW, C.sx0 - sw, C.groundY - sw * .22, sw * 2, sw * .44); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1;
+  }
+  if (C.glow) {
+    ctx.globalAlpha = C.glow * C.alpha; ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(glowOf(C.tint), C.x - w * .9, C.y - h / 2 - w * .9, w * 1.8, w * 1.8); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1;
+  }
+  ctx.save(); ctx.globalAlpha = C.alpha; ctx.translate(C.x, C.y); ctx.rotate(C.rot); ctx.scale(C.flip * C.sx, C.sy);
+  ctx.drawImage(C.spr, -C.ax * w, -C.ay * h, w, h); ctx.restore();
+}
+let last = 0, running = false;
+function loop(now) {
+  const dt = Math.min(.04, (now - (last || now)) / 1000) / SLOW; last = now;
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  if (C.on && C.step) C.step(dt, now / 1000 / SLOW);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.life += dt; if (p.life >= p.max) { parts.splice(i, 1); continue; }
+    if (p.pull) { const dx = p.pull.x - p.x, dy = p.pull.y - p.y; p.vx += dx * 2.2 * dt; p.vy += dy * 2.2 * dt; if (p.pull.swirl) { p.vx += -dy * 1.4 * dt; p.vy += dx * 1.4 * dt; } }
+    if (p.curl != null) { p.curl += dt; p.vx += Math.sin(p.y * .045 + p.curl * 1.7) * 38 * dt; p.vy += Math.cos(p.x * .04 + p.curl * 1.3) * 22 * dt; }
+    p.vy += p.g * dt; const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; p.x += p.vx * dt; p.y += p.vy * dt;
+    ctx.globalAlpha = Math.pow(1 - p.life / p.max, 1.4) * (p.twinkle ? .55 + .45 * Math.sin(p.life * 22) : 1) * (p.ch ? .5 : 1); ctx.fillStyle = p.color;
+    if (p.ch) { ctx.font = '9px ui-monospace, Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.ch, p.x, p.y); }
+    else ctx.fillRect(Math.round(p.x - p.size / 2), Math.round(p.y - p.size / 2), p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+  for (let i = COVERS.length - 1; i >= 0; i--) {
+    const v = COVERS[i]; v.t += dt; let any = false; ctx.fillStyle = '#15110f';
+    const cw = v.r.width / v.cols, ch = v.r.height / v.rows;
+    for (const c of v.cells) {
+      const u = (v.t - c.at) / .09; if (u >= 1) continue; any = true;
+      ctx.globalAlpha = u < 0 ? 1 : u < .5 ? .5 : 0;   // two steps, like a pixel fade
+      ctx.fillRect(v.r.left + (c.i % v.cols) * cw - .5, v.r.top + Math.floor(c.i / v.cols) * ch - .5, cw + 1, ch + 1);
+    }
+    ctx.globalAlpha = 1; if (!any) COVERS.splice(i, 1);
+  }
+  if (C.assembly) C.assembly(dt);
+  if (C.draw && C.on) C.draw(); else drawMascot();
+  if (C.on || parts.length || COVERS.length) requestAnimationFrame(loop); else { running = false; last = 0; ctx.clearRect(0, 0, innerWidth, innerHeight); }
+}
+const kick = () => { if (!running) { running = true; requestAnimationFrame(loop); } };
+
+// pointer and its velocity/acceleration, smoothed
+const P = { x: 0, y: 0, vx: 0, vy: 0, ax: 0, t: 0 };
+function pointer(x, y) {
+  const now = performance.now() / 1000 / SLOW, dt = Math.max(.008, now - (P.t || now));
+  const vx = (x - P.x) / dt, vy = (y - P.y) / dt;
+  P.ax = lerp(P.ax, (vx - P.vx) / dt, .3); P.vx = lerp(P.vx, vx, .5); P.vy = lerp(P.vy, vy, .5);
+  P.x = x; P.y = y; P.t = now;
+}
+
+// one timeline helper: run fn(t 0..1) for ms, then resolve
+const tween = (ms, fn) => new Promise((res) => { const t0 = performance.now(); C.step = (dt) => { const t = clamp((performance.now() - t0) / SLOW / ms, 0, 1); fn(t, dt); if (t >= 1) res(); }; });
+// the window's tab icon is where every animation ends: the mascot shrinks into it
+async function intoTab(name, g) {
+  const tab = g && g.querySelector(`.tab[data-t="${name}"] canvas`); if (!tab) { C.on = false; return; }
+  tab.style.visibility = 'hidden';
+  const r = tab.getBoundingClientRect(), x0 = C.x, y0 = C.y, k0 = C.k, rot0 = C.rot;
+  C.ax = .5; C.ay = 1; C.shadow = 0; C.glow = 0;
+  const k1 = r.width / (C.spr.width * PW), tx = r.left + r.width / 2, ty = r.bottom;
+  await tween(420, (t) => { const e = ease.inOut(t); C.x = lerp(x0, tx, e); C.y = lerp(y0, ty, e) - Math.sin(t * Math.PI) * 40; C.k = lerp(k0, k1, e); C.rot = lerp(rot0, 0, e); C.sx = C.sy = 1; });
+  C.on = false; tab.style.visibility = '';
+  tab.animate([{ transform: 'scale(1.8)' }, { transform: 'scale(.85)' }, { transform: 'none' }], { duration: 260 * SLOW, easing: 'ease-out' });
+}
+function reset(name, x, y) {
+  Object.assign(C, { on: true, name, spr: SPR[name], tint: AG[name][0], x, y, ax: .5, ay: 1, rot: 0, sx: 1, sy: 1, k: 2 / 3, flip: 1, alpha: 1,
+    shadow: 0, shadowScale: 1, groundY: y, sx0: x, glow: 0, hidden: false, assembly: null, step: null, draw: null, vx: 0, vy: 0 });
+  kick();
+}
+
+// ===================== 1. PLUCK & SWING =====================
+// The side bar is soil. Grab: the mushroom digs in, then pops out with crumbs. Carry: it hangs from the pointer by its cap
+// (pivot) and swings as a damped pendulum driven by the pointer's acceleration. Drop: it falls, bounces twice, settles.
+const PLUCK = {
+  reveal: 'circle',
+  async grab(slot) {
+    reset(C.name, slot.x, slot.y);
+    const soil = ['#5b4331', '#7a5a40', '#3f2f23', '#8c6b4c'];
+    await tween(110, (t) => { C.k = 2 / 3; C.sx = 1 + .28 * ease.out(t); C.sy = 1 - .26 * ease.out(t); });   // dig in
+    puff(slot.x, slot.y - 2, 9, { angle: -Math.PI / 2, spread: 2.2, speed: 230, g: 900, drag: .8, life: .7, size: 3, colors: soil });
+    // pop out: from the row to hanging under the pointer, stretched by the pull, growing to carried size
+    const x0 = slot.x, y0 = slot.y; this.th = 0; this.w = 0; this.px = P.x; this.py = P.y + 8; this.pvx = 0; this.pvy = 0;
+    await tween(260, (t) => {
+      const e = ease.back(t), h = C.spr.height * PH * C.k;
+      C.k = lerp(2 / 3, 1, ease.out(t)); C.sx = lerp(1.28, .82, Math.min(1, t * 2)) + (t > .5 ? (t - .5) * .36 : 0); C.sy = 2 - C.sx;
+      // anchor moves from the foot (row) to the cap (pointer)
+      C.ay = lerp(1, 0, ease.out(t)); C.x = lerp(x0, P.x, e); C.y = lerp(y0 - h * (1 - C.ay), P.y + 8, e);
+      C.shadow = ease.out(t) * .8;
+    });
+    this.px = C.x; this.py = C.y; C.sx = C.sy = 1;
+  },
+  carry() {
+    const L = 34, g = 2600, damp = 5.5;
+    C.step = (dt) => {
+      // the pivot (the hand that is not there) follows the pointer with a little lag: weight
+      const k = 520, c = 2 * Math.sqrt(k) * .92;
+      const ax = (P.x - this.px) * k - this.pvx * c, ay = (P.y + 8 - this.py) * k - this.pvy * c;
+      this.pvx += ax * dt; this.pvy += ay * dt; this.px += this.pvx * dt; this.py += this.pvy * dt;
+      // pendulum: angle from the pivot's horizontal acceleration, gravity pulls it back
+      const acc = -(g / L) * Math.sin(this.th) - (ax / L) * Math.cos(this.th) * .38 - damp * this.w;
+      this.w += acc * dt; this.th = clamp(this.th + this.w * dt, -.85, .85);
+      C.x = this.px; C.y = this.py; C.rot = this.th;
+      const sp = clamp(Math.hypot(this.pvx, this.pvy) / 1600, 0, 1); C.sy = 1 + sp * .1; C.sx = 1 - sp * .07;
+      C.sx0 = C.x - Math.sin(this.th) * C.spr.height * PH * .5; C.groundY = C.y + C.spr.height * PH + 26; C.shadowScale = .9;
+    };
+  },
+  async land(T) {
+    // switch the anchor from the cap to the feet without a jump
+    const h = C.spr.height * PH, cx = C.x - Math.sin(C.rot) * h * 0, footX = C.x - Math.sin(C.rot) * h, footY = C.y + Math.cos(C.rot) * h;
+    C.ay = 1; C.x = footX; C.y = footY;
+    const x0 = C.x, y0 = C.y, r0 = C.rot, arc = 26;
+    await tween(330, (t) => {
+      C.x = lerp(x0, T.x, ease.inOut(t)); C.y = lerp(y0, T.y, t * t) - arc * 4 * t * (1 - t);
+      C.rot = lerp(r0, 0, ease.out(t)); C.sy = 1 + .16 * t; C.sx = 1 - .1 * t;
+      C.sx0 = C.x; C.groundY = T.y + 2; C.shadowScale = .6 + .4 * t;
+    });
+    puff(T.x, T.y, 12, { angle: 0, spread: .5, speed: 170, drag: 5, life: .45, size: 3, colors: ['#cdbfae', '#a99a89'] });
+    puff(T.x, T.y, 12, { angle: Math.PI, spread: .5, speed: 170, drag: 5, life: .45, size: 3, colors: ['#cdbfae', '#a99a89'] });
+    const bounce = (ms, hgt, sq) => tween(ms, (t) => {
+      const air = t > .18 && t < .9, u = clamp((t - .18) / .72, 0, 1);
+      C.y = T.y - (air ? hgt * 4 * u * (1 - u) : 0);
+      if (t <= .18) { const s = Math.sin(t / .18 * Math.PI); C.sx = 1 + sq * s; C.sy = 1 - sq * s; }
+      else if (air) { C.sx = 1 - .06 * (1 - u); C.sy = 1 + .08 * (1 - u); }
+      else { const s = Math.sin((t - .9) / .1 * Math.PI); C.sx = 1 + sq * .4 * s; C.sy = 1 - sq * .4 * s; }
+      C.groundY = T.y + 2; C.shadowScale = 1 - (T.y - C.y) / 90;
+    });
+    await bounce(300, 16, .34); await bounce(200, 5, .18);
+    C.sx = C.sy = 1;
+  },
+  async cancel(slot) {
+    const h = C.spr.height * PH; C.ay = 1; C.x = C.x - Math.sin(C.rot) * h; C.y = C.y + Math.cos(C.rot) * h;
+    const x0 = C.x, y0 = C.y, r0 = C.rot;
+    await tween(420, (t) => { const e = ease.inOut(t); C.x = lerp(x0, slot.x, e); C.y = lerp(y0, slot.y, e) - 60 * Math.sin(t * Math.PI); C.rot = lerp(r0, 0, e); C.k = lerp(1, 2 / 3, e); C.shadow = 1 - e; });
+    await tween(160, (t) => { const s = Math.sin(t * Math.PI); C.sx = 1 + .25 * s; C.sy = 1 - .25 * s; });
+    puff(slot.x, slot.y - 2, 6, { angle: -Math.PI / 2, spread: 2, speed: 120, g: 900, drag: .8, life: .4, size: 3, colors: ['#5b4331', '#7a5a40'] });
+  },
+};
+
+// ===================== 2. SPORE FLOAT =====================
+// Alive, not animated: everything is a spring (response r seconds, damping ratio z, Apple's fluid-interface model), so
+// motion keeps its speed through every hand-off. The body is soft: each pixel row follows the row below with its own
+// spring, so it leans back when pulled, wobbles when it stops, and squashes when it lands. It breathes, blinks and looks
+// where it goes. Spores fall from the gills and curl on the air; over a window they swirl toward the light.
+// Grab: the pixels fly up on their own springs and rebuild above the pointer. Release: it keeps its speed and drifts
+// down like a seed. Then its pixels stream into the new window's tab.
+const SUB = 1 / 240;   // fixed physics step: the same motion at any frame rate
+function spr1(s, target, r, z, dt) { const k = (2 * Math.PI / r) ** 2, c = 4 * Math.PI * z / r; s.v += (-k * (s.x - target) - c * s.v) * dt; s.x += s.v * dt; }
+const ANAT = {};   // per mascot: rows, eyes (with the colour under them), gill row
+function anatomy(name) {
+  if (ANAT[name]) return ANAT[name];
+  const px = MASCOTS[name], H = px.length, W = px[0].length, eyes = [];
+  px.forEach((row, y) => row.forEach((v, x) => {
+    if (v !== '#000000') return;
+    const near = [row[x - 1], row[x + 1], (px[y - 1] || [])[x], (px[y + 1] || [])[x]].find((c) => c && c !== '#000000') || '#888';
+    eyes.push({ x, y, under: near });
+  }));
+  const widths = px.map((row) => row.filter(Boolean).length);
+  const gill = widths.indexOf(Math.max(...widths));   // the cap's widest row: spores fall from under it
+  const body = document.createElement('canvas'); body.width = W; body.height = H;   // the sprite with eyes painted over
+  const g = body.getContext('2d'); px.forEach((row, y) => row.forEach((v, x) => { if (v) { g.fillStyle = v === '#000000' ? eyes.find((e) => e.x === x && e.y === y).under : v; g.fillRect(x, y, 1, 1); } }));
+  return (ANAT[name] = { px, W, H, eyes, gill, body, cols: colorsOf(name) });
+}
+const SPORE = {
+  reveal: 'pixels',
+  setup(name, x, y) {
+    const A = anatomy(name);
+    this.A = A; this.bx = { x, v: 0 }; this.by = { x, v: 0 };
+    this.rows = Array.from({ length: A.H }, () => ({ x: { x: 0, v: 0 }, y: { x: 0, v: 0 } }));
+    this.t = 0; this.blinkAt = 1.6 + Math.random() * 2; this.look = { x: 0, v: 0 }; this.breath = 0; this.notice = { x: 0, v: 0 };
+    this.acc = 0; this.glow = 0; this.fadeIn = 1; this.spin = 1; this.eject = 0;
+    this.disk = { x: { x, v: 0 }, y: { x: y - A.H * PH * .5, v: 0 } };
+    // the black hole's look, small and quiet: code characters on a tilted disk, most orbiting one way, some the other
+    const GL = '{}()[];=+*<>/.:01#~', PAL = ['#a9b7c6', '#cc7832', '#6a8759', '#6897bb', '#ffc66d', C.tint];
+    this.orb = Array.from({ length: 24 }, (_, i) => {
+      const r = 15 + Math.pow(Math.random(), .8) * 34;
+      return { a: Math.random() * Math.PI * 2, r, dir: Math.random() < .72 ? 1 : -1, sp: .55 + 18 / r, ph: Math.random() * 6.28,
+        ch: GL[Math.floor(Math.random() * GL.length)], col: PAL[Math.floor(Math.random() * PAL.length)], al: .3 + Math.random() * .35,
+        X: { x, v: 0 }, Y: { x: y, v: 0 }, resp: .14 + r / 190, swap: 1 + Math.random() * 4 };
+    });
+  },
+  // advance the soft body toward (tx, ty) with the body spring (r, z); rows follow with springs that get looser upward
+  physics(dt, tx, ty, r, z) {
+    for (let s = dt; s > 1e-6; s -= SUB) {
+      const h = Math.min(SUB, s);
+      const px = this.bx.x, py = this.by.x;
+      spr1(this.bx, tx, r, z, h); spr1(this.by, ty, r, z, h);
+      const dx = this.bx.x - px, dy = this.by.x - py;
+      this.rows.forEach((row, i) => {
+        const up = 1 - i / (this.A.H - 1);   // 1 at the top row, 0 at the foot
+        // a row is carried by the body; its own spring pulls it back, so higher rows trail and overshoot
+        row.x.x -= dx * up * .32; row.y.x -= dy * up * .18;
+        spr1(row.x, 0, .18 + up * .14, .5, h); spr1(row.y, 0, .16 + up * .12, .55, h);
+      });
+      // keep it one body: a row never slides more than about half a pixel past the row under it
+      for (let i = this.A.H - 2; i >= 0; i--) {
+        const r = this.rows[i], below = this.rows[i + 1].x.x, lim = PW * .55;
+        if (r.x.x > below + lim) { r.x.x = below + lim; r.x.v *= .5; } else if (r.x.x < below - lim) { r.x.x = below - lim; r.x.v *= .5; }
+        r.y.x = clamp(r.y.x, -PH * .35, PH * .35);
+      }
+      spr1(this.look, this.lookHold ? 0 : clamp(this.bx.v / 420, -1, 1), .12, .9, h);
+      spr1(this.disk.x, this.bx.x, .34, .75, h); spr1(this.disk.y, this.by.x - this.A.H * PH * .5, .34, .75, h);
+    }
+    this.t += dt;
+  },
+  geom() { const A = this.A; return { w: A.W * PW, rowH: PH * (1 + .022 * Math.sin(this.t * 2 * Math.PI / 2.9)), x0: this.bx.x, foot: this.by.x }; },
+  cell(px, py, G = this.geom()) {
+    const r = this.rows[py], x = Math.round((G.x0 - G.w / 2 + r.x.x) * 2) / 2 + px * PW, y = G.foot - (this.A.H - py) * G.rowH + r.y.x;
+    return { x: x + PW / 2, y: y + G.rowH / 2, w: PW, h: G.rowH + .5 };
+  },
+  // where a glyph's orbit puts it right now (its spring chases this point)
+  slot(o) {
+    const r = o.r * this.spin + Math.sin(this.t * .8 + o.ph) * 3;
+    return { x: this.bx.x + Math.cos(o.a) * r * 1.45, y: this.by.x - this.A.H * PH * .5 + Math.sin(o.a) * r * .38 + Math.cos(o.a) * r * .1 };
+  },
+  orbit(front) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const o of this.orb) {
+      const sn = Math.sin(o.a); if ((sn > 0) !== front) continue;
+      // nearer side a little larger and brighter; a slow breath of brightness per glyph instead of a beat
+      ctx.font = (front ? 10 : 8) + 'px ui-monospace, Consolas, monospace';
+      ctx.globalAlpha = clamp(o.al * (front ? .95 : .45) * (.75 + .25 * Math.sin(this.t * 1.3 + o.ph)) * (.8 + this.glow * .3) * this.spin, 0, 1);
+      ctx.fillStyle = o.col; ctx.fillText(o.ch, o.X.x, o.Y.x);
+    }
+    ctx.globalAlpha = 1;
+  },
+  draw() {
+    const A = this.A, G = this.geom(), w = G.w, x0 = G.x0, foot = G.foot;
+    // shadow and glow (the glow breathes with it)
+    const lift = 30;
+    ctx.globalAlpha = .38; ctx.imageSmoothingEnabled = true;
+    const sw = w * .5 * (1 - .06 * Math.sin(this.t * 2 * Math.PI / 2.9));
+    ctx.drawImage(SHADOW, x0 - sw, this.ground - sw * .2, sw * 2, sw * .4);
+    ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1;
+    this.orbit(false);
+    ctx.globalAlpha = this.fadeIn;
+    // rows, bottom-anchored, each at its own offset
+    const rowH = G.rowH;
+    for (let i = 0; i < A.H; i++) {
+      const c = this.cell(0, i, G);
+      ctx.drawImage(A.body, 0, i, A.W, 1, c.x - PW / 2, c.y - rowH / 2, w, rowH + .5);
+    }
+    // eyes: look where it is going, blink now and then
+    const blinkT = this.t - this.blinkAt, closed = blinkT > 0 && blinkT < .14;
+    if (blinkT > .14) this.blinkAt = this.t + 2.2 + Math.random() * 3.5;
+    const shift = Math.round(this.look.x);
+    for (const e of A.eyes) {
+      const c = this.cell(e.x + shift, e.y, G), x = c.x - PW / 2, y = c.y - rowH / 2;
+      ctx.fillStyle = '#0d0b0a';
+      if (closed) ctx.fillRect(x, y + rowH * .62, PW, rowH * .22); else ctx.fillRect(x, y, PW, rowH + .5);
+    }
+    // while the pixels hand over to the body, they sit exactly on it and fade out (no visible switch)
+    if (this.fadeIn < 1 && this.handover) for (const p of this.handover) {
+      const c = this.cell(p.px, p.py, G); ctx.globalAlpha = 1 - this.fadeIn; ctx.fillStyle = p.c; ctx.fillRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
+    }
+    ctx.globalAlpha = 1;
+    this.orbit(true);
+  },
+  // the disk turns; now and then a character slips off it in its own direction and curls away
+  spinDisk(dt) {
+    const GL = '{}()[];=+*<>/.:01#~';
+    for (const o of this.orb) {
+      o.a += o.dir * o.sp * dt;
+      const s = this.slot(o);
+      for (let k = dt; k > 1e-6; k -= SUB) { const h = Math.min(SUB, k); spr1(o.X, s.x, o.resp, .72, h); spr1(o.Y, s.y, o.resp, .72, h); }
+      if ((o.swap -= dt) < 0) { o.swap = 1.5 + Math.random() * 4; o.ch = GL[Math.floor(Math.random() * GL.length)]; }   // code keeps changing, slowly
+    }
+    this.eject += dt;
+    if (this.eject > .32 && this.spin > .5) {
+      this.eject = 0;
+      const o = this.orb[Math.floor(Math.random() * this.orb.length)], x = o.X.x, y = o.Y.x;
+      const tang = o.a + o.dir * Math.PI / 2, sp = 40 + Math.random() * 50;
+      parts.push({ x, y, vx: Math.cos(tang) * sp * 1.45, vy: Math.sin(tang) * sp * .5 - 10, g: 0, drag: 1.4, life: 0, max: .9 + Math.random() * .6,
+        size: 2, color: o.col, ch: o.ch, curl: Math.random() * 6.28, twinkle: true, pull: this.light ? { ...this.light, swirl: true } : null });
+    }
+  },
+  spawnSpore(fast) {
+    const A = this.A, w = A.W * PW, gillY = this.by.x - (A.H - A.gill - 1) * PH + this.rows[A.gill].y.x;
+    parts.push({ x: this.bx.x + this.rows[A.gill].x.x + (Math.random() - .5) * w * .8, y: gillY, vx: -this.bx.v * .06 + (Math.random() - .5) * 24, vy: 18 + Math.random() * 26,
+      g: 6, drag: 1.1, life: 0, max: 1.1 + Math.random() * .9, size: Math.random() < .25 ? 3 : 2, color: A.cols[Math.floor(Math.random() * A.cols.length)],
+      curl: Math.random() * 6.28, twinkle: Math.random() < .35, pull: this.light ? { ...this.light, swirl: true } : null });
+    if (fast) parts[parts.length - 1].vy += 20;
+  },
+  // pixels on their own springs, from where they are to where they belong; ends when all have arrived
+  stream(list, to, { r = [.26, .42], z = .72, kick = 0, stagger = .012, maxT = 1.2, lock = false } = {}) {
+    const ps = list.map((p, i) => ({ ...p, X: { x: p.x0, v: (Math.random() - .5) * kick * .5 }, Y: { x: p.y0, v: -kick * (.6 + Math.random() * .6) },
+      r: r[0] + Math.random() * (r[1] - r[0]), wait: p.order * stagger + Math.random() * .05, w0: p.w0, h0: p.h0, d0: 0 }));
+    let t = 0;
+    return new Promise((res) => {
+      C.assembly = (dt) => {
+        t += dt; let done = true;
+        for (const p of ps) {
+          const tg = to(p);
+          // lock: a pixel that reaches its cell stays on it (drawn exactly where the body will draw it), so when the
+          // last one locks the body takes over with nothing to fade or shift. Late pixels get a stiffer spring.
+          if (lock && p.locked) { ctx.fillStyle = p.c; ctx.fillRect(tg.x - tg.w / 2, tg.y - tg.h / 2, tg.w, tg.h); continue; }
+          const rr = t > maxT ? p.r * Math.max(.35, 1 - (t - maxT) * 1.5) : p.r;
+          if (t > p.wait) for (let s = dt; s > 1e-6; s -= SUB) { const h = Math.min(SUB, s); spr1(p.X, tg.x, rr, z, h); spr1(p.Y, tg.y, rr, z, h); }
+          const dist = Math.hypot(p.X.x - tg.x, p.Y.x - tg.y); if (!p.d0) p.d0 = Math.max(dist, 1);
+          if (lock && t > p.wait && dist < 1.2 && Math.hypot(p.X.v, p.Y.v) < 260) { p.locked = true; ctx.fillStyle = p.c; ctx.fillRect(tg.x - tg.w / 2, tg.y - tg.h / 2, tg.w, tg.h); continue; }
+          if (dist > 1 || t <= p.wait) done = false;
+          const near = ease.out(clamp(1 - dist / p.d0, 0, 1));
+          const w = lerp(p.w0, tg.w, near), h = lerp(p.h0, tg.h, near);
+          ctx.fillStyle = p.c; ctx.fillRect(p.X.x - w / 2, p.Y.x - h / 2, w, h);
+        }
+        if (done || t > (lock ? maxT + 1.5 : maxT)) { C.assembly = null; res(); }
+      };
+    });
+  },
+  pixelList(fromX, fromY, pw, ph) {
+    const A = this.A, out = [];
+    A.px.forEach((row, y) => row.forEach((v, x) => v && out.push({ px: x, py: y, c: v === '#000000' ? '#0d0b0a' : v, order: Math.hypot((x - A.W / 2) * .5, y - A.H / 2),
+      x0: fromX + (x - A.W / 2 + .5) * pw, y0: fromY - (A.H - y - .5) * ph, w0: pw, h0: ph })));
+    return out;
+  },
+  home(p) { return this.cell(p.px, p.py); },
+  async grab(slot) {
+    reset(C.name, slot.x, slot.y); C.hidden = true;
+    this.setup(C.name, P.x, P.y - 22); this.ground = P.y + 14;
+    C.draw = null;
+    C.step = (dt) => { this.physics(dt, P.x, P.y - 22, .3, .9); this.ground = this.by.x + 36; };
+    this.spin = 0; this.lookHold = true;
+    const list = this.pixelList(slot.x, slot.y, 3, 6);
+    await this.stream(list, (p) => { const c = this.cell(p.px, p.py); return c; }, { r: [.2, .3], z: .82, kick: 130, stagger: .034, maxT: 1.1, lock: true });
+    // every pixel sits on its cell: the body draws the very same cells, so this frame looks like the last one
+    this.fadeIn = 1; C.hidden = false; C.draw = () => this.draw(); this.lookHold = false;
+    this.rows.forEach((r, i) => { r.y.v -= 50 * (1 - i / this.A.H); });   // then a small breath in
+    this.orb.forEach((o) => { o.X.x = this.bx.x; o.Y.x = this.by.x - this.A.H * PH * .5; });   // the disk unfolds from its middle
+  },
+  carry() {
+    C.step = (dt) => {
+      // over a window it notices the light and leans a little toward it
+      const L = this.light, nx = L ? clamp((L.x - P.x) * .08, -16, 16) : 0, ny = L ? clamp((L.y - P.y) * .05, -10, 10) : 0;
+      // idle hover: two incommensurate sines so the float never visibly loops (game-feel practice)
+      const bob = Math.sin(this.t * 2 * Math.PI * .7) * 2.4 + Math.sin(this.t * 2 * Math.PI * .7 * 1.618) * 1;
+      this.physics(dt, P.x + nx, P.y - 22 + ny + bob, .3, .9);
+      this.glow = lerp(this.glow, L ? 1 : 0, Math.min(1, dt * 4));
+      this.ground = this.by.x + 36;
+      this.spin = Math.min(1, this.spin + dt * 2);
+      this.spinDisk(dt);
+    };
+  },
+  async land(T) {
+    // keep its speed: the same springs, now softer and aimed at the landing spot, plus a falling leaf's side-to-side drift
+    const t0 = this.t, groundY = T.y + 2;
+    await new Promise((res) => {
+      C.step = (dt) => {
+        const u = this.t - t0, leaf = Math.sin(u * 5.2) * 14 * Math.exp(-u * 1.6);
+        this.physics(dt, T.x + leaf, T.y, .62, .92);
+        this.ground = lerp(this.ground, groundY, Math.min(1, dt * 6)); this.glow = lerp(this.glow, .3, Math.min(1, dt * 3));
+        this.spinDisk(dt); this.spin = Math.max(0, 1 - u / .7);   // the disk spirals into it as it comes down
+        if ((Math.abs(this.by.x - T.y) < 1.2 && Math.abs(this.by.v) < 30 && u > .45) || u > 1.6) res();
+      };
+    });
+    // touch down: the rows keep falling a moment (a soft squash), a ring of spores, then it settles
+    this.rows.forEach((r, i) => { r.y.v += 140 * (i / this.A.H); });
+    const cols = this.A.cols;
+    for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2; parts.push({ x: T.x, y: T.y - 3, vx: Math.cos(a) * 160, vy: Math.sin(a) * 46, g: 0, drag: 3, life: 0, max: .7, size: 2, color: cols[i % cols.length], twinkle: true }); }
+    const t1 = this.t;
+    await new Promise((res) => { C.step = (dt) => { this.physics(dt, T.x, T.y, .5, .9); if (this.t - t1 > .34) res(); }; });
+  },
+  async intoTab(name, g) {
+    const tab = g && g.querySelector(`.tab[data-t="${name}"] canvas`); if (!tab) { C.on = false; C.draw = null; return; }
+    tab.style.visibility = 'hidden';
+    const r = tab.getBoundingClientRect(), list = this.pixelList(0, 0, PW, PH).map((p) => { const h = this.home(p); return { ...p, x0: h.x, y0: h.y }; });
+    C.draw = null; C.hidden = true; C.step = () => {};
+    await this.stream(list, (p) => ({ x: r.left + p.px + .5, y: r.top + p.py * 2 + 1, w: 1, h: 2 }), { r: [.3, .5], z: .85, kick: 120, stagger: .01 });
+    C.on = false; tab.style.visibility = '';
+    tab.animate([{ filter: 'brightness(2.2)' }, { filter: 'none' }], { duration: 380 * SLOW, easing: 'ease-out' });
+  },
+  async cancel(slot) {
+    const t0 = this.t, step = C.step;
+    await new Promise((res) => { C.step = (dt) => { step(dt); this.spin = Math.max(0, 1 - (this.t - t0) / .25); if (this.spin <= 0) res(); }; });
+    const list = this.pixelList(0, 0, PW, PH).map((p) => { const h = this.home(p); return { ...p, x0: h.x, y0: h.y }; });
+    C.draw = null; C.hidden = true; C.step = () => {};
+    await this.stream(list, (p) => ({ x: slot.x + (p.px - this.A.W / 2 + .5) * 3, y: slot.y - (this.A.H - p.py - .5) * 6, w: 3, h: 6 }), { r: [.32, .5], z: .8, kick: 160, stagger: .008 });
+  },
+};
+
+// ===================== 3. HOP ALONG =====================
+// Grab: it jumps out of the side bar. Carry: it follows the pointer on its own, in hops (anticipation squash, stretch in
+// the air, squash on landing), facing the way it goes, breathing while it waits. Drop: a big leap with a flip and a
+// stomp that shakes the window it lands beside.
+const HOP = {
+  reveal: 'slam',
+  ground: () => ({ x: P.x, y: P.y + 34 }),
+  hop(from, to, ms, height, extra) {
+    const d = to.x - from.x; if (Math.abs(d) > 2) C.flip = d < 0 ? -1 : 1;
+    return tween(ms, (t) => {
+      const pre = .16, u = clamp((t - pre) / (1 - pre - .14), 0, 1);
+      if (t < pre) { const s = Math.sin(t / pre * Math.PI / 2); C.sx = 1 + .22 * s; C.sy = 1 - .2 * s; C.x = from.x; C.y = from.y; }
+      else if (u < 1) {
+        const e = ease.inOut(u); C.x = lerp(from.x, to.x, e); C.y = lerp(from.y, to.y, e) - height * 4 * u * (1 - u);
+        C.sy = 1 + .18 * Math.cos(u * Math.PI) * (u < .5 ? 1 : -.4); C.sx = 2 - C.sy; extra && extra(u);
+      } else { const s = Math.sin((t - (1 - .14)) / .14 * Math.PI); C.x = to.x; C.y = to.y; C.sx = 1 + .26 * s; C.sy = 1 - .24 * s; }
+      C.sx0 = C.x; C.groundY = lerp(from.y, to.y, u) + 2; C.shadowScale = 1 - (C.groundY - 2 - C.y) / 110; C.shadow = .8;
+    });
+  },
+  async grab(slot) {
+    reset(C.name, slot.x, slot.y); C.shadow = .8;
+    await tween(80, (t) => { C.sx = 1 + .2 * t; C.sy = 1 - .2 * t; });
+    const to = this.ground();
+    await this.hop({ x: slot.x, y: slot.y }, to, 380, 46, (u) => { C.k = lerp(2 / 3, 1, u); });
+    C.k = 1; C.sx = C.sy = 1;
+  },
+  carry() {
+    let busy = false, tIdle = 0;
+    const next = async () => {
+      busy = true;
+      const g = this.ground(), from = { x: C.x, y: C.y }, d = Math.hypot(g.x - from.x, g.y - from.y), len = Math.min(d, 110);
+      const to = { x: from.x + (g.x - from.x) / d * len, y: from.y + (g.y - from.y) / d * len };
+      await this.hop(from, to, 190 + len * .9, 10 + len * .16);
+      busy = false; if (this.carrying) C.step = idle;
+    };
+    const idle = (dt) => {
+      tIdle += dt;
+      const g = this.ground();
+      if (!busy && Math.hypot(g.x - C.x, g.y - C.y) > 16) return next();
+      const b = Math.sin(tIdle * 3.2); C.sy = 1 + .035 * b; C.sx = 1 - .025 * b;   // breathing
+      C.sx0 = C.x; C.groundY = C.y + 2; C.shadowScale = 1;
+    };
+    this.carrying = true; C.step = idle;
+  },
+  async land(T, g) {
+    this.carrying = false;
+    while (C.busyHop) await new Promise((r) => setTimeout(r, 16));
+    const from = { x: C.x, y: C.y };
+    await tween(90, (t) => { C.sx = 1 + .3 * t; C.sy = 1 - .3 * t; });   // crouch
+    C.flip = T.x < from.x ? -1 : 1;
+    await tween(520, (t) => {
+      const e = ease.inOut(t); C.x = lerp(from.x, T.x, e); C.y = lerp(from.y, T.y, e) - 92 * 4 * t * (1 - t);
+      C.ay = .5; C.y -= C.spr.height * PH / 2;   // spin about its middle
+      C.rot = C.flip * ease.inOut(clamp((t - .15) / .7, 0, 1)) * Math.PI * 2;
+      C.sy = 1 + .16 * Math.cos(t * Math.PI); C.sx = 2 - C.sy;
+      C.sx0 = C.x; C.groundY = lerp(from.y, T.y, e) + 2; C.shadowScale = 1 - (C.groundY - C.y) / 220;
+    });
+    C.ay = 1; C.rot = 0; C.x = T.x; C.y = T.y;
+    shake(g);
+    puff(T.x, T.y, 14, { angle: 0, spread: .35, speed: 220, drag: 6, life: .5, size: 3, colors: ['#cdbfae', '#a99a89'] });
+    puff(T.x, T.y, 14, { angle: Math.PI, spread: .35, speed: 220, drag: 6, life: .5, size: 3, colors: ['#cdbfae', '#a99a89'] });
+    await tween(260, (t) => { const s = Math.sin(t * Math.PI) * (1 - t * .3); C.sx = 1 + .42 * s; C.sy = 1 - .38 * s; C.groundY = T.y + 2; C.shadowScale = 1 + .2 * s; });
+    C.sx = C.sy = 1;
+  },
+  async cancel(slot) {
+    this.carrying = false;
+    let from = { x: C.x, y: C.y };
+    while (Math.hypot(slot.x - from.x, slot.y - from.y) > 120) {
+      const d = Math.hypot(slot.x - from.x, slot.y - from.y), to = { x: from.x + (slot.x - from.x) / d * 110, y: from.y + (slot.y - from.y) / d * 110 };
+      await this.hop(from, to, 260, 26); from = to;
+    }
+    await this.hop(from, slot, 320, 40, (u) => { C.k = lerp(1, 2 / 3, u); });
+  },
+};
+const ANIMS = { pluck: PLUCK, spore: SPORE, hop: HOP };
+
+// ---------- the drag ----------
+let drag = null;
+document.addEventListener('pointerdown', (e) => {
+  const row = e.target.closest('.row'); if (!row || e.button || C.on) return;
+  const pic = row.querySelector('.pic canvas').getBoundingClientRect();
+  pointer(e.clientX, e.clientY);
+  drag = { name: row.dataset.a, row, x: e.clientX, y: e.clientY, live: false, t: null, slot: { x: pic.left + pic.width / 2, y: pic.bottom }, A: ANIMS[anim] };
+});
+document.addEventListener('pointermove', (e) => {
+  pointer(e.clientX, e.clientY);
+  if (!drag) return;
+  if (!drag.live) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+    drag.live = true; document.body.classList.add('dragging'); drag.row.classList.add('lifted');
+    C.name = drag.name;
+    const A = drag.A, d = drag;
+    d.ready = A.grab(d.slot).then(() => { if (drag === d) A.carry(); });
+  }
+  const t = target(e.clientX, e.clientY), hl = $('#hl');
+  drag.t = t;
+  drag.A.light = t ? { x: t.rect.left + t.rect.width / 2, y: t.rect.top + t.rect.height / 2 } : null;
+  if (!t) { hl.classList.remove('on'); return; }
+  const first = !hl.classList.contains('on');
+  if (first) hl.style.transition = 'opacity .16s';
+  Object.assign(hl.style, { left: t.rect.left + 'px', top: t.rect.top + 'px', width: t.rect.width + 'px', height: t.rect.height + 'px' });
+  const over = t.g._leaf.active || t.g._leaf.tabs[0];
+  hl.classList.add('on');
+  if (first) requestAnimationFrame(() => (hl.style.transition = ''));
+});
+document.addEventListener('pointerup', async () => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  document.body.classList.remove('dragging'); $('#hl').classList.remove('on');
+  if (!d.live) return;
+  await d.ready;
+  if (d.t) {
+    const r = d.t.rect, T = { x: r.left + r.width / 2, y: r.top + Math.min(r.height * .55, 170) };
+    await d.A.land(T, d.t.g);
+    d.row.classList.remove('lifted');
+    const g = place(d.name, d.t);
+    reveal(g, d.A.reveal, T);
+    await (d.A.intoTab ? d.A.intoTab(d.name, g) : intoTab(d.name, g));
+  } else {
+    await d.A.cancel(d.slot);
+    C.on = false; d.row.classList.remove('lifted');
+  }
+});
+
+// ---------- controls ----------
+function seg(id, set) {
+  $(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    $(id).querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); set(b.dataset.v);
+  });
+}
+seg('#anim', (v) => { anim = v; $('#why').textContent = WHY[v]; });
+seg('#mode', (v) => { mode = v; });
+$('#slow').onclick = (e) => { SLOW = SLOW === 1 ? 4 : 1; e.target.textContent = 'slow motion: ' + (SLOW === 1 ? 'off' : 'on'); };
+$('#reset').onclick = () => { tree = fresh(); render(); };
+$('#why').textContent = WHY.spore;
+tree = fresh(); render();
+{ const r = $('#view').getBoundingClientRect(); Object.assign($('#hl').style, { left: r.left + 'px', top: r.top + 'px', width: r.width / 2 + 'px', height: r.height / 2 + 'px' }); }
+</script>

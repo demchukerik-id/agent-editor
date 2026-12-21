@@ -1,0 +1,10 @@
+{
+  "id": "P-261129-e8e8",
+  "name": "Codex chats get no pin strip by default: pinned-buddy-pin shows the strip only with PINNED_BUDDY_CODEX_STRIP=1 or @pb-strip=1 (the user's 2026-11-26 choice); the user reversed it 2026-11-29: every Codex chat gets the strip like Claude",
+  "opened": "2026-11-29",
+  "status": "closed",
+  "domain": "hooks",
+  "notes": [
+    "2026-11-29 closed: backlog pass by Echo, last attempt fixed with nothing missed"
+  ]
+}

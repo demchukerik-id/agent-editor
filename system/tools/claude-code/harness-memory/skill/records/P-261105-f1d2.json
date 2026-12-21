@@ -1,0 +1,24 @@
+{
+  "id": "P-261105-f1d2",
+  "name": "`nvm use --delete-prefix` deleted ~/.npmrc",
+  "opened": "2026-11-05",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-05",
+      "by": "Forge v1.0",
+      "model": "",
+      "domain": "project process",
+      "what": "never let a version manager rewrite a user config; put the pinned tool first on PATH for that one command instead (`PATH=~/.nvm/versions/node/vX/bin:$PATH`).",
+      "why": "To silence an nvm warning, `--delete-prefix` removed the `prefix` line, and npm deleted the then-empty `~/.npmrc`, so global installs would have gone to the wrong folder.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}

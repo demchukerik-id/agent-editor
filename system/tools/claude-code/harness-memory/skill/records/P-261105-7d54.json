@@ -1,0 +1,24 @@
+{
+  "id": "P-261105-7d54",
+  "name": "installing into the app the user is using",
+  "opened": "2026-11-05",
+  "status": "open",
+  "domain": "project process",
+  "attempts": [
+    {
+      "n": 1,
+      "at": "2026-11-05",
+      "by": "Doc Hudson v2.0",
+      "model": "",
+      "domain": "project process",
+      "what": "build the package first and close the app only if that passed; tell the user \"it will close and reopen by itself, leave it closed\"; never stage while another agent rebuilds the input; never `pkill -f` a pattern that your own command line contains.",
+      "why": "Agent Editor installs need the app closed. Three installs failed: the user reopened the window during the wait (his tabs vanish, so he clicks it back), and once the source tree was mid-rebuild, so the editor closed for nothing. Also `pkill -f \"<text>\"` killed the agent's own shell, whose command line held the same text.",
+      "files": [
+        "~/agent-skills/project-run/references/lessons.md"
+      ],
+      "predicted": [],
+      "observed": null,
+      "backfilled": true
+    }
+  ]
+}
